@@ -28,8 +28,8 @@ test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry c
  assert.match(app,/id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words"/);
  assert.match(html,/id="mode-select-dolch-part3-test"[^>]*data-mode="dolch-part3-test"/);
  assert.match(app,/startDolchTestMode\("dolch-part3-test"\)/);
- assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
- assert.match(testJs,/const count=part==="part3"\?20:12/);
+ assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):part==="part2"\?window.MQPhonicsWords.getPart2Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
+ assert.match(testJs,/const count=part==="part3"\?20:part==="part2"\?16:12/);
  assert.match(testJs,/\$\("dolch-test-screen"\)\.dataset\.part=part/);
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-grid\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);grid-template-rows:repeat\(4,minmax\(0,1fr\)\)\}/);
  for(const id of ["dolch-test-progress","dolch-test-time","dolch-test-quit","dolch-test-replay"])assert.match(testJs,new RegExp('id="'+id+'"'));
