@@ -9,7 +9,7 @@ const testJs=read("dist/scripts/dolch-test.js");
 const testCss=read("dist/scripts/dolch-test.css");
 const app=read("dist/app.js");
 const html=read("dist/index.html");
-const expected=["CRAB","SAND","MUD","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN","PAN","GIFT","STAMP","TENT","KID","MAT","TOP","MUG","WEB","MEN"];
+const expected=["CRAB","SAND","MUD","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN","PAN","GIFT","STAMP","FLAG","KID","MAT","TOP","BUG","WEB","MEN"];
 
 test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustration per word",()=>{
  const part=words.split("const part3Vocabulary = [")[1].split("];")[0];
