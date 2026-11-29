@@ -26,18 +26,20 @@ function harness(){
   click(){if(!this.disabled)this.handlers.click?.();}
  }
  const document={
+  fonts:{load:()=>Promise.resolve([]),ready:Promise.resolve()},
   createElement(){return new Element();},
   getElementById(id){if(!els.has(id))els.set(id,new Element());return els.get(id);}
  };
  const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
  const window={
-  MQPhonicsWords:{getBasicVocabulary:()=>nouns.map(v=>({...v})),getPart3Vocabulary:()=>part3Nouns.map(v=>({...v}))},
+  MQPhonicsWords:{alphabetFontsReady:Promise.resolve(),getBasicVocabulary:()=>nouns.map(v=>({...v})),getPart3Vocabulary:()=>part3Nouns.map(v=>({...v}))},
   speechSynthesis:{getVoices:()=>[],speak:u=>spoken.push(u),cancel:()=>{canceled.count++;}},
   AudioContext:undefined
  };
  class SpeechSynthesisUtterance{constructor(text){this.text=text;}}
  const sandbox={
   document,window,localStorage,SpeechSynthesisUtterance,
+  Image:class {decode(){return Promise.resolve();}},
   setTimeout(fn,ms){const id=++timerId;pending.set(id,{fn,ms});return id;},
   clearTimeout(id){pending.delete(id);},
   setInterval(){return ++timerId;},clearInterval(){},
@@ -46,10 +48,10 @@ function harness(){
  vm.runInNewContext(source,sandbox);
  const get=id=>document.getElementById(id);
  const answer=word=>{const item=get("dolch-test-board").children.find(x=>x.dataset.word===word);assert.ok(item,"card exists");item.click();};
- function advance(){
+ async function advance(){
   const pair=[...pending].find(([,v])=>v.ms===500);
   assert.ok(pair,"feedback 500ms timer scheduled");
-  pending.delete(pair[0]);pair[1].fn();
+  pending.delete(pair[0]);await pair[1].fn();
  }
  return {get,spoken,storage,canceled,answer,advance,
   start(id="one",part="part1"){window.MQDolchTest.start({profileId:id,part,onComplete:()=>done++,onQuit:()=>quit++});},
@@ -68,7 +70,7 @@ function harness(){
  };
 }
 
-test("test renders twelve distinct cards; audio unlocks them; spelling and meaning have independent scores",()=>{
+test("test renders twelve distinct cards; audio unlocks them; spelling and meaning have independent scores",async()=>{
  const h=harness();h.start();
  assert.equal(h.get("dolch-test-progress").textContent,"1 / 12");
  assert.equal(h.get("dolch-test-board").children.length,12);
@@ -83,12 +85,12 @@ test("test renders twelve distinct cards; audio unlocks them; spelling and meani
  h.answer(wrong);
  assert.equal(h.canceled.count>0,true,"wrong answer cancels existing audio");
  assert.ok(h.get("dolch-test-board").children.find(b=>b.dataset.word===wrong).children.at(-1).className.includes("dt-card-mark dt-no"),"wrong mark is on the selected card");
- h.advance();
+ await h.advance();
  assert.equal(h.spoken.length,2,"wrong answer automatically replays three times");
  assert.equal(h.get("dolch-test-progress").textContent,"1 / 12");
  h.answer(first);
  assert.ok(h.get("dolch-test-board").children.find(b=>b.dataset.word===first).children.at(-1).className.includes("dt-card-mark dt-ok"),"correct mark is on selected card");
- h.advance();
+ await h.advance();
  assert.equal(h.get("dolch-test-word").hidden,false);
  assert.equal(h.canceled.count>0,true,"speech is stopped on correct spelling");
  assert.equal(h.spoken.length,3,"meaning stage automatically speaks the word again");
@@ -99,15 +101,15 @@ test("test renders twelve distinct cards; audio unlocks them; spelling and meani
  h.spoken[h.spoken.length-1].onend();
  assert.equal(h.get("dolch-test-board").children.find(b=>b.dataset.word===first),meaningCard,"speech ending preserves meaning card node");
  assert.equal(meaningCard.children.find(c=>c.src),meaningImage,"speech ending preserves decoded image node");
- h.answer(first);h.advance();
+ h.answer(first);await h.advance();
  assert.equal(h.get("dolch-test-progress").textContent,"2 / 12");
  assert.equal(h.spoken.length,4,"next question starts speech automatically without a listen button");
  assert.equal(h.get("dolch-test-board").children.find(b=>b.dataset.word===first).disabled,true);
  for(let i=1;i<12;i++){
   assert.equal(h.get("dolch-test-replay").hidden,false);
   const word=h.spoken[h.spoken.length-1].text.toUpperCase();
-  h.answer(word);h.advance();
-  h.answer(word);h.advance();
+  h.answer(word);await h.advance();
+  h.answer(word);await h.advance();
  }
  assert.equal(h.get("dolch-test-summary").hidden,false);
  assert.equal(h.get("dolch-test-score-spelling").textContent,"11 / 12");
@@ -120,10 +122,10 @@ test("test renders twelve distinct cards; audio unlocks them; spelling and meani
  assert.equal(h.done,1);
 });
 
-test("meaning cards keep kanji base glyphs and do not blink when wrong answers replay",()=>{
+test("meaning cards keep kanji base glyphs and do not blink when wrong answers replay",async()=>{
  const h=harness();h.start("kanji-check");
  const first=h.spoken[0].text.toUpperCase();
- h.answer(first);h.advance();
+ h.answer(first);await h.advance();
  const board=h.get("dolch-test-board");
  for(const [word,base] of [["MAN","男"],["NEST","鳥"],["BOX","箱"]]){
   const card=board.children.find(x=>x.dataset.word===word);
@@ -138,13 +140,13 @@ test("meaning cards keep kanji base glyphs and do not blink when wrong answers r
  h.answer(wrong);
  assert.equal(h.get("dolch-test-board").children.find(x=>x.dataset.word===wrong),card,"wrong answer keeps meaning card DOM");
  assert.ok(h.canceled.count>=2,"wrong meaning selection cancels current TTS");
- h.advance();
+ await h.advance();
  assert.equal(h.spoken.length,before+1,"wrong meaning selection restarts pronunciation after 500ms");
  assert.equal(h.get("dolch-test-board").children.find(x=>x.dataset.word===wrong),card,"replay preserves card element");
  assert.equal(card.children.find(x=>x.src),icon,"replay preserves the image node");
 });
 
-test("quitting does not store an incomplete test or invoke reward completion",()=>{
+test("quitting does not store an incomplete test or invoke reward completion",async()=>{
  const h=harness();h.start("child-two");
  h.get("dolch-test-quit").click();
  assert.equal(h.quit,1);
@@ -152,7 +154,7 @@ test("quitting does not store an incomplete test or invoke reward completion",()
  assert.equal(h.storage.size,0);
 });
 
-test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and separate score history",()=>{
+test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and separate score history",async()=>{
  const h=harness();h.start("part3-check","part3");
  assert.equal(h.get("dolch-test-screen").dataset.part,"part3");
  assert.equal(h.get("dolch-test-progress").textContent,"1 / 20");
@@ -161,7 +163,7 @@ test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and se
  assert.ok(h.get("dolch-test-board").children.every(c=>!c.className.includes("dt-last")));
  assert.equal(h.spoken[0].pitch,1.2);
  const first=h.spoken[0].text.toUpperCase();
- h.answer(first);h.advance();
+ h.answer(first);await h.advance();
  const top=h.get("dolch-test-board").children.find(c=>c.dataset.word==="TOP");
  assert.ok(top,"the existing TOP card is reused");
  assert.ok(top.children[0].innerHTML.includes("いちばん"));
@@ -171,8 +173,8 @@ test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and se
  assert.ok(url.endsWith("/top.svg"));
  for(let i=0;i<20;i++){
   const word=h.spoken[h.spoken.length-1].text.toUpperCase();
-  if(i!==0){h.answer(word);h.advance();}
-  h.answer(word);h.advance();
+  if(i!==0){h.answer(word);await h.advance();}
+  h.answer(word);await h.advance();
  }
  assert.equal(h.get("dolch-test-summary").hidden,false);
  assert.equal(h.get("dolch-test-score-spelling").textContent,"20 / 20");
