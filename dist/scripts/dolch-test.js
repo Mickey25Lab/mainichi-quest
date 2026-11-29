@@ -16,7 +16,7 @@ function clock(){if(!state)return;let t=Math.floor((Date.now()-state.started)/10
 function render(){
  if(!state)return;
  const s=state,meaning=s.phase==="meaning",result=s.phase==="result",grid=$("dolch-test-board");
- $("dolch-test-progress").textContent=(result?13:s.index+1)+" / 13";
+ $("dolch-test-progress").textContent=(result?s.words.length:s.index+1)+" / "+s.words.length;
  $("dolch-test-word").hidden=!meaning;
  $("dolch-test-board").hidden=result;
  $("dolch-test-replay").hidden=result;
@@ -36,9 +36,9 @@ function render(){
  grid.replaceChildren();
  const deck=meaning?s.meaningOrder:s.spellingOrder;
  deck.forEach((item,i)=>{
-  const b=document.createElement("button");b.type="button";b.className="dt-card"+(i===12?" dt-last":"")+(s.done.has(item.word)?" dt-used":"");
+  const b=document.createElement("button");b.type="button";b.className="dt-card"+(s.words.length===13&&i===12?" dt-last":"")+(s.done.has(item.word)?" dt-used":"");
   b.dataset.word=item.word;
-  b.dataset.last=i===12?"true":"false";
+  b.dataset.last=s.words.length===13&&i===12?"true":"false";
   b.disabled=s.locked||s.done.has(item.word)||(!meaning&&!s.heard);
   if(meaning){const label=document.createElement("span");label.className="dt-jp";label.innerHTML=meaningMarkup(item.meaning);const image=document.createElement("img");image.alt="";image.src="./assets/ui/phonics-words/"+item.word.toLowerCase()+".svg";b.append(label,image);}
   else{const lower=glyphs(item.word.toLowerCase()),upper=glyphs(item.word);lower.className="dt-lower";upper.className="dt-upper";b.append(lower,upper);}
@@ -72,16 +72,17 @@ function beep(ok){
   }
  }catch(_){}
 }
-function readHistory(id){try{const v=JSON.parse(localStorage.getItem("mq.dolch-test.v1."+encodeURIComponent(id)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
+function readHistory(id,part){try{const v=JSON.parse(localStorage.getItem(historyKey(id,part)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
+function historyKey(id,part){return "mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part3"?".part3":"");}
 function persist(){
- const s=state,h=readHistory(s.profileId),run={at:new Date().toISOString(),english:s.score.spelling,meaning:s.score.meaning,seconds:Math.floor((Date.now()-s.started)/1000),mistakes:s.mistakes};
+ const s=state,h=readHistory(s.profileId,s.part),run={at:new Date().toISOString(),english:s.score.spelling,meaning:s.score.meaning,seconds:Math.floor((Date.now()-s.started)/1000),mistakes:s.mistakes};
  h.runs.push(run);for(const word of s.words){const k=word.word,v=h.words[k]||{sessions:0,spellingWrong:0,meaningWrong:0,spellingFirstTry:0,meaningFirstTry:0};v.sessions++;v.spellingWrong+=s.mistakes[k].spelling;v.meaningWrong+=s.mistakes[k].meaning;if(!s.mistakes[k].spelling)v.spellingFirstTry++;if(!s.mistakes[k].meaning)v.meaningFirstTry++;h.words[k]=v;}
- try{localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(s.profileId),JSON.stringify(h));}catch(e){console.warn("Could not save Dolch test results",e);}
+ try{localStorage.setItem(historyKey(s.profileId,s.part),JSON.stringify(h));}catch(e){console.warn("Could not save Dolch test results",e);}
 }
 function finish(){
  stop();persist();state.phase="result";render();$("dolch-test-summary").hidden=false;
- $("dolch-test-score-spelling").textContent=state.score.spelling+" / 13";
- $("dolch-test-score-meaning").textContent=state.score.meaning+" / 13";
+ $("dolch-test-score-spelling").textContent=state.score.spelling+" / "+state.words.length;
+ $("dolch-test-score-meaning").textContent=state.score.meaning+" / "+state.words.length;
 }
 function choose(word){
  const s=state;if(!s||s.locked||s.phase==="result"||(s.phase==="spelling"&&!s.heard)||s.done.has(word))return;
@@ -93,14 +94,16 @@ function choose(word){
  s.locked=true;render();beep(ok);
  const selected=[...$("dolch-test-board").children].find(button=>button.dataset.word===word);
  const mark=document.createElement("span");mark.className="dt-card-mark "+(ok?"dt-ok":"dt-no");mark.setAttribute("aria-hidden","true");if(selected)selected.append(mark);
- stepTimer=setTimeout(()=>{stepTimer=0;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===12){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
+ stepTimer=setTimeout(()=>{stepTimer=0;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
 }
 function quit(){if(!state)return;const callback=state.onQuit;stop();state=null;callback();}
-function start({profileId,onComplete,onQuit}){
- stop();const vocab=window.MQPhonicsWords.getBasicVocabulary();
- if(vocab.length!==13||new Set(vocab.map(v=>v.word)).size!==13)throw Error("13 unique nouns required");
+function start({profileId,onComplete,onQuit,part="part1"}){
+ stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
+ const count=part==="part3"?20:13;
+ if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
+ screen.dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
- state={words,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),onComplete,onQuit};
+ state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),onComplete,onQuit};
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
  // Start speech in the same user gesture that selected the test mode (iPad Safari).
  speakThree({first:true});
