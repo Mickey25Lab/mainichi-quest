@@ -28,7 +28,7 @@
     {word:"FROG",label:"カエル",meaning:"カエル"},
     {word:"FOX",label:"キツネ",meaning:"キツネ"},
     {word:"ANT",label:"アリ",meaning:"アリ"},
-    {word:"BUG",label:"虫",meaning:"<ruby>虫<rt>むし</rt></ruby>"},
+    {word:"MUG",label:"マグカップ",meaning:"マグカップ"},
     {word:"MASK",label:"マスク",meaning:"マスク"},
     {word:"JAM",label:"ジャム",meaning:"ジャム"},
     {word:"HAT",label:"ぼうし",meaning:"ぼうし"},
@@ -36,7 +36,7 @@
     {word:"CUP",label:"コップ",meaning:"コップ"},
     {word:"PEN",label:"ペン",meaning:"ペン"},
     {word:"DRUM",label:"たいこ",meaning:"たいこ"},
-    {word:"FLAG",label:"はた",meaning:"はた"},
+    {word:"TENT",label:"テント",meaning:"テント"},
     {word:"BUS",label:"バス",meaning:"バス"},
     {word:"DAD",label:"お父さん",meaning:"お<ruby>父<rt>とう</rt></ruby>さん"},
     {word:"MOM",label:"お母さん",meaning:"お<ruby>母<rt>かあ</rt></ruby>さん"}
@@ -57,11 +57,11 @@
     {word:"PAN",label:"フライパン",meaning:"フライパン"},
     {word:"GIFT",label:"プレゼント",meaning:"プレゼント"},
     {word:"STAMP",label:"スタンプ",meaning:"スタンプ"},
-    {word:"TENT",label:"テント",meaning:"テント"},
+    {word:"FLAG",label:"はた",meaning:"はた"},
     {word:"KID",label:"子ども",meaning:"<ruby>子<rt>こ</rt></ruby>ども"},
     {word:"MAT",label:"マット",meaning:"マット"},
     topVocabulary,
-    {word:"MUG",label:"マグカップ",meaning:"マグカップ"},
+    {word:"BUG",label:"虫",meaning:"<ruby>虫<rt>むし</rt></ruby>"},
     {word:"WEB",label:"クモの巣",meaning:"クモの<ruby>巣<rt>す</rt></ruby>"},
     {word:"MEN",label:"男の人たち",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>たち"}
   ];
