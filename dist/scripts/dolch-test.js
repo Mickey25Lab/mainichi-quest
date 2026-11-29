@@ -27,7 +27,7 @@ function render(){
   for(const button of grid.children){
    const used=s.done.has(button.dataset.word);
    button.disabled=s.locked||used||(!meaning&&!s.heard);
-   button.className="dt-card"+(button.dataset.last==="true"?" dt-last":"")+(used?" dt-used":"");
+   button.className="dt-card"+(used?" dt-used":"");
   }
   return;
  }
@@ -36,9 +36,9 @@ function render(){
  grid.replaceChildren();
  const deck=meaning?s.meaningOrder:s.spellingOrder;
  deck.forEach((item,i)=>{
-  const b=document.createElement("button");b.type="button";b.className="dt-card"+(s.words.length===13&&i===12?" dt-last":"")+(s.done.has(item.word)?" dt-used":"");
+  const b=document.createElement("button");b.type="button";b.className="dt-card"++(s.done.has(item.word)?" dt-used":"");
   b.dataset.word=item.word;
-  b.dataset.last=s.words.length===13&&i===12?"true":"false";
+  
   b.disabled=s.locked||s.done.has(item.word)||(!meaning&&!s.heard);
   if(meaning){const label=document.createElement("span");label.className="dt-jp";label.innerHTML=meaningMarkup(item.meaning);const image=document.createElement("img");image.alt="";image.src="./assets/ui/phonics-words/"+item.word.toLowerCase()+".svg";b.append(label,image);}
   else{const lower=glyphs(item.word.toLowerCase()),upper=glyphs(item.word);lower.className="dt-lower";upper.className="dt-upper";b.append(lower,upper);}
@@ -99,7 +99,7 @@ function choose(word){
 function quit(){if(!state)return;const callback=state.onQuit;stop();state=null;callback();}
 function start({profileId,onComplete,onQuit,part="part1"}){
  stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
- const count=part==="part3"?20:13;
+ const count=part==="part3"?20:12;
  if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
  $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
@@ -109,7 +109,7 @@ function start({profileId,onComplete,onQuit,part="part1"}){
  speakThree({first:true});
 }
 const screen=document.createElement("section");screen.id="dolch-test-screen";screen.className="screen phonics-intro-screen";screen.setAttribute("aria-label","えいごのことばテスト");
-screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><h2>テストけっか</h2><p>えいご　<span id="dolch-test-score-spelling"></span></p><p>いみ　<span id="dolch-test-score-meaning"></span></p><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="quit-button" id="dolch-test-quit" type="button">やめる</button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 13</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';
+screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><h2>テストけっか</h2><p>えいご　<span id="dolch-test-score-spelling"></span></p><p>いみ　<span id="dolch-test-score-meaning"></span></p><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="quit-button" id="dolch-test-quit" type="button">やめる</button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';
 document.getElementById("app").append(screen);
 $("dolch-test-replay").addEventListener("click",replay);$("dolch-test-quit").addEventListener("click",quit);
 $("dolch-test-finish").addEventListener("click",()=>{if(!state||state.phase!=="result")return;const callback=state.onComplete;stop();state=null;callback();});
