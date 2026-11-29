@@ -9,7 +9,7 @@ const block = lesson.slice(lesson.indexOf("const basicVocabulary = ["),lesson.in
 const nouns = [...block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
 
 const part2Block = lesson.slice(lesson.indexOf("const part2Vocabulary = ["),lesson.indexOf("];",lesson.indexOf("const part2Vocabulary = [")));
-const part2Nouns = [...part2Block.matchAll(/\\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
+const part2Nouns = [...part2Block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
 assert.equal(part2Nouns.length,16);
 
 const part3Block = lesson.slice(lesson.indexOf("const part3Vocabulary = ["),lesson.indexOf("];",lesson.indexOf("const part3Vocabulary = [")));
