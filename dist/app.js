@@ -6218,10 +6218,15 @@
           const count = collectionCategoryPageCount(drag.kind);
           if (count < 2) return;
           clearCollectionDropTarget(drag);
+          // The cooldown is shared across both edges, including direction changes.
+          const remaining = drag.pageReadyAt - Date.now();
+          if (remaining > 0) { drag.pageTimer = setTimeout(advance, remaining + 550); return; }
           slideCollectionCategoryPage(wrapCollectionPage(state.collectionCategoryPage + direction, count), direction);
-          drag.pageTimer = setTimeout(advance, 750);
+          const slideDuration = scene.classList.contains("is-page-sliding") ? 300 : 0;
+          drag.pageReadyAt = Date.now() + slideDuration + 1000;
+          drag.pageTimer = setTimeout(advance, slideDuration + 1000 + 550);
         };
-        drag.pageTimer = setTimeout(advance, 550);
+        drag.pageTimer = setTimeout(advance, Math.max(0, drag.pageReadyAt - Date.now()) + 550);
       }
     }
     if (direction || scene.classList.contains("is-page-sliding")) { clearCollectionDropTarget(drag); return; }
@@ -6251,7 +6256,7 @@
     const kind = state.collectionCategory;
     if (!card || !collectionSceneOrderKeys.includes(kind)) return;
     const drag = { pointerId:event.pointerId, kind, id:Number(card.dataset.vehicle), profileId:profileStore.getActiveProfileId(),
-      initialPage:state.collectionCategoryPage, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, active:false, direction:0 };
+      initialPage:state.collectionCategoryPage, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, active:false, direction:0, pageReadyAt:0 };
     if (!collectionDragAllowed(drag)) return;
     collectionDrag = drag;
     drag.holdTimer = setTimeout(() => {
