@@ -2802,11 +2802,11 @@
     return count;
   }
   function makeSubtractionQuestions() {
-    const rules = [[2,2,1,1],[3,2,1,1],[3,2,2,2],[3,3,1,1],[3,3,2,2],[3,3,2,2,"00"],[4,3,1,2],[4,3,2,3,"0"],[4,4,2,3],[4,4,3,3,"000"]];
-    const fallback = [[83,47],[173,58],[405,76],[753,428],[624,386],[800,367],[4532,218],[3025,786],[7324,1856],[5000,1534]];
+    const rules = [[2,2,2,1,1],[3,2,3,1,1],[3,2,2,2,2],[3,3,3,1,1],[3,3,3,2,2],[3,3,3,2,2,"00"],[4,3,4,1,2],[4,3,4,2,3,"0"],[4,4,3,2,3],[4,4,4,3,3,"000"]];
+    const fallback = [[83,47],[173,58],[105,76],[753,428],[624,386],[800,367],[4532,218],[3025,786],[2324,1856],[5000,1534]];
     const used = new Set();
-    return rules.map(([ad,bd,min,max,zero], index) => {
-      const valid = (a,b) => a>b && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max;
+    return rules.map(([ad,bd,answerDigits,min,max,zero], index) => {
+      const valid = (a,b) => a>b && String(a).length === ad && String(b).length === bd && String(a-b).length === answerDigits && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max;
       let a,b;
       for (let attempt=0; attempt<2000; attempt++) {
         const base = 10 ** (ad-1);
