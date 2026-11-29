@@ -92,7 +92,8 @@
 /* The white panel is shared by Parts 1 and 3: 1316px, aligned to the
    left/right corner control edges. Both phases use the Part 3 card dimensions. */
 #dolch-test-screen .dt-stage{--dt-card-width:calc((1316px - 10px - 24px - 36px) / 5);--dt-card-height:calc((var(--phonics-video-bottom) - 145px - 10px - 24px - 27px) / 4)}
-#dolch-test-screen[data-part="part1"] .dt-grid{grid-template-columns:repeat(4,var(--dt-card-width));grid-template-rows:repeat(3,var(--dt-card-height));justify-content:center;align-content:center}
+/* Equal spacing on all four edges and between every Part 1 card, while retaining Part 3 card dimensions. */
+#dolch-test-screen[data-part="part1"] .dt-grid{grid-template-columns:repeat(4,var(--dt-card-width));grid-template-rows:repeat(3,var(--dt-card-height));gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly}
 #dolch-test-screen[data-part="part3"] .dt-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
 #dolch-test-screen[data-part="part1"] .dt-card,
 #dolch-test-screen[data-part="part3"] .dt-card{padding:6px;gap:2px}
