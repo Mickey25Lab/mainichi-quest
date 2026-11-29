@@ -22,6 +22,25 @@
     {word:"NEST",label:"鳥の巣",meaning:"<ruby>鳥<rt>とり</rt></ruby>の<ruby>巣<rt>す</rt></ruby>"},
     {word:"WIND",label:"風",meaning:"<ruby>風<rt>かぜ</rt></ruby>"}
   ];
+  // Part 2: 16 short-vowel nouns. POT replaces TOP (now exclusively Part 3).
+  const part2Vocabulary = [
+    {word:"POT",label:"なべ",meaning:"なべ"},
+    {word:"FROG",label:"カエル",meaning:"カエル"},
+    {word:"FOX",label:"キツネ",meaning:"キツネ"},
+    {word:"ANT",label:"アリ",meaning:"アリ"},
+    {word:"BUG",label:"虫",meaning:"<ruby>虫<rt>むし</rt></ruby>"},
+    {word:"MASK",label:"マスク",meaning:"マスク"},
+    {word:"JAM",label:"ジャム",meaning:"ジャム"},
+    {word:"HAT",label:"ぼうし",meaning:"ぼうし"},
+    {word:"BAG",label:"かばん",meaning:"かばん"},
+    {word:"CUP",label:"コップ",meaning:"コップ"},
+    {word:"PEN",label:"ペン",meaning:"ペン"},
+    {word:"DRUM",label:"たいこ",meaning:"たいこ"},
+    {word:"FLAG",label:"はた",meaning:"はた"},
+    {word:"BUS",label:"バス",meaning:"バス"},
+    {word:"DAD",label:"お父さん",meaning:"お<ruby>父<rt>とう</rt></ruby>さん"},
+    {word:"MOM",label:"お母さん",meaning:"お<ruby>母<rt>かあ</rt></ruby>さん"}
+  ];
   // Part 3 shares the test/lesson card schema with Part 1.
   // TOP uses the existing standalone vocabulary entry and SVG; it is no longer in Part 1.
   const part3Vocabulary = [
@@ -361,5 +380,5 @@
   get("phonics-words-action").addEventListener("click", next);
   get("phonics-words-back").addEventListener("click",quit);
   get("phonics-words-replay").addEventListener("click",replay);
-  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
+  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();
