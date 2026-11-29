@@ -384,3 +384,23 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   next.commitRewardProgressWithPoints([{ ...gained[0], energy:24 }], { questBonusClaimDate:"2026-10-27" });
   assert.equal(next.getQuestBonusClaimDate(), "2026-10-27");
 });
+
+test("manual collection ordering is optional, isolated, and preserves reward data", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const a = store.createProfile("A");
+  store.setRewardProgress([{ discovered:true }]);
+  store.setCollectionSceneOrder({ vehicle:[0,1] });
+  assert.deepEqual(store.getCollectionManualOrder(), {});
+  store.setCollectionManualOrder("vehicle", { order:[1,0,1,-1,20], sequence:7 });
+  store.setCollectionManualOrder("robot", { order:[0], sequence:8 });
+  const b = store.createProfile("B");
+  assert.deepEqual(store.getCollectionManualOrder(), {});
+  store.setActiveProfile(a.profileId);
+  const reloaded = makeStore(storage);
+  assert.deepEqual(reloaded.getCollectionManualOrder(), { vehicle:{ order:[1,0], sequence:7 }, robot:{ order:[0], sequence:8 } });
+  assert.deepEqual(reloaded.getCollectionSceneOrder().vehicle, [0,1]);
+  assert.deepEqual(reloaded.getRewardProgress(), [{ discovered:true }]);
+  reloaded.setActiveProfile(b.profileId);
+  assert.deepEqual(reloaded.getCollectionManualOrder(), {});
+});

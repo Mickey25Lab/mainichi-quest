@@ -93,6 +93,7 @@
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
         collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] },
+        collectionManualOrder: {},
         collectionCategorySeen: [],
         legacyHistory: null,
         legacyRanking: null
@@ -141,6 +142,15 @@
     }, []);
   }
 
+  function normalizeCollectionManualOrder(value) {
+    const result = {};
+    for (const key of ["vehicle", "robot", "super-robot", "equipment", "medal"]) {
+      const entry = value?.[key];
+      if (!Array.isArray(entry?.order) || !Number.isSafeInteger(entry.sequence) || entry.sequence < 0) continue;
+      result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < 20))], sequence: entry.sequence };
+    }
+    return result;
+  }
   function normalizeProfile(value) {
     if (!value || typeof value !== "object" || !value.profileId) return null;
     const profile = emptyProfile(
@@ -170,6 +180,7 @@
       equipment: Array.isArray(sceneOrder?.equipment) ? sceneOrder.equipment.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
       medal: Array.isArray(sceneOrder?.medal) ? sceneOrder.medal.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : []
     };
+    profile.progress.collectionManualOrder = normalizeCollectionManualOrder(value.progress?.collectionManualOrder);
     const collectionCategorySeen = value.progress?.collectionCategorySeen;
     profile.progress.collectionCategorySeen = Array.isArray(collectionCategorySeen)
       ? [...new Set(collectionCategorySeen.filter((item) => ["vehicle", "robot", "super-robot", "equipment", "medal"].includes(item)))]
@@ -611,6 +622,16 @@
       });
     }
 
+    function getCollectionManualOrder() {
+      return normalizeCollectionManualOrder(getActiveProfile()?.progress?.collectionManualOrder);
+    }
+    function setCollectionManualOrder(kind, entry) {
+      const normalized = normalizeCollectionManualOrder({ [kind]: entry });
+      if (!normalized[kind]) throw new Error("invalid collection manual order");
+      return mutateActiveProfile(profile => {
+        profile.progress.collectionManualOrder = { ...normalizeCollectionManualOrder(profile.progress.collectionManualOrder), ...normalized };
+      });
+    }
     function getCollectionCategorySeen() {
       const value = getActiveProfile()?.progress?.collectionCategorySeen;
       return Array.isArray(value) ? clone(value) : null;
@@ -660,7 +681,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] }, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] }, collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -704,7 +725,7 @@
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,
-      getCollectionSceneOrder, setCollectionSceneOrder,
+      getCollectionSceneOrder, setCollectionSceneOrder, getCollectionManualOrder, setCollectionManualOrder,
       getCollectionCategorySeen, setCollectionCategorySeen,
       getAcquisitionHistory, appendAcquisitionHistory,
       resetActiveProfileData, getActiveQaState, setActiveQaState
