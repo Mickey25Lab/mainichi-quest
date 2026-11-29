@@ -1,0 +1,27 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+const app = fs.readFileSync(path.join(__dirname,"../dist/app.js"),"utf8");
+const context = vm.createContext({});
+for (const name of ["mergeManualCollectionOrder","moveCollectionItem"]) {
+  const start = app.indexOf("  function " + name + "(");
+  const end = app.indexOf("\n  }",start)+4;
+  vm.runInContext(app.slice(start,end),context);
+}
+const plain = x => JSON.parse(JSON.stringify(x));
+test("insertion moves across pages without gaps or duplicate IDs", () => {
+  const order = Array.from({length:12},(_,i)=>i);
+  assert.deepEqual(plain(context.moveCollectionItem(order,10,1)),[0,10,1,2,3,4,5,6,7,8,9,11]);
+  assert.deepEqual(plain(context.moveCollectionItem(order,1,10)),[0,2,3,4,5,6,7,8,9,10,1,11]);
+  assert.equal(order[1],1);
+});
+test("manual relative order survives new discoveries and subsequent relevant acquisitions", () => {
+  const manual = {order:[2,0,1],sequence:7};
+  assert.deepEqual(plain(context.mergeManualCollectionOrder([0,1,2],manual,[])),[2,0,1]);
+  assert.deepEqual(plain(context.mergeManualCollectionOrder([0,3,1,2],manual,[{id:3,sequence:8}])),[3,2,0,1]);
+  assert.deepEqual(plain(context.mergeManualCollectionOrder([0,3,1,2],manual,[{id:3,sequence:8},{id:1,sequence:9}])),[1,3,2,0]);
+  assert.deepEqual(plain(context.mergeManualCollectionOrder([0,2],manual,[])),[2,0]);
+  assert.deepEqual(plain(context.mergeManualCollectionOrder([0,2],null,[])),[0,2]);
+});
