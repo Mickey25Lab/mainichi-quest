@@ -280,3 +280,39 @@ test("all phonics lesson CTAs use the intro 420x88 geometry, and word cards end 
   assert.equal(whiteCardTop, 145);
   assert.equal(whiteCardHeight, 722.5625);
 });
+
+test("Part 2 and Part 3 use their own vocabulary and ten distinct questions", () => {
+  const instrumented = source.replace(/\}\)\(\);\s*$/, "window.__readingSession = () => session;})();");
+  const elements = new Map();
+  const document = {
+    head: { append() {} }, createElement() { return this.getElementById(Symbol()); },
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, {
+        classList:{toggle(){},add(){}}, children:[], append(...c){this.children.push(...c);},
+        replaceChildren(...c){this.children=c;}, addEventListener(){}, setAttribute(){}
+      });
+      return elements.get(id);
+    }
+  };
+  const window = {};
+  vm.runInNewContext(instrumented, {document,window});
+  const api = window.MQPhonicsWords;
+  for (const [mode,pool,count] of [
+    ["dolch-part2",api.getPart2Vocabulary(),16],
+    ["dolch-part3",api.getPart3Vocabulary(),20]
+  ]) {
+    assert.equal(pool.length,count);
+    const allowed = new Set(pool.map(w=>w.word));
+    assert.equal(allowed.size,count);
+    for(let i=0;i<30;i++){
+      api.start({mode,onComplete(){},onQuit(){}});
+      const session = window.__readingSession();
+      assert.equal(session.wholeWord,true);
+      assert.equal(session.words.length,10);
+      assert.equal(new Set(session.words.map(w=>w.word)).size,10);
+      assert.ok(session.words.every(w=>allowed.has(w.word)));
+      assert.equal(document.getElementById("phonics-words-progress-count").textContent,"1 / 10");
+      assert.equal(document.getElementById("phonics-words-action").textContent,"きいてみる");
+    }
+  }
+});
