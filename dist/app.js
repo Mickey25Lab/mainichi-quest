@@ -272,7 +272,7 @@
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
-    collectionMode: "browse", rewardCardInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
+    collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
     mode: "normal", longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
     bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
@@ -372,8 +372,25 @@
     return state.collectionMode === "phonics-reward-select" &&
       (state.rewardCardInputLocked || !(questBonusSelecting || timeEnergySelecting));
   }
+  function setRewardScreenInputLock(locked) {
+    state.rewardScreenInputLocked = locked;
+    let shield = document.getElementById("reward-input-shield");
+    if (locked && !shield) {
+      shield = document.createElement("div");
+      shield.id = "reward-input-shield";
+      shield.setAttribute("aria-hidden", "true");
+      shield.style.cssText = "position:fixed;inset:0;z-index:2147482999;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto;background:transparent";
+      document.body.append(shield);
+    } else if (!locked) shield?.remove();
+  }
+  function blockRewardScreenInput(event) {
+    if (!state.rewardScreenInputLocked) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+  }
   function lockRewardCards() {
     state.rewardCardInputLocked = true;
+    setRewardScreenInputLock(true);
     $("collection-grid").querySelectorAll(".collection-card").forEach(card => {
       card.disabled = true;
       card.setAttribute("aria-disabled", "true");
@@ -864,6 +881,7 @@
     openCollection({ showSessionMarkers: false });
   }
   function showScreen(id) {
+    if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     if (id === "start-screen" && gameInitialized) {
@@ -5284,6 +5302,7 @@
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
     state.rewardCardInputLocked = false;
+    setRewardScreenInputLock(false);
     const selectionMode = mode === "phonics-reward-select";
     // Use the regular garage background in both modes.
     $("collection-screen").classList.toggle("is-phonics-reward-select", selectionMode);
@@ -7499,6 +7518,10 @@
     suspendAudioForBackground("pagehide", { requireHidden: false, fadeMs: 24, suspendDelayMs: 40 });
     pausePhonicsYoutubeForLifecycle();
   });
+  // Capture before global gesture/BGM listeners and before any card hit handlers.
+  for (const type of ["pointerdown","pointermove","pointerup","pointercancel","touchstart","touchmove","touchend","touchcancel","mousedown","mousemove","mouseup","click","dblclick","contextmenu","wheel","gesturestart","gesturechange","gestureend","keydown","keyup"]) {
+    window.addEventListener(type, blockRewardScreenInput, { capture:true, passive:false });
+  }
   window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
   window.addEventListener("touchstart", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
   window.addEventListener("keydown", () => primeBackgroundMusicFromGesture(), { capture: true });
