@@ -14,9 +14,9 @@ const expected=["CRAB","SAND","MUD","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN
 test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustration per word",()=>{
  const part=words.split("const part3Vocabulary = [")[1].split("];")[0];
  const actual=[...part.matchAll(/word:"([A-Z]+)"/g)].map(x=>x[1]);
- actual.splice(16,0,"TOP"); // The same existing Part 1 object, rather than a duplicate.
+ actual.splice(16,0,"TOP"); // The existing TOP word definition is reused, but TOP is excluded from Part 1.
  assert.deepEqual(actual,expected);
- assert.match(part,/basicVocabulary.find\(item => item.word === "TOP"\)/);
+ assert.match(part,/topVocabulary/);
  assert.match(words,/getPart3Vocabulary: \(\) => part3Vocabulary.map/);
  expected.forEach(word=>{
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
@@ -24,18 +24,18 @@ test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustrat
   assert.match(svg,/<svg\b/,word);
  });
 });
-test("Part 3 uses the original 13-word test engine and limits geometry changes to the card grid",()=>{
+test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry changes to the card grid",()=>{
  assert.match(app,/id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words"/);
  assert.match(html,/id="mode-select-dolch-part3-test"[^>]*data-mode="dolch-part3-test"/);
  assert.match(app,/startDolchTestMode\("dolch-part3-test"\)/);
  assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
- assert.match(testJs,/const count=part==="part3"\?20:13/);
+ assert.match(testJs,/const count=part==="part3"\?20:12/);
  assert.match(testJs,/\$\("dolch-test-screen"\)\.dataset\.part=part/);
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-grid\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);grid-template-rows:repeat\(4,minmax\(0,1fr\)\)\}/);
  for(const id of ["dolch-test-progress","dolch-test-time","dolch-test-quit","dolch-test-replay"])assert.match(testJs,new RegExp('id="'+id+'"'));
  assert.doesNotMatch(testCss,/#dolch-test-screen\[data-part="part3"\] (?:\.topbar|\.progress-badge|\.elapsed-time|#dolch-test-replay|#dolch-test-quit)/);
  assert.ok(testJs.includes("historyKey(s.profileId,s.part)"));
- assert.ok(testCss.includes('#dolch-test-screen[data-part="part3"] .dt-stage>.dt-white{width:calc(100% - 84px)}'));
+ assert.ok(testCss.includes('.dt-stage>.dt-white{display:block;box-sizing:border-box;z-index:2;left:50%;top:145px;transform:translateX(-50%);width:calc(100% - 84px);'));
  assert.ok(testCss.includes('#dolch-test-screen[data-part="part3"] .dt-card:has(.dt-jp){display:flex;flex-direction:column;align-items:center;justify-content:space-between'));
  assert.ok(testCss.includes('#dolch-test-screen[data-part="part3"] .dt-card img{display:block;flex:none;width:126px;height:96px'));
  assert.ok(words.includes('{word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"}'));
