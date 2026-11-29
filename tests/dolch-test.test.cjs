@@ -38,7 +38,7 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/stopSpeech\(\);s\.speaking=false;/);
   assert.match(source,/setTimeout\(\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
   assert.match(source,/mq\.dolch-test\.v1\./);
-  assert.match(source,/encodeURIComponent\(s\.profileId\)/);
+  assert.match(source,/function historyKey\(id,part\)\{return "mq\.dolch-test\.v1\."\+encodeURIComponent\(id\)/);
   assert.match(source,/history|spellingFirstTry/);
   assert.match(source,/dt-card-mark/);
   assert.match(source,/else if\(phase==="spelling"\)speakThree\(\)/);
