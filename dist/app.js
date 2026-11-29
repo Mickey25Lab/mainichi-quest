@@ -751,6 +751,7 @@
     toggle.querySelector("span").textContent = enabled ? "ON" : "OFF";
   }
   function restoreQaProgressBackup() {
+    qaCollectionManualOrders.delete(profileStore.getActiveProfileId());
     try {
       const qaState = profileStore.getActiveQaState();
       if (!qaState.backupInitialized) { profileStore.setActiveQaState({}); return; }
@@ -849,6 +850,7 @@
     openCollection({ showSessionMarkers: false });
   }
   function showScreen(id) {
+    if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     if (id === "start-screen" && gameInitialized) {
@@ -5947,6 +5949,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionClosing) return;
     if (state.collectionMode === "phonics-reward-select") {
       return; // The scanner commits the reward; never roll from a timer.
@@ -5959,9 +5962,12 @@
     window.setTimeout(() => endToModeSelect(), collectionEndTransitionDurationMs);
   }
   function stopCollectionTimer() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionTimerId !== null) { window.clearInterval(state.collectionTimerId); state.collectionTimerId = null; }
   }
   function setCollectionCategory(category) {
+    cancelCollectionDrag({ restore:true });
+    clearCollectionPageSlide();
     const requestedCategory = category || "summary";
     const normalizedCategory = requestedCategory === "summary" || collectionCategoryAvailable(requestedCategory) ? requestedCategory : "summary";
     if (normalizedCategory !== state.collectionCategory) state.collectionCategoryPage = 0;
@@ -6045,7 +6051,7 @@
   function emptyCollectionSceneOrder() {
     return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] };
   }
-  function collectionSceneOrder(kind) {
+  function automaticCollectionSceneOrder(kind) {
     const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
     let saved;
     try { saved = profileStore.getCollectionSceneOrder(); } catch (_) { saved = emptyCollectionSceneOrder(); }
@@ -6113,6 +6119,202 @@
         || discoveryOrder.get(b) - discoveryOrder.get(a);
     });
   }
+  // Manual ordering is a display-only snapshot. New relevant acquisition events
+  // move just the affected entries to the front; all other relative order survives.
+  function mergeManualCollectionOrder(automatic, manual, events) {
+    if (!manual) return automatic;
+    const available = new Set(automatic);
+    const previous = [...new Set(manual.order)].filter(id => available.has(id));
+    const latest = new Map();
+    events.filter(event => event.sequence > manual.sequence).forEach(event => latest.set(event.id, Math.max(latest.get(event.id) || 0, event.sequence)));
+    const known = new Set(previous);
+    const incoming = automatic.filter(id => !known.has(id) || latest.has(id));
+    incoming.sort((a,b) => (latest.get(b) || 0) - (latest.get(a) || 0));
+    return [...incoming, ...previous.filter(id => !latest.has(id))];
+  }
+  function collectionOrderEvents(kind) {
+    const types = kind === "vehicle" ? ["vehicle_discovered", "friendship_complete"]
+      : kind === "super-robot" ? ["super_robot", "super_robot_equipped"] : [collectionSceneAcquisitionType(kind)];
+    return profileStore.getAcquisitionHistory().filter(event => types.includes(event.acquisitionType))
+      .map(event => ({ id: vehicles.findIndex(vehicle => vehicle.stem === event.vehicleId), sequence: Number(event.sequence) }));
+  }
+  var collectionDrag = null;
+  let suppressCollectionClick = false;
+  const qaCollectionManualOrders = new Map();
+  function collectionSceneOrder(kind) {
+    if (collectionDrag?.active && collectionDrag.kind === kind) return collectionDrag.order;
+    const automatic = automaticCollectionSceneOrder(kind);
+    if (!collectionSceneOrderKeys.includes(kind)) return automatic;
+    try {
+      const manual = qaProgressModeEnabled() ? qaCollectionManualOrders.get(profileStore.getActiveProfileId())?.[kind] : profileStore.getCollectionManualOrder()[kind];
+      return mergeManualCollectionOrder(automatic, manual, collectionOrderEvents(kind));
+    } catch (_) { return automatic; }
+  }
+  function moveCollectionItem(order, id, destination) {
+    const next = order.filter(item => item !== id);
+    next.splice(Math.max(0, Math.min(destination, next.length)), 0, id);
+    return next;
+  }
+  function collectionDragAllowed(drag) {
+    return state.collectionMode === "browse" && !state.collectionClosing
+      && state.collectionDeadline > Date.now() && $("collection-screen").classList.contains("active")
+      && $("collection-exit-confirm").hidden && state.collectionCategory === drag.kind
+      && profileStore.getActiveProfileId() === drag.profileId;
+  }
+  function cancelCollectionDrag({ restore = false } = {}) {
+    const drag = collectionDrag;
+    if (!drag) return;
+    collectionDrag = null;
+    clearTimeout(drag.holdTimer);
+    clearTimeout(drag.pageTimer);
+    drag.ghost?.remove();
+    const scene = $("collection-category-scene");
+    scene.classList.remove("is-reordering", "is-drag-edge-left", "is-drag-edge-right");
+    clearCollectionDropTarget(drag);
+    clearCollectionPageSlide();
+    if (drag.active) {
+      suppressCollectionClick = true;
+      state.collectionSwipeStartX = null;
+      if (scene.hasPointerCapture?.(drag.pointerId)) scene.releasePointerCapture(drag.pointerId);
+      if (restore && state.collectionCategory === drag.kind) {
+        state.collectionCategoryPage = drag.initialPage;
+        renderCollectionCategoryScene(drag.kind);
+      }
+    }
+  }
+  function updateCollectionDragGhost(drag, x, y) {
+    drag.x = x; drag.y = y;
+    drag.ghost.style.left = x + "px";
+    drag.ghost.style.top = y + "px";
+  }
+  function collectionDragPageDirection(x, y) {
+    const scene = $("collection-category-scene").getBoundingClientRect();
+    if (y < scene.top || y > scene.bottom || x < scene.left || x > scene.right) return 0;
+    for (const [id, direction] of [["collection-series-prev", -1], ["collection-series-next", 1]]) {
+      const button = $(id);
+      if (button.hidden) continue;
+      const rect = button.getBoundingClientRect();
+      if (direction < 0 ? x <= rect.right : x >= rect.left) return direction;
+    }
+    return 0;
+  }
+  function clearCollectionDropTarget(drag) {
+    drag.targetCard?.classList.remove("is-drop-target");
+    drag.targetCard = null;
+    drag.destination = null;
+  }
+  function updateCollectionDragDestination(drag) {
+    if (!collectionDragAllowed(drag)) { cancelCollectionDrag({ restore:true }); return; }
+    const scene = $("collection-category-scene");
+    const direction = collectionDragPageDirection(drag.x, drag.y);
+    if (direction !== drag.direction) {
+      clearTimeout(drag.pageTimer);
+      drag.direction = direction;
+      scene.classList.toggle("is-drag-edge-left", direction === -1);
+      scene.classList.toggle("is-drag-edge-right", direction === 1);
+      if (direction) {
+        const advance = () => {
+          if (collectionDrag !== drag || !collectionDragAllowed(drag) || drag.direction !== direction) return;
+          const count = collectionCategoryPageCount(drag.kind);
+          if (count < 2) return;
+          clearCollectionDropTarget(drag);
+          // The cooldown is shared across both edges, including direction changes.
+          const remaining = drag.pageReadyAt - Date.now();
+          if (remaining > 0) { drag.pageTimer = setTimeout(advance, remaining + 550); return; }
+          slideCollectionCategoryPage(wrapCollectionPage(state.collectionCategoryPage + direction, count), direction);
+          const slideDuration = scene.classList.contains("is-page-sliding") ? 300 : 0;
+          drag.pageReadyAt = Date.now() + slideDuration + 1000;
+          drag.pageTimer = setTimeout(advance, slideDuration + 1000 + 550);
+        };
+        drag.pageTimer = setTimeout(advance, Math.max(0, drag.pageReadyAt - Date.now()) + 550);
+      }
+    }
+    if (direction || scene.classList.contains("is-page-sliding")) { clearCollectionDropTarget(drag); return; }
+    const rect = scene.getBoundingClientRect();
+    if (drag.x < rect.left || drag.x > rect.right || drag.y < rect.top || drag.y > rect.bottom) { clearCollectionDropTarget(drag); return; }
+    const cards = [...$("collection-category-items").querySelectorAll(".collection-scene-item")];
+    if (!cards.length) { clearCollectionDropTarget(drag); return; }
+    const pageStart = state.collectionCategoryPage * collectionCategoryPageSize(drag.kind);
+    let nearest = 0, distance = Infinity;
+    cards.forEach((card, index) => {
+      const bounds = card.getBoundingClientRect();
+      const d = Math.hypot(drag.x - (bounds.left + bounds.width / 2), drag.y - (bounds.top + bounds.height / 2));
+      if (d < distance) { nearest = index; distance = d; }
+    });
+    const target = cards[nearest];
+    if (drag.targetCard !== target) {
+      clearCollectionDropTarget(drag);
+      drag.targetCard = target;
+      target.classList.add("is-drop-target");
+    }
+    drag.destination = pageStart + nearest;
+  }
+  function beginCollectionDrag(event) {
+    suppressCollectionClick = false;
+    if (collectionDrag || !event.isPrimary || event.button !== 0) return;
+    const card = event.target.closest(".collection-scene-item");
+    const kind = state.collectionCategory;
+    if (!card || !collectionSceneOrderKeys.includes(kind)) return;
+    const drag = { pointerId:event.pointerId, kind, id:Number(card.dataset.vehicle), profileId:profileStore.getActiveProfileId(),
+      initialPage:state.collectionCategoryPage, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, active:false, direction:0, pageReadyAt:0 };
+    if (!collectionDragAllowed(drag)) return;
+    collectionDrag = drag;
+    drag.holdTimer = setTimeout(() => {
+      if (collectionDrag !== drag || !collectionDragAllowed(drag) || !card.isConnected) { cancelCollectionDrag(); return; }
+      drag.order = collectionSceneOrder(kind).slice();
+      drag.active = true;
+      state.collectionSwipeStartX = null;
+      const rect = card.getBoundingClientRect();
+      drag.ghost = card.querySelector(".collection-scene-art").cloneNode(true);
+      drag.ghost.className = "collection-drag-ghost" + (drag.ghost.classList.contains("is-pre-friendship") ? " is-pre-friendship" : "");
+      drag.ghost.style.width = rect.width + "px";
+      drag.ghost.style.height = rect.height + "px";
+      document.body.append(drag.ghost);
+      updateCollectionDragGhost(drag, drag.x, drag.y);
+      const scene = $("collection-category-scene");
+      scene.classList.add("is-reordering");
+      scene.setPointerCapture?.(drag.pointerId);
+      card.classList.add("is-drag-source");
+      updateCollectionDragDestination(drag);
+    }, 400);
+  }
+  function moveCollectionDrag(event) {
+    const drag = collectionDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 12) cancelCollectionDrag();
+      return;
+    }
+    event.preventDefault();
+    updateCollectionDragGhost(drag, event.clientX, event.clientY);
+    updateCollectionDragDestination(drag);
+  }
+  function finishCollectionDrag(event) {
+    const drag = collectionDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) { cancelCollectionDrag(); return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!collectionDragAllowed(drag)) { cancelCollectionDrag({ restore:true }); return; }
+    updateCollectionDragGhost(drag, event.clientX, event.clientY);
+    updateCollectionDragDestination(drag);
+    const valid = collectionDrag === drag && Number.isInteger(drag.destination);
+    if (valid) {
+      drag.order = moveCollectionItem(drag.order, drag.id, drag.destination);
+      try {
+        const sequence = Math.max(0, ...profileStore.getAcquisitionHistory().map(entry => Number(entry.sequence) || 0));
+        if (qaProgressModeEnabled()) {
+          const existing = qaCollectionManualOrders.get(drag.profileId) || {};
+          qaCollectionManualOrders.set(drag.profileId, { ...existing, [drag.kind]:{ order:drag.order, sequence } });
+        } else profileStore.setCollectionManualOrder(drag.kind, { order:drag.order, sequence });
+      } catch (_) { cancelCollectionDrag({ restore:true }); return; }
+    }
+    cancelCollectionDrag({ restore:!valid });
+    if (valid) {
+      state.collectionCategoryPage = Math.floor(drag.order.indexOf(drag.id) / collectionCategoryPageSize(drag.kind));
+      renderCollectionCategoryScene(drag.kind);
+    }
+  }
   function collectionCategoryPageSize(category) {
     return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
   }
@@ -6165,6 +6367,7 @@
   function renderCollectionPageIndicator(category, pageCount) {
     const indicator = $("collection-page-indicator");
     const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備" };
+    indicator.setAttribute("dir", "ltr");
     indicator.setAttribute("aria-label", `${labels[category] || "一覧"}のページ`);
     indicator.innerHTML = Array.from({ length:pageCount }, (_, page) =>
       `<button type="button" data-collection-page="${page}" aria-label="${page + 1}ページ目"${page === state.collectionCategoryPage ? ' class="selected" aria-current="page"' : ' aria-current="false"'}></button>`
@@ -6197,6 +6400,7 @@
     const indicator = $("collection-page-indicator");
     scene.dataset.category = category;
     scene.style.backgroundImage = `url("${collectionCategoryBackgroundPaths[category]}")`;
+    items.style.backgroundImage = scene.style.backgroundImage;
     const pageCount = collectionCategoryPageCount(category);
     if (state.collectionCategoryPage >= pageCount) state.collectionCategoryPage = 0;
     items.classList.add("is-art-loading");
@@ -6213,9 +6417,52 @@
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
     items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => openVehicleDetail(Number(item.dataset.vehicle))));
-    revealCollectionArtworkTogether(items, ".collection-scene-art");
+    if (collectionDrag?.active) {
+      items.classList.remove("is-art-loading");
+      items.querySelectorAll(".collection-scene-item").forEach(card => card.classList.toggle("is-drag-source", Number(card.dataset.vehicle) === collectionDrag.id));
+    } else revealCollectionArtworkTogether(items, ".collection-scene-art");
+  }
+  function wrapCollectionPage(page, count) {
+    return ((page % count) + count) % count;
+  }
+  function clearCollectionPageSlide() {
+    const scene = $("collection-category-scene");
+    scene.querySelectorAll(".collection-page-outgoing").forEach(layer => layer.remove());
+    const items = $("collection-category-items");
+    items.getAnimations?.().forEach(animation => animation.cancel());
+    scene.classList.remove("is-page-sliding");
+  }
+  function slideCollectionCategoryPage(nextPage, direction) {
+    const category = state.collectionCategory;
+    const scene = $("collection-category-scene");
+    const items = $("collection-category-items");
+    clearCollectionPageSlide();
+    const outgoing = items.cloneNode(true);
+    outgoing.removeAttribute("id");
+    outgoing.classList.add("collection-page-outgoing");
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.inert = true;
+    outgoing.style.backgroundImage = scene.style.backgroundImage;
+    scene.insertBefore(outgoing, items);
+    state.collectionCategoryPage = nextPage;
+    renderCollectionCategoryScene(category);
+    items.style.backgroundImage = scene.style.backgroundImage;
+    if (!items.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      outgoing.remove();
+      return;
+    }
+    scene.classList.add("is-page-sliding");
+    const options = { duration:300, easing:"ease-out", fill:"none" };
+    outgoing.animate([{transform:"translateX(0)"},{transform:"translateX(" + (-direction * 100) + "%)"}], options);
+    const incoming = items.animate([{transform:"translateX(" + (direction * 100) + "%)"},{transform:"translateX(0)"}], options);
+    incoming.finished.catch(() => {}).then(() => {
+      outgoing.remove();
+      if (!scene.querySelector(".collection-page-outgoing")) scene.classList.remove("is-page-sliding");
+      if (collectionDrag?.active) updateCollectionDragDestination(collectionDrag);
+    });
   }
   function setCollectionCategoryPage(page) {
+    cancelCollectionDrag({ restore:true });
     const pageCount = collectionCategoryPageCount(state.collectionCategory);
     if (pageCount < 2) {
       state.collectionCategoryPage = 0;
@@ -6223,10 +6470,9 @@
       return;
     }
     const rawPage = Number(page) || 0;
-    const nextPage = ((rawPage % pageCount) + pageCount) % pageCount;
+    const nextPage = wrapCollectionPage(rawPage, pageCount);
     if (nextPage === state.collectionCategoryPage) return;
-    state.collectionCategoryPage = nextPage;
-    renderCollectionCategoryScene(state.collectionCategory);
+    slideCollectionCategoryPage(nextPage, rawPage > state.collectionCategoryPage ? 1 : -1);
   }
   function openCollectionCategoryFromDetail(category) {
     const index = state.detailVehicleIndex;
@@ -6264,6 +6510,7 @@
     return "vehicle";
   }
   function exitCollection() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionMode === "phonics-reward-select") return;
     $("collection-exit-confirm").hidden = false; $("collection-exit-no").focus();
   }
@@ -7640,6 +7887,18 @@
   $("collection-series-next").addEventListener("click", () => {
     setCollectionCategoryPage(state.collectionCategoryPage + 1);
   });
+  const collectionDragScene = $("collection-category-scene");
+  collectionDragScene.addEventListener("pointerdown", beginCollectionDrag);
+  collectionDragScene.addEventListener("pointermove", moveCollectionDrag, { passive:false });
+  collectionDragScene.addEventListener("pointerup", finishCollectionDrag, true);
+  collectionDragScene.addEventListener("pointercancel", () => { cancelCollectionDrag({ restore:true }); state.collectionSwipeStartX = null; });
+  collectionDragScene.addEventListener("lostpointercapture", () => cancelCollectionDrag({ restore:true }));
+  collectionDragScene.addEventListener("contextmenu", event => { if (event.target.closest(".collection-scene-item")) event.preventDefault(); });
+  collectionDragScene.addEventListener("click", event => {
+    if (suppressCollectionClick) { suppressCollectionClick = false; event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener("blur", () => cancelCollectionDrag({ restore:true }));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) cancelCollectionDrag({ restore:true }); });
   $("collection-category-scene").addEventListener("pointerdown", (event) => {
     if (collectionCategoryPageCount(state.collectionCategory) > 1) state.collectionSwipeStartX = event.clientX;
   });
@@ -7648,7 +7907,7 @@
     const deltaX = event.clientX - state.collectionSwipeStartX;
     state.collectionSwipeStartX = null;
     if (Math.abs(deltaX) < 70) return;
-    setCollectionCategoryPage(deltaX > 0 ? state.collectionCategoryPage + 1 : state.collectionCategoryPage - 1);
+    setCollectionCategoryPage(deltaX < 0 ? state.collectionCategoryPage + 1 : state.collectionCategoryPage - 1);
   });
   attachDetailCategoryLink(document.querySelector(".detail-slot-vehicle"), "vehicle");
   attachDetailCategoryLink(document.querySelector(".detail-slot-robot"), "robot");

@@ -6179,3 +6179,24 @@ html.mq-viewport-landscape-pinned body {
   background:#fff7de;
   clip-path:polygon(50% 0,0 100%,100% 100%);
 }
+
+/* Collection sorting: pointer gestures are handled by the category scene. */
+.collection-scene-item { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.collection-category-scene.is-reordering .collection-scene-item.is-drag-source { opacity:0; }
+.collection-category-scene.is-reordering .collection-scene-item.is-drag-source.is-drop-target { opacity:1; }
+.collection-category-scene.is-reordering .collection-scene-item.is-drag-source.is-drop-target > * { visibility:hidden; }
+.collection-drag-ghost { position:fixed; z-index:2147483647; pointer-events:none; object-fit:contain; transform:translate(-50%,-50%) scale(1.08); filter:drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.collection-drag-ghost.is-pre-friendship { filter:grayscale(1) drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+
+/* Full-scene page slide; navigation stays fixed above both page layers. */
+.collection-category-items { background-position:center; background-repeat:no-repeat; background-size:cover; }
+.collection-page-outgoing { z-index:1; pointer-events:none; }
+#collection-category-items { z-index:2; }
+.collection-page-indicator { direction:ltr; flex-direction:row; z-index:10001; }
+.collection-category-scene.is-page-sliding .collection-scene-item { pointer-events:none; }
+.collection-category-scene.is-reordering .collection-scene-item.is-drop-target { outline:3px solid #72d9ff; outline-offset:-4px; border-radius:18px; box-shadow:inset 0 0 14px rgba(114,217,255,.22); }
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before,
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:160px; z-index:9999; pointer-events:none; opacity:.45; }
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { right:0; background:linear-gradient(-90deg,rgba(114,217,255,.35),transparent); }
+.collection-category-scene.is-drag-edge-left::before,.collection-category-scene.is-drag-edge-right::after { opacity:1!important; }
