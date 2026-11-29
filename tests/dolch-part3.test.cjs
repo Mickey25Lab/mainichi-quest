@@ -34,5 +34,9 @@ test("Part 3 uses the original 13-word test engine and limits geometry changes t
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-grid\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);grid-template-rows:repeat\(4,minmax\(0,1fr\)\)\}/);
  for(const id of ["dolch-test-progress","dolch-test-time","dolch-test-quit","dolch-test-replay"])assert.match(testJs,new RegExp('id="'+id+'"'));
  assert.doesNotMatch(testCss,/#dolch-test-screen\[data-part="part3"\] (?:\.topbar|\.progress-badge|\.elapsed-time|#dolch-test-replay|#dolch-test-quit)/);
- assert.match(testJs,/historyKey\(s.profileId,s.part\)/);
+ assert.match(testJs,/historyKey\\(s.profileId,s.part\\)/);
+ assert.match(testCss,/#dolch-test-screen\\[data-part="part3"\\] \\.dt-stage>\\.dt-white\\{width:calc\\(100% - 84px\\)\\}/);
+ assert.match(testCss,/#dolch-test-screen\\[data-part="part3"\\] \\.dt-card:has\\(\\.dt-jp\\)\\{display:flex;flex-direction:column;align-items:center;justify-content:space-between/);
+ assert.match(testCss,/#dolch-test-screen\\[data-part="part3"\\] \\.dt-card img\\{display:block;flex:none;width:126px;height:96px/);
+ assert.match(words,/\\{word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ<\\/rt><\\/ruby>"\\}/);
 });
