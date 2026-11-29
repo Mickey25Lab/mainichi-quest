@@ -94,15 +94,16 @@ test("Dolch mode initializes with 10 cards and the correct first action", () => 
   assert.equal(h.spoken[0].pitch, 1.2);
 });
 
-test("Part 1 uses 13 distinct nouns, never MEN, while still asking 10 questions", () => {
+test("Part 1 uses 12 distinct nouns, never MEN, while still asking 10 questions", () => {
   const begin = source.indexOf("const basicVocabulary = [");
   const end = source.indexOf("];", begin);
   assert.ok(begin >= 0 && end > begin, "basic word list exists");
   const words = [...source.slice(begin, end).matchAll(/\{word:"([A-Z]+)"/g)].map(m => m[1]);
-  assert.equal(words.length, 13);
-  assert.equal(new Set(words).size, 13);
+  assert.equal(words.length, 12);
+  assert.equal(new Set(words).size, 12);
   assert.ok(words.includes("MAN"));
   assert.ok(!words.includes("MEN"));
+  assert.ok(!words.includes("TOP"));
   const h = harness();
   for (let run = 0; run < 25; run++) {
     h.start({ mode:"dolch-basic", onComplete() {}, onQuit() {} });
@@ -224,7 +225,7 @@ test("legacy phonics letters and Dolch small-uppercase/large-lowercase use share
 
 test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustration", () => {
   const topLine = source.split("\n").find(line => line.includes('{word:"TOP"'));
-  assert.ok(topLine, "TOP remains in Part 1");
+  assert.ok(topLine, "TOP remains in shared vocabulary data for Part 3");
   assert.match(topLine, /label:"いちばん上"/);
   assert.ok(topLine.includes('meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"'));
   assert.doesNotMatch(topLine, /こま/);
@@ -239,7 +240,7 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
 test("mode selection and parent settings share the same definitions, with no duplicate 14-word label", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
   const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-  assert.match(app, /id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　13 words"/);
+  assert.match(app, /id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　12 words"/);
   assert.match(app, /const modeById = new Map\(parentModeDefinitions\.map\(mode => \[mode\.id, mode\]\)\)/);
   assert.match(app, /detail\.textContent = definition\.detail/);
   assert.match(app, /title\.textContent = definition\.label/);
