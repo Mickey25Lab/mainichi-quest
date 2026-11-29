@@ -6179,3 +6179,9 @@ html.mq-viewport-landscape-pinned body {
   background:#fff7de;
   clip-path:polygon(50% 0,0 100%,100% 100%);
 }
+
+/* Collection sorting: pointer gestures are handled by the category scene. */
+.collection-scene-item { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.collection-category-scene.is-reordering .collection-scene-item.is-drag-source { opacity:.22; }
+.collection-drag-ghost { position:fixed; z-index:2147483647; pointer-events:none; object-fit:contain; transform:translate(-50%,-50%) scale(1.08); filter:drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.collection-drag-ghost.is-pre-friendship { filter:grayscale(1) drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
