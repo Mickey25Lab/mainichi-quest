@@ -57,3 +57,42 @@ test("reward handoff re-enables all 20 collection cards for normal browsing", ()
     assert.equal(card.getAttribute("aria-disabled"), null, "accessibility state is restored");
   }
 });
+
+test("reward input lock persists beyond animation until presentation changes", () => {
+  const start = app.indexOf("function rewardCardsLocked()");
+  const end = app.indexOf("function timeEnergyAllocation()", start);
+  const cards = Array.from({length:20}, () => ({disabled:false, setAttribute(name,value) { this[name]=value; }}));
+  const context = {
+    state:{collectionMode:"phonics-reward-select",rewardCardInputLocked:false},
+    questBonusSelecting:false, timeEnergySelecting:false,
+    $: () => ({querySelectorAll: () => cards})
+  };
+  vm.createContext(context);
+  vm.runInContext(app.slice(start,end),context);
+  const locked = () => vm.runInContext("rewardCardsLocked()",context);
+  assert.equal(locked(),true,"random phonics selection is never interactive");
+  context.timeEnergySelecting = true;
+  assert.equal(locked(),false,"manual bonus selection is interactive");
+  vm.runInContext("lockRewardCards()",context);
+  assert.ok(cards.every(card => card.disabled && card["aria-disabled"] === "true"));
+  assert.equal(locked(),true);
+  context.timeEnergySelecting = false;
+  context.questBonusSelecting = true;
+  assert.equal(locked(),true,"changing bonus flags does not release the lock");
+  context.state.collectionMode = "browse";
+  assert.equal(locked(),false,"browsing restores interaction");
+});
+
+test("all three reward animation entries lock existing cards and render respects lock", () => {
+  for (const [start,end] of [
+    ["async function animateSelectedVehicleCharge(", "function endTimeEnergyAllocationUi("],
+    ["async function runTimeEnergyCrossScan(", "function updateTimeEnergyClock("],
+    ["async function runPhonicsCrossScan(", "function phonicsGrowthAmounts("]
+  ]) {
+    const flow = app.slice(app.indexOf(start),app.indexOf(end));
+    assert.match(flow,/lockRewardCards\(\)/);
+  }
+  assert.match(app,/const selectionDisabled = rewardCardsLocked\(\)/);
+  assert.match(app,/if \(rewardCardsLocked\(\)\) return;\s*const vehicleIndex = Number\(card.dataset.vehicle\)/);
+  assert.match(app,/state.collectionMode = mode;\s*state.rewardCardInputLocked = false;/);
+});
