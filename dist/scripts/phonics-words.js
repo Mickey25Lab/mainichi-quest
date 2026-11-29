@@ -305,13 +305,29 @@
     // In the new mode a replay repeats the same three-utterance sequence.
     speakThreeTimes(current, { retainMeaning: true });
   }
+  async function prepareReadingFonts(words) {
+    try {
+      if (!document.fonts) return;
+      await alphabetFontsReady;
+      const alphabet = words.map(item => item.word + " " + item.word.toLowerCase()).join(" ");
+      await Promise.all([
+        document.fonts.load('700 128px "Andika"', alphabet),
+        document.fonts.load('700 55px "Andika"', alphabet),
+        document.fonts.load('700 128px "Jost"', "Q t y"),
+        document.fonts.load('700 55px "Jost"', "Q t y")
+      ]);
+      await document.fonts.ready;
+    } catch (error) { console.warn("Reading alphabet font preparation failed", error); }
+  }
   function start({onComplete,onQuit,mode="phonics-words"}) {
     clearPictureTimer();
     stopAudio();
-    const wholeWord = mode === "dolch-basic";
-    const words = wholeWord ? shuffle(basicVocabulary).slice(0,10) : vocabulary.flatMap(shuffle);
+    const wordPool = mode === "dolch-basic" ? basicVocabulary : mode === "dolch-part2" ? part2Vocabulary : mode === "dolch-part3" ? part3Vocabulary : null;
+    const wholeWord = wordPool !== null;
+    const words = wholeWord ? shuffle(wordPool).slice(0,10) : vocabulary.flatMap(shuffle);
     session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit };
     render();
+    return wholeWord ? prepareReadingFonts(words) : Promise.resolve();
   }
   const css = document.createElement("style");
   css.textContent = `
