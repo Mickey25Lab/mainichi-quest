@@ -122,3 +122,20 @@
 #dolch-test-screen[data-part="part1"] .dt-card-mark.dt-no::after,
 #dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::before,
 #dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::after{width:82px}
+
+/* Part 2: 16 identical-size cards on four columns and four rows.
+   Distribute the remaining white-panel space evenly, including outer edges. */
+#dolch-test-screen[data-part="part2"] .dt-grid{grid-template-columns:repeat(4,var(--dt-card-width));grid-template-rows:repeat(4,var(--dt-card-height));gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly}
+#dolch-test-screen[data-part="part2"] .dt-card{padding:6px;gap:2px}
+#dolch-test-screen[data-part="part2"] .dt-lower{font-size:60px}
+#dolch-test-screen[data-part="part2"] .dt-upper{font-size:26px}
+#dolch-test-screen[data-part="part2"] .dt-card:has(.dt-jp){display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:13px 7px 6px;gap:1px}
+#dolch-test-screen[data-part="part2"] .dt-jp{display:flex;flex:none;width:100%;min-width:0;align-items:center;justify-content:center;text-align:center;font-size:29px;line-height:1.2;white-space:nowrap}
+#dolch-test-screen[data-part="part2"] .dt-jp .dt-ruby-reading{font-size:11px}
+#dolch-test-screen[data-part="part2"] .dt-card img{display:block;flex:none;width:126px;height:96px;max-width:100%;object-fit:contain;align-self:center}
+#dolch-test-screen[data-part="part2"] .dt-stage .dt-word{width:var(--dt-card-width)}
+#dolch-test-screen[data-part="part2"] .dt-focus-lower{font-size:56px}
+#dolch-test-screen[data-part="part2"] .dt-focus-upper{font-size:26px}
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-ok::before{width:76px;height:76px;border-width:10px}
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-no::before,
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-no::after{width:82px}
