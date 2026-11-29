@@ -25,7 +25,7 @@ test("13 nouns use existing lesson vocabulary without duplicating the source",()
   assert.equal(items.length,13);
   assert.ok(!items.includes("MEN"));
   assert.match(source,/getBasicVocabulary\(\)/);
-  assert.match(source,/vocab\.length!==13/);
+  assert.match(source,/const count=part==="part3"\?20:13/);
   assert.match(source,/spellingOrder:shuffle\(vocab\),meaningOrder:shuffle\(vocab\)/);
   assert.match(source,/s\.done\.has\(item\.word\)/);
 });
