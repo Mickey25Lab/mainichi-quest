@@ -11,6 +11,8 @@ const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.c
 test("new Dolch test is independent, and existing 10-question lesson remains unchanged",()=>{
   assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words"/);
   assert.match(app,/startDolchTestMode/);
+  assert.match(app,/\$\("mode-select-dolch-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-basic-test"\)\)/, "Part 1 must pass mode ID, not PointerEvent");
+  assert.match(app,/\$\("mode-select-dolch-part3-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-part3-test"\)\)/);
   assert.match(app,/beginDailyMissionAttempt\(modeId\)/);
   assert.match(app,/completeDailyMissionRound\(modeId\);openPhonicsRewardSelection\(\)/);
   assert.match(html,/data-mode="dolch-basic-test"/);
