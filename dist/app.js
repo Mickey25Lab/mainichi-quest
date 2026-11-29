@@ -6169,7 +6169,9 @@
     clearTimeout(drag.pageTimer);
     drag.ghost?.remove();
     const scene = $("collection-category-scene");
-    scene.classList.remove("is-reordering");
+    scene.classList.remove("is-reordering", "is-drag-edge-left", "is-drag-edge-right");
+    clearCollectionDropTarget(drag);
+    clearCollectionPageSlide();
     if (drag.active) {
       suppressCollectionClick = true;
       state.collectionSwipeStartX = null;
@@ -6186,56 +6188,61 @@
     drag.ghost.style.top = y + "px";
   }
   function collectionDragPageDirection(x, y) {
+    const scene = $("collection-category-scene").getBoundingClientRect();
+    if (y < scene.top || y > scene.bottom || x < scene.left || x > scene.right) return 0;
     for (const [id, direction] of [["collection-series-prev", -1], ["collection-series-next", 1]]) {
       const button = $(id);
       if (button.hidden) continue;
       const rect = button.getBoundingClientRect();
-      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return direction;
+      if (direction < 0 ? x <= rect.right : x >= rect.left) return direction;
     }
     return 0;
   }
+  function clearCollectionDropTarget(drag) {
+    drag.targetCard?.classList.remove("is-drop-target");
+    drag.targetCard = null;
+    drag.destination = null;
+  }
   function updateCollectionDragDestination(drag) {
     if (!collectionDragAllowed(drag)) { cancelCollectionDrag({ restore:true }); return; }
+    const scene = $("collection-category-scene");
     const direction = collectionDragPageDirection(drag.x, drag.y);
     if (direction !== drag.direction) {
       clearTimeout(drag.pageTimer);
       drag.direction = direction;
+      scene.classList.toggle("is-drag-edge-left", direction === -1);
+      scene.classList.toggle("is-drag-edge-right", direction === 1);
       if (direction) {
         const advance = () => {
-          if (collectionDrag !== drag || !collectionDragAllowed(drag)) return;
-          const next = state.collectionCategoryPage + direction;
-          if (next < 0 || next >= collectionCategoryPageCount(drag.kind)) return;
-          state.collectionCategoryPage = next;
-          renderCollectionCategoryScene(drag.kind);
+          if (collectionDrag !== drag || !collectionDragAllowed(drag) || drag.direction !== direction) return;
+          const count = collectionCategoryPageCount(drag.kind);
+          if (count < 2) return;
+          clearCollectionDropTarget(drag);
+          slideCollectionCategoryPage(wrapCollectionPage(state.collectionCategoryPage + direction, count), direction);
           drag.pageTimer = setTimeout(advance, 750);
         };
         drag.pageTimer = setTimeout(advance, 550);
       }
     }
-    if (direction) return;
-    const sceneRect = $("collection-category-scene").getBoundingClientRect();
-    if (drag.x < sceneRect.left || drag.x > sceneRect.right || drag.y < sceneRect.top || drag.y > sceneRect.bottom) return;
+    if (direction || scene.classList.contains("is-page-sliding")) { clearCollectionDropTarget(drag); return; }
+    const rect = scene.getBoundingClientRect();
+    if (drag.x < rect.left || drag.x > rect.right || drag.y < rect.top || drag.y > rect.bottom) { clearCollectionDropTarget(drag); return; }
     const cards = [...$("collection-category-items").querySelectorAll(".collection-scene-item")];
-    if (!cards.length) return;
+    if (!cards.length) { clearCollectionDropTarget(drag); return; }
     const pageStart = state.collectionCategoryPage * collectionCategoryPageSize(drag.kind);
     let nearest = 0, distance = Infinity;
     cards.forEach((card, index) => {
-      const rect = card.getBoundingClientRect();
-      const d = Math.hypot(drag.x - (rect.left + rect.width / 2), drag.y - (rect.top + rect.height / 2));
+      const bounds = card.getBoundingClientRect();
+      const d = Math.hypot(drag.x - (bounds.left + bounds.width / 2), drag.y - (bounds.top + bounds.height / 2));
       if (d < distance) { nearest = index; distance = d; }
     });
-    const destination = pageStart + nearest;
-    if (drag.order[destination] === drag.id) return;
-    const oldRects = new Map(cards.map(card => [card.dataset.vehicle, card.getBoundingClientRect()]));
-    drag.order = moveCollectionItem(drag.order, drag.id, destination);
-    renderCollectionCategoryScene(drag.kind);
-    $("collection-category-items").querySelectorAll(".collection-scene-item").forEach(card => {
-      const old = oldRects.get(card.dataset.vehicle);
-      if (!old || Number(card.dataset.vehicle) === drag.id || !card.animate) return;
-      const rect = card.getBoundingClientRect();
-      const scale = rect.width / card.offsetWidth || 1;
-      card.animate([{ transform: "translate(" + (old.left - rect.left) / scale + "px," + (old.top - rect.top) / scale + "px)" }, { transform:"none" }], { duration:160, easing:"ease-out" });
-    });
+    const target = cards[nearest];
+    if (drag.targetCard !== target) {
+      clearCollectionDropTarget(drag);
+      drag.targetCard = target;
+      target.classList.add("is-drop-target");
+    }
+    drag.destination = pageStart + nearest;
   }
   function beginCollectionDrag(event) {
     suppressCollectionClick = false;
@@ -6263,6 +6270,7 @@
       scene.classList.add("is-reordering");
       scene.setPointerCapture?.(drag.pointerId);
       card.classList.add("is-drag-source");
+      updateCollectionDragDestination(drag);
     }, 400);
   }
   function moveCollectionDrag(event) {
@@ -6282,10 +6290,12 @@
     if (!drag.active) { cancelCollectionDrag(); return; }
     event.preventDefault();
     event.stopImmediatePropagation();
-    const sceneRect = $("collection-category-scene").getBoundingClientRect();
-    const valid = collectionDragAllowed(drag) && !collectionDragPageDirection(event.clientX, event.clientY)
-      && event.clientX >= sceneRect.left && event.clientX <= sceneRect.right && event.clientY >= sceneRect.top && event.clientY <= sceneRect.bottom;
+    if (!collectionDragAllowed(drag)) { cancelCollectionDrag({ restore:true }); return; }
+    updateCollectionDragGhost(drag, event.clientX, event.clientY);
+    updateCollectionDragDestination(drag);
+    const valid = collectionDrag === drag && Number.isInteger(drag.destination);
     if (valid) {
+      drag.order = moveCollectionItem(drag.order, drag.id, drag.destination);
       try {
         const sequence = Math.max(0, ...profileStore.getAcquisitionHistory().map(entry => Number(entry.sequence) || 0));
         if (qaProgressModeEnabled()) {
@@ -6295,7 +6305,10 @@
       } catch (_) { cancelCollectionDrag({ restore:true }); return; }
     }
     cancelCollectionDrag({ restore:!valid });
-    if (valid) renderCollectionCategoryScene(drag.kind);
+    if (valid) {
+      state.collectionCategoryPage = Math.floor(drag.order.indexOf(drag.id) / collectionCategoryPageSize(drag.kind));
+      renderCollectionCategoryScene(drag.kind);
+    }
   }
   function collectionCategoryPageSize(category) {
     return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
