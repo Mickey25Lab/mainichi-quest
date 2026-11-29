@@ -74,6 +74,7 @@ test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/\.dt-card img\{flex:none;width:75px/);
   assert.match(css,/\.dt-stage \.dt-word\{[^}]*width:calc\(\(1180px - 24px - 27px\) \/ 4\)/);
   assert.match(css,/#dolch-test-replay\{[^}]*width:280px/);
+  assert.match(css,/#dolch-test-replay\{position:absolute;right:42px;bottom:44px;/);
   assert.match(source,/class="elapsed-time" id="dolch-test-time"/);
   assert.match(css,/#dolch-test-screen \.topbar\{position:absolute;z-index:7;top:14px;left:42px;right:42px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.progress-badge\{left:0;width:166px;height:60\.8px\}/);
