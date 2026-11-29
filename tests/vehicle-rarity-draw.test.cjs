@@ -90,7 +90,7 @@ test("weighted draw can select super-rare at 5 but cannot select it at 4", () =>
   ctx.Math = Object.create(Math);
   ctx.Math.random = () => 0.999999;
   ctx.chooseNextVehicle();
-  assert.equal(ctx.currentStage, 1);
+  assert.equal(ctx.state.currentStage, 1);
   assert.equal(ctx.state.currentVehicleIndex, 19);
   ctx.state.correctStreak = 4;
   ctx.state.recentVehicleHistory = [];
