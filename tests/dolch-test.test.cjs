@@ -60,7 +60,7 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
 test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
-  assert.match(css,/#dolch-test-screen\[data-part="part1"\] \.dt-grid\{grid-template-columns:repeat\(4,var\(--dt-card-width\)\);grid-template-rows:repeat\(3,var\(--dt-card-height\)\);justify-content:center;align-content:center\}/);
+  assert.match(css,/#dolch-test-screen\[data-part="part1"\] \.dt-grid\{grid-template-columns:repeat\(4,var\(--dt-card-width\)\);grid-template-rows:repeat\(3,var\(--dt-card-height\)\);gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly\}/);
   assert.match(css,/\.dt-jp\{[^}]*white-space:nowrap/);
   assert.match(source,/dt-focus-upper/);
   assert.match(source,/if\(s\.viewKey===viewKey\)/,"cards persist through speech state updates");
