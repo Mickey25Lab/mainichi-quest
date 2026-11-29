@@ -1287,13 +1287,14 @@
         }
         return false;
       })
-      .then((loaded) => {
-        if (loaded === false) return;
+      .then(async (loaded) => {
+        if (loaded === false || wordsRequestId !== visualRequestId) return;
+        await readingFontsReady;
         if (wordsRequestId !== visualRequestId || !wordBackground.isConnected || !window.MQPhonicsWords) return;
         showScreen("phonics-words-screen");
         schedulePlayStageSize("phonics-words");
       });
-    window.MQPhonicsWords.start({
+    const readingFontsReady = window.MQPhonicsWords.start({
       mode:modeId,
       onComplete: () => {
         completeDailyMissionRound(modeId);
