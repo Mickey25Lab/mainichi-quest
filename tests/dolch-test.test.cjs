@@ -9,8 +9,10 @@ const source = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-tes
 const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.css"),"utf8");
 
 test("new Dolch test is independent, and existing 10-question lesson remains unchanged",()=>{
-  assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　13 words"/);
+  assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words"/);
   assert.match(app,/startDolchTestMode/);
+  assert.match(app,/\$\("mode-select-dolch-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-basic-test"\)\)/, "Part 1 must pass mode ID, not PointerEvent");
+  assert.match(app,/\$\("mode-select-dolch-part3-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-part3-test"\)\)/);
   assert.match(app,/beginDailyMissionAttempt\(modeId\)/);
   assert.match(app,/completeDailyMissionRound\(modeId\);openPhonicsRewardSelection\(\)/);
   assert.match(html,/data-mode="dolch-basic-test"/);
@@ -20,12 +22,12 @@ test("new Dolch test is independent, and existing 10-question lesson remains unc
   assert.match(lesson,/getBasicVocabulary: \(\) => basicVocabulary\.map/);
 });
 
-test("13 nouns use existing lesson vocabulary without duplicating the source",()=>{
+test("12 nouns use existing lesson vocabulary without duplicating the source",()=>{
   const items = [...lesson.slice(lesson.indexOf("const basicVocabulary = ["),lesson.indexOf("];",lesson.indexOf("const basicVocabulary = ["))).matchAll(/\{word:"([A-Z]+)"/g)].map(m=>m[1]);
-  assert.equal(items.length,13);
+  assert.equal(items.length,12);
   assert.ok(!items.includes("MEN"));
   assert.match(source,/getBasicVocabulary\(\)/);
-  assert.match(source,/vocab\.length!==13/);
+  assert.match(source,/const count=part==="part3"\?20:part==="part2"\?16:12/);
   assert.match(source,/spellingOrder:shuffle\(vocab\),meaningOrder:shuffle\(vocab\)/);
   assert.match(source,/s\.done\.has\(item\.word\)/);
 });
@@ -36,15 +38,15 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/if\(\+\+count<3\)speechDelay=setTimeout\(utter,800\)/);
   assert.match(source,/u\.rate=\.85;u\.pitch=1\.2;u\.volume=1/);
   assert.match(source,/stopSpeech\(\);s\.speaking=false;/);
-  assert.match(source,/setTimeout\(\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
+  assert.match(source,/setTimeout\(async\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
   assert.match(source,/mq\.dolch-test\.v1\./);
-  assert.match(source,/encodeURIComponent\(s\.profileId\)/);
+  assert.match(source,/function historyKey\(id,part\)\{return "mq\.dolch-test\.v1\."\+encodeURIComponent\(id\)/);
   assert.match(source,/history|spellingFirstTry/);
   assert.match(source,/dt-card-mark/);
   assert.match(source,/else if\(phase==="spelling"\)speakThree\(\)/);
   assert.match(source,/dolch-test-replay/);
   assert.doesNotMatch(source,/dolch-test-listen/,"no manual start action");
-  assert.match(source,/speakThree\(\{first:true\}\);\s*\}/,"playback starts at session start");
+  assert.match(source,/speakThree\(\{first:true\}\);\s*return prepareEnglishFonts\(vocab\)/,"playback starts at session start");
   assert.match(source,/else speakThree\(\{first:true\}\)/,"next spelling word auto-plays");
   assert.match(css,/#ec343d/);
   assert.match(css,/#197de2/);
@@ -55,10 +57,10 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/mark\.remove\(\);if\(ok\)/,"feedback mark clears before advancing");
 });
 
-test("4-4-4-1 layout has equal cards, centered final row and Japanese no wrap",()=>{
+test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
-  assert.match(css,/\.dt-card\.dt-last\{grid-column:2 \/ span 2/);
+  assert.match(css,/#dolch-test-screen\[data-part="part1"\] \.dt-grid\{grid-template-columns:repeat\(4,var\(--dt-card-width\)\);grid-template-rows:repeat\(3,var\(--dt-card-height\)\);gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly\}/);
   assert.match(css,/\.dt-jp\{[^}]*white-space:nowrap/);
   assert.match(source,/dt-focus-upper/);
   assert.match(source,/if\(s\.viewKey===viewKey\)/,"cards persist through speech state updates");
@@ -72,8 +74,20 @@ test("4-4-4-1 layout has equal cards, centered final row and Japanese no wrap",(
   assert.match(css,/\.dt-card img\{flex:none;width:75px/);
   assert.match(css,/\.dt-stage \.dt-word\{[^}]*width:calc\(\(1180px - 24px - 27px\) \/ 4\)/);
   assert.match(css,/#dolch-test-replay\{[^}]*width:280px/);
+  assert.match(css,/#dolch-test-replay\{position:absolute;right:42px;bottom:44px;/);
   assert.match(source,/class="elapsed-time" id="dolch-test-time"/);
   assert.match(css,/#dolch-test-screen \.topbar\{position:absolute;z-index:7;top:14px;left:42px;right:42px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.progress-badge\{left:0;width:166px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.elapsed-time\{right:0;height:60\.8px\}/);
+});
+
+
+test("Part 1 and Part 3 wait for exact fonts and complete meaning artwork before displaying",()=>{
+  assert.match(app,/const fontReady = window\.MQDolchTest\.start\(/);
+  assert.match(app,/await fontReady;\s*if \(requestId !== visualRequestId\) return;\s*showScreen\("dolch-test-screen"\)/);
+  assert.match(source,/await window\.MQPhonicsWords\.alphabetFontsReady/);
+  for(const text of ['700 60px "Andika"','700 26px "Jost"','800 29px "Noto Sans JP"','600 11px "Noto Sans JP"'])assert.ok(source.includes(text));
+  assert.match(source,/image\.decode\?image\.decode\(\)/);
+  assert.match(source,/meaningReady:prepareMeaning\(vocab\)/);
+  assert.match(source,/if\(ok&&phase==="spelling"\)await s\.meaningReady;if\(state!==s\)return;mark\.remove\(\)/);
 });

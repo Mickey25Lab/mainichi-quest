@@ -3,11 +3,10 @@
 .dt-stage{position:absolute;top:50%;left:50%;width:1400px;height:1050px;transform:translate(-50%,-50%) scale(var(--stage-scale,1));transform-origin:center;overflow:hidden;font-family:"Noto Sans JP",sans-serif}
 .dt-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.68)}
 .dt-stage::after{content:"";position:absolute;inset:0;background:rgba(3,20,45,.18);pointer-events:none}
-.dt-stage>.dt-white{display:block;box-sizing:border-box;z-index:2;left:50%;top:145px;transform:translateX(-50%);width:1180px;min-height:0;height:calc(var(--phonics-video-bottom) - 145px);padding:0}
+.dt-stage>.dt-white{display:block;box-sizing:border-box;z-index:2;left:50%;top:145px;transform:translateX(-50%);width:calc(100% - 84px);min-height:0;height:calc(var(--phonics-video-bottom) - 145px);padding:0}
 .dt-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:9px;padding:12px;box-sizing:border-box}
 .dt-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:0;padding:6px;border:3px solid #afc7d8;border-radius:20px;background:#f2f9ff;color:#132b50;cursor:pointer}
 .dt-card:active:not(:disabled){background:#cceaff;transform:scale(.985)}
-.dt-card.dt-last{grid-column:2 / span 2;width:calc(50% - 4.5px);justify-self:center}
 .dt-card.dt-used{background:#cdd0d3;color:#888;opacity:.45;filter:grayscale(1);pointer-events:none}
 .dt-card:disabled:not(.dt-used){cursor:default}
 .dt-lower{font:700 56px/1.1 "Andika",sans-serif;white-space:nowrap;color:#132b50}
@@ -39,7 +38,7 @@
  background:#dcefff;color:#132b50;display:flex;flex-direction:column;gap:1px;align-items:center;justify-content:center}
 .dt-focus-upper{font:700 28px/1.1 "Andika",sans-serif;color:#748399}
 .dt-focus-lower{font:700 58px/1.1 "Andika",sans-serif;color:#132b50}
-#dolch-test-replay{position:absolute;right:110px;bottom:44px;z-index:7;box-sizing:border-box;
+#dolch-test-replay{position:absolute;right:42px;bottom:44px;z-index:7;box-sizing:border-box;
  width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;
  border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;
  box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);
@@ -88,3 +87,55 @@
 .dt-stage>.dt-white .dt-summary h2{margin:0 0 24px}
 .dt-stage>.dt-white .dt-summary p{margin:12px 0}
 .dt-stage>.dt-white .dt-summary #dolch-test-finish{margin-top:30px}
+
+
+/* The white panel is shared by Parts 1 and 3: 1316px, aligned to the
+   left/right corner control edges. Both phases use the Part 3 card dimensions. */
+#dolch-test-screen .dt-stage{--dt-card-width:calc((1316px - 10px - 24px - 36px) / 5);--dt-card-height:calc((var(--phonics-video-bottom) - 145px - 10px - 24px - 27px) / 4)}
+/* Equal spacing on all four edges and between every Part 1 card, while retaining Part 3 card dimensions. */
+#dolch-test-screen[data-part="part1"] .dt-grid{grid-template-columns:repeat(4,var(--dt-card-width));grid-template-rows:repeat(3,var(--dt-card-height));gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly}
+#dolch-test-screen[data-part="part3"] .dt-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+#dolch-test-screen[data-part="part1"] .dt-card,
+#dolch-test-screen[data-part="part3"] .dt-card{padding:6px;gap:2px}
+#dolch-test-screen[data-part="part1"] .dt-lower,
+#dolch-test-screen[data-part="part3"] .dt-lower{font-size:60px}
+#dolch-test-screen[data-part="part1"] .dt-upper,
+#dolch-test-screen[data-part="part3"] .dt-upper{font-size:26px}
+/* Meaning phase: larger centered Japanese above a larger bottom-centered SVG. */
+#dolch-test-screen[data-part="part1"] .dt-card:has(.dt-jp),
+#dolch-test-screen[data-part="part3"] .dt-card:has(.dt-jp){display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:13px 7px 6px;gap:1px}
+#dolch-test-screen[data-part="part1"] .dt-jp,
+#dolch-test-screen[data-part="part3"] .dt-jp{display:flex;flex:none;width:100%;min-width:0;align-items:center;justify-content:center;text-align:center;font-size:29px;line-height:1.2;white-space:nowrap}
+#dolch-test-screen[data-part="part1"] .dt-jp .dt-ruby-reading,
+#dolch-test-screen[data-part="part3"] .dt-jp .dt-ruby-reading{font-size:11px}
+#dolch-test-screen[data-part="part1"] .dt-card img,
+#dolch-test-screen[data-part="part3"] .dt-card img{display:block;flex:none;width:126px;height:96px;max-width:100%;object-fit:contain;align-self:center}
+#dolch-test-screen[data-part="part1"] .dt-stage .dt-word,
+#dolch-test-screen[data-part="part3"] .dt-stage .dt-word{width:var(--dt-card-width)}
+#dolch-test-screen[data-part="part1"] .dt-focus-lower,
+#dolch-test-screen[data-part="part3"] .dt-focus-lower{font-size:56px}
+#dolch-test-screen[data-part="part1"] .dt-focus-upper,
+#dolch-test-screen[data-part="part3"] .dt-focus-upper{font-size:26px}
+#dolch-test-screen[data-part="part1"] .dt-card-mark.dt-ok::before,
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-ok::before{width:76px;height:76px;border-width:10px}
+#dolch-test-screen[data-part="part1"] .dt-card-mark.dt-no::before,
+#dolch-test-screen[data-part="part1"] .dt-card-mark.dt-no::after,
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::before,
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::after{width:82px}
+
+/* Part 2: 16 identical-size cards on four columns and four rows.
+   Distribute the remaining white-panel space evenly, including outer edges. */
+#dolch-test-screen[data-part="part2"] .dt-grid{grid-template-columns:repeat(4,var(--dt-card-width));grid-template-rows:repeat(4,var(--dt-card-height));gap:0;padding:0;justify-content:space-evenly;align-content:space-evenly}
+#dolch-test-screen[data-part="part2"] .dt-card{padding:6px;gap:2px}
+#dolch-test-screen[data-part="part2"] .dt-lower{font-size:60px}
+#dolch-test-screen[data-part="part2"] .dt-upper{font-size:26px}
+#dolch-test-screen[data-part="part2"] .dt-card:has(.dt-jp){display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:13px 7px 6px;gap:1px}
+#dolch-test-screen[data-part="part2"] .dt-jp{display:flex;flex:none;width:100%;min-width:0;align-items:center;justify-content:center;text-align:center;font-size:29px;line-height:1.2;white-space:nowrap}
+#dolch-test-screen[data-part="part2"] .dt-jp .dt-ruby-reading{font-size:11px}
+#dolch-test-screen[data-part="part2"] .dt-card img{display:block;flex:none;width:126px;height:96px;max-width:100%;object-fit:contain;align-self:center}
+#dolch-test-screen[data-part="part2"] .dt-stage .dt-word{width:var(--dt-card-width)}
+#dolch-test-screen[data-part="part2"] .dt-focus-lower{font-size:56px}
+#dolch-test-screen[data-part="part2"] .dt-focus-upper{font-size:26px}
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-ok::before{width:76px;height:76px;border-width:10px}
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-no::before,
+#dolch-test-screen[data-part="part2"] .dt-card-mark.dt-no::after{width:82px}

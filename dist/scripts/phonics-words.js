@@ -4,8 +4,10 @@
   const vocabulary = [
     [{word:"CAT",picture:"🐱",label:"ねこ"},{word:"DOG",picture:"🐶",label:"いぬ"},{word:"SUN",picture:"☀️",label:"たいよう"},{word:"BOX",picture:"📦",label:"はこ"},{word:"PIG",picture:"🐷",label:"ぶた"}]
   ];
-  // Part 1: Dolch basic A+B; each round samples 10 of the 13 nouns without repeats.
+  // Part 1: 12 basic nouns; each round samples 10 distinct nouns.
   // Ruby markup is static lesson data, never generated from user input.
+  // TOP now belongs to Part 3 only. Keep its established image/reading definition shared.
+  const topVocabulary = {word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"};
   const basicVocabulary = [
     {word:"BED",label:"ベッド",meaning:"ベッド"},
     {word:"BOX",label:"箱",meaning:"<ruby>箱<rt>はこ</rt></ruby>"},
@@ -15,11 +17,53 @@
     {word:"MAN",label:"男の人",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>"},
     {word:"PIG",label:"ブタ",meaning:"ブタ"},
     {word:"SUN",label:"太陽",meaning:"<ruby>太陽<rt>たいよう</rt></ruby>"},
-    {word:"TOP",label:"てっぺん いちばん上",meaning:"てっぺん<br>いちばん<ruby>上<rt>うえ</rt></ruby>"},
     {word:"HAND",label:"手",meaning:"<ruby>手<rt>て</rt></ruby>"},
     {word:"MILK",label:"牛乳",meaning:"<ruby>牛乳<rt>ぎゅうにゅう</rt></ruby>"},
     {word:"NEST",label:"鳥の巣",meaning:"<ruby>鳥<rt>とり</rt></ruby>の<ruby>巣<rt>す</rt></ruby>"},
     {word:"WIND",label:"風",meaning:"<ruby>風<rt>かぜ</rt></ruby>"}
+  ];
+  // Part 2: 16 short-vowel nouns. POT replaces TOP (now exclusively Part 3).
+  const part2Vocabulary = [
+    {word:"POT",label:"なべ",meaning:"なべ"},
+    {word:"FROG",label:"カエル",meaning:"カエル"},
+    {word:"FOX",label:"キツネ",meaning:"キツネ"},
+    {word:"ANT",label:"アリ",meaning:"アリ"},
+    {word:"MUG",label:"マグカップ",meaning:"マグカップ"},
+    {word:"MASK",label:"マスク",meaning:"マスク"},
+    {word:"JAM",label:"ジャム",meaning:"ジャム"},
+    {word:"HAT",label:"ぼうし",meaning:"ぼうし"},
+    {word:"BAG",label:"かばん",meaning:"かばん"},
+    {word:"CUP",label:"コップ",meaning:"コップ"},
+    {word:"PEN",label:"ペン",meaning:"ペン"},
+    {word:"DRUM",label:"たいこ",meaning:"たいこ"},
+    {word:"TENT",label:"テント",meaning:"テント"},
+    {word:"BUS",label:"バス",meaning:"バス"},
+    {word:"DAD",label:"お父さん",meaning:"お<ruby>父<rt>とう</rt></ruby>さん"},
+    {word:"MOM",label:"お母さん",meaning:"お<ruby>母<rt>かあ</rt></ruby>さん"}
+  ];
+  // Part 3 shares the test/lesson card schema with Part 1.
+  // TOP uses the existing standalone vocabulary entry and SVG; it is no longer in Part 1.
+  const part3Vocabulary = [
+    {word:"CRAB",label:"カニ",meaning:"カニ"},
+    {word:"SAND",label:"砂",meaning:"<ruby>砂<rt>すな</rt></ruby>"},
+    {word:"PRINT",label:"プリント",meaning:"プリント"},
+    {word:"HAM",label:"ハム",meaning:"ハム"},
+    {word:"NUT",label:"ナッツ",meaning:"ナッツ"},
+    {word:"PLANT",label:"植物",meaning:"<ruby>植物<rt>しょくぶつ</rt></ruby>"},
+    {word:"MAP",label:"地図",meaning:"<ruby>地図<rt>ちず</rt></ruby>"},
+    {word:"DESK",label:"机",meaning:"<ruby>机<rt>つくえ</rt></ruby>"},
+    {word:"LAMP",label:"ランプ",meaning:"ランプ"},
+    {word:"FAN",label:"扇風機",meaning:"<ruby>扇風機<rt>せんぷうき</rt></ruby>"},
+    {word:"PAN",label:"フライパン",meaning:"フライパン"},
+    {word:"GIFT",label:"プレゼント",meaning:"プレゼント"},
+    {word:"STAMP",label:"スタンプ",meaning:"スタンプ"},
+    {word:"FLAG",label:"はた",meaning:"はた"},
+    {word:"KID",label:"子ども",meaning:"<ruby>子<rt>こ</rt></ruby>ども"},
+    {word:"MAT",label:"マット",meaning:"マット"},
+    topVocabulary,
+    {word:"BUG",label:"虫",meaning:"<ruby>虫<rt>むし</rt></ruby>"},
+    {word:"WEB",label:"クモの巣",meaning:"クモの<ruby>巣<rt>す</rt></ruby>"},
+    {word:"MEN",label:"男の人たち",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>たち"}
   ];
   const shuffle = items => {
     const copy = items.slice();
@@ -314,6 +358,11 @@
   const alphabetFontStylesheet = document.createElement("link");
   alphabetFontStylesheet.rel = "stylesheet";
   alphabetFontStylesheet.href = "https://fonts.googleapis.com/css2?family=Andika:wght@700&family=Jost:wght@700&display=swap";
+  // Allow the test mode to wait for the same font stylesheet before its first frame.
+  const alphabetFontsReady = new Promise((resolve) => {
+    alphabetFontStylesheet.addEventListener("load", resolve, { once:true });
+    alphabetFontStylesheet.addEventListener("error", resolve, { once:true });
+  });
   document.head.append(alphabetFontStylesheet);
   const screen = document.createElement("section");
   screen.id = "phonics-words-screen";
@@ -331,5 +380,5 @@
   get("phonics-words-action").addEventListener("click", next);
   get("phonics-words-back").addEventListener("click",quit);
   get("phonics-words-replay").addEventListener("click",replay);
-  window.MQPhonicsWords = Object.freeze({start,quit,getBasicVocabulary: () => basicVocabulary.map(w => ({...w}))});
+  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();
