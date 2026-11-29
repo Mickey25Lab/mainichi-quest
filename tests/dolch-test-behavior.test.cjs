@@ -164,7 +164,8 @@ test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and se
  h.answer(first);h.advance();
  const top=h.get("dolch-test-board").children.find(c=>c.dataset.word==="TOP");
  assert.ok(top,"the existing TOP card is reused");
- assert.ok(top.children[0].innerHTML.includes("てっぺん<br>いちばん"));
+ assert.ok(top.children[0].innerHTML.includes("いちばん"));
+ assert.ok(!top.children[0].innerHTML.includes("てっぺん"));
  assert.ok(top.children[0].innerHTML.includes('dt-ruby-base">上</span>'),"TOP retains visible kanji");
  const url=top.children.find(c=>c.src).src;
  assert.ok(url.endsWith("/top.svg"));
