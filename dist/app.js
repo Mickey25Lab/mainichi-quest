@@ -849,6 +849,7 @@
     openCollection({ showSessionMarkers: false });
   }
   function showScreen(id) {
+    if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     if (id === "start-screen" && gameInitialized) {
@@ -5947,6 +5948,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionClosing) return;
     if (state.collectionMode === "phonics-reward-select") {
       return; // The scanner commits the reward; never roll from a timer.
@@ -5959,9 +5961,11 @@
     window.setTimeout(() => endToModeSelect(), collectionEndTransitionDurationMs);
   }
   function stopCollectionTimer() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionTimerId !== null) { window.clearInterval(state.collectionTimerId); state.collectionTimerId = null; }
   }
   function setCollectionCategory(category) {
+    cancelCollectionDrag({ restore:true });
     const requestedCategory = category || "summary";
     const normalizedCategory = requestedCategory === "summary" || collectionCategoryAvailable(requestedCategory) ? requestedCategory : "summary";
     if (normalizedCategory !== state.collectionCategory) state.collectionCategoryPage = 0;
@@ -6045,7 +6049,7 @@
   function emptyCollectionSceneOrder() {
     return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] };
   }
-  function collectionSceneOrder(kind) {
+  function automaticCollectionSceneOrder(kind) {
     const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
     let saved;
     try { saved = profileStore.getCollectionSceneOrder(); } catch (_) { saved = emptyCollectionSceneOrder(); }
@@ -6112,6 +6116,177 @@
       return (friendshipOrder.get(b) ?? -1) - (friendshipOrder.get(a) ?? -1)
         || discoveryOrder.get(b) - discoveryOrder.get(a);
     });
+  }
+  // Manual ordering is a display-only snapshot. New relevant acquisition events
+  // move just the affected entries to the front; all other relative order survives.
+  function mergeManualCollectionOrder(automatic, manual, events) {
+    if (!manual) return automatic;
+    const available = new Set(automatic);
+    const previous = [...new Set(manual.order)].filter(id => available.has(id));
+    const changed = new Set(events.filter(event => event.sequence > manual.sequence).map(event => event.id));
+    const known = new Set(previous);
+    return [...automatic.filter(id => !known.has(id) || changed.has(id)), ...previous.filter(id => !changed.has(id))];
+  }
+  function collectionOrderEvents(kind) {
+    const types = kind === "vehicle" ? ["vehicle_discovered", "friendship_complete"]
+      : kind === "super-robot" ? ["super_robot", "super_robot_equipped"] : [collectionSceneAcquisitionType(kind)];
+    return profileStore.getAcquisitionHistory().filter(event => types.includes(event.acquisitionType))
+      .map(event => ({ id: vehicles.findIndex(vehicle => vehicle.stem === event.vehicleId), sequence: Number(event.sequence) }));
+  }
+  let collectionDrag = null;
+  let suppressCollectionClick = false;
+  function collectionSceneOrder(kind) {
+    if (collectionDrag?.active && collectionDrag.kind === kind) return collectionDrag.order;
+    const automatic = automaticCollectionSceneOrder(kind);
+    if (!collectionSceneOrderKeys.includes(kind)) return automatic;
+    try {
+      const manual = profileStore.getCollectionManualOrder()[kind];
+      return mergeManualCollectionOrder(automatic, manual, collectionOrderEvents(kind));
+    } catch (_) { return automatic; }
+  }
+  function moveCollectionItem(order, id, destination) {
+    const next = order.filter(item => item !== id);
+    next.splice(Math.max(0, Math.min(destination, next.length)), 0, id);
+    return next;
+  }
+  function collectionDragAllowed(drag) {
+    return state.collectionMode === "browse" && !state.collectionClosing
+      && state.collectionDeadline > Date.now() && $("collection-screen").classList.contains("active")
+      && $("collection-exit-confirm").hidden && state.collectionCategory === drag.kind
+      && profileStore.getActiveProfileId() === drag.profileId;
+  }
+  function cancelCollectionDrag({ restore = false } = {}) {
+    const drag = collectionDrag;
+    if (!drag) return;
+    collectionDrag = null;
+    clearTimeout(drag.holdTimer);
+    clearTimeout(drag.pageTimer);
+    drag.ghost?.remove();
+    const scene = $("collection-category-scene");
+    scene.classList.remove("is-reordering");
+    if (drag.active) {
+      suppressCollectionClick = true;
+      state.collectionSwipeStartX = null;
+      if (scene.hasPointerCapture?.(drag.pointerId)) scene.releasePointerCapture(drag.pointerId);
+      if (restore && state.collectionCategory === drag.kind) {
+        state.collectionCategoryPage = drag.initialPage;
+        renderCollectionCategoryScene(drag.kind);
+      }
+    }
+  }
+  function updateCollectionDragGhost(drag, x, y) {
+    drag.x = x; drag.y = y;
+    drag.ghost.style.left = x + "px";
+    drag.ghost.style.top = y + "px";
+  }
+  function collectionDragPageDirection(x, y) {
+    for (const [id, direction] of [["collection-series-prev", -1], ["collection-series-next", 1]]) {
+      const button = $(id);
+      if (button.hidden) continue;
+      const rect = button.getBoundingClientRect();
+      if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return direction;
+    }
+    return 0;
+  }
+  function updateCollectionDragDestination(drag) {
+    if (!collectionDragAllowed(drag)) { cancelCollectionDrag({ restore:true }); return; }
+    const direction = collectionDragPageDirection(drag.x, drag.y);
+    if (direction !== drag.direction) {
+      clearTimeout(drag.pageTimer);
+      drag.direction = direction;
+      if (direction) {
+        const advance = () => {
+          if (collectionDrag !== drag || !collectionDragAllowed(drag)) return;
+          const next = state.collectionCategoryPage + direction;
+          if (next < 0 || next >= collectionCategoryPageCount(drag.kind)) return;
+          state.collectionCategoryPage = next;
+          renderCollectionCategoryScene(drag.kind);
+          drag.pageTimer = setTimeout(advance, 750);
+        };
+        drag.pageTimer = setTimeout(advance, 550);
+      }
+    }
+    if (direction) return;
+    const sceneRect = $("collection-category-scene").getBoundingClientRect();
+    if (drag.x < sceneRect.left || drag.x > sceneRect.right || drag.y < sceneRect.top || drag.y > sceneRect.bottom) return;
+    const cards = [...$("collection-category-items").querySelectorAll(".collection-scene-item")];
+    if (!cards.length) return;
+    const pageStart = state.collectionCategoryPage * collectionCategoryPageSize(drag.kind);
+    let nearest = 0, distance = Infinity;
+    cards.forEach((card, index) => {
+      const rect = card.getBoundingClientRect();
+      const d = Math.hypot(drag.x - (rect.left + rect.width / 2), drag.y - (rect.top + rect.height / 2));
+      if (d < distance) { nearest = index; distance = d; }
+    });
+    const destination = pageStart + nearest;
+    if (drag.order[destination] === drag.id) return;
+    const oldRects = new Map(cards.map(card => [card.dataset.vehicle, card.getBoundingClientRect()]));
+    drag.order = moveCollectionItem(drag.order, drag.id, destination);
+    renderCollectionCategoryScene(drag.kind);
+    $("collection-category-items").querySelectorAll(".collection-scene-item").forEach(card => {
+      const old = oldRects.get(card.dataset.vehicle);
+      if (!old || Number(card.dataset.vehicle) === drag.id || !card.animate) return;
+      const rect = card.getBoundingClientRect();
+      const scale = rect.width / card.offsetWidth || 1;
+      card.animate([{ transform: "translate(" + (old.left - rect.left) / scale + "px," + (old.top - rect.top) / scale + "px)" }, { transform:"none" }], { duration:160, easing:"ease-out" });
+    });
+  }
+  function beginCollectionDrag(event) {
+    suppressCollectionClick = false;
+    if (collectionDrag || !event.isPrimary || event.button !== 0) return;
+    const card = event.target.closest(".collection-scene-item");
+    const kind = state.collectionCategory;
+    if (!card || !collectionSceneOrderKeys.includes(kind)) return;
+    const drag = { pointerId:event.pointerId, kind, id:Number(card.dataset.vehicle), profileId:profileStore.getActiveProfileId(),
+      initialPage:state.collectionCategoryPage, x:event.clientX, y:event.clientY, startX:event.clientX, startY:event.clientY, active:false, direction:0 };
+    if (!collectionDragAllowed(drag)) return;
+    collectionDrag = drag;
+    drag.holdTimer = setTimeout(() => {
+      if (collectionDrag !== drag || !collectionDragAllowed(drag) || !card.isConnected) { cancelCollectionDrag(); return; }
+      drag.order = collectionSceneOrder(kind).slice();
+      drag.active = true;
+      state.collectionSwipeStartX = null;
+      const rect = card.getBoundingClientRect();
+      drag.ghost = card.querySelector(".collection-scene-art").cloneNode(true);
+      drag.ghost.className = "collection-drag-ghost" + (drag.ghost.classList.contains("is-pre-friendship") ? " is-pre-friendship" : "");
+      drag.ghost.style.width = rect.width + "px";
+      drag.ghost.style.height = rect.height + "px";
+      document.body.append(drag.ghost);
+      updateCollectionDragGhost(drag, drag.x, drag.y);
+      const scene = $("collection-category-scene");
+      scene.classList.add("is-reordering");
+      scene.setPointerCapture?.(drag.pointerId);
+      card.classList.add("is-drag-source");
+    }, 400);
+  }
+  function moveCollectionDrag(event) {
+    const drag = collectionDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 12) cancelCollectionDrag();
+      return;
+    }
+    event.preventDefault();
+    updateCollectionDragGhost(drag, event.clientX, event.clientY);
+    updateCollectionDragDestination(drag);
+  }
+  function finishCollectionDrag(event) {
+    const drag = collectionDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) { cancelCollectionDrag(); return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const sceneRect = $("collection-category-scene").getBoundingClientRect();
+    const valid = collectionDragAllowed(drag) && !collectionDragPageDirection(event.clientX, event.clientY)
+      && event.clientX >= sceneRect.left && event.clientX <= sceneRect.right && event.clientY >= sceneRect.top && event.clientY <= sceneRect.bottom;
+    if (valid) {
+      try {
+        const sequence = Math.max(0, ...profileStore.getAcquisitionHistory().map(entry => Number(entry.sequence) || 0));
+        profileStore.setCollectionManualOrder(drag.kind, { order:drag.order, sequence });
+      } catch (_) { cancelCollectionDrag({ restore:true }); return; }
+    }
+    cancelCollectionDrag({ restore:!valid });
+    if (valid) renderCollectionCategoryScene(drag.kind);
   }
   function collectionCategoryPageSize(category) {
     return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
@@ -6213,9 +6388,13 @@
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
     items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => openVehicleDetail(Number(item.dataset.vehicle))));
-    revealCollectionArtworkTogether(items, ".collection-scene-art");
+    if (collectionDrag?.active) {
+      items.classList.remove("is-art-loading");
+      items.querySelectorAll(".collection-scene-item").forEach(card => card.classList.toggle("is-drag-source", Number(card.dataset.vehicle) === collectionDrag.id));
+    } else revealCollectionArtworkTogether(items, ".collection-scene-art");
   }
   function setCollectionCategoryPage(page) {
+    cancelCollectionDrag({ restore:true });
     const pageCount = collectionCategoryPageCount(state.collectionCategory);
     if (pageCount < 2) {
       state.collectionCategoryPage = 0;
@@ -6264,6 +6443,7 @@
     return "vehicle";
   }
   function exitCollection() {
+    cancelCollectionDrag({ restore:true });
     if (state.collectionMode === "phonics-reward-select") return;
     $("collection-exit-confirm").hidden = false; $("collection-exit-no").focus();
   }
@@ -7640,6 +7820,18 @@
   $("collection-series-next").addEventListener("click", () => {
     setCollectionCategoryPage(state.collectionCategoryPage + 1);
   });
+  const collectionDragScene = $("collection-category-scene");
+  collectionDragScene.addEventListener("pointerdown", beginCollectionDrag);
+  collectionDragScene.addEventListener("pointermove", moveCollectionDrag, { passive:false });
+  collectionDragScene.addEventListener("pointerup", finishCollectionDrag, true);
+  collectionDragScene.addEventListener("pointercancel", () => { cancelCollectionDrag({ restore:true }); state.collectionSwipeStartX = null; });
+  collectionDragScene.addEventListener("lostpointercapture", () => cancelCollectionDrag({ restore:true }));
+  collectionDragScene.addEventListener("contextmenu", event => { if (event.target.closest(".collection-scene-item")) event.preventDefault(); });
+  collectionDragScene.addEventListener("click", event => {
+    if (suppressCollectionClick) { suppressCollectionClick = false; event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener("blur", () => cancelCollectionDrag({ restore:true }));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) cancelCollectionDrag({ restore:true }); });
   $("collection-category-scene").addEventListener("pointerdown", (event) => {
     if (collectionCategoryPageCount(state.collectionCategory) > 1) state.collectionSwipeStartX = event.clientX;
   });
