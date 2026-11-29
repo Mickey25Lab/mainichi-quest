@@ -9,9 +9,9 @@ const engine=read("dist/scripts/dolch-test.js");
 const css=read("dist/scripts/dolch-test.css");
 const app=read("dist/app.js");
 const html=read("dist/index.html");
-const expected=["POT","FROG","FOX","ANT","BUG","MASK","JAM","HAT","BAG","CUP","PEN","DRUM","FLAG","BUS","DAD","MOM"];
+const expected=["POT","FROG","FOX","ANT","MUG","MASK","JAM","HAT","BAG","CUP","PEN","DRUM","TENT","BUS","DAD","MOM"];
 
-test("Part 2 vocabulary has the 16 approved unique nouns, with POT instead of TOP",()=>{
+test("Part 2 vocabulary has the 16 approved unique nouns, with MUG and TENT instead of BUG and FLAG",()=>{
  const data=words.split("const part2Vocabulary = [")[1].split("];")[0];
  const actual=[...data.matchAll(/word:"([A-Z]+)"/g)].map(x=>x[1]);
  assert.deepEqual(actual,expected);
