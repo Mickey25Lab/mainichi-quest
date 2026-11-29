@@ -9,7 +9,7 @@ const testJs=read("dist/scripts/dolch-test.js");
 const testCss=read("dist/scripts/dolch-test.css");
 const app=read("dist/app.js");
 const html=read("dist/index.html");
-const expected=["CRAB","SAND","MUD","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN","PAN","GIFT","STAMP","FLAG","KID","MAT","TOP","BUG","WEB","MEN"];
+const expected=["CRAB","SAND","PRINT","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN","PAN","GIFT","STAMP","FLAG","KID","MAT","TOP","BUG","WEB","MEN"];
 
 test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustration per word",()=>{
  const part=words.split("const part3Vocabulary = [")[1].split("];")[0];
@@ -17,6 +17,8 @@ test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustrat
  actual.splice(16,0,"TOP"); // The existing TOP word definition is reused, but TOP is excluded from Part 1.
  assert.deepEqual(actual,expected);
  assert.match(part,/topVocabulary/);
+ assert.match(part,/\{word:"PRINT",label:"プリント",meaning:"プリント"\}/);
+ assert.doesNotMatch(part,/word:"MUD"/);
  assert.match(words,/getPart3Vocabulary: \(\) => part3Vocabulary.map/);
  expected.forEach(word=>{
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
