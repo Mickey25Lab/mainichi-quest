@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-tes
 const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.css"),"utf8");
 
 test("new Dolch test is independent, and existing 10-question lesson remains unchanged",()=>{
-  assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　13 words"/);
+  assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words"/);
   assert.match(app,/startDolchTestMode/);
   assert.match(app,/beginDailyMissionAttempt\(modeId\)/);
   assert.match(app,/completeDailyMissionRound\(modeId\);openPhonicsRewardSelection\(\)/);
@@ -20,12 +20,12 @@ test("new Dolch test is independent, and existing 10-question lesson remains unc
   assert.match(lesson,/getBasicVocabulary: \(\) => basicVocabulary\.map/);
 });
 
-test("13 nouns use existing lesson vocabulary without duplicating the source",()=>{
+test("12 nouns use existing lesson vocabulary without duplicating the source",()=>{
   const items = [...lesson.slice(lesson.indexOf("const basicVocabulary = ["),lesson.indexOf("];",lesson.indexOf("const basicVocabulary = ["))).matchAll(/\{word:"([A-Z]+)"/g)].map(m=>m[1]);
-  assert.equal(items.length,13);
+  assert.equal(items.length,12);
   assert.ok(!items.includes("MEN"));
   assert.match(source,/getBasicVocabulary\(\)/);
-  assert.match(source,/const count=part==="part3"\?20:13/);
+  assert.match(source,/const count=part==="part3"\?20:12/);
   assert.match(source,/spellingOrder:shuffle\(vocab\),meaningOrder:shuffle\(vocab\)/);
   assert.match(source,/s\.done\.has\(item\.word\)/);
 });
@@ -55,10 +55,10 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/mark\.remove\(\);if\(ok\)/,"feedback mark clears before advancing");
 });
 
-test("4-4-4-1 layout has equal cards, centered final row and Japanese no wrap",()=>{
+test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
-  assert.match(css,/\.dt-card\.dt-last\{grid-column:2 \/ span 2/);
+  assert.match(css,/#dolch-test-screen\[data-part="part1"\] \.dt-grid\{grid-template-columns:repeat\(4,var\(--dt-card-width\)\);grid-template-rows:repeat\(3,var\(--dt-card-height\)\);justify-content:center;align-content:center\}/);
   assert.match(css,/\.dt-jp\{[^}]*white-space:nowrap/);
   assert.match(source,/dt-focus-upper/);
   assert.match(source,/if\(s\.viewKey===viewKey\)/,"cards persist through speech state updates");
