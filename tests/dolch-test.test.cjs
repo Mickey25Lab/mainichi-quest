@@ -38,7 +38,7 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/if\(\+\+count<3\)speechDelay=setTimeout\(utter,800\)/);
   assert.match(source,/u\.rate=\.85;u\.pitch=1\.2;u\.volume=1/);
   assert.match(source,/stopSpeech\(\);s\.speaking=false;/);
-  assert.match(source,/setTimeout\(\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
+  assert.match(source,/setTimeout\(async\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
   assert.match(source,/mq\.dolch-test\.v1\./);
   assert.match(source,/function historyKey\(id,part\)\{return "mq\.dolch-test\.v1\."\+encodeURIComponent\(id\)/);
   assert.match(source,/history|spellingFirstTry/);
@@ -46,7 +46,7 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/else if\(phase==="spelling"\)speakThree\(\)/);
   assert.match(source,/dolch-test-replay/);
   assert.doesNotMatch(source,/dolch-test-listen/,"no manual start action");
-  assert.match(source,/speakThree\(\{first:true\}\);\s*\}/,"playback starts at session start");
+  assert.match(source,/speakThree\(\{first:true\}\);\s*return prepareEnglishFonts\(vocab\)/,"playback starts at session start");
   assert.match(source,/else speakThree\(\{first:true\}\)/,"next spelling word auto-plays");
   assert.match(css,/#ec343d/);
   assert.match(css,/#197de2/);
@@ -78,4 +78,15 @@ test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/#dolch-test-screen \.topbar\{position:absolute;z-index:7;top:14px;left:42px;right:42px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.progress-badge\{left:0;width:166px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.elapsed-time\{right:0;height:60\.8px\}/);
+});
+
+
+test("Part 1 and Part 3 wait for exact fonts and complete meaning artwork before displaying",()=>{
+  assert.match(app,/const fontReady = window\.MQDolchTest\.start\(/);
+  assert.match(app,/await fontReady;\s*if \(requestId !== visualRequestId\) return;\s*showScreen\("dolch-test-screen"\)/);
+  assert.match(source,/await window\.MQPhonicsWords\.alphabetFontsReady/);
+  for(const text of ['700 60px "Andika"','700 26px "Jost"','800 29px "Noto Sans JP"','600 11px "Noto Sans JP"'])assert.ok(source.includes(text));
+  assert.match(source,/image\.decode\?image\.decode\(\)/);
+  assert.match(source,/meaningReady:prepareMeaning\(vocab\)/);
+  assert.match(source,/if\(ok&&phase==="spelling"\)await s\.meaningReady;if\(state!==s\)return;mark\.remove\(\)/);
 });
