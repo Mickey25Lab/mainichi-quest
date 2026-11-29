@@ -38,3 +38,11 @@ test("drag destination only marks a target; order changes on drop", () => {
   const finish = app.slice(app.indexOf("  function finishCollectionDrag("),app.indexOf("  function collectionCategoryPageSize("));
   assert.match(finish,/drag\.order = moveCollectionItem\(drag\.order, drag\.id, drag\.destination\)/);
 });
+
+test("drag page cooldown applies to repeated paging and switching edges", () => {
+  const source = app.slice(app.indexOf("  function updateCollectionDragDestination("),app.indexOf("  function beginCollectionDrag("));
+  assert.match(source,/drag\.pageReadyAt = Date\.now\(\) \+ slideDuration \+ 1000/);
+  assert.match(source,/setTimeout\(advance, slideDuration \+ 1000 \+ 550\)/);
+  assert.match(source,/setTimeout\(advance, Math\.max\(0, drag\.pageReadyAt - Date\.now\(\)\) \+ 550\)/);
+  assert.doesNotMatch(source,/setTimeout\(advance, 750\)/);
+});
