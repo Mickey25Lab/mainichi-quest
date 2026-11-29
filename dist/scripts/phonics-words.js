@@ -339,6 +339,11 @@
   const alphabetFontStylesheet = document.createElement("link");
   alphabetFontStylesheet.rel = "stylesheet";
   alphabetFontStylesheet.href = "https://fonts.googleapis.com/css2?family=Andika:wght@700&family=Jost:wght@700&display=swap";
+  // Allow the test mode to wait for the same font stylesheet before its first frame.
+  const alphabetFontsReady = new Promise((resolve) => {
+    alphabetFontStylesheet.addEventListener("load", resolve, { once:true });
+    alphabetFontStylesheet.addEventListener("error", resolve, { once:true });
+  });
   document.head.append(alphabetFontStylesheet);
   const screen = document.createElement("section");
   screen.id = "phonics-words-screen";
@@ -356,5 +361,5 @@
   get("phonics-words-action").addEventListener("click", next);
   get("phonics-words-back").addEventListener("click",quit);
   get("phonics-words-replay").addEventListener("click",replay);
-  window.MQPhonicsWords = Object.freeze({start,quit,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
+  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();
