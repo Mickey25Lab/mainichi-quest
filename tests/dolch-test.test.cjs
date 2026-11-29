@@ -18,7 +18,8 @@ test("new Dolch test is independent, and existing 10-question lesson remains unc
   assert.match(html,/data-mode="dolch-basic-test"/);
   assert.match(html,/scripts\/dolch-test\.js/);
   assert.match(html,/scripts\/dolch-test\.css/);
-  assert.match(lesson,/shuffle\(basicVocabulary\)\.slice\(0,10\)/);
+  assert.match(lesson,/mode === "dolch-basic" \? basicVocabulary/);
+  assert.match(lesson,/shuffle\(wordPool\)\.slice\(0,10\)/);
   assert.match(lesson,/getBasicVocabulary: \(\) => basicVocabulary\.map/);
 });
 
