@@ -567,7 +567,7 @@ test("Part 1 and Part 3 are both selectable and share the exact card and white-p
  assert.ok(near(first.white.width,third.white.width),"white frame width identical");
  assert.ok(near(first.white.x,third.white.x),"white frame x identical");
  assert.ok(near(first.first.width,third.first.width),"card width identical");
- assert.ok(near(first.first.height,third.first.height),"card height identical");
+ assert.ok(near(first.first.height,third.first.height),`card height identical: Part 1 ${first.first.height}, Part 3 ${third.first.height}`);
  assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
  assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
  assert.deepEqual(errors,[]);
