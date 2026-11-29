@@ -5,39 +5,102 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-const start = app.indexOf("function raritiesForDraw(");
-const end = app.indexOf("function prepareInitialVehicle()", start);
-assert.ok(start >= 0 && end > start, "vehicle rarity drawing functions exist");
-const drawing = app.slice(start, end);
+const configStart = app.indexOf("const rarityConfig = Object.freeze(");
+const configEnd = app.indexOf("const profileStore =", configStart);
+const vehiclesStart = app.indexOf("const vehicles = [");
+const vehiclesEnd = app.indexOf("// Keep stable vehicle IDs", vehiclesStart);
+const drawStart = app.indexOf("function vehicleDrawWeight(");
+const drawEnd = app.indexOf("function prepareInitialVehicle()", drawStart);
+assert.ok(configStart >= 0 && configEnd > configStart, "rarity configuration exists");
+assert.ok(vehiclesStart >= 0 && vehiclesEnd > vehiclesStart, "vehicle master exists");
+assert.ok(drawStart >= 0 && drawEnd > drawStart, "vehicle drawing functions exist");
 
-test("rarity eligibility depends only on consecutive correct answers", () => {
-  const context = { Set, Math, state: { recentVehicleHistory: [], correctStreak: 0, currentVehicleIndex: -1 }, vehicles: [], preloadVehicleVisuals() {}, currentStageForVehicle() { return 1; }, saveRecentVehicles() {} };
-  vm.runInNewContext(drawing, context);
-  const expected = [
-    [0, ["normal"]],
-    [1, ["normal"]],
-    [2, ["normal", "special"]],
-    [3, ["normal", "special", "rare"]],
-    [4, ["normal", "special", "rare"]],
-    [5, ["normal", "special", "rare", "super-rare"]],
-    [9, ["normal", "special", "rare", "super-rare"]]
-  ];
-  for (const [streak, rarities] of expected) {
-    assert.deepEqual(Array.from(context.raritiesForDraw(streak)), rarities, "streak " + streak);
+function setup(medalIndexes = [], streak = 0, history = []) {
+  const state = {
+    correctStreak: streak,
+    recentVehicleHistory: history.slice(),
+    currentVehicleIndex: -1,
+    currentStage: 1,
+    vehicleChallengeQuestionCount: 0
+  };
+  const medalSet = new Set(medalIndexes);
+  const ctx = {
+    Set, Math, Object, state,
+    vehicleProgress(index) { return { masterMedal: medalSet.has(index) }; },
+    preloadVehicleVisuals() {}, currentStageForVehicle() { return 1; }, saveRecentVehicles() {}
+  };
+  vm.runInNewContext(
+    app.slice(configStart, configEnd).replace("const rarityConfig =", "var rarityConfig =")
+      + app.slice(vehiclesStart, vehiclesEnd).replace("const vehicles =", "var vehicles =")
+      + app.slice(drawStart, drawEnd),
+    ctx
+  );
+  return ctx;
+}
+
+test("rarity weights and stable 20-vehicle population match approved design", () => {
+  const ctx = setup();
+  assert.equal(ctx.vehicles.length, 20);
+  const expected = {
+    normal: [10, 2, 10],
+    special: [5, 10, 5],
+    rare: [2, 10, 3],
+    "super-rare": [0, 5, 2]
+  };
+  for (const [rarity, [underFive, fivePlus, count]] of Object.entries(expected)) {
+    const vehicles = Array.from(ctx.vehicles).filter(v => v.rarity === rarity);
+    assert.equal(vehicles.length, count, rarity + " count");
+    for (const vehicle of vehicles) {
+      assert.equal(ctx.vehicleDrawWeight(vehicle, 0), underFive, rarity + " under five");
+      assert.equal(ctx.vehicleDrawWeight(vehicle, 4), underFive, rarity + " four");
+      assert.equal(ctx.vehicleDrawWeight(vehicle, 5), fivePlus, rarity + " five");
+      assert.equal(ctx.vehicleDrawWeight(vehicle, 9), fivePlus, rarity + " nine");
+    }
   }
-  assert.doesNotMatch(drawing, /afterStage5/, "stage-five special eligibility is removed");
+  assert.equal(ctx.vehicles[0].stem, "01_patrol_car");
+  assert.equal(ctx.vehicles[19].stem, "20_airplane");
 });
 
-test("a five-answer streak includes super-rare without excluding normal", () => {
-  const pool = ["normal", "special", "rare", "super-rare"].map((rarity, index) => ({ index, rarity, weight: 1 }));
-  const context = { Set, Math, state: { recentVehicleHistory: [], correctStreak: 5, currentVehicleIndex: -1 }, vehicles: pool, preloadVehicleVisuals() {}, currentStageForVehicle() { return 1; }, saveRecentVehicles() {} };
-  vm.runInNewContext(drawing, context);
-  assert.deepEqual(Array.from(context.candidatesForDraw(5, [], pool)).map(v => v.rarity), ["normal", "special", "rare", "super-rare"]);
-  assert.deepEqual(Array.from(context.candidatesForDraw(4, [], pool)).map(v => v.rarity), ["normal", "special", "rare"]);
-  assert.deepEqual(Array.from(context.candidatesForDraw(5, [3], pool)).map(v => v.rarity), ["normal", "special", "rare"], "recent vehicles remain excluded");
+test("medal discount is 1/5 of each vehicle weight without an undiscovered bonus", () => {
+  const ctx = setup([0, 15, 16]);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[0], 0), 2);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[0], 5), 0.4);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[15], 4), 0);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[15], 5), 1);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[16], 4), 0.4);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[16], 5), 2);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[17], 5), 10);
 });
 
-test("reward-stage-specific selector is not used", () => {
-  assert.doesNotMatch(app, /startNextVehicleChallenge\(\{\s*afterStage5/);
+test("only the last 3 selected vehicles are excluded; never backfill excluded vehicles", () => {
+  const ctx = setup([], 5, [0, 1, 2, 3]);
+  const candidates = Array.from(ctx.candidatesForDraw(5));
+  assert.ok(!candidates.some(v => [1, 2, 3].includes(v.index)));
+  assert.ok(candidates.some(v => v.index === 0));
+  assert.equal(candidates.length, 17);
+  const underFive = Array.from(ctx.candidatesForDraw(4));
+  assert.equal(underFive.length, 15); // 18 eligible - three recent
+  assert.ok(!underFive.some(v => v.rarity === "super-rare"));
+});
+
+test("weighted draw can select super-rare at 5 but cannot select it at 4", () => {
+  const ctx = setup([], 5);
+  const originalRandom = ctx.Math.random;
+  // Deterministic random at final ticket: last eligible is airplane.
+  ctx.Math = Object.create(Math);
+  ctx.Math.random = () => 0.999999;
+  ctx.chooseNextVehicle();
+  assert.equal(ctx.state.currentStage, 1);
+  assert.equal(ctx.state.currentVehicleIndex, 19);
+  ctx.state.correctStreak = 4;
+  ctx.state.recentVehicleHistory = [];
+  ctx.chooseNextVehicle();
+  assert.notEqual(ctx.state.currentVehicleIndex, 19);
+  assert.ok(ctx.state.currentVehicleIndex < 15);
+  ctx.Math.random = originalRandom;
+});
+
+test("stage-five special-case no longer exists", () => {
   assert.doesNotMatch(app, /afterStage5/);
+  assert.doesNotMatch(app, /raritiesForDraw/);
 });
