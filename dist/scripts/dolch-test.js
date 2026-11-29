@@ -101,7 +101,7 @@ function start({profileId,onComplete,onQuit,part="part1"}){
  stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
  const count=part==="part3"?20:13;
  if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
- screen.dataset.part=part;
+ $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
  state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),onComplete,onQuit};
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
