@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 const app = fs.readFileSync(path.join(__dirname,"../dist/app.js"),"utf8");
 const context = vm.createContext({});
-for (const name of ["mergeManualCollectionOrder","moveCollectionItem"]) {
+for (const name of ["mergeManualCollectionOrder","moveCollectionItem","wrapCollectionPage"]) {
   const start = app.indexOf("  function " + name + "(");
   const end = app.indexOf("\n  }",start)+4;
   vm.runInContext(app.slice(start,end),context);
@@ -24,4 +24,17 @@ test("manual relative order survives new discoveries and subsequent relevant acq
   assert.deepEqual(plain(context.mergeManualCollectionOrder([0,3,1,2],manual,[{id:3,sequence:8},{id:1,sequence:9}])),[1,3,2,0]);
   assert.deepEqual(plain(context.mergeManualCollectionOrder([0,2],manual,[])),[2,0]);
   assert.deepEqual(plain(context.mergeManualCollectionOrder([0,2],null,[])),[0,2]);
+});
+
+test("page navigation wraps in both directions", () => {
+  assert.equal(context.wrapCollectionPage(-1,4),3);
+  assert.equal(context.wrapCollectionPage(4,4),0);
+  assert.equal(context.wrapCollectionPage(2,4),2);
+});
+test("drag destination only marks a target; order changes on drop", () => {
+  const destination = app.slice(app.indexOf("  function updateCollectionDragDestination("),app.indexOf("  function beginCollectionDrag("));
+  assert.doesNotMatch(destination,/moveCollectionItem\(/);
+  assert.match(destination,/target\.classList\.add\("is-drop-target"\)/);
+  const finish = app.slice(app.indexOf("  function finishCollectionDrag("),app.indexOf("  function collectionCategoryPageSize("));
+  assert.match(finish,/drag\.order = moveCollectionItem\(drag\.order, drag\.id, drag\.destination\)/);
 });
