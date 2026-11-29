@@ -751,6 +751,7 @@
     toggle.querySelector("span").textContent = enabled ? "ON" : "OFF";
   }
   function restoreQaProgressBackup() {
+    qaCollectionManualOrders.delete(profileStore.getActiveProfileId());
     try {
       const qaState = profileStore.getActiveQaState();
       if (!qaState.backupInitialized) { profileStore.setActiveQaState({}); return; }
@@ -6123,9 +6124,12 @@
     if (!manual) return automatic;
     const available = new Set(automatic);
     const previous = [...new Set(manual.order)].filter(id => available.has(id));
-    const changed = new Set(events.filter(event => event.sequence > manual.sequence).map(event => event.id));
+    const latest = new Map();
+    events.filter(event => event.sequence > manual.sequence).forEach(event => latest.set(event.id, Math.max(latest.get(event.id) || 0, event.sequence)));
     const known = new Set(previous);
-    return [...automatic.filter(id => !known.has(id) || changed.has(id)), ...previous.filter(id => !changed.has(id))];
+    const incoming = automatic.filter(id => !known.has(id) || latest.has(id));
+    incoming.sort((a,b) => (latest.get(b) || 0) - (latest.get(a) || 0));
+    return [...incoming, ...previous.filter(id => !latest.has(id))];
   }
   function collectionOrderEvents(kind) {
     const types = kind === "vehicle" ? ["vehicle_discovered", "friendship_complete"]
@@ -6133,14 +6137,15 @@
     return profileStore.getAcquisitionHistory().filter(event => types.includes(event.acquisitionType))
       .map(event => ({ id: vehicles.findIndex(vehicle => vehicle.stem === event.vehicleId), sequence: Number(event.sequence) }));
   }
-  let collectionDrag = null;
+  var collectionDrag = null;
   let suppressCollectionClick = false;
+  const qaCollectionManualOrders = new Map();
   function collectionSceneOrder(kind) {
     if (collectionDrag?.active && collectionDrag.kind === kind) return collectionDrag.order;
     const automatic = automaticCollectionSceneOrder(kind);
     if (!collectionSceneOrderKeys.includes(kind)) return automatic;
     try {
-      const manual = profileStore.getCollectionManualOrder()[kind];
+      const manual = qaProgressModeEnabled() ? qaCollectionManualOrders.get(profileStore.getActiveProfileId())?.[kind] : profileStore.getCollectionManualOrder()[kind];
       return mergeManualCollectionOrder(automatic, manual, collectionOrderEvents(kind));
     } catch (_) { return automatic; }
   }
@@ -6282,7 +6287,10 @@
     if (valid) {
       try {
         const sequence = Math.max(0, ...profileStore.getAcquisitionHistory().map(entry => Number(entry.sequence) || 0));
-        profileStore.setCollectionManualOrder(drag.kind, { order:drag.order, sequence });
+        if (qaProgressModeEnabled()) {
+          const existing = qaCollectionManualOrders.get(drag.profileId) || {};
+          qaCollectionManualOrders.set(drag.profileId, { ...existing, [drag.kind]:{ order:drag.order, sequence } });
+        } else profileStore.setCollectionManualOrder(drag.kind, { order:drag.order, sequence });
       } catch (_) { cancelCollectionDrag({ restore:true }); return; }
     }
     cancelCollectionDrag({ restore:!valid });
