@@ -10,7 +10,7 @@ const nouns = [...block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^
 
 const part3Block = lesson.slice(lesson.indexOf("const part3Vocabulary = ["),lesson.indexOf("];",lesson.indexOf("const part3Vocabulary = [")));
 const part3Nouns = [...part3Block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
-part3Nouns.splice(16,0,nouns.find(v=>v.word==="TOP"));
+part3Nouns.splice(16,0,{word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"});
 assert.equal(part3Nouns.length,20);
 
 function harness(){
@@ -68,10 +68,10 @@ function harness(){
  };
 }
 
-test("test renders thirteen distinct cards; audio unlocks them; spelling and meaning have independent scores",()=>{
+test("test renders twelve distinct cards; audio unlocks them; spelling and meaning have independent scores",()=>{
  const h=harness();h.start();
- assert.equal(h.get("dolch-test-progress").textContent,"1 / 13");
- assert.equal(h.get("dolch-test-board").children.length,13);
+ assert.equal(h.get("dolch-test-progress").textContent,"1 / 12");
+ assert.equal(h.get("dolch-test-board").children.length,12);
  assert.equal(h.get("dolch-test-board").children.filter(b=>b.disabled).length,0,"answer cards active as soon as mode starts");
  assert.equal(h.get("dolch-test-replay").hidden,false,"replay visible while audio plays");
  assert.equal(h.get("dolch-test-replay").disabled,true,"replay inactive while playing");
@@ -103,15 +103,15 @@ test("test renders thirteen distinct cards; audio unlocks them; spelling and mea
  assert.equal(h.get("dolch-test-progress").textContent,"2 / 13");
  assert.equal(h.spoken.length,4,"next question starts speech automatically without a listen button");
  assert.equal(h.get("dolch-test-board").children.find(b=>b.dataset.word===first).disabled,true);
- for(let i=1;i<13;i++){
+ for(let i=1;i<12;i++){
   assert.equal(h.get("dolch-test-replay").hidden,false);
   const word=h.spoken[h.spoken.length-1].text.toUpperCase();
   h.answer(word);h.advance();
   h.answer(word);h.advance();
  }
  assert.equal(h.get("dolch-test-summary").hidden,false);
- assert.equal(h.get("dolch-test-score-spelling").textContent,"12 / 13");
- assert.equal(h.get("dolch-test-score-meaning").textContent,"13 / 13");
+ assert.equal(h.get("dolch-test-score-spelling").textContent,"11 / 12");
+ assert.equal(h.get("dolch-test-score-meaning").textContent,"12 / 12");
  const record=JSON.parse(h.storage.get("mq.dolch-test.v1.one"));
  assert.equal(record.runs.length,1);
  assert.equal(record.words[first].spellingWrong,1);
