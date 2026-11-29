@@ -88,3 +88,23 @@
 .dt-stage>.dt-white .dt-summary h2{margin:0 0 24px}
 .dt-stage>.dt-white .dt-summary p{margin:12px 0}
 .dt-stage>.dt-white .dt-summary #dolch-test-finish{margin-top:30px}
+
+
+/* Part 3 is the 20-card baseline. Only card content/grid geometry varies;
+   four corners, timing, navigation and audio controls inherit Part 1 unchanged. */
+#dolch-test-screen[data-part="part3"] .dt-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}
+#dolch-test-screen[data-part="part3"] .dt-card{padding:5px;gap:2px}
+#dolch-test-screen[data-part="part3"] .dt-lower{font-size:50px}
+#dolch-test-screen[data-part="part3"] .dt-upper{font-size:22px}
+#dolch-test-screen[data-part="part3"] .dt-card:has(.dt-jp){padding:5px}
+#dolch-test-screen[data-part="part3"] .dt-jp{font-size:22px;line-height:1.2}
+#dolch-test-screen[data-part="part3"] .dt-jp .dt-ruby-reading{font-size:10px}
+#dolch-test-screen[data-part="part3"] .dt-card img{width:62px;height:78px}
+#dolch-test-screen[data-part="part3"] .dt-card[data-word="TOP"] .dt-jp{font-size:22px;line-height:1.1}
+#dolch-test-screen[data-part="part3"] .dt-card[data-word="TOP"] .dt-jp-lines{line-height:1.45}
+#dolch-test-screen[data-part="part3"] .dt-stage .dt-word{width:calc((1180px - 24px - 36px) / 5)}
+#dolch-test-screen[data-part="part3"] .dt-focus-lower{font-size:51px}
+#dolch-test-screen[data-part="part3"] .dt-focus-upper{font-size:25px}
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-ok::before{width:76px;height:76px;border-width:10px}
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::before,
+#dolch-test-screen[data-part="part3"] .dt-card-mark.dt-no::after{width:82px}
