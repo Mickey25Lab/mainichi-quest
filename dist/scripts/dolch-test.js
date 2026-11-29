@@ -36,7 +36,7 @@ function render(){
  grid.replaceChildren();
  const deck=meaning?s.meaningOrder:s.spellingOrder;
  deck.forEach((item,i)=>{
-  const b=document.createElement("button");b.type="button";b.className="dt-card"++(s.done.has(item.word)?" dt-used":"");
+  const b=document.createElement("button");b.type="button";b.className="dt-card"+(s.done.has(item.word)?" dt-used":"");
   b.dataset.word=item.word;
   
   b.disabled=s.locked||s.done.has(item.word)||(!meaning&&!s.heard);
