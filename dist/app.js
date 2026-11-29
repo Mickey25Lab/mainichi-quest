@@ -7787,6 +7787,47 @@
   beginProfileExperience();
   window.setInterval(updateTopCollectionButton, 60000);
   window.setInterval(checkIdleBgmTimeout, 1000);
+  // Shared five-minute, user-input-based timeout across every activity screen.
+  // Automated speech, videos, timers, and screen transitions never count as input.
+  let lastModeInputAt = Date.now();
+  let wasOnActivityScreen = false;
+  function isActivityScreen(id = activeScreenId()) {
+    return Boolean(id && id !== "start-screen" && id !== "mode-select-screen");
+  }
+  function recordModeInput() {
+    lastModeInputAt = Date.now();
+  }
+  function checkAllModeIdleTimeout() {
+    const active = isActivityScreen();
+    if (!active) {
+      wasOnActivityScreen = false;
+      return;
+    }
+    if (!wasOnActivityScreen) {
+      wasOnActivityScreen = true;
+      lastModeInputAt = Date.now();
+      return;
+    }
+    if (Date.now() - lastModeInputAt < questionTimeoutMs) return;
+    lastModeInputAt = Date.now();
+    // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
+    ++visualRequestId;
+    if (activeScreenId() === "dolch-test-screen") window.MQDolchTest?.quit();
+    if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
+    stopAndDestroyPhonicsYoutube();
+    phonicsYoutube.activeModeId = null;
+    clearPhonicsIntroTimer();
+    clearPhonicsCountdown();
+    cancelDailyMissionAttempt();
+    discardRoundTransaction();
+    endToStart();
+    silenceBackgroundMusicForIdle();
+  }
+  window.setInterval(checkAllModeIdleTimeout, 1000);
+  document.addEventListener("pointerdown", recordModeInput, { passive:true });
+  document.addEventListener("touchstart", recordModeInput, { passive:true });
+  document.addEventListener("keydown", recordModeInput);
+
   window.addEventListener("resize", () => {
     recordViewportDiagnostic("window.resize");
     schedulePlayStageSize("resize");
