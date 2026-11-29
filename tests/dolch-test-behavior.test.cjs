@@ -85,7 +85,7 @@ test("test renders twelve distinct cards; audio unlocks them; spelling and meani
  assert.ok(h.get("dolch-test-board").children.find(b=>b.dataset.word===wrong).children.at(-1).className.includes("dt-card-mark dt-no"),"wrong mark is on the selected card");
  h.advance();
  assert.equal(h.spoken.length,2,"wrong answer automatically replays three times");
- assert.equal(h.get("dolch-test-progress").textContent,"1 / 13");
+ assert.equal(h.get("dolch-test-progress").textContent,"1 / 12");
  h.answer(first);
  assert.ok(h.get("dolch-test-board").children.find(b=>b.dataset.word===first).children.at(-1).className.includes("dt-card-mark dt-ok"),"correct mark is on selected card");
  h.advance();
@@ -100,7 +100,7 @@ test("test renders twelve distinct cards; audio unlocks them; spelling and meani
  assert.equal(h.get("dolch-test-board").children.find(b=>b.dataset.word===first),meaningCard,"speech ending preserves meaning card node");
  assert.equal(meaningCard.children.find(c=>c.src),meaningImage,"speech ending preserves decoded image node");
  h.answer(first);h.advance();
- assert.equal(h.get("dolch-test-progress").textContent,"2 / 13");
+ assert.equal(h.get("dolch-test-progress").textContent,"2 / 12");
  assert.equal(h.spoken.length,4,"next question starts speech automatically without a listen button");
  assert.equal(h.get("dolch-test-board").children.find(b=>b.dataset.word===first).disabled,true);
  for(let i=1;i<12;i++){
