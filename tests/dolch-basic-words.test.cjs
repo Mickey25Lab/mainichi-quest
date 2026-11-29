@@ -225,8 +225,8 @@ test("legacy phonics letters and Dolch small-uppercase/large-lowercase use share
 test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustration", () => {
   const topLine = source.split("\n").find(line => line.includes('{word:"TOP"'));
   assert.ok(topLine, "TOP remains in Part 1");
-  assert.match(topLine, /label:"てっぺん いちばん上"/);
-  assert.ok(topLine.includes('meaning:"てっぺん<br>いちばん<ruby>上<rt>うえ</rt></ruby>"'));
+  assert.match(topLine, /label:"いちばん上"/);
+  assert.ok(topLine.includes('meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"'));
   assert.doesNotMatch(topLine, /こま/);
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/top.svg"), "utf8");
   assert.match(svg, /<svg[\s>]/);
