@@ -40,7 +40,7 @@ test("four-up categories paginate after four acquisitions and share swipe naviga
   assert.match(app, /Math\.ceil\(collectionSceneOrder\(category\)\.length \/ collectionCategoryPageSize\(category\)\)/);
   assert.match(app, /renderFourUpCollectionScene\(category, superRobotCollectionSlots\)/);
   assert.match(app, /renderFourUpCollectionScene\(category, equipmentCollectionSlots\)/);
-  assert.match(app, /setCollectionCategoryPage\(deltaX > 0 \? state\.collectionCategoryPage \+ 1 : state\.collectionCategoryPage - 1\)/);
+  assert.match(app, /setCollectionCategoryPage\(deltaX < 0 \? state\.collectionCategoryPage \+ 1 : state\.collectionCategoryPage - 1\)/);
   assert.match(html, /id="collection-page-indicator"[^>]*><\/div>/);
 });
 
