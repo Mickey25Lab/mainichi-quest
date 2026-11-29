@@ -57,3 +57,67 @@ test("reward handoff re-enables all 20 collection cards for normal browsing", ()
     assert.equal(card.getAttribute("aria-disabled"), null, "accessibility state is restored");
   }
 });
+
+test("reward input lock persists beyond animation until presentation changes", () => {
+  const start = app.indexOf("function rewardCardsLocked()");
+  const end = app.indexOf("function timeEnergyAllocation()", start);
+  const cards = Array.from({length:20}, () => ({disabled:false, setAttribute(name,value) { this[name]=value; }}));
+  const context = {
+    state:{collectionMode:"phonics-reward-select",rewardCardInputLocked:false},
+    questBonusSelecting:false, timeEnergySelecting:false,
+    document: { getElementById: () => null, createElement: () => ({setAttribute() {},style:{}}), body:{append() {}} },
+    $: () => ({querySelectorAll: () => cards})
+  };
+  vm.createContext(context);
+  vm.runInContext(app.slice(start,end),context);
+  const locked = () => vm.runInContext("rewardCardsLocked()",context);
+  assert.equal(locked(),true,"random phonics selection is never interactive");
+  context.timeEnergySelecting = true;
+  assert.equal(locked(),false,"manual bonus selection is interactive");
+  vm.runInContext("lockRewardCards()",context);
+  assert.ok(cards.every(card => card.disabled && card["aria-disabled"] === "true"));
+  assert.equal(locked(),true);
+  context.timeEnergySelecting = false;
+  context.questBonusSelecting = true;
+  assert.equal(locked(),true,"changing bonus flags does not release the lock");
+  context.state.collectionMode = "browse";
+  assert.equal(locked(),false,"browsing restores interaction");
+});
+
+test("all three reward animation entries lock existing cards and render respects lock", () => {
+  for (const [start,end] of [
+    ["async function animateSelectedVehicleCharge(", "function endTimeEnergyAllocationUi("],
+    ["async function runTimeEnergyCrossScan(", "function updateTimeEnergyClock("],
+    ["async function runPhonicsCrossScan(", "function phonicsGrowthAmounts("]
+  ]) {
+    const flow = app.slice(app.indexOf(start),app.indexOf(end));
+    assert.match(flow,/lockRewardCards\(\)/);
+  }
+  assert.match(app,/const selectionDisabled = rewardCardsLocked\(\)/);
+  assert.match(app,/if \(rewardCardsLocked\(\)\) return;\s*const vehicleIndex = Number\(card.dataset.vehicle\)/);
+  assert.match(app,/state.collectionMode = mode;\s*state.rewardCardInputLocked = false;/);
+});
+
+test("full-screen input shield blocks gestures only during locked reward presentation", () => {
+  const start = app.indexOf("function setRewardScreenInputLock(");
+  const end = app.indexOf("function lockRewardCards()",start);
+  let shield = null;
+  const context = {state:{},document:{
+    getElementById: () => shield,
+    createElement: () => ({style:{},setAttribute(){},remove(){shield=null;}}),
+    body:{append(node){shield=node;}}
+  }};
+  vm.createContext(context);
+  vm.runInContext(app.slice(start,end),context);
+  const event = {cancelable:true, prevented:0, stopped:0, preventDefault(){this.prevented++;},stopImmediatePropagation(){this.stopped++;}};
+  context.event=event;
+  vm.runInContext("setRewardScreenInputLock(true); blockRewardScreenInput(event);",context);
+  assert.equal(shield.id,"reward-input-shield");
+  assert.match(shield.style.cssText,/touch-action:none/);
+  assert.equal(event.prevented,1);
+  assert.equal(event.stopped,1);
+  vm.runInContext("setRewardScreenInputLock(false); blockRewardScreenInput(event);",context);
+  assert.equal(shield,null);
+  assert.equal(event.stopped,1);
+  assert.ok(app.indexOf("window.addEventListener(type, blockRewardScreenInput") < app.indexOf('window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture()'));
+});

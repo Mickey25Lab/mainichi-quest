@@ -272,7 +272,7 @@
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
-    collectionMode: "browse", phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
+    collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
     mode: "normal", longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
     bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
@@ -367,6 +367,35 @@
     if (timeEnergyTimer !== null) window.clearInterval(timeEnergyTimer);
     timeEnergyTimer = null;
   }
+  // Keep reward cards locked across scan, charge, acquisition and handoff.
+  function rewardCardsLocked() {
+    return state.collectionMode === "phonics-reward-select" &&
+      (state.rewardCardInputLocked || !(questBonusSelecting || timeEnergySelecting));
+  }
+  function setRewardScreenInputLock(locked) {
+    state.rewardScreenInputLocked = locked;
+    let shield = document.getElementById("reward-input-shield");
+    if (locked && !shield) {
+      shield = document.createElement("div");
+      shield.id = "reward-input-shield";
+      shield.setAttribute("aria-hidden", "true");
+      shield.style.cssText = "position:fixed;inset:0;z-index:2147482999;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto;background:transparent";
+      document.body.append(shield);
+    } else if (!locked) shield?.remove();
+  }
+  function blockRewardScreenInput(event) {
+    if (!state.rewardScreenInputLocked) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  function lockRewardCards() {
+    state.rewardCardInputLocked = true;
+    setRewardScreenInputLock(true);
+    $("collection-grid").querySelectorAll(".collection-card").forEach(card => {
+      card.disabled = true;
+      card.setAttribute("aria-disabled", "true");
+    });
+  }
   function timeEnergyAllocation() { return profileStore.getTimeEnergy().allocation; }
   // Shared post-selection presentation for time bonus and quest reward.
   // Phonics scanner keeps its existing search but uses the same charged-showcase handoff.
@@ -377,6 +406,7 @@
       .find(card => Number(card.dataset.vehicle) === vehicleIndex);
     if (!target) return;
     state.phonicsScanInProgress = true;
+    lockRewardCards();
     $("phonics-grow-confirm").hidden = true;
     clearTimeEnergyTimer();
     const stageRect = stage.getBoundingClientRect(), rect = target.getBoundingClientRect();
@@ -544,6 +574,8 @@
     const locked = profileStore.lockTimeEnergyVehicle(allocation.id, chosen);
     if (!locked) return;
     timeEnergyScanRunning = true;
+    lockRewardCards();
+    $("phonics-grow-confirm").hidden = true;
     clearTimeEnergyTimer();
     const cards = [...$("collection-grid").querySelectorAll(".collection-card")];
     const target = cards.find((card) => Number(card.dataset.vehicle) === locked.vehicleIndex);
@@ -850,6 +882,7 @@
     openCollection({ showSessionMarkers: false });
   }
   function showScreen(id) {
+    if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
@@ -5270,6 +5303,8 @@
   }
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
+    state.rewardCardInputLocked = false;
+    setRewardScreenInputLock(false);
     const selectionMode = mode === "phonics-reward-select";
     // Use the regular garage background in both modes.
     $("collection-screen").classList.toggle("is-phonics-reward-select", selectionMode);
@@ -5320,6 +5355,7 @@
   async function runPhonicsCrossScan({selectedVehicleIndex = null, skipSearch = false} = {}) {
     if (state.collectionMode !== "phonics-reward-select" || state.phonicsScanInProgress) return;
     state.phonicsScanInProgress = true;
+    lockRewardCards();
     stopCollectionTimer();
     $("phonics-reward-intro").hidden = true;
     $("collection-screen").classList.remove("is-phonics-reward-intro-open");
@@ -5536,7 +5572,7 @@
   }
   function openPhonicsGrowConfirm(vehicleIndex) {
     const progress = vehicleProgress(vehicleIndex);
-    if (!progress.discovered || state.collectionMode !== "phonics-reward-select") return;
+    if (!progress.discovered || state.collectionMode !== "phonics-reward-select" || rewardCardsLocked()) return;
     state.phonicsRewardSelectedVehicleIndex = vehicleIndex;
     $("phonics-grow-vehicle-name").textContent = vehicles[vehicleIndex].nameJa;
     $("phonics-grow-amount").textContent = phonicsGrowthAmountLabel(vehicleIndex);
@@ -6544,7 +6580,7 @@
       const energyGrew = progress.stage === before.stage && progress.energy > before.energy;
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
-      const selectionDisabled = (state.collectionMode === "phonics-reward-select" && (!(questBonusSelecting || timeEnergySelecting) || !discovered)) || capsuleDisabled;
+      const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
@@ -6552,6 +6588,7 @@
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
     document.querySelectorAll(".collection-card").forEach((card) => card.addEventListener("click", () => {
+      if (rewardCardsLocked()) return;
       const vehicleIndex = Number(card.dataset.vehicle);
       if (capsuleSelecting) { if (capsuleEligibleIndexes().includes(vehicleIndex)) useCapsuleOnVehicle(vehicleIndex); }
       else if (state.collectionMode === "phonics-reward-select") {
@@ -7728,6 +7765,10 @@
     suspendAudioForBackground("pagehide", { requireHidden: false, fadeMs: 24, suspendDelayMs: 40 });
     pausePhonicsYoutubeForLifecycle();
   });
+  // Capture before global gesture/BGM listeners and before any card hit handlers.
+  for (const type of ["pointerdown","pointermove","pointerup","pointercancel","touchstart","touchmove","touchend","touchcancel","mousedown","mousemove","mouseup","click","dblclick","contextmenu","wheel","gesturestart","gesturechange","gestureend","keydown","keyup"]) {
+    window.addEventListener(type, blockRewardScreenInput, { capture:true, passive:false });
+  }
   window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
   window.addEventListener("touchstart", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
   window.addEventListener("keydown", () => primeBackgroundMusicFromGesture(), { capture: true });
@@ -7859,6 +7900,7 @@
   $("phonics-reward-intro-continue").addEventListener("click", startPhonicsRewardVehicleSelection);
   $("phonics-grow-cancel").addEventListener("click", closePhonicsGrowConfirm);
   $("phonics-grow-accept").addEventListener("click", () => {
+    if (rewardCardsLocked()) return;
     const index=state.phonicsRewardSelectedVehicleIndex;
     if (timeEnergySelecting) {
       const amount=timeEnergyAllocation()?.amount || 0;
