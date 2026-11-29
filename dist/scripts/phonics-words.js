@@ -4,8 +4,10 @@
   const vocabulary = [
     [{word:"CAT",picture:"🐱",label:"ねこ"},{word:"DOG",picture:"🐶",label:"いぬ"},{word:"SUN",picture:"☀️",label:"たいよう"},{word:"BOX",picture:"📦",label:"はこ"},{word:"PIG",picture:"🐷",label:"ぶた"}]
   ];
-  // Part 1: Dolch basic A+B; each round samples 10 of the 13 nouns without repeats.
+  // Part 1: 12 basic nouns; each round samples 10 distinct nouns.
   // Ruby markup is static lesson data, never generated from user input.
+  // TOP now belongs to Part 3 only. Keep its established image/reading definition shared.
+  const topVocabulary = {word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"};
   const basicVocabulary = [
     {word:"BED",label:"ベッド",meaning:"ベッド"},
     {word:"BOX",label:"箱",meaning:"<ruby>箱<rt>はこ</rt></ruby>"},
@@ -15,15 +17,13 @@
     {word:"MAN",label:"男の人",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>"},
     {word:"PIG",label:"ブタ",meaning:"ブタ"},
     {word:"SUN",label:"太陽",meaning:"<ruby>太陽<rt>たいよう</rt></ruby>"},
-    {word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"},
     {word:"HAND",label:"手",meaning:"<ruby>手<rt>て</rt></ruby>"},
     {word:"MILK",label:"牛乳",meaning:"<ruby>牛乳<rt>ぎゅうにゅう</rt></ruby>"},
     {word:"NEST",label:"鳥の巣",meaning:"<ruby>鳥<rt>とり</rt></ruby>の<ruby>巣<rt>す</rt></ruby>"},
     {word:"WIND",label:"風",meaning:"<ruby>風<rt>かぜ</rt></ruby>"}
   ];
   // Part 3 shares the test/lesson card schema with Part 1.
-  // TOP is intentionally the very same vocabulary object and SVG used by Part 1.
-  // Part 1 is not migrated to 12 words until its own layout is approved.
+  // TOP uses the existing standalone vocabulary entry and SVG; it is no longer in Part 1.
   const part3Vocabulary = [
     {word:"CRAB",label:"カニ",meaning:"カニ"},
     {word:"SAND",label:"砂",meaning:"<ruby>砂<rt>すな</rt></ruby>"},
@@ -41,7 +41,7 @@
     {word:"TENT",label:"テント",meaning:"テント"},
     {word:"KID",label:"子ども",meaning:"<ruby>子<rt>こ</rt></ruby>ども"},
     {word:"MAT",label:"マット",meaning:"マット"},
-    basicVocabulary.find(item => item.word === "TOP"),
+    topVocabulary,
     {word:"MUG",label:"マグカップ",meaning:"マグカップ"},
     {word:"WEB",label:"クモの巣",meaning:"クモの<ruby>巣<rt>す</rt></ruby>"},
     {word:"MEN",label:"男の人たち",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>たち"}
