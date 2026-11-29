@@ -30,7 +30,7 @@ test("Part 3 uses the original 13-word test engine and limits geometry changes t
  assert.match(app,/startDolchTestMode\("dolch-part3-test"\)/);
  assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
  assert.match(testJs,/const count=part==="part3"\?20:13/);
- assert.match(testJs,/screen.dataset.part=part/);
+ assert.match(testJs,/\$\("dolch-test-screen"\)\.dataset\.part=part/);
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-grid\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);grid-template-rows:repeat\(4,minmax\(0,1fr\)\)\}/);
  for(const id of ["dolch-test-progress","dolch-test-time","dolch-test-quit","dolch-test-replay"])assert.match(testJs,new RegExp('id="'+id+'"'));
  assert.doesNotMatch(testCss,/#dolch-test-screen\[data-part="part3"\] (?:\.topbar|\.progress-badge|\.elapsed-time|#dolch-test-replay|#dolch-test-quit)/);
