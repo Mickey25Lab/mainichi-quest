@@ -510,3 +510,65 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   assert.equal(await page.locator("#collection-screen.active").count(),0);
   assert.deepEqual(errors,[]);
 });
+
+
+test("Part 1 and Part 3 are both selectable and share the exact card and white-panel sizes",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+ const page=await context.newPage();
+ const errors=watchErrors(page);
+ await createInitialProfile(page,"ことばテスト");
+ await page.evaluate(()=>{
+  const store=window.MQProfileStorage.createProfileStorage(localStorage);
+  const profileId=store.getActiveProfileId();
+  const settings=store.getProfileLearningSettings(profileId);
+  const allModes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic-test","dolch-part3-test"].includes(id)?1:0]));
+  store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
+ });
+ await page.reload();
+ await page.locator("#start-button").click();
+ await page.locator("#mode-select-screen.active").waitFor();
+ const firstButton=page.locator("#mode-select-dolch-test");
+ const thirdButton=page.locator("#mode-select-dolch-part3-test");
+ assert.equal(await firstButton.isVisible(),true,"Part 1 choice visible when enabled");
+ assert.equal(await firstButton.isEnabled(),true,"Part 1 choice enabled before today's test");
+ assert.equal(await thirdButton.isEnabled(),true,"Part 3 choice enabled before today's test");
+ const measure=()=>page.evaluate(()=>{
+  const bounds=selector=>{
+   const r=document.querySelector(selector).getBoundingClientRect();
+   return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};
+  };
+  return {
+   white:bounds("#dolch-test-screen .dt-white"),
+   first:bounds("#dolch-test-board .dt-card"),
+   progress:bounds("#dolch-test-progress").width,
+   progressFrame:bounds("#dolch-test-screen .progress-badge"),
+   timeFrame:bounds("#dolch-test-screen .elapsed-time"),
+   count:document.querySelectorAll("#dolch-test-board .dt-card").length
+  };
+ });
+ await firstButton.click();
+ await page.locator("#dolch-test-screen.active").waitFor();
+ assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part1");
+ assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 12");
+ const first=await measure();
+ assert.equal(first.count,12);
+ await page.locator("#dolch-test-quit").click();
+ await page.locator("#mode-select-screen.active").waitFor();
+ await thirdButton.click();
+ await page.locator("#dolch-test-screen.active").waitFor();
+ assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part3");
+ assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 20");
+ const third=await measure();
+ assert.equal(third.count,20);
+ const near=(a,b)=>Math.abs(a-b)<1.5;
+ assert.ok(near(first.white.width,third.white.width),"white frame width identical");
+ assert.ok(near(first.white.x,third.white.x),"white frame x identical");
+ assert.ok(near(first.first.width,third.first.width),"card width identical");
+ assert.ok(near(first.first.height,third.first.height),"card height identical");
+ assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
+ assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
+ assert.deepEqual(errors,[]);
+});
