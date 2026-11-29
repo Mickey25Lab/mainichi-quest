@@ -46,7 +46,7 @@
   const part3Vocabulary = [
     {word:"CRAB",label:"カニ",meaning:"カニ"},
     {word:"SAND",label:"砂",meaning:"<ruby>砂<rt>すな</rt></ruby>"},
-    {word:"MUD",label:"泥",meaning:"<ruby>泥<rt>どろ</rt></ruby>"},
+    {word:"PRINT",label:"プリント",meaning:"プリント"},
     {word:"HAM",label:"ハム",meaning:"ハム"},
     {word:"NUT",label:"ナッツ",meaning:"ナッツ"},
     {word:"PLANT",label:"植物",meaning:"<ruby>植物<rt>しょくぶつ</rt></ruby>"},
