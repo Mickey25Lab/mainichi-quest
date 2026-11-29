@@ -1310,15 +1310,17 @@
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const background = $("dolch-test-background");
-    void preloadDecodedImage(backgroundPath).then(() => decodeImageElement(background, backgroundPath)).then(loaded => {
+    void preloadDecodedImage(backgroundPath).then(() => decodeImageElement(background, backgroundPath)).then(async loaded => {
       if (loaded === false || requestId !== visualRequestId) return;
+      await fontReady;
+      if (requestId !== visualRequestId) return;
       showScreen("dolch-test-screen");
       schedulePlayStageSize("dolch-test");
     }).catch(error => {
       console.warn("Dolch test background failed",error);
       if (requestId === visualRequestId) window.MQDolchTest.quit();
     });
-    window.MQDolchTest.start({
+    const fontReady = window.MQDolchTest.start({
       part,
       profileId:profileStore.getActiveProfileId(),
       onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
