@@ -8,6 +8,11 @@ const lesson = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/phonics-w
 const block = lesson.slice(lesson.indexOf("const basicVocabulary = ["),lesson.indexOf("];",lesson.indexOf("const basicVocabulary = [")));
 const nouns = [...block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
 
+const part3Block = lesson.slice(lesson.indexOf("const part3Vocabulary = ["),lesson.indexOf("];",lesson.indexOf("const part3Vocabulary = [")));
+const part3Nouns = [...part3Block.matchAll(/\\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
+part3Nouns.splice(16,0,nouns.find(v=>v.word==="TOP"));
+assert.equal(part3Nouns.length,20);
+
 function harness(){
  const els = new Map(),pending = new Map(),spoken = [],storage = new Map(), canceled = {count:0};
  let timerId=0,done=0,quit=0;
@@ -26,7 +31,7 @@ function harness(){
  };
  const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
  const window={
-  MQPhonicsWords:{getBasicVocabulary:()=>nouns.map(v=>({...v}))},
+  MQPhonicsWords:{getBasicVocabulary:()=>nouns.map(v=>({...v})),getPart3Vocabulary:()=>part3Nouns.map(v=>({...v}))},
   speechSynthesis:{getVoices:()=>[],speak:u=>spoken.push(u),cancel:()=>{canceled.count++;}},
   AudioContext:undefined
  };
@@ -47,7 +52,7 @@ function harness(){
   pending.delete(pair[0]);pair[1].fn();
  }
  return {get,spoken,storage,canceled,answer,advance,
-  start(id="one"){window.MQDolchTest.start({profileId:id,onComplete:()=>done++,onQuit:()=>quit++});},
+  start(id="one",part="part1"){window.MQDolchTest.start({profileId:id,part,onComplete:()=>done++,onQuit:()=>quit++});},
   get done(){return done;},get quit(){return quit;},
   finishThree(){
     for(let i=0;i<3;i++){
@@ -145,4 +150,34 @@ test("quitting does not store an incomplete test or invoke reward completion",()
  assert.equal(h.quit,1);
  assert.equal(h.done,0);
  assert.equal(h.storage.size,0);
+});
+
+test("Part 3 reuses the exact Part 1 test flow with twenty distinct cards and separate score history",()=>{
+ const h=harness();h.start("part3-check","part3");
+ assert.equal(h.get("dolch-test-screen").dataset.part,"part3");
+ assert.equal(h.get("dolch-test-progress").textContent,"1 / 20");
+ assert.equal(h.get("dolch-test-board").children.length,20);
+ assert.equal(new Set(h.get("dolch-test-board").children.map(c=>c.dataset.word)).size,20);
+ assert.ok(h.get("dolch-test-board").children.every(c=>!c.className.includes("dt-last")));
+ assert.equal(h.spoken[0].pitch,1.2);
+ const first=h.spoken[0].text.toUpperCase();
+ h.answer(first);h.advance();
+ const top=h.get("dolch-test-board").children.find(c=>c.dataset.word==="TOP");
+ assert.ok(top,"the existing TOP card is reused");
+ assert.ok(top.children[0].innerHTML.includes("てっぺん<br>いちばん"));
+ assert.ok(top.children[0].innerHTML.includes('dt-ruby-base">上</span>'),"TOP retains visible kanji");
+ const url=top.children.find(c=>c.src).src;
+ assert.ok(url.endsWith("/top.svg"));
+ for(let i=0;i<20;i++){
+  const word=h.spoken[h.spoken.length-1].text.toUpperCase();
+  if(i!==0){h.answer(word);h.advance();}
+  h.answer(word);h.advance();
+ }
+ assert.equal(h.get("dolch-test-summary").hidden,false);
+ assert.equal(h.get("dolch-test-score-spelling").textContent,"20 / 20");
+ assert.equal(h.get("dolch-test-score-meaning").textContent,"20 / 20");
+ const record=JSON.parse(h.storage.get("mq.dolch-test.v1.part3-check.part3"));
+ assert.equal(record.runs.length,1);
+ assert.equal(Object.keys(record.words).length,20);
+ assert.equal(h.storage.has("mq.dolch-test.v1.part3-check"),false,"Part 1 score history is untouched");
 });
