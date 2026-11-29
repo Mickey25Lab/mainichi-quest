@@ -308,8 +308,9 @@
   function start({onComplete,onQuit,mode="phonics-words"}) {
     clearPictureTimer();
     stopAudio();
-    const wholeWord = mode === "dolch-basic";
-    const words = wholeWord ? shuffle(basicVocabulary).slice(0,10) : vocabulary.flatMap(shuffle);
+    const wordPool = mode === "dolch-basic" ? basicVocabulary : mode === "dolch-part2" ? part2Vocabulary : mode === "dolch-part3" ? part3Vocabulary : null;
+    const wholeWord = wordPool !== null;
+    const words = wholeWord ? shuffle(wordPool).slice(0,10) : vocabulary.flatMap(shuffle);
     session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit };
     render();
   }
