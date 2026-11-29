@@ -5967,6 +5967,7 @@
   }
   function setCollectionCategory(category) {
     cancelCollectionDrag({ restore:true });
+    clearCollectionPageSlide();
     const requestedCategory = category || "summary";
     const normalizedCategory = requestedCategory === "summary" || collectionCategoryAvailable(requestedCategory) ? requestedCategory : "summary";
     if (normalizedCategory !== state.collectionCategory) state.collectionCategoryPage = 0;
@@ -6348,6 +6349,7 @@
   function renderCollectionPageIndicator(category, pageCount) {
     const indicator = $("collection-page-indicator");
     const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備" };
+    indicator.setAttribute("dir", "ltr");
     indicator.setAttribute("aria-label", `${labels[category] || "一覧"}のページ`);
     indicator.innerHTML = Array.from({ length:pageCount }, (_, page) =>
       `<button type="button" data-collection-page="${page}" aria-label="${page + 1}ページ目"${page === state.collectionCategoryPage ? ' class="selected" aria-current="page"' : ' aria-current="false"'}></button>`
@@ -6380,6 +6382,7 @@
     const indicator = $("collection-page-indicator");
     scene.dataset.category = category;
     scene.style.backgroundImage = `url("${collectionCategoryBackgroundPaths[category]}")`;
+    items.style.backgroundImage = scene.style.backgroundImage;
     const pageCount = collectionCategoryPageCount(category);
     if (state.collectionCategoryPage >= pageCount) state.collectionCategoryPage = 0;
     items.classList.add("is-art-loading");
@@ -6401,6 +6404,45 @@
       items.querySelectorAll(".collection-scene-item").forEach(card => card.classList.toggle("is-drag-source", Number(card.dataset.vehicle) === collectionDrag.id));
     } else revealCollectionArtworkTogether(items, ".collection-scene-art");
   }
+  function wrapCollectionPage(page, count) {
+    return ((page % count) + count) % count;
+  }
+  function clearCollectionPageSlide() {
+    const scene = $("collection-category-scene");
+    scene.querySelectorAll(".collection-page-outgoing").forEach(layer => layer.remove());
+    const items = $("collection-category-items");
+    items.getAnimations?.().forEach(animation => animation.cancel());
+    scene.classList.remove("is-page-sliding");
+  }
+  function slideCollectionCategoryPage(nextPage, direction) {
+    const category = state.collectionCategory;
+    const scene = $("collection-category-scene");
+    const items = $("collection-category-items");
+    clearCollectionPageSlide();
+    const outgoing = items.cloneNode(true);
+    outgoing.removeAttribute("id");
+    outgoing.classList.add("collection-page-outgoing");
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.inert = true;
+    outgoing.style.backgroundImage = scene.style.backgroundImage;
+    scene.insertBefore(outgoing, items);
+    state.collectionCategoryPage = nextPage;
+    renderCollectionCategoryScene(category);
+    items.style.backgroundImage = scene.style.backgroundImage;
+    if (!items.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      outgoing.remove();
+      return;
+    }
+    scene.classList.add("is-page-sliding");
+    const options = { duration:300, easing:"ease-out", fill:"none" };
+    outgoing.animate([{transform:"translateX(0)"},{transform:"translateX(" + (-direction * 100) + "%)"}], options);
+    const incoming = items.animate([{transform:"translateX(" + (direction * 100) + "%)"},{transform:"translateX(0)"}], options);
+    incoming.finished.catch(() => {}).then(() => {
+      outgoing.remove();
+      if (!scene.querySelector(".collection-page-outgoing")) scene.classList.remove("is-page-sliding");
+      if (collectionDrag?.active) updateCollectionDragDestination(collectionDrag);
+    });
+  }
   function setCollectionCategoryPage(page) {
     cancelCollectionDrag({ restore:true });
     const pageCount = collectionCategoryPageCount(state.collectionCategory);
@@ -6410,10 +6452,9 @@
       return;
     }
     const rawPage = Number(page) || 0;
-    const nextPage = ((rawPage % pageCount) + pageCount) % pageCount;
+    const nextPage = wrapCollectionPage(rawPage, pageCount);
     if (nextPage === state.collectionCategoryPage) return;
-    state.collectionCategoryPage = nextPage;
-    renderCollectionCategoryScene(state.collectionCategory);
+    slideCollectionCategoryPage(nextPage, rawPage > state.collectionCategoryPage ? 1 : -1);
   }
   function openCollectionCategoryFromDetail(category) {
     const index = state.detailVehicleIndex;
@@ -7848,7 +7889,7 @@
     const deltaX = event.clientX - state.collectionSwipeStartX;
     state.collectionSwipeStartX = null;
     if (Math.abs(deltaX) < 70) return;
-    setCollectionCategoryPage(deltaX > 0 ? state.collectionCategoryPage + 1 : state.collectionCategoryPage - 1);
+    setCollectionCategoryPage(deltaX < 0 ? state.collectionCategoryPage + 1 : state.collectionCategoryPage - 1);
   });
   attachDetailCategoryLink(document.querySelector(".detail-slot-vehicle"), "vehicle");
   attachDetailCategoryLink(document.querySelector(".detail-slot-robot"), "robot");
