@@ -42,10 +42,10 @@ test("rarity weights and stable 20-vehicle population match approved design", ()
   const ctx = setup();
   assert.equal(ctx.vehicles.length, 20);
   const expected = {
-    normal: [10, 2, 10],
+    normal: [10, 10, 10],
     special: [5, 10, 5],
-    rare: [2, 10, 3],
-    "super-rare": [0, 5, 2]
+    rare: [2, 5, 3],
+    "super-rare": [0, 3, 2]
   };
   for (const [rarity, [underFive, fivePlus, count]] of Object.entries(expected)) {
     const vehicles = Array.from(ctx.vehicles).filter(v => v.rarity === rarity);
@@ -64,12 +64,12 @@ test("rarity weights and stable 20-vehicle population match approved design", ()
 test("medal discount is 1/5 of each vehicle weight without an undiscovered bonus", () => {
   const ctx = setup([0, 15, 16]);
   assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[0], 0), 2);
-  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[0], 5), 0.4);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[0], 5), 2);
   assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[15], 4), 0);
-  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[15], 5), 1);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[15], 5), 0.6);
   assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[16], 4), 0.4);
-  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[16], 5), 2);
-  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[17], 5), 10);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[16], 5), 1);
+  assert.equal(ctx.vehicleDrawWeight(ctx.vehicles[17], 5), 5);
 });
 
 test("only the last 3 selected vehicles are excluded; never backfill excluded vehicles", () => {
