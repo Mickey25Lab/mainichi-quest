@@ -21,6 +21,31 @@
     {word:"NEST",label:"鳥の巣",meaning:"<ruby>鳥<rt>とり</rt></ruby>の<ruby>巣<rt>す</rt></ruby>"},
     {word:"WIND",label:"風",meaning:"<ruby>風<rt>かぜ</rt></ruby>"}
   ];
+  // Part 3 shares the test/lesson card schema with Part 1.
+  // TOP is intentionally the very same vocabulary object and SVG used by Part 1.
+  // Part 1 is not migrated to 12 words until its own layout is approved.
+  const part3Vocabulary = [
+    {word:"CRAB",label:"カニ",meaning:"カニ"},
+    {word:"SAND",label:"砂",meaning:"<ruby>砂<rt>すな</rt></ruby>"},
+    {word:"MUD",label:"泥",meaning:"<ruby>泥<rt>どろ</rt></ruby>"},
+    {word:"HAM",label:"ハム",meaning:"ハム"},
+    {word:"NUT",label:"ナッツ",meaning:"ナッツ"},
+    {word:"PLANT",label:"植物",meaning:"<ruby>植物<rt>しょくぶつ</rt></ruby>"},
+    {word:"MAP",label:"地図",meaning:"<ruby>地図<rt>ちず</rt></ruby>"},
+    {word:"DESK",label:"机",meaning:"<ruby>机<rt>つくえ</rt></ruby>"},
+    {word:"LAMP",label:"ランプ",meaning:"ランプ"},
+    {word:"FAN",label:"扇風機",meaning:"<ruby>扇風機<rt>せんぷうき</rt></ruby>"},
+    {word:"PAN",label:"フライパン",meaning:"フライパン"},
+    {word:"GIFT",label:"プレゼント",meaning:"プレゼント"},
+    {word:"STAMP",label:"スタンプ",meaning:"スタンプ"},
+    {word:"TENT",label:"テント",meaning:"テント"},
+    {word:"KID",label:"子ども",meaning:"<ruby>子<rt>こ</rt></ruby>ども"},
+    {word:"MAT",label:"マット",meaning:"マット"},
+    basicVocabulary.find(item => item.word === "TOP"),
+    {word:"MUG",label:"マグカップ",meaning:"マグカップ"},
+    {word:"WEB",label:"クモの巣",meaning:"クモの<ruby>巣<rt>す</rt></ruby>"},
+    {word:"MEN",label:"男の人たち",meaning:"<ruby>男<rt>おとこ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>たち"}
+  ];
   const shuffle = items => {
     const copy = items.slice();
     for (let i = copy.length - 1; i > 0; --i) {
@@ -331,5 +356,5 @@
   get("phonics-words-action").addEventListener("click", next);
   get("phonics-words-back").addEventListener("click",quit);
   get("phonics-words-replay").addEventListener("click",replay);
-  window.MQPhonicsWords = Object.freeze({start,quit,getBasicVocabulary: () => basicVocabulary.map(w => ({...w}))});
+  window.MQPhonicsWords = Object.freeze({start,quit,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();
