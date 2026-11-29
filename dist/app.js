@@ -25,8 +25,8 @@
     Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z" }),
     Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z" }),
     Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　13 words" }),
-    Object.freeze({ id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　13 words" }),
+    Object.freeze({ id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　12 words" }),
+    Object.freeze({ id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words" }),
     Object.freeze({ id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words" })
   ]);
   const parentEnergyLevels = Object.freeze([
