@@ -76,6 +76,7 @@ jobs:
             tests/round-transaction.test.cjs \
             tests/acquisition-commit-flow.test.cjs \
             tests/collection-earned-layouts.test.cjs \
+            tests/collection-manual-order.test.cjs \
             tests/level-system.test.cjs \
             tests/bgm-controller.test.cjs \
             tests/idle-bgm-timeout.test.cjs \
