@@ -6206,3 +6206,44 @@ html.mq-viewport-landscape-pinned body {
 #result-countdown[hidden] { display:none; }
 #result-countdown strong { font-synthesis:none; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; -webkit-font-smoothing:antialiased; }
 .result-screen-new .result-new-content { padding-bottom:max(72px, env(safe-area-inset-bottom)); }
+
+/* Subtraction uses the same review bubble, pointing down to the borrowed prefix. */
+/* One continuous background for the borrowed prefix, including column gaps.
+   Keep the digit grid unchanged and paint a single rounded rectangle behind it. */
+.play-screen .multiplication-multiplicand:has(> .is-borrow-highlight) {
+  position:relative;
+  isolation:isolate;
+}
+.play-screen .multiplication-multiplicand:has(> .is-borrow-highlight)::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  top:0;
+  bottom:0;
+  left:-6px;
+  width:calc(var(--borrow-highlight-count, 1) * var(--multiplication-column) + (var(--borrow-highlight-count, 1) - 1) * var(--multiplication-gap) + 12px);
+  background:#c7edff;
+  border-radius:8px;
+}
+/* The existing highlighted digit classes identify the contiguous prefix. */
+.play-screen .multiplication-multiplicand:has(> .is-borrow-highlight:nth-child(2)) { --borrow-highlight-count:2; }
+.play-screen .multiplication-multiplicand:has(> .is-borrow-highlight:nth-child(3)) { --borrow-highlight-count:3; }
+.play-screen .multiplication-multiplicand .is-borrow-highlight {
+  background:transparent;
+  box-shadow:none;
+}
+.play-screen .multiplication-addition-hint.subtraction-borrow-hint::before {
+  top:auto;
+  bottom:-23px;
+  height:25px;
+  width:36px;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+.play-screen .multiplication-addition-hint.subtraction-borrow-hint::after {
+  top:auto;
+  bottom:-17px;
+  height:21px;
+  width:24px;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}

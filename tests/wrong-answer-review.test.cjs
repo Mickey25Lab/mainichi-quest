@@ -87,3 +87,20 @@ test("addition-error bubble chooses rightmost matching column, never covers digi
   assert.ok(css.includes(".play-screen .multiplication-addition-hint::before"));
   assert.ok(css.includes(".play-screen .multiplication-addition-hint {"));
 });
+
+test("subtraction review explains borrowing across an original zero only", () => {
+  const start = app.indexOf("  function subtractionZeroBorrowHint(");
+  const end = app.indexOf("  function clearSubtractionBorrowHint(", start);
+  assert.ok(start >= 0 && end > start);
+  const hint = vm.runInNewContext("(" + app.slice(start, end).trim() + ")");
+  for (const [a,b,before,after] of [[8005,1238,"800","799"],[503,315,"50","49"],[800,367,"80","79"],[3405,128,"340","339"],[5000,1534,"500","499"],[105,76,"10","9"],[5028,364,"50","49"]]) {
+    const result = hint(a,b);
+    assert.equal(result.before,before);
+    assert.equal(result.after,after);
+  }
+  for (const [a,b] of [[503,213],[83,47],[1205,104],[503,303]]) assert.equal(hint(a,b),null);
+  assert.match(app,/if \(state\.mode === "subtraction"\) showSubtractionBorrowHint\(state\.current\);/);
+  assert.match(app,/function cancelWrongAnswerReview\(\) \{\s*clearSubtractionBorrowHint\(\);/);
+  assert.match(app,/bubble\.className = "multiplication-addition-hint subtraction-borrow-hint";/);
+  assert.match(css,/\.multiplication-multiplicand \.is-borrow-highlight/);
+});

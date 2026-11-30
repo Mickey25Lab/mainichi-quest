@@ -2803,12 +2803,21 @@
     }
     return count;
   }
+  function subtractionBorrowsFromZero(a, b) {
+    let count = 0, borrow = 0;
+    while (a > 0 || b > 0) {
+      borrow = a % 10 - borrow < b % 10 ? 1 : 0;
+      if (borrow && Math.floor(a / 10) % 10 === 0) count += 1;
+      a = Math.floor(a / 10); b = Math.floor(b / 10);
+    }
+    return count;
+  }
   function makeSubtractionQuestions() {
-    const rules = [[2,2,2,1,1],[3,2,3,1,1],[3,2,2,2,2],[3,3,3,1,1],[3,3,3,2,2],[3,3,3,2,2,"00"],[4,3,4,1,2],[4,3,4,2,3,"0"],[4,4,3,2,3],[4,4,4,3,3,"000"]];
-    const fallback = [[83,47],[173,58],[105,76],[753,428],[624,386],[800,367],[4532,218],[3025,786],[2324,1856],[5000,1534]];
+    const rules = [[2,2,2,1,1],[3,2,3,1,1],[3,2,2,2,2],[3,3,3,2,2,"0",true],[3,3,3,2,2],[3,3,3,2,2,"00"],[4,3,4,1,2],[4,3,4,2,2,"0",true],[4,4,3,2,3],[4,4,4,3,3,"000"]];
+    const fallback = [[83,47],[173,58],[105,76],[503,315],[624,386],[800,367],[4532,218],[3405,128],[2324,1856],[5000,1534]];
     const used = new Set();
-    return rules.map(([ad,bd,answerDigits,min,max,zero], index) => {
-      const valid = (a,b) => a>b && String(a).length === ad && String(b).length === bd && String(a-b).length === answerDigits && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max;
+    return rules.map(([ad,bd,answerDigits,min,max,zero,oneZeroBorrow], index) => {
+      const valid = (a,b) => a>b && String(a).length === ad && String(b).length === bd && String(a-b).length === answerDigits && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max && (!oneZeroBorrow || ((String(a).match(/0/g) || []).length === 1 && subtractionBorrowsFromZero(a,b) === 1));
       let a,b;
       for (let attempt=0; attempt<2000; attempt++) {
         const base = 10 ** (ad-1);
@@ -4664,6 +4673,52 @@
     bubble.style.setProperty("--addition-tip-x", (anchorX - left) + "px");
     stage.appendChild(bubble);
   }
+  // Find the rightmost borrow whose lending digit was originally zero.
+  // The prefix above that column loses one as a single number.
+  function subtractionZeroBorrowHint(a, b) {
+    let borrow = 0;
+    for (let place = 1; place <= a; place *= 10) {
+      const digit = Math.floor(a / place) % 10;
+      const lower = Math.floor(b / place) % 10;
+      borrow = digit - borrow < lower ? 1 : 0;
+      const prefix = Math.floor(a / (place * 10));
+      if (borrow && prefix > 0 && prefix % 10 === 0) {
+        return { before: String(prefix), after: String(prefix - 1) };
+      }
+    }
+    return null;
+  }
+  function clearSubtractionBorrowHint() {
+    $("play-stage").querySelectorAll(".subtraction-borrow-hint").forEach(node => node.remove());
+    $("multiplication-multiplicand").querySelectorAll(".is-borrow-highlight").forEach(node => node.classList.remove("is-borrow-highlight"));
+  }
+  function showSubtractionBorrowHint(question) {
+    clearSubtractionBorrowHint();
+    if (question?.kind !== "subtraction") return;
+    const hint = subtractionZeroBorrowHint(question.multiplicand, question.multiplier);
+    if (!hint) return;
+    const digits = Array.from($("multiplication-multiplicand").children).slice(0, hint.before.length);
+    if (!digits.length) return;
+    digits.forEach(node => node.classList.add("is-borrow-highlight"));
+    const stage = $("play-stage");
+    const stageRect = stage.getBoundingClientRect();
+    const first = digits[0].getBoundingClientRect();
+    const last = digits[digits.length - 1].getBoundingClientRect();
+    const scale = stageRect.width / stageCanvasWidth || 1;
+    const width = ($("keypad").getBoundingClientRect().width / scale) * 0.8;
+    const anchorX = ((first.left + last.right) / 2 - stageRect.left) / scale;
+    const left = Math.max(12, Math.min(stageCanvasWidth - width - 12, anchorX - width / 2));
+    const bubble = document.createElement("div");
+    bubble.className = "multiplication-addition-hint subtraction-borrow-hint";
+    bubble.setAttribute("role", "note");
+    bubble.textContent = `1を かりたから ${hint.before} → ${hint.after}`;
+    bubble.style.width = width + "px";
+    bubble.style.left = left + "px";
+    bubble.style.setProperty("--addition-tip-x", (anchorX - left) + "px");
+    stage.appendChild(bubble);
+    const height = bubble.getBoundingClientRect().height / scale;
+    bubble.style.top = ((first.top - stageRect.top) / scale - height - 22) + "px";
+  }
   function addMultiplicationCorrectionOverlay(slot, expected) {
     // Preserve the original inline correction's exact position, font and size.
     // Only move its rendering outside the paint-contained multiplication panel.
@@ -4686,6 +4741,7 @@
     inlineCorrection.remove();
   }
   function cancelWrongAnswerReview() {
+    clearSubtractionBorrowHint();
     if (wrongAnswerReview) {
       window.clearTimeout(wrongAnswerReview.timeout);
       window.clearTimeout(wrongAnswerReview.markTimeout);
@@ -4744,6 +4800,7 @@
     review.markTimeout = window.setTimeout(() => {
       if (wrongAnswerReview !== review) return;
       $("question-answer-card").classList.add("wrong-mark-hidden");
+      if (state.mode === "subtraction") showSubtractionBorrowHint(state.current);
       button.hidden = false;
       if (state.phase === "initial" && !isFinalInitialQuestion()) {
         $("incorrect-next-vehicle-notice").hidden = false;
