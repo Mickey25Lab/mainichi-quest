@@ -5346,6 +5346,7 @@
   }
 
   function endToModeSelect() {
+    stopResultTimer();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     resetCapsuleDialog();
