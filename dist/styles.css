@@ -6200,3 +6200,24 @@ html.mq-viewport-landscape-pinned body {
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { right:0; background:linear-gradient(-90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-drag-edge-left::before,.collection-category-scene.is-drag-edge-right::after { opacity:1!important; }
+
+/* Subtraction uses the same review bubble, pointing down to the borrowed prefix. */
+.play-screen .multiplication-multiplicand .is-borrow-highlight {
+  background:#c7edff;
+  border-radius:8px;
+  box-shadow:6px 0 #c7edff,-6px 0 #c7edff;
+}
+.play-screen .multiplication-addition-hint.subtraction-borrow-hint::before {
+  top:auto;
+  bottom:-23px;
+  height:25px;
+  width:36px;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+.play-screen .multiplication-addition-hint.subtraction-borrow-hint::after {
+  top:auto;
+  bottom:-17px;
+  height:21px;
+  width:24px;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
