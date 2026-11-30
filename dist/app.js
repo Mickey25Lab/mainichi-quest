@@ -196,10 +196,10 @@
   const questionTimeoutMs = 5 * 60 * 1000;
   const idleBgmTimeoutMs = 5 * 60 * 1000;
   const rarityConfig = Object.freeze({
-    normal: { label: "ノーマル", stars: "★", weight: 10, fivePlusWeight: 10 },
-    special: { label: "スペシャル", stars: "★★", weight: 5, fivePlusWeight: 10 },
-    rare: { label: "レア", stars: "★★★", weight: 2, fivePlusWeight: 5 },
-    "super-rare": { label: "スーパーレア", stars: "★★★★", weight: 0, fivePlusWeight: 3 }
+    normal: { label: "ノーマル", stars: "★", weight: 100, fivePlusWeight: 50 },
+    special: { label: "スペシャル", stars: "★★", weight: 30, fivePlusWeight: 100 },
+    rare: { label: "レア", stars: "★★★", weight: 5, fivePlusWeight: 30 },
+    "super-rare": { label: "スーパーレア", stars: "★★★★", weight: 1, fivePlusWeight: 10 }
   });
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let capsuleSpendPending = false;
