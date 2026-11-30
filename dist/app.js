@@ -5346,9 +5346,9 @@
   }
 
   function endToModeSelect() {
-    stopResultTimer();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
+    stopResultTimer();
     resetCapsuleDialog();
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
     state.pendingNextVehicleOverlay = null;
