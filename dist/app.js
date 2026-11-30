@@ -2801,12 +2801,21 @@
     }
     return count;
   }
+  function subtractionBorrowsFromZero(a, b) {
+    let count = 0, borrow = 0;
+    while (a > 0 || b > 0) {
+      borrow = a % 10 - borrow < b % 10 ? 1 : 0;
+      if (borrow && Math.floor(a / 10) % 10 === 0) count += 1;
+      a = Math.floor(a / 10); b = Math.floor(b / 10);
+    }
+    return count;
+  }
   function makeSubtractionQuestions() {
-    const rules = [[2,2,2,1,1],[3,2,3,1,1],[3,2,2,2,2],[3,3,3,1,1],[3,3,3,2,2],[3,3,3,2,2,"00"],[4,3,4,1,2],[4,3,4,2,3,"0"],[4,4,3,2,3],[4,4,4,3,3,"000"]];
-    const fallback = [[83,47],[173,58],[105,76],[753,428],[624,386],[800,367],[4532,218],[3025,786],[2324,1856],[5000,1534]];
+    const rules = [[2,2,2,1,1],[3,2,3,1,1],[3,2,2,2,2],[3,3,3,1,1],[3,3,3,2,2],[3,3,3,2,2,"00"],[4,3,4,1,2],[4,3,4,2,2,"0",true],[4,4,3,2,3],[4,4,4,3,3,"000"]];
+    const fallback = [[83,47],[173,58],[105,76],[753,428],[624,386],[800,367],[4532,218],[3405,128],[2324,1856],[5000,1534]];
     const used = new Set();
-    return rules.map(([ad,bd,answerDigits,min,max,zero], index) => {
-      const valid = (a,b) => a>b && String(a).length === ad && String(b).length === bd && String(a-b).length === answerDigits && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max;
+    return rules.map(([ad,bd,answerDigits,min,max,zero,oneZeroBorrow], index) => {
+      const valid = (a,b) => a>b && String(a).length === ad && String(b).length === bd && String(a-b).length === answerDigits && !used.has(`${a}-${b}`) && (!zero || (zero === "0" ? String(a).includes("0") : String(a).endsWith(zero))) && subtractionBorrowCount(a,b)>=min && subtractionBorrowCount(a,b)<=max && (!oneZeroBorrow || ((String(a).match(/0/g) || []).length === 1 && subtractionBorrowsFromZero(a,b) === 1));
       let a,b;
       for (let attempt=0; attempt<2000; attempt++) {
         const base = 10 ** (ad-1);
