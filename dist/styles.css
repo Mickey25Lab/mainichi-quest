@@ -3500,7 +3500,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-card-energy i { position:absolute; right:3px; bottom:3px; left:3px; display:block; border-radius:999px; background:linear-gradient(90deg,#087de0,#24c8ff 52%,#b8f8ff); box-shadow:inset 0 3px 5px rgba(255,255,255,.55),0 0 7px rgba(41,196,255,.75); }
 .collection-card-new-ribbon { position:absolute; z-index:7; top:0; right:0; width:48px; height:48px; box-sizing:border-box; overflow:hidden; color:#fffbd4; background:linear-gradient(135deg,#ff7e2a,#ee223b); clip-path:polygon(0 0,100% 0,100% 100%); font-size:13px; font-weight:1000; line-height:1; text-shadow:0 1px 1px #8e1023; pointer-events:none; }
 .collection-card-new-ribbon i { position:absolute; top:9px; right:-1px; width:42px; font-style:normal; text-align:center; transform:rotate(45deg); transform-origin:center; }
-.collection-card-up-ribbon { position:absolute; z-index:7; top:0; right:0; width:48px; height:48px; box-sizing:border-box; overflow:hidden; color:#effcff; background:linear-gradient(135deg,#63e4ff,#079fd2); clip-path:polygon(0 0,100% 0,100% 100%); font-size:13px; font-weight:1000; line-height:1; text-shadow:0 1px 1px #006f99; pointer-events:none; }
+.collection-card-up-ribbon { position:absolute; z-index:7; top:0; right:0; width:48px; height:48px; box-sizing:border-box; overflow:hidden; color:#effcff; background:#7C3AED; clip-path:polygon(0 0,100% 0,100% 100%); font-size:13px; font-weight:1000; line-height:1; text-shadow:0 1px 1px #4c1d95; pointer-events:none; }
 .collection-card-up-ribbon i { position:absolute; top:9px; right:-1px; width:42px; font-style:normal; text-align:center; transform:rotate(45deg); transform-origin:center; }
 
 .collection-categories {
@@ -6200,6 +6200,12 @@ html.mq-viewport-landscape-pinned body {
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { right:0; background:linear-gradient(-90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-drag-edge-left::before,.collection-category-scene.is-drag-edge-right::after { opacity:1!important; }
+
+/* Result timer shares the garage panel skin, outside the scrolling screen. */
+#result-countdown { position:absolute; right:28px; bottom:8px; z-index:30; width:180px; min-width:180px; height:52px; padding:4px 10px; font-size:25px; border-radius:14px; font-synthesis:none; font-kerning:none; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; -webkit-font-smoothing:antialiased; pointer-events:none; }
+#result-countdown[hidden] { display:none; }
+#result-countdown strong { font-synthesis:none; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; -webkit-font-smoothing:antialiased; }
+.result-screen-new .result-new-content { padding-bottom:max(72px, env(safe-area-inset-bottom)); }
 
 /* Subtraction uses the same review bubble, pointing down to the borrowed prefix. */
 /* One continuous background for the borrowed prefix, including column gaps.

@@ -151,6 +151,7 @@
   const wrongFeedbackDurationMs = 500;
   const wrongAnswerReviewDurationMs = 10000;
   let wrongAnswerReview = null;
+  let resultTimerId = null;
   let pendingIncorrectNextVehicleVisuals = null;
   const revealedAnswerDurationMs = 2000 * 2;
   // All interactive scenes use the native size of the delivered backgrounds.
@@ -887,6 +888,7 @@
     openCollection({ showSessionMarkers: false });
   }
   function showScreen(id) {
+    if (id !== "result-screen") stopResultTimer();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
@@ -3058,6 +3060,7 @@
     question.assistedCorrect = Boolean(question.assistedCorrect);
     question.resultType = question.resultType || null;
     question.isReview = state.phase === "retry";
+    if (question.isReview) question.reviewAttempts = (question.reviewAttempts || 0) + 1;
     // Bind an initial-round question to a vehicle only when it is actually
     // about to be displayed.  This prevents speculative preloads from
     // consuming a challenge slot or leaving a question on the old vehicle.
@@ -3129,6 +3132,7 @@
     });
   }
   function beginRound(mode = state.mode || "normal") {
+    stopResultTimer();
     cancelWrongAnswerReview();
     pendingIncorrectNextVehicleVisuals = null;
     $("incorrect-next-vehicle-notice").hidden = true;
@@ -4927,7 +4931,7 @@
       if (state.phase === "initial") {
         enqueueReview(state.missed, state.current);
         state.correctStreak = 0;
-      } else enqueueReview(state.queue, state.current);
+      } else if (state.current.reviewAttempts < 3) enqueueReview(state.queue, state.current);
     }
     if (correct && progression?.deferredTimeBonus) {
       playTimeBonusSequence(progression.deferredTimeBonus, (timeBonusReward) => {
@@ -5186,6 +5190,25 @@
     if (state.queue.length === 0) { finishRound(); return; }
     displayQuestion(state.queue.shift());
   }
+  function stopResultTimer() {
+    if (resultTimerId !== null) window.clearInterval(resultTimerId);
+    resultTimerId = null;
+    $("result-countdown").hidden = true;
+  }
+  function startResultTimer() {
+    stopResultTimer();
+    const deadline = Date.now() + 30000, runId = state.runId;
+    const panel = $("result-countdown");
+    const tick = () => {
+      if (runId !== state.runId || !$("result-screen").classList.contains("active") || state.collectionUsed) { stopResultTimer(); return; }
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      $("result-seconds").textContent = String(remaining);
+      if (remaining === 0) { stopResultTimer(); $("collection-button").click(); }
+    };
+    panel.hidden = false;
+    tick();
+    if (!panel.hidden) resultTimerId = window.setInterval(tick, 200);
+  }
   function finishRound() {
     commitRoundTransaction();
     completeDailyMissionRound(state.mode);
@@ -5203,6 +5226,7 @@
     showFixedScreenWhenReady("result-screen", [], () => {
       resetResultScrollPosition();
       playFinishSound(); state.transitioning = false;
+      startResultTimer();
       preloadRemainingVehicleArtwork();
     });
   }
@@ -5381,6 +5405,7 @@
   function endToModeSelect() {
     cancelDailyMissionAttempt();
     discardRoundTransaction();
+    stopResultTimer();
     resetCapsuleDialog();
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
     state.pendingNextVehicleOverlay = null;
@@ -6072,6 +6097,7 @@
 
   async function openCollection({ showSessionMarkers = true } = {}) {
     if (state.collectionUsed || state.collectionClosing) return;
+    stopResultTimer();
     setCollectionPresentationMode("browse");
     state.collectionUsed = true;
     $("collection-button").disabled = true;
@@ -7932,6 +7958,7 @@
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
   $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", leavePhonicsYoutube); $("phonics-youtube-end").addEventListener("click", completePhonicsYoutubeAndLeave); $("again-button").addEventListener("click", () => {
+    stopResultTimer();
     const mode = state.mode || "normal";
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
     primeBackgroundMusicFromGesture("game"); beginRound(mode);
