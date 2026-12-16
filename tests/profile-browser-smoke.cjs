@@ -112,7 +112,7 @@ test("admin PIN gates QA and the old direct controls are absent", async (t) => {
   assert.deepEqual(errors, []);
 });
 
-test("admin can re-enable today's collection and opening movie only for the active profile", async (t) => {
+test("parent can re-enable today's collection and admin can re-enable opening movie only for the selected profile", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
@@ -137,9 +137,14 @@ test("admin can re-enable today's collection and opening movie only for the acti
   await page.reload();
   assert.equal(await page.locator("#top-collection-button").isDisabled(), true);
 
-  await unlockAdmin(page);
-  await page.locator("#admin-reenable-collection").click();
+  await page.locator("#parent-settings-button").click();
+  for (const digit of "3710") await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+  await page.locator("#parent-settings-overlay").waitFor({ state: "visible" });
+  await page.locator("#parent-reenable-collection").click();
   assert.equal(await page.locator("#top-collection-button").isDisabled(), false);
+  await page.locator("#parent-settings-close").click();
+  await unlockAdmin(page);
+  assert.equal(await page.locator("#admin-reenable-collection").count(), 0);
   await page.locator("#admin-reenable-opening-movie").click();
 
   const after = await page.evaluate(({ profileAId, profileBId }) => {
