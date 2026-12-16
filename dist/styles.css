@@ -6270,6 +6270,8 @@ html.mq-viewport-landscape-pinned body {
   z-index:1;top:50%;font-size:calc(var(--time-count-font-size,32px) * 1.45);
   pointer-events:none;white-space:nowrap;text-align:center;
 }
+/* The fast label must never outlive the correct-answer circle. */
+.question-answer-card:not(.correct) .time-bonus-fast-label {display:none!important}
 .play-screen .ws2-time-hourglass.ws2-energy-absorbed .time-energy-count {
   animation:time-energy-count-pop .32s ease-out;
 }
