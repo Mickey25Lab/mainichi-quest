@@ -463,7 +463,9 @@
       holder.append(panel);
       showcase.append(holder);
       await scanPause(400);
-      if(friendship){
+      if (timeEnergySelecting) {
+        await animateTimeEnergyDischarge(stage, showcase, featured, panel, progress, amounts.energy);
+      } else if(friendship){
         const hearts=[...panel.querySelectorAll(".friendship-heart")];
         const initial=Math.min(5,progress.friendship),final=Math.min(5,initial+amounts.friendship);
         for(let count=initial;count<=final;count++){
@@ -499,6 +501,57 @@
       cover.remove();
       state.phonicsScanInProgress=false;
       commit();
+    }
+  }
+  async function animateTimeEnergyDischarge(stage, showcase, featured, panel, progress, amount) {
+    const hourglass = makeTimeEnergyHourglass();
+    hourglass.classList.add("time-energy-discharge");
+    stage.append(hourglass);
+    setTimeEnergyCount(hourglass, amount);
+    const fill = panel.querySelector(".energy-fill"), current = panel.querySelector(".energy-value span");
+    const required = panel.querySelector(".energy-value span:last-child");
+    const needed = requiredEnergyForProgress(progress);
+    const hearts = [...panel.querySelectorAll(".friendship-heart")];
+    const friendly = progress.friendly;
+    let absorbed = 0;
+    const update = () => {
+      if (friendly) {
+        const value = Math.min(needed,progress.energy+absorbed);
+        if (required) required.textContent = String(needed);
+        if (fill) fill.style.height = Math.min(100,value/needed*100)+"%";
+        if (current) current.textContent = String(value);
+      } else hearts.forEach((heart,i)=>heart.classList.toggle("is-filled",i>=5-Math.min(5,progress.friendship+absorbed)));
+    };
+    update();
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const rect = stage.getBoundingClientRect(), sx=stage.offsetWidth/rect.width, sy=stage.offsetHeight/rect.height;
+    const from = hourglass.getBoundingClientRect(), to = (featured.querySelector(".card-vehicle") || featured).getBoundingClientRect();
+    const x=(from.left+from.width/2-rect.left)*sx, y=(from.top+from.height/2-rect.top)*sy;
+    const dx=(to.left+to.width/2-rect.left)*sx-x, dy=(to.top+to.height*characterAbsorptionY(progress.stage)-rect.top)*sy-y;
+    const flights = [];
+    try {
+      for (let i=0;i<amount;i++) {
+        setTimeEnergyCount(hourglass,amount-i-1);
+        const orb=document.createElement("div");
+        orb.className="time-energy-discharge-orb";
+        orb.style.left=x+"px";orb.style.top=y+"px";stage.append(orb);
+        const spread=((i*7)%13-6)*16;
+        const length=Math.hypot(dx,dy)||1;
+        const px=-dy/length*spread, py=dx/length*spread;
+        const done=()=>{orb.remove();absorbed++;update();featured.classList.remove("time-energy-hit");void featured.offsetWidth;featured.classList.add("time-energy-hit");};
+        if (reduced || !orb.animate) done();
+        else flights.push(orb.animate([
+          {transform:"translate(0,0)",opacity:1},
+          {offset:.4,transform:`translate(${dx*.4+px}px,${dy*.4+py}px)`,opacity:1},
+          {transform:`translate(${dx}px,${dy}px) scale(.25)`,opacity:.5}
+        ],{duration:420,easing:"ease-in",fill:"forwards"}).finished.then(done,done));
+        if (!reduced) await scanPause(Math.max(18,Math.min(70,1600/Math.max(1,amount))));
+      }
+      await Promise.all(flights);
+    } finally {
+      hourglass.remove();
+      stage.querySelectorAll(".time-energy-discharge-orb").forEach(node=>node.remove());
+      featured.classList.remove("time-energy-hit");
     }
   }
   function endTimeEnergyAllocationUi() {
@@ -3103,6 +3156,7 @@
       commitQuestionVisuals(prepared);
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
       renderVehicleProgressUi(question.vehicleIndex);
+      updateTimeEnergyHourglass();
       $("incorrect-next-vehicle-notice").hidden = true;
       if (state.pendingNextVehicleOverlay) {
         state.pendingNextVehicleOverlay.hidden = true;
@@ -3142,7 +3196,7 @@
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
     state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .time-energy-sparkles").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
     state.finalElapsedMs = 0; state.confirmingAnswer = false;
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
@@ -3618,7 +3672,7 @@
       const progression = progressCollectionForCorrect(state.current);
       reward = progression.reward;
       if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
-      else if (progression.energyGain) playProgressGainAnimation({ kind: "energy", amount: progression.energyGain, completed: Boolean(reward) });
+      else if (progression.energyGain) playEnergyOrbFlight("blue", () => { renderVehicleProgressUi(); if (reward) flashEnergyCapsule(); });
     }
     if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
     playSimpleCorrectSound();
@@ -4369,62 +4423,94 @@
     else window.requestAnimationFrame(startFlight);
   }
   // WS2 PR6: visual-only flights. Reward calculations and round commits stay independent.
-  function playEnergyOrbFlight(kind, onArrive = null) {
+  function characterAbsorptionY(stage) { return Number(stage) <= 2 ? .5 : .36; }
+  function makeTimeEnergyHourglass() {
+    const node = document.createElement("div");
+    node.className = "ws2-time-hourglass";
+    const icon = document.createElement("span");
+    icon.className = "time-energy-icon";
+    icon.textContent = "⌛";
+    const count = document.createElement("span");
+    count.className = "time-energy-count";
+    node.append(icon, count);
+    return node;
+  }
+  function setTimeEnergyCount(node, amount) {
+    const count = node.querySelector(".time-energy-count");
+    count.textContent = amount > 0 ? String(amount) : "";
+    node.setAttribute("aria-label", "タイムボーナス " + amount);
+  }
+  function ensureTimeEnergyHourglass() {
+    let node = $("ws2-time-hourglass");
+    if (!node) {
+      node = makeTimeEnergyHourglass();
+      node.id = "ws2-time-hourglass";
+      $("play-stage").appendChild(node);
+    }
+    const panel = $("vehicle-progress-ui");
     const stage = $("play-stage");
-    const runId = state.runId;
+    const scale = stage.getBoundingClientRect().width / stageCanvasWidth || 1;
+    node.style.top = (panel.hidden ? 132 : 132 + panel.getBoundingClientRect().height / scale + 12) + "px";
+    return node;
+  }
+  function updateTimeEnergyHourglass(pendingVisual = 0, pulse = false) {
+    const node = ensureTimeEnergyHourglass();
+    const balance = profileStore.getTimeEnergy().balance || 0;
+    setTimeEnergyCount(node, Math.max(0, balance + (roundTransaction?.timeEnergyAmount || 0) - pendingVisual));
+    if (pulse) {
+      node.classList.remove("ws2-energy-absorbed");
+      void node.offsetWidth;
+      node.classList.add("ws2-energy-absorbed");
+    }
+    return node;
+  }
+  // The October 6 flight used a continuous sine wave and 60 independently
+  // twinkling particles. Reuse that trail and motion without the old text/orb.
+  function playEnergyOrbFlight(kind, onArrive = null) {
+    const stage = $("play-stage"), runId = state.runId;
     const source = $("answer-mark") || $("question-answer-card");
     const destination = kind === "pink" ? ensureTimeEnergyHourglass() : $("answer-character");
     if (!stage || !source || !destination) { if (onArrive) onArrive(); return; }
-    const scale = stage.getBoundingClientRect().width / stageCanvasWidth || 1;
-    const stageRect = stage.getBoundingClientRect();
+    const rect = stage.getBoundingClientRect(), scale = rect.width / stageCanvasWidth || 1;
     const from = source.getBoundingClientRect(), to = destination.getBoundingClientRect();
-    const startX = (from.left + from.width * .5 - stageRect.left) / scale;
-    const startY = (from.top + from.height * .5 - stageRect.top) / scale;
-    const endX = (to.left + to.width * .5 - stageRect.left) / scale;
-    const endY = (to.top + to.height * .5 - stageRect.top) / scale;
-    const orb = document.createElement("div");
-    orb.className = "ws2-energy-orb ws2-energy-orb--" + kind;
-    orb.setAttribute("aria-hidden", "true");
-    orb.style.left = startX + "px";
-    orb.style.top = startY + "px";
-    stage.appendChild(orb);
+    const startX = (from.left + from.width * .5 - rect.left) / scale;
+    const startY = (from.top + from.height * .5 - rect.top) / scale;
+    const dx = (to.left + to.width * .5 - rect.left) / scale - startX;
+    const dy = (to.top + to.height * (kind === "pink" ? .5 : characterAbsorptionY(destination.dataset.answerStage)) - rect.top) / scale - startY;
+    const gain = document.createElement("div");
+    gain.className = "progress-gain-fly time-energy-sparkles is-flying " + kind;
+    gain.style.left = startX + "px"; gain.style.top = startY + "px";
+    const trail = document.createElement("span");
+    trail.className = "progress-gain-sparkle-trail";
+    for (let index = 0; index < 60; index++) {
+      const sparkle = document.createElement("i");
+      const hash = seed => { const n = Math.sin((index + 1) * seed) * 43758.5453123; return n - Math.floor(n); };
+      const x = index % 5 < 2 ? 2 + Math.pow(hash(12.9898),1.65)*74 : 18 + Math.pow(hash(12.9898),.72)*268;
+      const values = {"--spark-x":x-100,"--spark-y":-78+hash(78.233)*156,"--spark-size":5+hash(39.425)*14,"--spark-drift-x":18+hash(51.913)*34,"--spark-drift-y":-18+hash(27.631)*34};
+      for (const [key,value] of Object.entries(values)) sparkle.style.setProperty(key,value+"px");
+      sparkle.style.setProperty("--spark-delay",(-hash(91.117)*620)+"ms");
+      sparkle.style.setProperty("--spark-duration",(460+hash(63.719)*430)+"ms");
+      trail.append(sparkle);
+    }
+    gain.append(trail); stage.append(gain);
     let finished = false;
     const arrive = () => {
       if (finished) return;
-      finished = true;
-      orb.remove();
+      finished = true; gain.remove();
       if (runId !== state.runId || !$("play-screen").classList.contains("active")) return;
       destination.classList.remove("ws2-energy-absorbed");
       void destination.offsetWidth;
       destination.classList.add("ws2-energy-absorbed");
       if (onArrive) onArrive();
     };
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || typeof orb.animate !== "function") {
-      arrive();
-      return;
-    }
-    const dx = endX - startX, dy = endY - startY;
-    const animation = orb.animate([
-      { offset:0, transform:"translate(0,0) scale(1)", opacity:1 },
-      { offset:.65, transform:`translate(${dx*.65}px,${dy*.65-18}px) scale(.9)`, opacity:1 },
-      { offset:1, transform:`translate(${dx}px,${dy}px) scale(.12)`, opacity:0 }
-    ], { duration:690, easing:"ease-in-out", fill:"forwards" });
-    animation.finished.then(arrive, arrive);
-    // Clean up orphaned flights on interrupted navigation / PWA lifecycle.
-    window.setTimeout(() => { orb.remove(); if (runId === state.runId) arrive(); }, 850);
-  }
-  function ensureTimeEnergyHourglass() {
-    const stage = $("play-stage");
-    let hourglass = $("ws2-time-hourglass");
-    if (!hourglass) {
-      hourglass = document.createElement("div");
-      hourglass.id = "ws2-time-hourglass";
-      hourglass.className = "ws2-time-hourglass";
-      hourglass.textContent = "⌛";
-      hourglass.setAttribute("aria-label", "ピンクのタイムエネルギー");
-      stage.appendChild(hourglass);
-    }
-    return hourglass;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || typeof gain.animate !== "function") { arrive(); return; }
+    const amplitude = Math.max(34,Math.min(58,Math.abs(dy)*.16+34));
+    const frames = Array.from({length:33},(_,index)=>{
+      const t=index/32;
+      return {offset:t,opacity:t<.85?1:(1-t)/.15,transform:`translate(${dx*t}px,${dy*t+Math.sin(t*Math.PI*2)*amplitude}px) scale(${1-.65*t})`};
+    });
+    gain.animate(frames,{duration:690,easing:"linear",fill:"forwards"}).finished.then(arrive,arrive);
+    window.setTimeout(arrive,850);
   }
   function timeBonusAnswerDigits(question) {
     if ((question.kind === "multiplication" || question.kind === "subtraction") || question.kind === "multiplication2x2") return String(question.product).length;
@@ -4912,13 +4998,19 @@
         progression = progressCollectionForCorrect(state.current);
         reward = progression.reward;
         if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
-        else if (progression.energyGain && !progression.deferredTimeBonus) playEnergyOrbFlight("blue", () => {
+        else if (progression.energyGain && !progression.deferredTimeBonus) {
+          const visualRun = state.runId;
+          if (progression.pinkGain) updateTimeEnergyHourglass(progression.pinkGain);
+          playEnergyOrbFlight("blue", () => {
           if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
           renderVehicleProgressUi(state.current.vehicleIndex);
           showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
           if (reward) flashEnergyCapsule();
+          if (progression.pinkGain) window.setTimeout(() => {
+            if (visualRun === state.runId) playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
+          }, 240);
         });
-        if (progression.pinkGain) playEnergyOrbFlight("pink");
+        }
       }
       if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
       playSimpleCorrectSound();
@@ -4957,7 +5049,7 @@
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        progressGainTotalDurationMs + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? 2000 : progressGainTotalDurationMs) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
