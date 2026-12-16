@@ -17,7 +17,8 @@ test("WS2 PR7 allocates time energy before quest, then opens final 60-second col
   assert.match(flow, /questBonusAvailable\(\) && promptQuestBonusIfAvailable\(\)/);
   assert.match(flow, /endToModeSelect\(\)/);
   assert.match(app, /dailyBonusFlow \? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff/);
-  assert.match(app, /if \(completedQuestBonus\) onFinished = \(\) => \{ dailyBonusFlow = false; showPhonicsCollectionHandoff\(60000\); \};/);
+  assert.match(app, /if \(completedQuestBonus\) onFinished = finishDailyQuestBonusToCollection/);
+  assert.match(app, /function finishDailyQuestBonusToCollection\(\) \{[\s\S]*?openNormalCollectionAfterPhonicsReward\(60000\)/);
   assert.match(app, /openNormalCollectionAfterPhonicsReward\(durationMs\)/);
 });
 test("WS2 PR7 leaves existing earning formulas and atomic storage paths intact", () => {

@@ -6244,6 +6244,72 @@ html.mq-viewport-landscape-pinned body {
   clip-path:polygon(0 0,100% 0,50% 100%);
 }
 
+/* Time energy: the existing hourglass glyph is always visible, with a
+   white-core pink count. Keep the original heart flight styling untouched. */
+.play-screen .ws2-time-hourglass {
+  left:42px;width:166px;height:108px;
+}
+.play-screen .ws2-time-hourglass[hidden] {display:none!important}
+.ws2-time-hourglass .time-energy-icon {
+  display:block;font-size:82px;line-height:1;
+  filter:drop-shadow(0 0 9px #ff8fda);
+}
+.ws2-time-hourglass .time-energy-count,
+.time-bonus-fast-label {
+  position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);
+  color:#fff;font:1000 var(--time-count-font-size,32px)/1 "Noto Sans JP",sans-serif;
+  -webkit-text-stroke:3px #e90091;paint-order:stroke fill;
+  text-shadow:0 0 8px #ff49ba,0 0 17px #ff3cad,0 3px 0 #a00069;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.time-bonus-fast-label {
+  z-index:1;top:50%;font-size:calc(var(--time-count-font-size,32px) * 1.45);
+  pointer-events:none;white-space:nowrap;text-align:center;
+}
+/* The fast label must never outlive the correct-answer circle. */
+.question-answer-card:not(.correct) .time-bonus-fast-label {display:none!important}
+.play-screen .ws2-time-hourglass.ws2-energy-absorbed .time-energy-count {
+  animation:time-energy-count-pop .32s ease-out;
+}
+@keyframes time-energy-count-pop {
+  0%,100% {transform:translate(-50%,-50%) scale(1)}
+  38% {transform:translate(-50%,-50%) scale(1.22)}
+}
+/* Match the heart flight geometry and particle CSS exactly; hide only
+   the glyph (retaining its layout), and recolor the pink reward particles. */
+.progress-gain-fly.reward-sparkle-only {
+  color:transparent;-webkit-text-stroke:0;text-shadow:none;
+  font-size:112px;
+}
+.progress-gain-fly.reward-sparkle-only.pink .progress-gain-sparkle-trail i {
+  background:#ffe3f8;
+  box-shadow:0 0 5px 2px rgba(255,255,255,.96),
+    0 0 10px 4px rgba(255,105,200,.82),
+    0 0 16px 6px rgba(255,115,207,.42);
+}
+.progress-gain-fly.reward-sparkle-only.pink .progress-gain-sparkle-trail i:nth-child(3n) {background:#ffc8ed}
+.progress-gain-fly.reward-sparkle-only.pink .progress-gain-sparkle-trail i:nth-child(4n) {background:#ff8bd4}
+.collection-stage .time-energy-discharge {
+  position:absolute;z-index:51;left:8%;top:39%;width:150px;height:140px;
+  display:grid;place-items:center;pointer-events:none;
+}
+.time-energy-discharge .time-energy-icon {font-size:112px}
+.time-energy-discharge .time-energy-count {font-size:64px}
+.time-energy-discharge-orb {
+  position:absolute;z-index:52;width:25px;height:25px;margin:-12.5px 0 0 -12.5px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0%,#ffd3f3 30%,#ff63b8 65%,rgba(255,80,163,.1) 100%);
+  box-shadow:0 0 12px 5px rgba(255,117,202,.8),0 0 24px 9px rgba(255,117,202,.35);
+}
+.time-energy-hit {animation:time-energy-discharge-hit .24s ease-out}
+@keyframes time-energy-discharge-hit {
+  0%,100% {filter:brightness(1)}
+  45% {filter:brightness(1.6) drop-shadow(0 0 15px #ff7ad2)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .time-energy-hit,.play-screen .ws2-time-hourglass.ws2-energy-absorbed .time-energy-count {animation:none}
+}
+
 /* Result navigation label must stay on one line. */
 #finish-button { white-space:nowrap; }
 
