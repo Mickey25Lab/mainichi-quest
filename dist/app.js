@@ -471,7 +471,7 @@
         const initial=Math.min(5,progress.friendship),final=Math.min(5,initial+amounts.friendship);
         for(let count=initial;count<=final;count++){
           hearts.forEach((heart,i)=>heart.classList.toggle("is-filled",i>=5-count));
-          await scanPause(230);
+          if (count < final) await scanPause(230);
         }
       }else{
         const needed=requiredEnergyForProgress(progress);
@@ -490,7 +490,8 @@
           requestAnimationFrame(tick);
         });
       }
-      await scanPause(550);
+      // Keep the finished daily-bonus charge visible for a full two seconds.
+      await scanPause(2000);
       state.phonicsChargedShowcase=showcase;
       state.phonicsShowcaseGeometry={left:endX,top:endY,width:endW,height:endH};
       showcase.remove();
@@ -5870,6 +5871,15 @@
     updateCollectionClock();
     state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
   }
+  function finishDailyQuestBonusToCollection() {
+    dailyBonusFlow = false;
+    state.phonicsChargedShowcase?.remove();
+    state.phonicsChargedShowcase = null;
+    state.phonicsShowcaseGeometry = null;
+    // The shared browse entry releases the input lock and starts a new 60s
+    // clock only now, after the charge hold and any acquisition popup.
+    openNormalCollectionAfterPhonicsReward();
+  }
   function showPhonicsCollectionHandoff() {
     const stage=$("collection-stage"), geometry=state.phonicsShowcaseGeometry;
     const showcase=state.phonicsChargedShowcase;
@@ -5938,7 +5948,7 @@
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
-    if (completedQuestBonus && dailyBonusFlow) onFinished = () => { dailyBonusFlow = false; endToModeSelect(); };
+    if (completedQuestBonus) onFinished = finishDailyQuestBonusToCollection;
     // Retain the existing card DOM and artwork; only patch progress indicators.
     if (reward) {
       showReward(reward, false, onFinished);
