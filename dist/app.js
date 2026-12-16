@@ -632,59 +632,37 @@
       return false;
     }
   }
-  async function runTimeEnergyCrossScan() {
-    if (!timeEnergySelecting || timeEnergyScanRunning) return;
+  // Timeout only chooses an eligible vehicle. Manual and automatic choices
+  // then enter exactly the same charge flow, with no searchlight animation.
+  function selectDailyBonusVehicle(vehicleIndex) {
+    if (rewardCardsLocked() || !Number.isInteger(vehicleIndex) || !vehicleProgress(vehicleIndex).discovered) return;
+    if (timeEnergySelecting) {
+      const allocation = timeEnergyAllocation();
+      if (!allocation || timeEnergyScanRunning) return;
+      const locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex);
+      if (!locked || locked.vehicleIndex !== vehicleIndex) return;
+      timeEnergyScanRunning = true;
+      clearTimeEnergyTimer();
+      state.phonicsRewardSelectedVehicleIndex = locked.vehicleIndex;
+      void animateSelectedVehicleCharge(locked.vehicleIndex, {friendship:Math.min(locked.amount,5),energy:locked.amount}, () => applyTimeEnergyCharge(locked.vehicleIndex));
+      return;
+    }
+    if (questBonusSelecting) {
+      stopQuestBonusTimer();
+      state.phonicsRewardSelectedVehicleIndex = vehicleIndex;
+      const amounts = phonicsGrowthAmounts();
+      void animateSelectedVehicleCharge(vehicleIndex, amounts, () => applyPhonicsRewardGrowth(vehicleIndex,showPhonicsCollectionHandoff));
+    }
+  }
+  function selectTimeEnergyVehicleOnTimeout() {
+    if (!timeEnergySelecting || timeEnergyScanRunning || rewardCardsLocked()) return;
     const allocation = timeEnergyAllocation();
     if (!allocation) return;
-    const candidates = [...$("collection-grid").querySelectorAll(".collection-card")]
-      .filter((card) => state.rewardProgress[Number(card.dataset.vehicle)]?.discovered);
+    const candidates = collectionDisplayOrder.filter(index => vehicleProgress(index).discovered);
     if (!candidates.length) { clearTimeEnergyTimer(); return; }
     const chosen = allocation.vehicleIndex === null
-      ? Number(candidates[Math.floor(Math.random() * candidates.length)].dataset.vehicle)
-      : allocation.vehicleIndex;
-    const locked = profileStore.lockTimeEnergyVehicle(allocation.id, chosen);
-    if (!locked) return;
-    timeEnergyScanRunning = true;
-    lockRewardCards();
-    $("phonics-grow-confirm").hidden = true;
-    clearTimeEnergyTimer();
-    const cards = [...$("collection-grid").querySelectorAll(".collection-card")];
-    const target = cards.find((card) => Number(card.dataset.vehicle) === locked.vehicleIndex);
-    if (!target) return;
-    // Column and row sweep. The winning vehicle was durably locked before animation.
-    const stage = $("collection-stage");
-    const beam = document.createElement("div");
-    beam.setAttribute("aria-hidden", "true");
-    beam.style.cssText = "position:absolute;inset:0;z-index:25;pointer-events:none";
-    stage.append(beam);
-    const rect = stage.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-    const widthScale = stage.offsetWidth / rect.width, heightScale = stage.offsetHeight / rect.height;
-    const targetX = (targetRect.left - rect.left + targetRect.width/2)*widthScale;
-    const targetY = (targetRect.top - rect.top + targetRect.height/2)*heightScale;
-    const vertical = document.createElement("div");
-    const horizontal = document.createElement("div");
-    vertical.style.cssText = "position:absolute;top:0;bottom:0;width:12%;background:#ffd1ef88;box-shadow:0 0 38px #ff7bc6;transition:left .13s";
-    horizontal.style.cssText = "position:absolute;left:0;right:0;height:17%;background:#ffd1ef88;box-shadow:0 0 38px #ff7bc6;transition:top .13s";
-    beam.append(vertical,horizontal);
-    for (let i=0; i<12; i++) {
-      if (!timeEnergySelecting) { beam.remove(); return; }
-      vertical.style.left = ((i%5)*18) + "%";
-      await scanPause(120);
-    }
-    vertical.style.left = (targetX - stage.offsetWidth*.06) + "px";
-    await scanPause(320);
-    for (let i=0; i<12; i++) {
-      if (!timeEnergySelecting) { beam.remove(); return; }
-      horizontal.style.top = ((i%5)*16) + "%";
-      await scanPause(120);
-    }
-    horizontal.style.top = (targetY - stage.offsetHeight*.085) + "px";
-    target.style.boxShadow = "0 0 36px 12px #ff91e8";
-    await scanPause(500);
-    beam.remove();
-    target.style.boxShadow = "";
-    await animateSelectedVehicleCharge(locked.vehicleIndex, {friendship:Math.min(locked.amount,5),energy:locked.amount}, () => applyTimeEnergyCharge(locked.vehicleIndex));
+      ? candidates[Math.floor(Math.random()*candidates.length)] : allocation.vehicleIndex;
+    selectDailyBonusVehicle(chosen);
   }
   function updateTimeEnergyClock() {
     if (!timeEnergySelecting || timeEnergyScanRunning) return;
@@ -693,7 +671,7 @@
     const seconds = Math.max(0,Math.ceil((allocation.deadline - Date.now())/1000));
     $("collection-seconds").textContent = String(seconds);
     $("detail-seconds").textContent = String(seconds);
-    if (seconds === 0) void runTimeEnergyCrossScan();
+    if (seconds === 0) selectTimeEnergyVehicleOnTimeout();
   }
   async function openTimeEnergyAllocation() {
     let allocation = timeEnergyAllocation();
@@ -709,7 +687,7 @@
     $("collection-header-title").replaceChildren(document.createTextNode("タイムボーナス +" + allocation.amount), document.createElement("br"), document.createTextNode("のりものをえらぼう！"));
     $("collection-seconds").textContent = String(Math.max(0,Math.ceil((allocation.deadline-Date.now())/1000)));
     updateTimeEnergyClock();
-    timeEnergyTimer = window.setInterval(updateTimeEnergyClock,200);
+    if (!timeEnergyScanRunning && timeEnergySelecting) timeEnergyTimer = window.setInterval(updateTimeEnergyClock,200);
   }
   function qaDailyBonusScenario() {
     const qa = profileStore.getActiveQaState();
@@ -779,9 +757,8 @@
     stopQuestBonusTimer();
     const candidates = collectionDisplayOrder.filter(index => vehicleProgress(index).discovered);
     if (!candidates.length) return;
-    $("phonics-grow-confirm").hidden = true;
     const choice = candidates[Math.floor(Math.random() * candidates.length)];
-    void runPhonicsCrossScan({selectedVehicleIndex:choice,skipSearch:true});
+    selectDailyBonusVehicle(choice);
   }
   function startQuestBonusTimer() {
     stopQuestBonusTimer();
@@ -6011,7 +5988,7 @@
     if (quest) {
       $("collection-screen").classList.remove("is-phonics-reward-intro-open");
       $("collection-header-title").innerHTML = `クエスト<ruby>達成<rt>たっせい</rt></ruby>！ そだてるのりものをえらぼう！`;
-      startQuestBonusTimer();
+      if (!timeEnergySelecting) startQuestBonusTimer();
     } else $("phonics-reward-intro-continue").focus();
   }
 
@@ -8223,15 +8200,8 @@
   $("phonics-grow-accept").addEventListener("click", () => {
     if (rewardCardsLocked()) return;
     const index=state.phonicsRewardSelectedVehicleIndex;
-    if (timeEnergySelecting) {
-      const amount=timeEnergyAllocation()?.amount || 0;
-      void animateSelectedVehicleCharge(index, {friendship:Math.min(amount,5),energy:amount}, () => applyTimeEnergyCharge(index));
-      return;
-    }
-    if (questBonusSelecting) {
-      stopQuestBonusTimer();
-      const amounts=phonicsGrowthAmounts();
-      void animateSelectedVehicleCharge(index, amounts, () => applyPhonicsRewardGrowth(index,showPhonicsCollectionHandoff));
+    if (timeEnergySelecting || questBonusSelecting) {
+      selectDailyBonusVehicle(index);
       return;
     }
     applyPhonicsRewardGrowth(index,showPhonicsCollectionHandoff);
