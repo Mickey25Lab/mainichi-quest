@@ -110,6 +110,7 @@
   const collectionEndTransitionDurationMs = 1000 * 3;
   const correctFeedbackDurationMs = 560 * 1.5;
   const progressGainHoldDurationMs = 0;
+  const rewardSparkleDelayMs = 100;
   const timeBonusHoldDurationMs = 400;
   const progressGainAnimationDurationMs = 1180;
   const progressGainTotalDurationMs = progressGainHoldDurationMs + progressGainAnimationDurationMs;
@@ -3072,6 +3073,7 @@
     updateAssistButton();
   }
   function setQuestionCardState(kind = "") {
+    $("question-answer-card").querySelector(".time-bonus-fast-label")?.remove();
     $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${state.mode === "longdivision" ? " long-division-mode" : ""}${state.mode === "numbercards" ? " number-card-mode" : ""}${(state.mode === "multiplication" || state.mode === "subtraction") ? " multiplication-mode" : ""}${((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero")) ? " multiplication-2x2-mode" : ""}${(state.mode === "counting1" || state.mode === "counting2") ? " counting-mode" : ""}${state.mode === "counting1" ? " counting1-mode" : ""}`;
   }
   function setProgress() {
@@ -3683,7 +3685,7 @@
         if (state.phase === "initial") finishInitialQuestion({ reward, challengeEnds: challengeMustEndAfterCorrect(state.current, reward) });
         else advance();
       });
-    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs));
+    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160));
   }
 
   function makeMultiplicationDigits(holder, value) {
@@ -4317,6 +4319,7 @@
   }
   function playProgressGainAnimation({ kind, amount = null, completed = false, holdDurationMs = progressGainHoldDurationMs, onArrive = null, onComplete = null, sparkleOnly = false }) {
     const visualRun = state.runId;
+    const visualQuestion = state.current;
     // Each gain owns its own element so a time bonus can overlap the normal
     // energy gain without replacing it midway through its flight.
     const gain = document.createElement("div");
@@ -4407,11 +4410,14 @@
       if (arrived) return;
       arrived = true;
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-      if (sparkleOnly && (visualRun !== state.runId || !$("play-screen").classList.contains("active"))) { gain.remove(); return; }
-      if (sparkleOnly) {
+      if (sparkleOnly && (visualRun !== state.runId || visualQuestion !== state.current || !$("play-screen").classList.contains("active"))) { gain.remove(); return; }
+      if (sparkleOnly && kind === "energy") {
+        // Only ordinary energy can trigger the character flash. Clear it
+        // after its animation so later hourglass layout changes cannot replay it.
         target.classList.remove("ws2-energy-absorbed");
         void target.offsetWidth;
         target.classList.add("ws2-energy-absorbed");
+        window.setTimeout(() => target.classList.remove("ws2-energy-absorbed"), 400);
       }
       if (onArrive) onArrive();
       else renderVehicleProgressUi();
@@ -4419,6 +4425,7 @@
       window.setTimeout(() => { gain.remove(); if (onComplete) onComplete(); }, progressGainCleanupDurationMs);
     };
     const startFlight = () => {
+      if (sparkleOnly && (visualRun !== state.runId || visualQuestion !== state.current || !$("play-screen").classList.contains("active"))) { gain.remove(); return; }
       gain.classList.add("is-flying");
       if (typeof gain.animate === "function") {
         const frames = Array.from({ length: 33 }, (_, index) => {
@@ -4496,8 +4503,17 @@
   function playEnergyOrbFlight(kind, onArrive = null) {
     playProgressGainAnimation({
       kind: kind === "pink" ? "time-bonus" : "energy",
-      sparkleOnly: true, onArrive
+      sparkleOnly: true, holdDurationMs: kind === "blue" ? rewardSparkleDelayMs : 0, onArrive
     });
+  }
+  function showTimeBonusFastLabel() {
+    const mark = $("question-answer-card").querySelector(".answer-mark");
+    if (!mark) return;
+    const label = document.createElement("span");
+    label.className = "time-bonus-fast-label";
+    label.textContent = "はやい！";
+    label.style.setProperty("--time-count-font-size", getComputedStyle($("progress-count")).fontSize);
+    mark.append(label);
   }
   function timeBonusAnswerDigits(question) {
     if ((question.kind === "multiplication" || question.kind === "subtraction") || question.kind === "multiplication2x2") return String(question.product).length;
@@ -4987,14 +5003,23 @@
         if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
         else if (progression.energyGain && !progression.deferredTimeBonus) {
           const visualRun = state.runId;
-          if (progression.pinkGain) updateTimeEnergyHourglass(progression.pinkGain);
+          if (progression.pinkGain) {
+            updateTimeEnergyHourglass(progression.pinkGain);
+            const visualQuestion = state.current;
+            window.setTimeout(() => {
+              if (visualRun === state.runId && visualQuestion === state.current && $("play-screen").classList.contains("active")) showTimeBonusFastLabel();
+            }, rewardSparkleDelayMs);
+          }
           playEnergyOrbFlight("blue", () => {
             if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
             renderVehicleProgressUi(state.current.vehicleIndex);
             showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
             if (reward) flashEnergyCapsule();
             if (progression.pinkGain) window.setTimeout(() => {
-              if (visualRun === state.runId) playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
+              if (visualRun === state.runId && $("play-screen").classList.contains("active")) {
+                $("answer-character").classList.remove("ws2-energy-absorbed");
+                playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
+              }
             }, 400);
           });
         }
@@ -5036,7 +5061,7 @@
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? 2 * (progressGainTotalDurationMs + 120) + 400 + 80 : progressGainTotalDurationMs + (progression?.energyGain ? 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? rewardSparkleDelayMs + 2 * (progressGainTotalDurationMs + 120) + 400 + 80 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
