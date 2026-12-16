@@ -5417,11 +5417,10 @@ html.mq-viewport-landscape-pinned body {
   right:28px;
   transform:translateX(50%);
 }
-/* Five hearts: same 12px clearance from the card top and the name
-   band's top (38px from card bottom). space-between keeps equal intervals.
-   Relative to the prior layout, the bottom heart rises by 12px. */
+/* Five hearts: lower the upper heart another half of its 18px line box.
+   Keep the lower heart fixed and distribute the other three evenly. */
 #collection-grid .collection-card .collection-card-hearts {
-  top:12px; bottom:50px; flex-direction:column-reverse;
+  top:30px; bottom:44px; flex-direction:column-reverse;
   justify-content:space-between; gap:0;
 }
 #collection-grid .collection-card .collection-card-hearts i {
@@ -6183,8 +6182,6 @@ html.mq-viewport-landscape-pinned body {
 /* Collection sorting: pointer gestures are handled by the category scene. */
 .collection-scene-item { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .collection-category-scene.is-reordering .collection-scene-item.is-drag-source { opacity:0; }
-.collection-category-scene.is-reordering .collection-scene-item.is-drag-source.is-drop-target { opacity:1; }
-.collection-category-scene.is-reordering .collection-scene-item.is-drag-source.is-drop-target > * { visibility:hidden; }
 .collection-drag-ghost { position:fixed; z-index:2147483647; pointer-events:none; object-fit:contain; transform:translate(-50%,-50%) scale(1.08); filter:drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
 .collection-drag-ghost.is-pre-friendship { filter:grayscale(1) drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
 
@@ -6194,7 +6191,6 @@ html.mq-viewport-landscape-pinned body {
 #collection-category-items { z-index:2; }
 .collection-page-indicator { direction:ltr; flex-direction:row; z-index:10001; }
 .collection-category-scene.is-page-sliding .collection-scene-item { pointer-events:none; }
-.collection-category-scene.is-reordering .collection-scene-item.is-drop-target { outline:3px solid #72d9ff; outline-offset:-4px; border-radius:18px; box-shadow:inset 0 0 14px rgba(114,217,255,.22); }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before,
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:160px; z-index:9999; pointer-events:none; opacity:.45; }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
@@ -6250,3 +6246,6 @@ html.mq-viewport-landscape-pinned body {
 
 /* Result navigation label must stay on one line. */
 #finish-button { white-space:nowrap; }
+
+/* Stage 5 must not paint the redundant caption even if a shared flex style wins. */
+#reward-stage[data-stage="5"] #reward-vehicle-meta { display:none !important; }

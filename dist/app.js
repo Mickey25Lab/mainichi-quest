@@ -3070,7 +3070,6 @@
     const displayStartedAt = performance.now();
     recordVisualDiagnostic("display-question-start", { vehicleIndex: question.vehicleIndex, ...visualVehicleSnapshot(question.vehicleIndex) });
     clearIdleGuide();
-    state.energyDisplayOverride = null;
     clearRobotDissolveSparkle();
     state.current = question; state.confirmingAnswer = false;
     question.hintUsed = Boolean(question.hintUsed); question.answerRevealed = Boolean(question.answerRevealed);
@@ -3118,6 +3117,7 @@
       if ((state.mode === "multiplication" || state.mode === "subtraction")) setupMultiplication(question);
       if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) setupTwoDigitMultiplication(question);
       if ((state.mode === "counting1" || state.mode === "counting2")) setupCounting(question);
+      state.energyDisplayOverride = null;
       commitQuestionVisuals(prepared);
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
       renderVehicleProgressUi(question.vehicleIndex);
@@ -4226,9 +4226,10 @@
   function renderVehicleProgressUi(vehicleIndex = state.current?.vehicleIndex ?? state.currentVehicleIndex) {
     const root = $("vehicle-progress-ui"), friendship = $("friendship-progress"), energy = $("energy-progress");
     const progress = vehicleProgress(vehicleIndex);
+    const frozen = state.energyDisplayOverride?.vehicleIndex === vehicleIndex && state.energyDisplayOverride.freezeEvolution;
     const playMedal = $("play-master-medal");
-    playMedal.hidden = !progress.masterMedal;
-    if (progress.masterMedal) {
+    playMedal.hidden = frozen || !progress.masterMedal;
+    if (!frozen && progress.masterMedal) {
       playMedal.src = masterMedalArtworkPath(vehicleIndex);
       playMedal.alt = `${vehicles[vehicleIndex].nameJa}のマスターメダル`;
     }
@@ -4547,7 +4548,7 @@
     const { required, appliedEnergy } = gain;
     const reward = !progress.masterMedal && progress.energy >= required ? completeEnergyStage(progress, deferred.vehicleIndex, "time_bonus") : null;
     if (!reward) saveCollectionProgress();
-    return { reward, energyVisual: { vehicleIndex: deferred.vehicleIndex, energy: appliedEnergy, required } };
+    return { reward, energyVisual: { vehicleIndex: deferred.vehicleIndex, energy: appliedEnergy, required, freezeEvolution: Boolean(reward?.stage >= 2) } };
   }
   function playTimeBonusSequence(deferred, onResolved) {
     const runId = state.runId;
@@ -4604,7 +4605,7 @@
       if (timeBonus && roundTransaction) { roundTransaction.timeEnergyAmount += timeBonus.amount; pinkGain = timeBonus.amount; }
       const gain = applyEnergyGain(progress, vehicleIndex, energyGain);
       reward = gain.reward;
-      energyVisual = { vehicleIndex, energy: gain.appliedEnergy, required: gain.required };
+      energyVisual = { vehicleIndex, energy: gain.appliedEnergy, required: gain.required, freezeEvolution: Boolean(reward?.stage >= 2) };
     }
     if (vehicleIndex === state.currentVehicleIndex) state.currentStage = currentStageForVehicle(vehicleIndex);
     // Ordinary point gains remain progress-only; acquisitions persist inside
@@ -4992,6 +4993,13 @@
     nextVehicleOverlay.alt = nextVehicleOverlayAlt;
     // Stage 5 uses the medal artwork, not the redundant vehicle/rarity caption.
     rewardMeta.hidden = stage === 5;
+    if (!onDone && !replay && isNew && stage >= 2) {
+      // The committed progress is already advanced; keep the previous play gauge full
+      // until the next question visual is committed. Do not change persisted rewards.
+      const required = requiredEnergyForStage(stage);
+      state.energyDisplayOverride = { vehicleIndex, energy: required, required, freezeEvolution:true };
+      renderVehicleProgressUi(vehicleIndex);
+    }
     if (stage !== 5) {
       $("reward-vehicle-name").textContent = vehicle.nameJa;
       $("reward-vehicle-rarity").textContent = `${vehicle.rarityLabel} ${vehicle.rarityStars}`;
@@ -6341,8 +6349,10 @@
     } catch (_) { return automatic; }
   }
   function moveCollectionItem(order, id, destination) {
-    const next = order.filter(item => item !== id);
-    next.splice(Math.max(0, Math.min(destination, next.length)), 0, id);
+    const next = order.slice();
+    const source = next.indexOf(id);
+    if (source < 0 || !Number.isInteger(destination) || destination < 0 || destination >= next.length) return next;
+    [next[source], next[destination]] = [next[destination], next[source]];
     return next;
   }
   function collectionDragAllowed(drag) {
@@ -6389,8 +6399,6 @@
     return 0;
   }
   function clearCollectionDropTarget(drag) {
-    drag.targetCard?.classList.remove("is-drop-target");
-    drag.targetCard = null;
     drag.destination = null;
   }
   function updateCollectionDragDestination(drag) {
@@ -6424,20 +6432,14 @@
     if (drag.x < rect.left || drag.x > rect.right || drag.y < rect.top || drag.y > rect.bottom) { clearCollectionDropTarget(drag); return; }
     const cards = [...$("collection-category-items").querySelectorAll(".collection-scene-item")];
     if (!cards.length) { clearCollectionDropTarget(drag); return; }
-    const pageStart = state.collectionCategoryPage * collectionCategoryPageSize(drag.kind);
-    let nearest = 0, distance = Infinity;
-    cards.forEach((card, index) => {
-      const bounds = card.getBoundingClientRect();
-      const d = Math.hypot(drag.x - (bounds.left + bounds.width / 2), drag.y - (bounds.top + bounds.height / 2));
-      if (d < distance) { nearest = index; distance = d; }
-    });
-    const target = cards[nearest];
-    if (drag.targetCard !== target) {
-      clearCollectionDropTarget(drag);
-      drag.targetCard = target;
-      target.classList.add("is-drop-target");
-    }
-    drag.destination = pageStart + nearest;
+    // Drop only onto an actual occupied character slot (including another page).
+    const target = document.elementsFromPoint(drag.x, drag.y)
+      .map(element => element.closest(".collection-scene-item"))
+      .find(card => card && cards.includes(card));
+    clearCollectionDropTarget(drag);
+    if (!target || Number(target.dataset.vehicle) === drag.id) return;
+    const destination = drag.order.indexOf(Number(target.dataset.vehicle));
+    if (destination >= 0) drag.destination = destination;
   }
   function beginCollectionDrag(event) {
     suppressCollectionClick = false;

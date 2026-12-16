@@ -11,11 +11,15 @@ for (const name of ["mergeManualCollectionOrder","moveCollectionItem","wrapColle
   vm.runInContext(app.slice(start,end),context);
 }
 const plain = x => JSON.parse(JSON.stringify(x));
-test("insertion moves across pages without gaps or duplicate IDs", () => {
+test("swap moves across pages without shifting other IDs", () => {
   const order = Array.from({length:12},(_,i)=>i);
-  assert.deepEqual(plain(context.moveCollectionItem(order,10,1)),[0,10,1,2,3,4,5,6,7,8,9,11]);
-  assert.deepEqual(plain(context.moveCollectionItem(order,1,10)),[0,2,3,4,5,6,7,8,9,10,1,11]);
+  assert.deepEqual(plain(context.moveCollectionItem(order,10,1)),[0,10,2,3,4,5,6,7,8,9,1,11]);
+  assert.deepEqual(plain(context.moveCollectionItem(order,1,10)),[0,10,2,3,4,5,6,7,8,9,1,11]);
   assert.equal(order[1],1);
+  assert.deepEqual(plain(context.moveCollectionItem(order,1,1)),order);
+  assert.deepEqual(plain(context.moveCollectionItem(order,1,12)),order);
+  assert.deepEqual(plain(context.moveCollectionItem(order,99,1)),order);
+  assert.deepEqual(plain(context.moveCollectionItem(order,2,3)),[0,1,3,2,4,5,6,7,8,9,10,11]);
 });
 test("manual relative order survives new discoveries and subsequent relevant acquisitions", () => {
   const manual = {order:[2,0,1],sequence:7};
@@ -31,10 +35,12 @@ test("page navigation wraps in both directions", () => {
   assert.equal(context.wrapCollectionPage(4,4),0);
   assert.equal(context.wrapCollectionPage(2,4),2);
 });
-test("drag destination only marks a target; order changes on drop", () => {
+test("drag destination requires an occupied slot without a target outline; order changes on drop", () => {
   const destination = app.slice(app.indexOf("  function updateCollectionDragDestination("),app.indexOf("  function beginCollectionDrag("));
   assert.doesNotMatch(destination,/moveCollectionItem\(/);
-  assert.match(destination,/target\.classList\.add\("is-drop-target"\)/);
+  assert.match(destination,/document\.elementsFromPoint/);
+  assert.match(destination,/if \(!target \|\| Number\(target\.dataset\.vehicle\) === drag\.id\) return/);
+  assert.doesNotMatch(destination,/is-drop-target/);
   const finish = app.slice(app.indexOf("  function finishCollectionDrag("),app.indexOf("  function collectionCategoryPageSize("));
   assert.match(finish,/drag\.order = moveCollectionItem\(drag\.order, drag\.id, drag\.destination\)/);
 });

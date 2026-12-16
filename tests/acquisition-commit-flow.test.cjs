@@ -34,3 +34,18 @@ test("normal and time-bonus evolution both converge on completeEnergyStage", () 
   assert.match(completionFunction, /commitAcquisition\(\{ vehicleIndex, acquisitionType, stage, source \}\)/);
   assert.match(deferredFunction, /completeEnergyStage\(progress, deferred\.vehicleIndex, "time_bonus"\)/);
 });
+
+test("play evolution reward retains the old full gauge and hides the newly acquired medal until next visual commit", () => {
+  const reward = app.slice(app.indexOf("function showReward({"),app.indexOf("function showIncorrectNextVehicleNotice"));
+  assert.match(reward,/state\.energyDisplayOverride = \{ vehicleIndex, energy: required, required, freezeEvolution:true \}/);
+  assert.match(reward,/requiredEnergyForStage\(stage\)/);
+  const ui = app.slice(app.indexOf("function renderVehicleProgressUi"),app.indexOf("function showProgressSpeechBubbleForCurrentQuestion"));
+  assert.match(ui,/playMedal\.hidden = frozen \|\| !progress\.masterMedal/);
+  assert.match(ui,/visualEnergy\?\.required/);
+  assert.match(ui,/visualEnergy\?\.energy/);
+  assert.match(app,/state\.energyDisplayOverride = null;\s*commitQuestionVisuals\(prepared\)/);
+});
+test("stage five caption is hidden even with shared flex styling", () => {
+  const css = fs.readFileSync(path.resolve(__dirname, "../dist/styles.css"),"utf8");
+  assert.match(css,/#reward-stage\[data-stage="5"\] #reward-vehicle-meta \{ display:none !important; \}/);
+});
