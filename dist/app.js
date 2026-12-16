@@ -529,6 +529,14 @@
     const from = hourglass.getBoundingClientRect(), to = (featured.querySelector(".card-vehicle") || featured).getBoundingClientRect();
     const x=(from.left+from.width/2-rect.left)*sx, y=(from.top+from.height/2-rect.top)*sy;
     const dx=(to.left+to.width/2-rect.left)*sx-x, dy=(to.top+to.height*characterAbsorptionY(progress.stage)-rect.top)*sy-y;
+    // Deterministic low-discrepancy points in an ellipse around the category
+    // absorption center: both axes vary, without per-vehicle tuning.
+    const impactOffsets = Array.from({length:amount},(_,i)=>{
+      const angle = i * Math.PI * (3-Math.sqrt(5)) + .7;
+      const radius = Math.sqrt(((i*0.7548776662466927+.37)%1)*.85+.15);
+      return {x:Math.cos(angle)*radius*to.width*sx*.16,
+              y:Math.sin(angle)*radius*to.height*sy*.13};
+    });
     const flights = [];
     try {
       for (let i=0;i<amount;i++) {
@@ -536,15 +544,16 @@
         const orb=document.createElement("div");
         orb.className="time-energy-discharge-orb";
         orb.style.left=x+"px";orb.style.top=y+"px";stage.append(orb);
+        const impactX=dx+impactOffsets[i].x, impactY=dy+impactOffsets[i].y;
         const spread=((i*7)%13-6)*16;
-        const length=Math.hypot(dx,dy)||1;
-        const px=-dy/length*spread, py=dx/length*spread;
+        const length=Math.hypot(impactX,impactY)||1;
+        const px=-impactY/length*spread, py=impactX/length*spread;
         const done=()=>{orb.remove();absorbed++;update();featured.classList.remove("time-energy-hit");void featured.offsetWidth;featured.classList.add("time-energy-hit");};
         if (reduced || !orb.animate) done();
         else flights.push(orb.animate([
           {transform:"translate(0,0) scale(1)",opacity:1},
-          {offset:.4,transform:`translate(${dx*.4+px}px,${dy*.4+py}px) scale(1.12)`,opacity:1},
-          {transform:`translate(${dx}px,${dy}px) scale(1.3)`,opacity:1}
+          {offset:.4,transform:`translate(${impactX*.4+px}px,${impactY*.4+py}px) scale(1.12)`,opacity:1},
+          {transform:`translate(${impactX}px,${impactY}px) scale(1.3)`,opacity:1}
         ],{duration:420,easing:"ease-in",fill:"forwards"}).finished.then(done,done));
         if (!reduced) await scanPause(Math.max(18,Math.min(70,1600/Math.max(1,amount))));
       }
