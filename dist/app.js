@@ -1739,6 +1739,7 @@
       if (screenId === "mode-select-screen") {
         await decodeImageElement($("mode-select-image"), modeSelectPath);
         if (document.fonts) {
+          await window.__modeFontStylesReady;
           const sample = $("mode-select-screen").textContent;
           await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
           await document.fonts.ready;
