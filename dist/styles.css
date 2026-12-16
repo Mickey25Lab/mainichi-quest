@@ -6247,3 +6247,60 @@ html.mq-viewport-landscape-pinned body {
   width:24px;
   clip-path:polygon(0 0,100% 0,50% 100%);
 }
+
+/* Time energy: the existing hourglass glyph is always visible, with a
+   white-core pink count. Keep the original heart flight styling untouched. */
+.play-screen .ws2-time-hourglass {
+  left:42px;width:166px;height:108px;
+}
+.ws2-time-hourglass .time-energy-icon {
+  display:block;font-size:82px;line-height:1;
+  filter:drop-shadow(0 0 9px #ff8fda);
+}
+.ws2-time-hourglass .time-energy-count {
+  position:absolute;left:50%;top:53%;transform:translate(-50%,-50%);
+  color:#fff;font:1000 56px/1 "Noto Sans JP",sans-serif;
+  -webkit-text-stroke:3px #e90091;paint-order:stroke fill;
+  text-shadow:0 0 8px #ff49ba,0 0 17px #ff3cad,0 3px 0 #a00069;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.play-screen .ws2-time-hourglass.ws2-energy-absorbed .time-energy-count {
+  animation:time-energy-count-pop .32s ease-out;
+}
+@keyframes time-energy-count-pop {
+  0%,100% {transform:translate(-50%,-50%) scale(1)}
+  38% {transform:translate(-50%,-50%) scale(1.22)}
+}
+.progress-gain-fly.time-energy-sparkles {width:1px;height:1px}
+.time-energy-sparkles .progress-gain-sparkle-trail {left:0;top:0}
+.time-energy-sparkles .progress-gain-sparkle-trail i {
+  border-radius:0;background:#fff;
+  clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+  filter:drop-shadow(0 0 4px #6eeaff);
+}
+.time-energy-sparkles.pink {filter:drop-shadow(0 0 9px #ff62c3)}
+.time-energy-sparkles.pink .progress-gain-sparkle-trail i {
+  background:#ffe3f8;filter:drop-shadow(0 0 4px #ff47b5);
+}
+.time-energy-sparkles.pink .progress-gain-sparkle-trail i:nth-child(3n) {background:#ff73ce}
+.time-energy-sparkles.blue {filter:drop-shadow(0 0 9px #5ceeff)}
+.collection-stage .time-energy-discharge {
+  position:absolute;z-index:51;left:8%;top:39%;width:150px;height:140px;
+  display:grid;place-items:center;pointer-events:none;
+}
+.time-energy-discharge .time-energy-icon {font-size:112px}
+.time-energy-discharge .time-energy-count {font-size:64px}
+.time-energy-discharge-orb {
+  position:absolute;z-index:52;width:25px;height:25px;margin:-12.5px 0 0 -12.5px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff 0%,#ffd3f3 30%,#ff63b8 65%,rgba(255,80,163,.1) 100%);
+  box-shadow:0 0 12px 5px rgba(255,117,202,.8),0 0 24px 9px rgba(255,117,202,.35);
+}
+.time-energy-hit {animation:time-energy-discharge-hit .24s ease-out}
+@keyframes time-energy-discharge-hit {
+  0%,100% {filter:brightness(1)}
+  45% {filter:brightness(1.6) drop-shadow(0 0 15px #ff7ad2)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .time-energy-hit,.play-screen .ws2-time-hourglass.ws2-energy-absorbed .time-energy-count {animation:none}
+}
