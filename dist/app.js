@@ -541,6 +541,7 @@
     try {
       for (let i=0;i<amount;i++) {
         setTimeEnergyCount(hourglass,amount-i-1);
+        playTimeEnergyPulseSound(i);
         const orb=document.createElement("div");
         orb.className="time-energy-discharge-orb";
         orb.style.left=x+"px";orb.style.top=y+"px";stage.append(orb);
@@ -553,9 +554,10 @@
         else flights.push(orb.animate([
           {transform:"translate(0,0) scale(1)",opacity:1},
           {offset:.4,transform:`translate(${impactX*.4+px}px,${impactY*.4+py}px) scale(1.12)`,opacity:1},
-          {transform:`translate(${impactX}px,${impactY}px) scale(1.3)`,opacity:1}
+          {offset:.82,transform:`translate(${impactX*.82+px*.3}px,${impactY*.82+py*.3}px) scale(1.25)`,opacity:1},
+          {transform:`translate(${impactX}px,${impactY}px) scale(1.3)`,opacity:0}
         ],{duration:420,easing:"ease-in",fill:"forwards"}).finished.then(done,done));
-        if (!reduced) await scanPause(Math.max(18,Math.min(70,1600/Math.max(1,amount))));
+        if (i+1<amount) await scanPause(i === 0 ? 240 : Math.max(18,Math.min(70,1600/Math.max(1,amount))));
       }
       await Promise.all(flights);
     } finally {
@@ -7439,6 +7441,34 @@
     const ctx = audioContext(), source = ctx.createBufferSource(), gain = ctx.createGain(), compressor = ctx.createDynamicsCompressor();
     source.buffer = buffers[index]; gain.gain.value = 0.20; compressor.threshold.value = -10; compressor.ratio.value = 4;
     source.connect(gain).connect(compressor).connect(ctx.destination); source.start();
+  }
+  // Original C-style hybrid pulse: a falling fundamental, a softer
+  // second harmonic and a short high-frequency accent. One pulse per orb.
+  function playTimeEnergyPulseSound(index) {
+    try {
+      const ctx = audioContext();
+      if (ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      const shift = 1 + ((index % 5) - 2) * .012;
+      const layers = [
+        {start:1100*shift,end:760*shift,volume:.13,decay:.09},
+        {start:2200*shift,end:1520*shift,volume:.046,decay:.09},
+        {start:1600*shift,end:1600*shift,volume:.035,decay:.055}
+      ];
+      for (const layer of layers) {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(layer.start,now);
+        osc.frequency.linearRampToValueAtTime(layer.end,now+.11);
+        gain.gain.setValueAtTime(.0001,now);
+        gain.gain.linearRampToValueAtTime(layer.volume,now+.004);
+        gain.gain.exponentialRampToValueAtTime(.001,now+layer.decay);
+        gain.gain.linearRampToValueAtTime(0,now+.12);
+        osc.connect(gain).connect(ctx.destination);
+        osc.onended=()=>{osc.disconnect();gain.disconnect();};
+        osc.start(now); osc.stop(now+.12);
+      }
+    } catch (_) { /* Audio failure must never interrupt reward delivery. */ }
   }
   function playSimpleCorrectSound() { tone(880, 0, .12, "sine", .234); tone(1320, .14, .18, "sine", .234); }
   function playWrongSound() { tone(170, 0, .42, "sawtooth", .143); }
