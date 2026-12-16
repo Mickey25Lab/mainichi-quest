@@ -367,8 +367,11 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   store.setRewardProgress(initial);
   store.initializePointLedger(initial);
   const gained = [{ ...initial[0], energy:18 }];
+  store.setTopCollectionLastUsedJst("2026-10-26");
   store.commitRewardProgressWithPoints(gained, { questBonusClaimDate:"2026-10-26" });
   assert.equal(store.getQuestBonusClaimDate(), "2026-10-26");
+  assert.equal(store.getTopCollectionLastUsedJst(), null);
+  store.setTopCollectionLastUsedJst("2026-10-26");
   assert.deepEqual(store.getRewardProgress(), gained);
   const snapshot = store.getPointLedger();
   assert.throws(() => store.commitRewardProgressWithPoints([{ ...gained[0], energy:28 }], { questBonusClaimDate:"2026-10-26" }), /already claimed/);
@@ -376,6 +379,7 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   assert.deepEqual(store.getPointLedger(), snapshot);
   const next = makeStore(storage);
   assert.equal(next.getQuestBonusClaimDate(), "2026-10-26");
+  assert.equal(next.getTopCollectionLastUsedJst(), "2026-10-26");
   // Reuse the original UUID factory; makeStore() restarts its test counter at 1.
   const profileB = store.createProfile("B");
   next.setActiveProfile(profileB.profileId);
@@ -383,6 +387,7 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   next.setActiveProfile(a.profileId);
   next.commitRewardProgressWithPoints([{ ...gained[0], energy:24 }], { questBonusClaimDate:"2026-10-27" });
   assert.equal(next.getQuestBonusClaimDate(), "2026-10-27");
+  assert.notEqual(next.getTopCollectionLastUsedJst(), "2026-10-27");
 });
 
 test("manual collection ordering is optional, isolated, and preserves reward data", () => {
@@ -403,4 +408,30 @@ test("manual collection ordering is optional, isolated, and preserves reward dat
   assert.deepEqual(reloaded.getRewardProgress(), [{ discovered:true }]);
   reloaded.setActiveProfile(b.profileId);
   assert.deepEqual(reloaded.getCollectionManualOrder(), {});
+});
+
+test("daily collection slot does not accumulate and parent reset is isolated", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const a = store.createProfile("A");
+  const progress = [{ discovered:true, friendly:true, friendship:5, stage:2, energy:3, masterMedal:false }];
+  store.setRewardProgress(progress);
+  store.initializePointLedger(progress);
+  const day = "2026-12-16";
+  // An unused slot stays available after the quest; no extra slot is stored.
+  store.commitRewardProgressWithPoints(progress, { questBonusClaimDate:day });
+  assert.equal(store.getTopCollectionLastUsedJst(), null);
+  store.setTopCollectionLastUsedJst(day);
+  assert.throws(() => store.commitRewardProgressWithPoints(progress, { questBonusClaimDate:day }), /already claimed/);
+  assert.equal(store.getTopCollectionLastUsedJst(), day);
+  const other = store.createProfile("B");
+  store.setTopCollectionLastUsedJst(day);
+  store.setTopCollectionLastUsedJst(null, a.profileId);
+  assert.equal(store.getActiveProfileId(), other.profileId);
+  assert.equal(store.getTopCollectionLastUsedJst(), day);
+  store.setActiveProfile(a.profileId);
+  assert.equal(store.getTopCollectionLastUsedJst(), null);
+  assert.equal(store.getQuestBonusClaimDate(), day);
+  store.setTopCollectionLastUsedJst(day);
+  assert.notEqual(store.getTopCollectionLastUsedJst(), "2026-12-17");
 });

@@ -30,6 +30,7 @@
   </style>
   <script>
   // Load noncritical styles after the first black loading frame.
+  window.__modeFontStylesReady = new Promise(resolve => { window.__resolveModeFontStyles = resolve; });
   window.__startupStylesReady = new Promise((resolve) => {
     document.addEventListener("DOMContentLoaded", () => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -45,6 +46,8 @@
         const font = document.createElement("link");
         font.rel = "stylesheet";
         font.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=block";
+        font.addEventListener("load", window.__resolveModeFontStyles, {once:true});
+        font.addEventListener("error", window.__resolveModeFontStyles, {once:true});
         document.head.append(font);
       }));
     }, {once:true});
@@ -409,7 +412,7 @@
 
           <nav class="result-new-actions" aria-label="結果画面の操作">
             <button class="primary-button" id="again-button"><svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#replay"></use></svg>もう一度</button>
-            <button class="top-button" id="finish-button"><svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#home"></use></svg>トップへ</button>
+            <button class="top-button" id="finish-button"><svg class="ui-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#home"></use></svg>モードをえらぶ</button>
             <button class="collection-button" id="collection-button"><svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクションを見る</span></button>
           </nav>
         </main>
@@ -652,6 +655,8 @@
           </div>
         </div>
       </div>
+      <button id="parent-reenable-collection" type="button" class="parent-all-modes-off">今日もう一度コレクションを見られるようにする</button>
+      <p id="parent-collection-reset-status" role="status"></p>
       <div class="parent-settings-actions">
         <button class="parent-settings-cancel" id="parent-settings-cancel" type="button">保存せずに戻る</button>
         <button class="parent-settings-save" id="parent-settings-save" type="button">保存する</button>
@@ -676,7 +681,6 @@
       </div>
       <button class="admin-action-button" id="admin-points-open" type="button" hidden>累計ポイント診断を見る</button>
       <div class="admin-action-list">
-        <button class="admin-action-button" id="admin-reenable-collection" type="button">コレクションを今日もう一度見られるようにする</button>
         <button class="admin-action-button" id="admin-reenable-opening-movie" type="button">開始時ムービーを今日もう一度再生できるようにする</button>
       </div>
       <p class="admin-action-status" id="admin-action-status" role="status" hidden></p>
