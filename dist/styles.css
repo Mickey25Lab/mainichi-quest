@@ -6247,3 +6247,6 @@ html.mq-viewport-landscape-pinned body {
   width:24px;
   clip-path:polygon(0 0,100% 0,50% 100%);
 }
+
+/* Result navigation label must stay on one line. */
+#finish-button { white-space:nowrap; }
