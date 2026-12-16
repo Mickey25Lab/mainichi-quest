@@ -367,8 +367,11 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   store.setRewardProgress(initial);
   store.initializePointLedger(initial);
   const gained = [{ ...initial[0], energy:18 }];
+  store.setTopCollectionLastUsedJst("2026-10-26");
   store.commitRewardProgressWithPoints(gained, { questBonusClaimDate:"2026-10-26" });
   assert.equal(store.getQuestBonusClaimDate(), "2026-10-26");
+  assert.equal(store.getTopCollectionLastUsedJst(), null);
+  store.setTopCollectionLastUsedJst("2026-10-26");
   assert.deepEqual(store.getRewardProgress(), gained);
   const snapshot = store.getPointLedger();
   assert.throws(() => store.commitRewardProgressWithPoints([{ ...gained[0], energy:28 }], { questBonusClaimDate:"2026-10-26" }), /already claimed/);
@@ -376,6 +379,7 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   assert.deepEqual(store.getPointLedger(), snapshot);
   const next = makeStore(storage);
   assert.equal(next.getQuestBonusClaimDate(), "2026-10-26");
+  assert.equal(next.getTopCollectionLastUsedJst(), "2026-10-26");
   // Reuse the original UUID factory; makeStore() restarts its test counter at 1.
   const profileB = store.createProfile("B");
   next.setActiveProfile(profileB.profileId);
@@ -383,6 +387,7 @@ test("quest bonus claim is atomic with progression, once a JST day and profile",
   next.setActiveProfile(a.profileId);
   next.commitRewardProgressWithPoints([{ ...gained[0], energy:24 }], { questBonusClaimDate:"2026-10-27" });
   assert.equal(next.getQuestBonusClaimDate(), "2026-10-27");
+  assert.notEqual(next.getTopCollectionLastUsedJst(), "2026-10-27");
 });
 
 test("manual collection ordering is optional, isolated, and preserves reward data", () => {
