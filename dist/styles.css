@@ -6253,6 +6253,7 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .ws2-time-hourglass {
   left:42px;width:166px;height:108px;
 }
+.play-screen .ws2-time-hourglass[hidden] {display:none!important}
 .ws2-time-hourglass .time-energy-icon {
   display:block;font-size:82px;line-height:1;
   filter:drop-shadow(0 0 9px #ff8fda);
