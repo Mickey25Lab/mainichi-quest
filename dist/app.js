@@ -542,9 +542,9 @@
         const done=()=>{orb.remove();absorbed++;update();featured.classList.remove("time-energy-hit");void featured.offsetWidth;featured.classList.add("time-energy-hit");};
         if (reduced || !orb.animate) done();
         else flights.push(orb.animate([
-          {transform:"translate(0,0)",opacity:1},
-          {offset:.4,transform:`translate(${dx*.4+px}px,${dy*.4+py}px)`,opacity:1},
-          {transform:`translate(${dx}px,${dy}px) scale(.25)`,opacity:.5}
+          {transform:"translate(0,0) scale(1)",opacity:1},
+          {offset:.4,transform:`translate(${dx*.4+px}px,${dy*.4+py}px) scale(1.12)`,opacity:1},
+          {transform:`translate(${dx}px,${dy}px) scale(1.3)`,opacity:1}
         ],{duration:420,easing:"ease-in",fill:"forwards"}).finished.then(done,done));
         if (!reduced) await scanPause(Math.max(18,Math.min(70,1600/Math.max(1,amount))));
       }
@@ -3065,6 +3065,7 @@
   }
   function resetAnswerCard() {
     cancelWrongAnswerReview();
+    $("question-answer-card").querySelectorAll(".time-bonus-fast-label").forEach(node => node.remove());
     $("question-answer-card").className = "question-answer-card";
     $("answer-card").className = "answer-card";
     $("answer-text").textContent = "";
@@ -4507,8 +4508,10 @@
     });
   }
   function showTimeBonusFastLabel() {
-    const mark = $("question-answer-card").querySelector(".answer-mark");
-    if (!mark) return;
+    const card = $("question-answer-card");
+    const mark = card.querySelector(".answer-mark");
+    if (!mark || !card.classList.contains("correct")) return;
+    mark.querySelectorAll(".time-bonus-fast-label").forEach(node => node.remove());
     const label = document.createElement("span");
     label.className = "time-bonus-fast-label";
     label.textContent = "はやい！";
