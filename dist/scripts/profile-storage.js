@@ -414,6 +414,8 @@
         if (questBonusClaimDate) {
           if (profile.progress.questBonusClaimDate === questBonusClaimDate) throw new Error("quest bonus already claimed today");
           profile.progress.questBonusClaimDate = questBonusClaimDate;
+          // Reopen the single daily browse slot, without accumulating rights.
+          if (profile.progress.topCollectionLastUsedJst === questBonusClaimDate) profile.progress.topCollectionLastUsedJst = null;
         }
         if (consumeEnergyCapsule) {
           if (profile.energyCapsuleCount < 1) throw new Error("no energy capsule to use");
