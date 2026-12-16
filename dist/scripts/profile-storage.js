@@ -566,7 +566,7 @@
     function getBestTime() { return getActiveProfile()?.bestRecords.bestTimeMs ?? null; }
     function setBestTime(value) { return mutateActiveProfile((profile) => { const n = Number(value); profile.bestRecords.bestTimeMs = Number.isFinite(n) && n > 0 ? n : null; }); }
     function getTopCollectionLastUsedJst() { return getActiveProfile()?.progress.topCollectionLastUsedJst ?? null; }
-    function setTopCollectionLastUsedJst(value) { return mutateActiveProfile((profile) => { profile.progress.topCollectionLastUsedJst = value ? String(value) : null; }); }
+    function setTopCollectionLastUsedJst(value, profileId = getActiveProfile()?.profileId) { return mutateProfile(profileId, (profile) => { profile.progress.topCollectionLastUsedJst = value ? String(value) : null; }); }
     function getOpeningMovieLastPlayedJst() { return getActiveProfile()?.progress.openingMovieLastPlayedJst ?? null; }
     function setOpeningMovieLastPlayedJst(value) { return mutateActiveProfile((profile) => { profile.progress.openingMovieLastPlayedJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
