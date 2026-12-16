@@ -885,7 +885,7 @@
     try { profileStore.setTopCollectionLastUsedJst(japanDateKey()); } catch (_) {}
     const button = $("top-collection-button");
     button.disabled = true;
-    openCollection({ showSessionMarkers: false });
+    openCollection({ showSessionMarkers: false, durationMs: 60000 });
   }
   function showScreen(id) {
     if (id !== "result-screen") stopResultTimer();
@@ -1736,7 +1736,14 @@
           decodeImageElement($("top-collection-button-image"), topCollectionAlreadyUsedToday() ? topCollectionUsedButtonPath : topCollectionButtonPath)
         ]);
       }
-      if (screenId === "mode-select-screen") await decodeImageElement($("mode-select-image"), modeSelectPath);
+      if (screenId === "mode-select-screen") {
+        await decodeImageElement($("mode-select-image"), modeSelectPath);
+        if (document.fonts) {
+          const sample = $("mode-select-screen").textContent;
+          await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
+          await document.fonts.ready;
+        }
+      }
       if (screenId === "result-screen") await decodeImageElement($("result-background"), topBackgroundPath);
       if (requestId !== visualRequestId || runId !== state.runId) return false;
       setNeutralBackground();
@@ -1926,6 +1933,8 @@
       position: "fixed",
       left: "8px",
       top: "8px",
+      width: "52px",
+      height: "30px",
       zIndex: "2147483647",
       fontSize: "12px",
       padding: "6px 8px",
@@ -1957,8 +1966,10 @@
     ssButton.setAttribute("aria-label", "スクリーンショット撮影直後の時刻を記録");
     Object.assign(ssButton.style, {
       position: "fixed",
-      left: "61px",
-      top: "8px",
+      left: "8px",
+      top: "42px",
+      width: "52px",
+      height: "30px",
       zIndex: "2147483647",
       fontSize: "12px",
       padding: "6px 8px",
@@ -5403,6 +5414,7 @@
   }
 
   function endToModeSelect() {
+    const keepTimeUp = !$("time-up").hidden;
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     stopResultTimer();
@@ -5415,9 +5427,10 @@
     window.speechSynthesis?.cancel();
     prepareInitialVehicle();
     $("answer-confirm").hidden = true; $("quit-confirm").hidden = true;
-    $("time-up").hidden = true;
+    if (!keepTimeUp) $("time-up").hidden = true;
     renderModeSelectMission();
     showFixedScreenWhenReady("mode-select-screen", [], () => {
+      $("time-up").hidden = true;
       state.collectionClosing = false;
     });
   }
@@ -5715,7 +5728,7 @@
     $("phonics-grow-confirm").hidden = true;
     state.phonicsRewardSelectedVehicleIndex = null;
   }
-  function openNormalCollectionAfterPhonicsReward() {
+  function openNormalCollectionAfterPhonicsReward(durationMs = 30000) {
     stopCollectionTimer();
     state.collectionClosing = false;
     setBackgroundMusicDucked(false);
@@ -5725,8 +5738,8 @@
     $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
     $("reward-screen").classList.remove("phonics-reward-overlay");
     resetCapsuleDialog();
-    state.collectionDeadline = Date.now() + 60000;
-    $("collection-item-count").textContent = String(availableEnergyCapsuleCount());
+    state.collectionDeadline = Date.now() + durationMs;
+    updateCapsuleHeader();
     state.collectionShowSessionMarkers = true;
     prepareCollectionCategoryTabs();
     setCollectionCategory("summary");
@@ -5775,7 +5788,7 @@
     updateCollectionClock();
     state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
   }
-  function showPhonicsCollectionHandoff() {
+  function showPhonicsCollectionHandoff(durationMs = 30000) {
     const stage=$("collection-stage"), geometry=state.phonicsShowcaseGeometry;
     const showcase=state.phonicsChargedShowcase;
     $("reward-screen").classList.remove("active");
@@ -5796,10 +5809,10 @@
       state.phonicsChargedShowcase?.remove();
       state.phonicsChargedShowcase=null;
       state.phonicsShowcaseGeometry=null;
-      openNormalCollectionAfterPhonicsReward();
+      openNormalCollectionAfterPhonicsReward(durationMs);
     },2500);
   }
-  function applyPhonicsRewardGrowth(vehicleIndex, onFinished = showPhonicsCollectionHandoff) {
+  function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => showPhonicsCollectionHandoff()) {
     if (!Number.isInteger(vehicleIndex)) return;
     const progress = vehicleProgress(vehicleIndex);
     if (!progress.discovered) return;
@@ -5843,7 +5856,7 @@
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
-    if (completedQuestBonus && dailyBonusFlow) onFinished = () => { dailyBonusFlow = false; endToModeSelect(); };
+    if (completedQuestBonus) onFinished = () => { dailyBonusFlow = false; showPhonicsCollectionHandoff(60000); };
     // Retain the existing card DOM and artwork; only patch progress indicators.
     if (reward) {
       showReward(reward, false, onFinished);
@@ -6095,7 +6108,7 @@
     }, 100);
   }
 
-  async function openCollection({ showSessionMarkers = true } = {}) {
+  async function openCollection({ showSessionMarkers = true, durationMs = 30000 } = {}) {
     if (state.collectionUsed || state.collectionClosing) return;
     stopResultTimer();
     setCollectionPresentationMode("browse");
@@ -6105,7 +6118,8 @@
     const runId = state.runId;
     await preloadCollectionVehicleArtwork();
     if (runId !== state.runId || !state.collectionUsed) return;
-    state.collectionDeadline = Date.now() + 60000;
+    state.collectionDeadline = Date.now() + durationMs;
+    updateCapsuleHeader();
     state.collectionShowSessionMarkers = showSessionMarkers;
     prepareCollectionCategoryTabs();
     setCollectionCategory("summary"); renderCollectionGrid({ showSessionMarkers }); sizeCollectionStage(); showScreen("collection-screen"); updateCollectionClock();
@@ -7795,10 +7809,10 @@
       profileStore.setTopCollectionLastUsedJst(null);
       state.collectionUsed = false;
       updateTopCollectionButton();
-      setAdminActionStatus("このプレイヤーは、今日もう一度コレクションを見られます。");
+      $("parent-collection-reset-status").textContent = "このプレイヤーは、今日もう一度コレクションを見られます。";
     } catch (error) {
       console.error("Collection daily reset failed", error);
-      setAdminActionStatus("コレクションの利用状態をリセットできませんでした。");
+      $("parent-collection-reset-status").textContent = "コレクションの利用状態をリセットできませんでした。";
     }
   }
   function reenableOpeningMovieForActiveProfile() {
@@ -8020,7 +8034,7 @@
   }));
   $("admin-viewport-diagnostics-toggle").addEventListener("click", toggleViewportDiagnostics);
   $("admin-bgm-diagnostics-toggle").addEventListener("click", toggleBgmDiagnostics);
-  $("admin-reenable-collection").addEventListener("click", reenableTopCollectionForActiveProfile);
+  $("parent-reenable-collection").addEventListener("click", reenableTopCollectionForActiveProfile);
   $("admin-reenable-opening-movie").addEventListener("click", reenableOpeningMovieForActiveProfile);
   $("admin-reset-button").addEventListener("click", () => { $("admin-reset-confirm-overlay").hidden = false; $("admin-reset-cancel").focus(); });
   $("admin-reset-cancel").addEventListener("click", closeAdminResetConfirm);
