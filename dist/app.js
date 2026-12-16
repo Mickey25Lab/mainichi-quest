@@ -4269,6 +4269,8 @@
       playMedal.alt = `${vehicles[vehicleIndex].nameJa}のマスターメダル`;
     }
     root.hidden = !progress.discovered;
+    const hourglass = $("ws2-time-hourglass");
+    if (hourglass) hourglass.hidden = root.hidden;
     friendship.hidden = !progress.discovered || progress.friendly;
     energy.hidden = !progress.discovered || !progress.friendly;
     if (!progress.discovered) return;
@@ -4332,8 +4334,18 @@
     if (sourceRect && targetRect && scale > 0) {
       // Start just outside the lower-left of the correct mark, rather than
       // from its centre, so the gain visibly flies out toward the progress UI.
-      const startX = (sourceRect.left + sourceRect.width * 0.14 - stageRect.left) / scale;
-      const startY = (sourceRect.top + sourceRect.height * 0.78 - stageRect.top) / scale;
+      let startX = (sourceRect.left + sourceRect.width * 0.14 - stageRect.left) / scale;
+      let startY = (sourceRect.top + sourceRect.height * 0.78 - stageRect.top) / scale;
+      if (sparkleOnly) {
+        // Anchor the visible particle cluster (not its invisible heart glyph)
+        // at the red circle's left edge, on the upper side of the keypad.
+        const circle = getComputedStyle(source, "::before");
+        const circleWidth = parseFloat(circle.width) || Math.min(sourceRect.width / scale * .42, 260);
+        const border = parseFloat(circle.borderLeftWidth) || 0;
+        const radius = circleWidth / 2 + (circle.boxSizing === "border-box" ? 0 : border);
+        startX = (sourceRect.left + sourceRect.width / 2 - stageRect.left) / scale - radius;
+        startY = (sourceRect.top + sourceRect.height / 2 - stageRect.top) / scale;
+      }
       const endX = (targetRect.left + targetRect.width / 2 - stageRect.left) / scale;
       const endY = (targetRect.top + targetRect.height * (sparkleOnly && kind === "energy" ? characterAbsorptionY(target.dataset.answerStage) : .5) - stageRect.top) / scale;
       gain.style.left = `${startX}px`;
@@ -4379,6 +4391,12 @@
       sparkleTrail.appendChild(sparkle);
     }
     gain.appendChild(sparkleTrail);
+    if (sparkleOnly) {
+      // The heart's trail sits to the right of its glyph; center its same
+      // 60 particles on the flight anchor for the glyph-free reward.
+      sparkleTrail.style.left = "-145px";
+      sparkleTrail.style.top = "0";
+    }
     void gain.offsetWidth;
     // Keep the gain beside the correct mark long enough to be recognised,
     // then send it to the shared left-side progress panel.
@@ -4458,7 +4476,8 @@
     const panel = $("vehicle-progress-ui");
     const stage = $("play-stage");
     const scale = stage.getBoundingClientRect().width / stageCanvasWidth || 1;
-    node.style.top = (panel.hidden ? 132 : 132 + panel.getBoundingClientRect().height / scale + 12) + "px";
+    node.hidden = panel.hidden;
+    node.style.top = (132 + panel.getBoundingClientRect().height / scale + 12) + "px";
     return node;
   }
   function updateTimeEnergyHourglass(pendingVisual = 0, pulse = false) {
