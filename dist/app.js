@@ -7525,6 +7525,7 @@
       button.setAttribute("aria-pressed", String(selected));
       button.addEventListener("click", () => {
         parentSettingsProfileId = profile.profileId;
+        $("parent-collection-reset-status").textContent = "";
         renderParentProfileTabs();
         renderParentModeSettings();
         renderParentFreePlaySettings();
@@ -7699,6 +7700,7 @@
   }
 
   function openParentSettings() {
+    $("parent-collection-reset-status").textContent = "";
     parentSettingsProfileId = profileStore.getActiveProfileId() || profileStore.listProfiles()[0]?.profileId || null;
     initializeParentSettingsDrafts();
     renderParentProfileTabs();
@@ -7806,9 +7808,12 @@
   }
   function reenableTopCollectionForActiveProfile() {
     try {
-      profileStore.setTopCollectionLastUsedJst(null);
-      state.collectionUsed = false;
-      updateTopCollectionButton();
+      if (!parentSettingsProfileId) return;
+      profileStore.setTopCollectionLastUsedJst(null, parentSettingsProfileId);
+      if (parentSettingsProfileId === profileStore.getActiveProfileId()) {
+        state.collectionUsed = false;
+        updateTopCollectionButton();
+      }
       $("parent-collection-reset-status").textContent = "このプレイヤーは、今日もう一度コレクションを見られます。";
     } catch (error) {
       console.error("Collection daily reset failed", error);
