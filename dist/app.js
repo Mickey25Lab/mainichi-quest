@@ -3156,13 +3156,13 @@
       commitQuestionVisuals(prepared);
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
       renderVehicleProgressUi(question.vehicleIndex);
-      updateTimeEnergyHourglass();
       $("incorrect-next-vehicle-notice").hidden = true;
       if (state.pendingNextVehicleOverlay) {
         state.pendingNextVehicleOverlay.hidden = true;
         state.pendingNextVehicleOverlay = null;
       }
       showScreen("play-screen");
+      updateTimeEnergyHourglass();
       recordVisualDiagnostic("display-question-play-screen-visible", { vehicleIndex: question.vehicleIndex, durationMs: Math.round(performance.now() - displayStartedAt) });
       // Stage2/3 keep their current motion. Stage4/5 use the dedicated
       // lightweight summon sequence while preserving the same final placement.
@@ -5002,14 +5002,14 @@
           const visualRun = state.runId;
           if (progression.pinkGain) updateTimeEnergyHourglass(progression.pinkGain);
           playEnergyOrbFlight("blue", () => {
-          if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
-          renderVehicleProgressUi(state.current.vehicleIndex);
-          showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
-          if (reward) flashEnergyCapsule();
-          if (progression.pinkGain) window.setTimeout(() => {
-            if (visualRun === state.runId) playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
-          }, 240);
-        });
+            if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
+            renderVehicleProgressUi(state.current.vehicleIndex);
+            showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
+            if (reward) flashEnergyCapsule();
+            if (progression.pinkGain) window.setTimeout(() => {
+              if (visualRun === state.runId) playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
+            }, 400);
+          });
         }
       }
       if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
@@ -5049,7 +5049,7 @@
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? 2000 : progressGainTotalDurationMs) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? 2200 : progressGainTotalDurationMs) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
