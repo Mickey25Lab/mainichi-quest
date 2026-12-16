@@ -1932,13 +1932,16 @@
     button.textContent = "LOG";
     Object.assign(button.style, {
       position: "fixed",
-      left: "8px",
-      top: "8px",
-      width: "52px",
-      height: "30px",
+      left: "4px",
+      top: "4px",
+      width: "41.6px",
+      height: "18px",
+      boxSizing: "border-box",
+      whiteSpace: "nowrap",
       zIndex: "2147483647",
-      fontSize: "12px",
-      padding: "6px 8px",
+      fontSize: "10px",
+      lineHeight: "1",
+      padding: "0 1px",
       opacity: "0.85"
     });
     button.addEventListener("click", async () => {
@@ -1967,13 +1970,16 @@
     ssButton.setAttribute("aria-label", "スクリーンショット撮影直後の時刻を記録");
     Object.assign(ssButton.style, {
       position: "fixed",
-      left: "8px",
-      top: "42px",
-      width: "52px",
-      height: "30px",
+      left: "4px",
+      top: "24px",
+      width: "41.6px",
+      height: "18px",
+      boxSizing: "border-box",
+      whiteSpace: "nowrap",
       zIndex: "2147483647",
-      fontSize: "12px",
-      padding: "6px 8px",
+      fontSize: "10px",
+      lineHeight: "1",
+      padding: "0 1px",
       opacity: "0.85"
     });
     ssButton.addEventListener("click", () => {
@@ -5415,9 +5421,9 @@
   }
 
   function endToModeSelect() {
-    const keepTimeUp = !$("time-up").hidden;
     cancelDailyMissionAttempt();
     discardRoundTransaction();
+    const keepTimeUp = !$("time-up").hidden;
     stopResultTimer();
     resetCapsuleDialog();
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
