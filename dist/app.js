@@ -3196,7 +3196,7 @@
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
     state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .time-energy-sparkles").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
     state.finalElapsedMs = 0; state.confirmingAnswer = false;
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
@@ -4313,7 +4313,8 @@
     void capsule.offsetWidth;
     capsule.classList.add("is-complete");
   }
-  function playProgressGainAnimation({ kind, amount = null, completed = false, holdDurationMs = progressGainHoldDurationMs, onArrive = null, onComplete = null }) {
+  function playProgressGainAnimation({ kind, amount = null, completed = false, holdDurationMs = progressGainHoldDurationMs, onArrive = null, onComplete = null, sparkleOnly = false }) {
+    const visualRun = state.runId;
     // Each gain owns its own element so a time bonus can overlap the normal
     // energy gain without replacing it midway through its flight.
     const gain = document.createElement("div");
@@ -4322,7 +4323,7 @@
     $("play-stage").appendChild(gain);
     const stage = $("play-stage");
     const source = document.querySelector(".answer-mark") || document.querySelector(".question-answer-card");
-    const target = kind === "friendship" ? $("friendship-progress") : $("energy-capsule");
+    const target = kind === "friendship" ? $("friendship-progress") : sparkleOnly ? (kind === "time-bonus" ? ensureTimeEnergyHourglass() : $("answer-character")) : $("energy-capsule");
     const stageRect = stage.getBoundingClientRect();
     const sourceRect = source?.getBoundingClientRect();
     const targetRect = target?.getBoundingClientRect();
@@ -4334,7 +4335,7 @@
       const startX = (sourceRect.left + sourceRect.width * 0.14 - stageRect.left) / scale;
       const startY = (sourceRect.top + sourceRect.height * 0.78 - stageRect.top) / scale;
       const endX = (targetRect.left + targetRect.width / 2 - stageRect.left) / scale;
-      const endY = (targetRect.top + targetRect.height / 2 - stageRect.top) / scale;
+      const endY = (targetRect.top + targetRect.height * (sparkleOnly && kind === "energy" ? characterAbsorptionY(target.dataset.answerStage) : .5) - stageRect.top) / scale;
       gain.style.left = `${startX}px`;
       gain.style.top = `${startY}px`;
       dx = endX - startX;
@@ -4343,7 +4344,8 @@
       gain.style.setProperty("--gain-translate-x", `${dx}px`);
       gain.style.setProperty("--gain-translate-y", `${dy}px`);
     }
-    gain.textContent = kind === "friendship" ? "♥" : kind === "time-bonus" ? timeBonusConfig.label : `+${amount}`;
+    gain.textContent = sparkleOnly ? "♥" : kind === "friendship" ? "♥" : kind === "time-bonus" ? timeBonusConfig.label : `+${amount}`;
+    if (sparkleOnly) gain.classList.add("reward-sparkle-only", kind === "time-bonus" ? "pink" : "blue");
     gain.classList.toggle("is-heart", kind === "friendship");
     gain.classList.toggle("is-time-bonus", kind === "time-bonus");
     const sparkleTrail = document.createElement("span");
@@ -4387,6 +4389,12 @@
       if (arrived) return;
       arrived = true;
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+      if (sparkleOnly && (visualRun !== state.runId || !$("play-screen").classList.contains("active"))) { gain.remove(); return; }
+      if (sparkleOnly) {
+        target.classList.remove("ws2-energy-absorbed");
+        void target.offsetWidth;
+        target.classList.add("ws2-energy-absorbed");
+      }
       if (onArrive) onArrive();
       else renderVehicleProgressUi();
       if (completed) flashEnergyCapsule();
@@ -4455,6 +4463,7 @@
   }
   function updateTimeEnergyHourglass(pendingVisual = 0, pulse = false) {
     const node = ensureTimeEnergyHourglass();
+    node.style.setProperty("--time-count-font-size", getComputedStyle($("progress-count")).fontSize);
     const balance = profileStore.getTimeEnergy().balance || 0;
     setTimeEnergyCount(node, Math.max(0, balance + (roundTransaction?.timeEnergyAmount || 0) - pendingVisual));
     if (pulse) {
@@ -4464,53 +4473,12 @@
     }
     return node;
   }
-  // The October 6 flight used a continuous sine wave and 60 independently
-  // twinkling particles. Reuse that trail and motion without the old text/orb.
+  // All calculation reward flights use the existing heart particle and motion engine.
   function playEnergyOrbFlight(kind, onArrive = null) {
-    const stage = $("play-stage"), runId = state.runId;
-    const source = $("answer-mark") || $("question-answer-card");
-    const destination = kind === "pink" ? ensureTimeEnergyHourglass() : $("answer-character");
-    if (!stage || !source || !destination) { if (onArrive) onArrive(); return; }
-    const rect = stage.getBoundingClientRect(), scale = rect.width / stageCanvasWidth || 1;
-    const from = source.getBoundingClientRect(), to = destination.getBoundingClientRect();
-    const startX = (from.left + from.width * .5 - rect.left) / scale;
-    const startY = (from.top + from.height * .5 - rect.top) / scale;
-    const dx = (to.left + to.width * .5 - rect.left) / scale - startX;
-    const dy = (to.top + to.height * (kind === "pink" ? .5 : characterAbsorptionY(destination.dataset.answerStage)) - rect.top) / scale - startY;
-    const gain = document.createElement("div");
-    gain.className = "progress-gain-fly time-energy-sparkles is-flying " + kind;
-    gain.style.left = startX + "px"; gain.style.top = startY + "px";
-    const trail = document.createElement("span");
-    trail.className = "progress-gain-sparkle-trail";
-    for (let index = 0; index < 60; index++) {
-      const sparkle = document.createElement("i");
-      const hash = seed => { const n = Math.sin((index + 1) * seed) * 43758.5453123; return n - Math.floor(n); };
-      const x = index % 5 < 2 ? 2 + Math.pow(hash(12.9898),1.65)*74 : 18 + Math.pow(hash(12.9898),.72)*268;
-      const values = {"--spark-x":x-100,"--spark-y":-78+hash(78.233)*156,"--spark-size":5+hash(39.425)*14,"--spark-drift-x":18+hash(51.913)*34,"--spark-drift-y":-18+hash(27.631)*34};
-      for (const [key,value] of Object.entries(values)) sparkle.style.setProperty(key,value+"px");
-      sparkle.style.setProperty("--spark-delay",(-hash(91.117)*620)+"ms");
-      sparkle.style.setProperty("--spark-duration",(460+hash(63.719)*430)+"ms");
-      trail.append(sparkle);
-    }
-    gain.append(trail); stage.append(gain);
-    let finished = false;
-    const arrive = () => {
-      if (finished) return;
-      finished = true; gain.remove();
-      if (runId !== state.runId || !$("play-screen").classList.contains("active")) return;
-      destination.classList.remove("ws2-energy-absorbed");
-      void destination.offsetWidth;
-      destination.classList.add("ws2-energy-absorbed");
-      if (onArrive) onArrive();
-    };
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || typeof gain.animate !== "function") { arrive(); return; }
-    const amplitude = Math.max(34,Math.min(58,Math.abs(dy)*.16+34));
-    const frames = Array.from({length:33},(_,index)=>{
-      const t=index/32;
-      return {offset:t,opacity:t<.85?1:(1-t)/.15,transform:`translate(${dx*t}px,${dy*t+Math.sin(t*Math.PI*2)*amplitude}px) scale(${1-.65*t})`};
+    playProgressGainAnimation({
+      kind: kind === "pink" ? "time-bonus" : "energy",
+      sparkleOnly: true, onArrive
     });
-    gain.animate(frames,{duration:690,easing:"linear",fill:"forwards"}).finished.then(arrive,arrive);
-    window.setTimeout(arrive,850);
   }
   function timeBonusAnswerDigits(question) {
     if ((question.kind === "multiplication" || question.kind === "subtraction") || question.kind === "multiplication2x2") return String(question.product).length;
@@ -5049,7 +5017,7 @@
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? 2200 : progressGainTotalDurationMs) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? 2 * (progressGainTotalDurationMs + 120) + 400 + 80 : progressGainTotalDurationMs + (progression?.energyGain ? 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
