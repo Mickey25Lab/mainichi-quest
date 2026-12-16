@@ -5080,6 +5080,8 @@
     $("reward-screen").classList.toggle("reward-overlay", stage <= 5);
     $("reward-screen").classList.toggle("phonics-reward-overlay", Boolean(onDone) && state.collectionMode === "phonics-reward-select");
     const runId = state.runId;
+    // Every acquisition uses the same decoded fanfares, including collection rewards.
+    const fanfareReady = (isNew || replay) ? preloadFanfareSounds().catch(() => []) : Promise.resolve([]);
     const nextVehicleOverlayReady = shouldShowNextVehicleOverlay
       ? preloadDecodedImage(nextVehicleOverlayPath)
         .then(() => decodeImageElement(nextVehicleOverlay, nextVehicleOverlayPath))
@@ -5137,7 +5139,8 @@
       preloadStage5RewardVisuals(vehicleIndex)
         .then(() => Promise.all([
           ...Array.from(scene.querySelectorAll("img[src]"), (image) => image.decode()),
-          replay ? Promise.resolve() : decodeImageElement(artwork, artworkPath)
+          replay ? Promise.resolve() : decodeImageElement(artwork, artworkPath),
+          fanfareReady
         ]))
         .then(() => {
           if (runId !== state.runId) return;
@@ -5175,7 +5178,8 @@
       if (runId !== state.runId) return false;
       return Promise.all([
         decodeImageElement(backplate, paths.backplatePath),
-        decodeImageElement(artwork, paths.artworkPath)
+        decodeImageElement(artwork, paths.artworkPath),
+        fanfareReady
       ]).then(() => true);
     }).then((ready) => {
       if (!ready || runId !== state.runId) return;
@@ -5966,6 +5970,8 @@
     endToModeSelect();
   }
   async function openPhonicsRewardSelection({ quest = false } = {}) {
+    // Start decoding during target selection, rather than at the popup.
+    void preloadFanfareSounds().catch(() => []);
     // Starting another bonus selection must release the previous charge animation's
     // dark scrim/showcase. These are not part of the selection screen.
     document.getElementById("phonics-reward-scrim")?.remove();
@@ -7414,7 +7420,7 @@
     const ctx = audioContext();
     state.fanfareSoundsLoading = Promise.all(fanfareSoundPaths.map(async (path) => {
       const response = await fetch(path); if (!response.ok) throw new Error(path); return decodeAudio(ctx, await response.arrayBuffer());
-    })).then((buffers) => { state.fanfareSoundBuffers = buffers; return buffers; }).catch(() => []);
+    })).then((buffers) => { state.fanfareSoundBuffers = buffers; return buffers; }).catch(() => { state.fanfareSoundsLoading = null; return []; });
     return state.fanfareSoundsLoading;
   }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
