@@ -5417,10 +5417,10 @@ html.mq-viewport-landscape-pinned body {
   right:28px;
   transform:translateX(50%);
 }
-/* Five hearts: move the upper heart down half its 18px line box and
-   the lower heart down one third. Equal intervals are preserved. */
+/* Five hearts: lower the upper heart another half of its 18px line box.
+   Keep the lower heart fixed and distribute the other three evenly. */
 #collection-grid .collection-card .collection-card-hearts {
-  top:21px; bottom:44px; flex-direction:column-reverse;
+  top:30px; bottom:44px; flex-direction:column-reverse;
   justify-content:space-between; gap:0;
 }
 #collection-grid .collection-card .collection-card-hearts i {
