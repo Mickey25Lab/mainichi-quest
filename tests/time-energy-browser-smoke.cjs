@@ -176,3 +176,28 @@ test("real ten-answer division round credits earned pink energy only at result s
   await page.reload();
   assert.equal(await balance(),earned,"completed round credit survives reload");
 });
+
+test("landscape egg pickup checkpoints before tap, returns to garage and opens detail", {timeout:90000}, async t => {
+  const browser = await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1024,height:665}});
+  await setupQa(page);
+  await page.getByRole("button",{name:/QA：たまご/}).click();
+  const patrol = page.locator('#collection-grid .collection-card[data-vehicle="0"]');
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  const pickup = page.getByRole("button",{name:"ひろってみる"});
+  await pickup.waitFor();
+  const saved = await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress[0]);
+  assert.equal(saved.egg,true);
+  assert.equal(saved.energy,0);
+  assert.equal((await readTimeEnergy(page)).balance,0);
+  await pickup.click();
+  assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
+  await patrol.locator(".card-egg").waitFor();
+  assert.match(await patrol.locator(".card-egg").getAttribute("src"),/egg_blue\.webp$/);
+  assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
+  await patrol.click();
+  await page.locator("#collection-detail-screen .detail-egg").waitFor();
+  assert.equal(await page.locator(".detail-egg").evaluate(img=>img.naturalWidth),640);
+});
