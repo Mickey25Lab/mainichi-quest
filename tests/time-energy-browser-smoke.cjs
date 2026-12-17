@@ -273,3 +273,44 @@ test("a correct answer starts the shared robot flash on the egg after progress r
   }
   await page.waitForFunction(() => window.flashOnEgg === true, null, {timeout:10000});
 });
+
+test("daily bonus without QA: automatic egg pickup after 5s continues to quest charge and 60s garage", {timeout:90000}, async t => {
+  const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-overlay").waitFor({state:"visible"});
+  await page.locator("#profile-setup-name").fill("たまご自動取得");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    const date = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
+    const modes = [...document.querySelectorAll(".mode-select-choice[data-mode]")];
+    store.setDailyMission({date, completedCounts:Object.fromEntries(modes.map(el=>[el.dataset.mode,10])),questRewardLevel:1});
+    store.setRewardProgress(Array.from({length:20},(_,i)=>({
+      discovered:true, friendship:5, friendly:true, stage:5, energy:i===0?500:10, masterMedal:true
+    })));
+    store.creditTimeEnergy(8,"egg-automatic-test");
+  });
+  await page.reload();
+  await page.locator("#start-button").click();
+  await page.locator("#quest-bonus-continue").click();
+  const patrol = page.locator('#collection-grid .collection-card[data-vehicle="0"]');
+  await page.locator("#collection-screen.is-time-bonus-select").waitFor();
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  await page.getByRole("button",{name:"ひろってみる"}).waitFor();
+  const found = Date.now();
+  await page.locator("#egg-discovery.picked").waitFor({timeout:9000});
+  assert.ok(Date.now() - found >= 4500);
+  await page.locator("#egg-discovery").waitFor({state:"detached"});
+  await page.locator("#collection-header-title").filter({hasText:"クエスト"}).waitFor();
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  await page.locator("#collection-screen:not(.is-quest-reward-select) #collection-grid .card-egg").waitFor();
+  assert.equal(await page.locator("#collection-seconds").innerText(),"60");
+  const progress = await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0]);
+  assert.equal(progress.egg,true);
+  assert.equal(progress.energy,10);
+});

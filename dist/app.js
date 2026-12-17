@@ -5167,7 +5167,12 @@
     const button = dialog.querySelector("button");
     const run = state.runId;
     const ready = preloadFanfareSounds().catch(() => []);
-    button.onclick = async () => {
+    const autoPickup = window.setTimeout(pickUpEgg, 5000);
+    dialog.addEventListener("close", () => window.clearTimeout(autoPickup), { once:true });
+    button.onclick = pickUpEgg;
+    async function pickUpEgg() {
+      if (button.disabled || !dialog.open || run !== state.runId) return;
+      window.clearTimeout(autoPickup);
       button.disabled = button.hidden = true;
       dialog.classList.add("picked");
       dialog.querySelector("strong").textContent = vehicles[vehicleIndex].nameJa + "のたまご ゲット！";
@@ -5203,7 +5208,7 @@
       if (run !== state.runId) return;
       if (onDone) onDone();
       else runAnswerTransition(advance);
-    };
+    }
   }
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
