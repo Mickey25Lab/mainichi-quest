@@ -1692,9 +1692,13 @@
     const existing = parent.querySelector("." + className);
     if (!visible) { existing?.remove(); return; }
     const egg = existing || document.createElement("img");
-    egg.className = className;
-    egg.alt = "";
-    egg.src = eggArtworkPath(index);
+    // Progress refresh runs on impact. Preserve the active absorption animation.
+    if (!existing) {
+      egg.className = className;
+      egg.alt = "";
+    }
+    const path = eggArtworkPath(index);
+    if (egg.getAttribute("src") !== path) egg.src = path;
     if (!existing) parent.append(egg);
   }
   function masterMedalArtworkPath(vehicleIndex) {

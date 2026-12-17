@@ -211,6 +211,7 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   assert.equal(await tip.isHidden(),true);
   assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
   await tip.waitFor({state:"visible"});
+  assert.equal(await tip.evaluate(el => getComputedStyle(el).color), "rgb(255, 233, 81)");
   await tip.waitFor({state:"hidden"});
   const marks = await page.evaluate(() => window.eggTimings);
   assert.ok(marks.tip - marks.pick >= 1950 && marks.end - marks.tip >= 1450, JSON.stringify(marks));
@@ -228,4 +229,47 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
     return { ratio:rect.height/frame.height, square:Math.abs(rect.width-rect.height), gap:stage.right-rect.right };
   });
   assert.ok(Math.abs(bounds.ratio - .275) < .005 && bounds.square < 1 && bounds.gap > 10, JSON.stringify(bounds));
+});
+
+test("a correct answer starts the shared robot flash on the egg after progress refresh", {timeout:90000}, async t => {
+  const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-overlay").waitFor({state:"visible"});
+  await page.locator("#profile-setup-name").fill("たまご発光");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    store.setRewardProgress(Array.from({length:20}, () => ({
+      discovered:true, friendship:5, friendly:true, stage:5, energy:5, masterMedal:true, egg:true
+    })));
+  });
+  await page.reload();
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-normal").click();
+  await page.locator("#play-screen.active").waitFor();
+  await page.locator("#play-stage .play-egg").waitFor();
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", event => {
+      if (event.animationName === "ws2-blue-absorb") window.flashOnEgg = event.target.matches(".play-egg");
+    });
+  });
+  const clickDigits=async value=>{
+    for(const digit of String(value)) await page.locator('.number-key[data-number="'+digit+'"]').click();
+  };
+  const problem=await page.locator("#problem-card").innerText();
+  const match=problem.match(/(\d+)\s*÷\s*(\d+)/);
+  assert.ok(match,"division question must be visible: "+problem);
+  const dividend=Number(match[1]),divisor=Number(match[2]);
+  await page.waitForFunction(() => document.querySelector('#keypad')?.getAttribute('aria-busy') === 'false' && document.querySelector('#assist-button')?.disabled === false,null,{timeout:20000});
+  await clickDigits(Math.floor(dividend/divisor));
+  assert.equal((await page.locator('#answer-text').textContent()).trim(),String(Math.floor(dividend/divisor)),'quotient entry was ignored');
+  if(dividend%divisor===0) await page.locator("#no-remainder-key").click();
+  else {
+    await page.locator("#remainder-key").click();
+    await clickDigits(dividend%divisor);
+  }
+  await page.waitForFunction(() => window.flashOnEgg === true, null, {timeout:10000});
 });
