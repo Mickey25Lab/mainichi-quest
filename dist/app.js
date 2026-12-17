@@ -395,8 +395,7 @@
     } else if (!locked) shield?.remove();
   }
   function blockRewardScreenInput(event) {
-    if (event.target.closest?.("#egg-discovery")) return;
-    if (!state.rewardScreenInputLocked) return;
+    if (!state.rewardScreenInputLocked || event.target?.closest?.("#egg-discovery")) return;
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -5160,6 +5159,7 @@
     dialog.oncancel = event => event.preventDefault();
     document.body.append(dialog);
     dialog.showModal();
+    if (!onDone) pauseGameTimer();
     const button = dialog.querySelector("button");
     const run = state.runId;
     const ready = preloadFanfareSounds().catch(() => []);
@@ -5168,6 +5168,7 @@
       dialog.classList.add("picked");
       dialog.querySelector("strong").textContent = vehicles[vehicleIndex].nameJa + "のたまご ゲット！";
       dialog.querySelector("p").hidden = false;
+      setBackgroundMusicDucked(true);
       ready.then(() => { if (dialog.open && run === state.runId) playFanfareSound(); });
       await Promise.all([scanPause(3000), prepareNextVisuals()]);
       if (drawAfterReward && run === state.runId) {
@@ -5189,6 +5190,7 @@
       }
       dialog.close();
       dialog.remove();
+      setBackgroundMusicDucked(false);
       if (run !== state.runId) return;
       if (onDone) onDone();
       else runAnswerTransition(advance);
