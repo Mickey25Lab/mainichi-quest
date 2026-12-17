@@ -6053,7 +6053,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-detail-stage .detail-progress-ui[hidden] { display:none; }
 .collection-detail-stage .detail-progress-ui .friendship-progress,
 .collection-detail-stage .detail-progress-ui .energy-progress { flex-shrink:0; }
-.play-screen .play-master-medal { position:absolute; z-index:5; left:42.5px; top:776px; width:165px; height:165px; object-fit:contain; pointer-events:none; filter:drop-shadow(0 5px 9px rgba(2,14,47,.65)); }
+.play-screen .play-master-medal { position:absolute; z-index:5; left:230px; top:8px; width:165px; height:165px; object-fit:contain; pointer-events:none; filter:drop-shadow(0 5px 9px rgba(2,14,47,.65)); }
 .play-screen .play-master-medal[hidden] { display:none; }
 /* Existing medal-list keyframes: the first spin begins one second after reveal,
    then repeats at the same 20-second cadence; the gentle hover runs throughout. */
@@ -6321,9 +6321,9 @@ html.mq-viewport-landscape-pinned body {
   position:absolute; z-index:6; pointer-events:none; object-fit:contain;
   filter:drop-shadow(0 4px 5px #03163480);
 }
-.play-egg { left:633px; top:760px; width:190px; height:190px; }
+.play-egg { left:140px; top:760px; width:190px; height:190px; }
 .play-egg.ws2-energy-absorbed { animation:ws2-blue-absorb .4s ease-out; }
-.detail-egg { height:55%; width:auto; aspect-ratio:1; left:94%; bottom:-5%; }
+.detail-egg { height:27.5%; width:auto; aspect-ratio:1; left:90%; bottom:-5%; }
 .card-egg { height:28%; width:auto; aspect-ratio:1; left:4%; bottom:45px; }
 .is-phonics-art-only .card-egg { left:65%; bottom:19%; height:24%; }
 #egg-discovery.time-up {

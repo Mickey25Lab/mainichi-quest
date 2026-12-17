@@ -192,12 +192,40 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   assert.equal(saved.egg,true);
   assert.equal(saved.energy,0);
   assert.equal((await readTimeEnergy(page)).balance,0);
+  const tip = page.locator("#egg-discovery p");
+  await tip.evaluate(node => {
+    const dialog = node.closest("dialog");
+    const marks = {};
+    const observer = new MutationObserver(() => {
+      if (dialog.classList.contains("picked")) marks.pick ??= performance.now();
+      if (!node.hidden) marks.tip ??= performance.now();
+      if (!dialog.open) {
+        marks.end = performance.now();
+        window.eggTimings = marks;
+        observer.disconnect();
+      }
+    });
+    observer.observe(dialog,{attributes:true,subtree:true});
+  });
   await pickup.click();
+  assert.equal(await tip.isHidden(),true);
   assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
+  await tip.waitFor({state:"visible"});
+  await tip.waitFor({state:"hidden"});
+  const marks = await page.evaluate(() => window.eggTimings);
+  assert.ok(marks.tip - marks.pick >= 1950 && marks.end - marks.tip >= 1450, JSON.stringify(marks));
   await patrol.locator(".card-egg").waitFor();
   assert.match(await patrol.locator(".card-egg").getAttribute("src"),/egg_blue\.webp$/);
   assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
   await patrol.click();
   await page.locator("#collection-detail-screen .detail-egg").waitFor();
-  assert.equal(await page.locator(".detail-egg").evaluate(img=>img.naturalWidth),640);
+  const egg = page.locator(".detail-egg");
+  assert.equal(await egg.evaluate(img=>img.naturalWidth),640);
+  const bounds = await egg.evaluate(img => {
+    const rect = img.getBoundingClientRect();
+    const frame = img.parentElement.getBoundingClientRect();
+    const stage = img.closest(".collection-detail-stage").getBoundingClientRect();
+    return { ratio:rect.height/frame.height, square:Math.abs(rect.width-rect.height), gap:stage.right-rect.right };
+  });
+  assert.ok(Math.abs(bounds.ratio - .275) < .005 && bounds.square < 1 && bounds.gap > 10, JSON.stringify(bounds));
 });

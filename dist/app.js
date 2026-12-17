@@ -5167,10 +5167,15 @@
       button.disabled = button.hidden = true;
       dialog.classList.add("picked");
       dialog.querySelector("strong").textContent = vehicles[vehicleIndex].nameJa + "のたまご ゲット！";
-      dialog.querySelector("p").hidden = false;
       setBackgroundMusicDucked(true);
       ready.then(() => { if (dialog.open && run === state.runId) playFanfareSound(); });
-      await Promise.all([scanPause(3000), prepareNextVisuals()]);
+      async function showGrowingTip() {
+        await scanPause(2000);
+        if (!dialog.open || run !== state.runId) return;
+        dialog.querySelector("p").hidden = false;
+        await scanPause(1500);
+      }
+      await Promise.all([showGrowingTip(), prepareNextVisuals()]);
       if (drawAfterReward && run === state.runId) {
         const next = new Image();
         next.src = rewardNextVehicleOverlayPath;
