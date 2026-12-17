@@ -176,3 +176,141 @@ test("real ten-answer division round credits earned pink energy only at result s
   await page.reload();
   assert.equal(await balance(),earned,"completed round credit survives reload");
 });
+
+test("landscape egg pickup checkpoints before tap, returns to garage and opens detail", {timeout:90000}, async t => {
+  const browser = await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1024,height:665}});
+  await setupQa(page);
+  await page.getByRole("button",{name:/QA：たまご/}).click();
+  const patrol = page.locator('#collection-grid .collection-card[data-vehicle="0"]');
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  const pickup = page.getByRole("button",{name:"ひろってみる"});
+  await pickup.waitFor();
+  const saved = await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress[0]);
+  assert.equal(saved.egg,true);
+  assert.equal(saved.energy,0);
+  assert.equal((await readTimeEnergy(page)).balance,0);
+  const tip = page.locator("#egg-discovery p");
+  await tip.evaluate(node => {
+    const dialog = node.closest("dialog");
+    const marks = {};
+    const observer = new MutationObserver(() => {
+      if (dialog.classList.contains("picked")) marks.pick ??= performance.now();
+      if (!node.hidden) marks.tip ??= performance.now();
+      if (!dialog.open) {
+        marks.end = performance.now();
+        window.eggTimings = marks;
+        observer.disconnect();
+      }
+    });
+    observer.observe(dialog,{attributes:true,subtree:true});
+  });
+  await pickup.click();
+  assert.equal(await tip.isHidden(),true);
+  assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
+  await tip.waitFor({state:"visible"});
+  assert.equal(await tip.evaluate(el => getComputedStyle(el).color), "rgb(255, 233, 81)");
+  await tip.waitFor({state:"hidden"});
+  const marks = await page.evaluate(() => window.eggTimings);
+  assert.ok(marks.tip - marks.pick >= 1950 && marks.end - marks.tip >= 1450, JSON.stringify(marks));
+  await patrol.locator(".card-egg").waitFor();
+  assert.match(await patrol.locator(".card-egg").getAttribute("src"),/egg_blue\.webp$/);
+  assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
+  await patrol.click();
+  await page.locator("#collection-detail-screen .detail-egg").waitFor();
+  const egg = page.locator(".detail-egg");
+  assert.equal(await egg.evaluate(img=>img.naturalWidth),640);
+  const bounds = await egg.evaluate(img => {
+    const rect = img.getBoundingClientRect();
+    const frame = img.parentElement.getBoundingClientRect();
+    const stage = img.closest(".collection-detail-stage").getBoundingClientRect();
+    return { ratio:rect.height/frame.height, square:Math.abs(rect.width-rect.height), gap:stage.right-rect.right };
+  });
+  assert.ok(Math.abs(bounds.ratio - .275) < .005 && bounds.square < 1 && bounds.gap > 10, JSON.stringify(bounds));
+});
+
+test("a correct answer starts the shared robot flash on the egg after progress refresh", {timeout:90000}, async t => {
+  const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-overlay").waitFor({state:"visible"});
+  await page.locator("#profile-setup-name").fill("たまご発光");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    store.setRewardProgress(Array.from({length:20}, () => ({
+      discovered:true, friendship:5, friendly:true, stage:5, energy:5, masterMedal:true, egg:true
+    })));
+  });
+  await page.reload();
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-normal").click();
+  await page.locator("#play-screen.active").waitFor();
+  await page.locator("#play-stage .play-egg").waitFor();
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", event => {
+      if (event.animationName === "ws2-blue-absorb") window.flashOnEgg = event.target.matches(".play-egg");
+    });
+  });
+  const clickDigits=async value=>{
+    for(const digit of String(value)) await page.locator('.number-key[data-number="'+digit+'"]').click();
+  };
+  const problem=await page.locator("#problem-card").innerText();
+  const match=problem.match(/(\d+)\s*÷\s*(\d+)/);
+  assert.ok(match,"division question must be visible: "+problem);
+  const dividend=Number(match[1]),divisor=Number(match[2]);
+  await page.waitForFunction(() => document.querySelector('#keypad')?.getAttribute('aria-busy') === 'false' && document.querySelector('#assist-button')?.disabled === false,null,{timeout:20000});
+  await clickDigits(Math.floor(dividend/divisor));
+  assert.equal((await page.locator('#answer-text').textContent()).trim(),String(Math.floor(dividend/divisor)),'quotient entry was ignored');
+  if(dividend%divisor===0) await page.locator("#no-remainder-key").click();
+  else {
+    await page.locator("#remainder-key").click();
+    await clickDigits(dividend%divisor);
+  }
+  await page.waitForFunction(() => window.flashOnEgg === true, null, {timeout:10000});
+});
+
+test("daily bonus without QA: automatic egg pickup after 5s continues to quest charge and 60s garage", {timeout:90000}, async t => {
+  const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-overlay").waitFor({state:"visible"});
+  await page.locator("#profile-setup-name").fill("たまご自動取得");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    const date = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
+    const modes = [...document.querySelectorAll(".mode-select-choice[data-mode]")];
+    store.setDailyMission({date, completedCounts:Object.fromEntries(modes.map(el=>[el.dataset.mode,10])),questRewardLevel:1});
+    store.setRewardProgress(Array.from({length:20},(_,i)=>({
+      discovered:true, friendship:5, friendly:true, stage:5, energy:i===0?500:10, masterMedal:true
+    })));
+    store.creditTimeEnergy(8,"egg-automatic-test");
+  });
+  await page.reload();
+  await page.locator("#start-button").click();
+  await page.locator("#quest-bonus-continue").click();
+  const patrol = page.locator('#collection-grid .collection-card[data-vehicle="0"]');
+  await page.locator("#collection-screen.is-time-bonus-select").waitFor();
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  await page.getByRole("button",{name:"ひろってみる"}).waitFor();
+  const found = Date.now();
+  await page.locator("#egg-discovery.picked").waitFor({timeout:9000});
+  assert.ok(Date.now() - found >= 4500);
+  await page.locator("#egg-discovery").waitFor({state:"detached"});
+  await page.locator("#collection-header-title").filter({hasText:"クエスト"}).waitFor();
+  await patrol.click();
+  await page.locator("#phonics-grow-accept").click();
+  await page.locator("#collection-screen:not(.is-quest-reward-select) #collection-grid .card-egg").waitFor();
+  assert.equal(await page.locator("#collection-seconds").innerText(),"60");
+  const progress = await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0]);
+  assert.equal(progress.egg,true);
+  assert.equal(progress.energy,10);
+});

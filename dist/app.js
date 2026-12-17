@@ -205,28 +205,28 @@
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let capsuleSpendPending = false;
   const vehicles = [
-    ["Patrol Car", "パトカー", "01_Patrol_Car.webp", "01_patrol_car.webp", "#28aaff", "normal"],
-    ["Fire Engine", "消防車", "02_Fire_Engine.webp", "02_fire_engine.webp", "#ff453a", "normal"],
-    ["Ambulance", "救急車", "03_Ambulance.webp", "03_ambulance.webp", "#ff6b6b", "normal"],
-    ["Delivery Truck", "宅配便車", "04_Delivery_Truck.webp", "04_delivery_truck.webp", "#35d471", "normal"],
-    ["Mail Van", "郵便車", "05_Mail_Van.webp", "05_mail_van.webp", "#ef4450", "normal"],
-    ["Garbage Truck", "ゴミ収集車", "06_Garbage_Truck.webp", "06_garbage_truck.webp", "#168fe5", "normal"],
-    ["Tow Truck", "レッカー車", "07_Tow_Truck.webp", "07_tow_truck.webp", "#ffd42a", "normal"],
-    ["Crane Truck", "クレーン車", "08_Crane_Truck.webp", "08_crane_truck.webp", "#41d66c", "special"],
-    ["Concrete Mixer", "コンクリートミキサー車", "09_Concrete_Mixer.webp", "09_concrete_mixer.webp", "#27de75", "special"],
-    ["Bulldozer", "ブルドーザー", "10_Bulldozer.webp", "10_bulldozer.webp", "#f4b21b", "special"],
-    ["Road Roller", "ロードローラー", "11_Road_Roller.webp", "11_road_roller.webp", "#f0a515", "special"],
-    ["Tank Lorry", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special"],
-    ["Watering Truck", "散水車", "13_Watering_Truck.webp", "13_watering_truck.webp", "#27afff", "normal"],
-    ["Kindergarten Bus", "幼稚園バス", "14_Kindergarten_Bus.webp", "14_kindergarten_bus.webp", "#ffd322", "normal"],
-    ["Sightseeing Bus", "観光バス", "15_Sightseeing_Bus.webp", "15_sightseeing_bus.webp", "#f04b42", "normal"],
-    ["Formula Racer", "F1カー", "16_Formula_Racer.webp", "16_formula_racer.webp", "#ca54ff", "super-rare"],
-    ["Racing Bike", "レーシングバイク", "17_Racing_Bike.webp", "17_racing_bike.webp", "#ffd524", "rare"],
-    ["Snowmobile", "スノーモービル", "18_Snowmobile.webp", "18_snowmobile.webp", "#63cfff", "rare"],
-    ["Helicopter", "ヘリコプター", "19_Helicopter.webp", "19_helicopter.webp", "#f44943", "rare"],
-    ["Airplane", "飛行機", "20_Airplane.webp", "20_airplane.webp", "#44a9ff", "super-rare"]
-  ].map(([nameEn, nameJa, image, stemFile, color, rarity], index) => ({
-    index, nameEn, nameJa, image: `./assets/collection/09_complete/detail/${image}`,
+    ["Patrol Car", "パトカー", "01_Patrol_Car.webp", "01_patrol_car.webp", "#28aaff", "normal", "blue"],
+    ["Fire Engine", "消防車", "02_Fire_Engine.webp", "02_fire_engine.webp", "#ff453a", "normal", "red"],
+    ["Ambulance", "救急車", "03_Ambulance.webp", "03_ambulance.webp", "#ff6b6b", "normal", "red"],
+    ["Delivery Truck", "宅配便車", "04_Delivery_Truck.webp", "04_delivery_truck.webp", "#35d471", "normal", "green"],
+    ["Mail Van", "郵便車", "05_Mail_Van.webp", "05_mail_van.webp", "#ef4450", "normal", "red"],
+    ["Garbage Truck", "ゴミ収集車", "06_Garbage_Truck.webp", "06_garbage_truck.webp", "#168fe5", "normal", "blue"],
+    ["Tow Truck", "レッカー車", "07_Tow_Truck.webp", "07_tow_truck.webp", "#ffd42a", "normal", "blue"],
+    ["Crane Truck", "クレーン車", "08_Crane_Truck.webp", "08_crane_truck.webp", "#41d66c", "special", "green"],
+    ["Concrete Mixer", "コンクリートミキサー車", "09_Concrete_Mixer.webp", "09_concrete_mixer.webp", "#27de75", "special", "orange"],
+    ["Bulldozer", "ブルドーザー", "10_Bulldozer.webp", "10_bulldozer.webp", "#f4b21b", "special", "orange"],
+    ["Road Roller", "ロードローラー", "11_Road_Roller.webp", "11_road_roller.webp", "#f0a515", "special", "orange"],
+    ["Tank Lorry", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special", "orange"],
+    ["Watering Truck", "散水車", "13_Watering_Truck.webp", "13_watering_truck.webp", "#27afff", "normal", "blue"],
+    ["Kindergarten Bus", "幼稚園バス", "14_Kindergarten_Bus.webp", "14_kindergarten_bus.webp", "#ffd322", "normal", "orange"],
+    ["Sightseeing Bus", "観光バス", "15_Sightseeing_Bus.webp", "15_sightseeing_bus.webp", "#f04b42", "normal", "red"],
+    ["Formula Racer", "F1カー", "16_Formula_Racer.webp", "16_formula_racer.webp", "#ca54ff", "super-rare", "black"],
+    ["Racing Bike", "レーシングバイク", "17_Racing_Bike.webp", "17_racing_bike.webp", "#ffd524", "rare", "gold"],
+    ["Snowmobile", "スノーモービル", "18_Snowmobile.webp", "18_snowmobile.webp", "#63cfff", "rare", "gold"],
+    ["Helicopter", "ヘリコプター", "19_Helicopter.webp", "19_helicopter.webp", "#f44943", "rare", "black"],
+    ["Airplane", "飛行機", "20_Airplane.webp", "20_airplane.webp", "#44a9ff", "super-rare", "gold"]
+  ].map(([nameEn, nameJa, image, stemFile, color, rarity, eggColor], index) => ({
+    index, eggColor, nameEn, nameJa, image: `./assets/collection/09_complete/detail/${image}`,
     stem: stemFile.replace(/\.webp$/, ""), color, rarity,
     rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars, weight: rarityConfig[rarity].weight
   }));
@@ -295,10 +295,12 @@
     if (!value || typeof value !== "object") return fresh;
     const discovered = Boolean(value.discovered);
     const stage = discovered ? Math.max(2, Math.min(5, Number(value.stage) || 2)) : 1;
+    const hasEgg = discovered && value.masterMedal && value.egg === true;
     return {
       discovered, friendship: discovered ? Math.max(0, Math.min(5, Number(value.friendship) || 0)) : 0,
       friendly: discovered && Boolean(value.friendly), stage,
-      energy: Math.max(0, Number(value.energy) || 0), masterMedal: discovered && Boolean(value.masterMedal)
+      energy: Math.min(hasEgg ? 200 : Infinity, Math.max(0, Number(value.energy) || 0)), masterMedal: discovered && Boolean(value.masterMedal),
+      ...(hasEgg ? { egg: true } : {})
     };
   }
   function loadRewardProgress() {
@@ -313,6 +315,8 @@
           const converted = window.MQProfileStorage.rewardProgressFromCollectionStages(legacyCollection);
           state.rewardProgress = converted.map(normalizeVehicleProgress);
           profileStore.setRewardProgress(state.rewardProgress);
+      const currentQa = profileStore.getActiveQaState();
+      if (currentQa.timeEnergyRewardProgress) profileStore.setActiveQaState({ ...currentQa, timeEnergyRewardProgress:state.rewardProgress });
         }
       }
     } catch (_) {}
@@ -391,7 +395,7 @@
     } else if (!locked) shield?.remove();
   }
   function blockRewardScreenInput(event) {
-    if (!state.rewardScreenInputLocked) return;
+    if (!state.rewardScreenInputLocked || event.target?.closest?.("#egg-discovery")) return;
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -527,9 +531,9 @@
     update();
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const rect = stage.getBoundingClientRect(), sx=stage.offsetWidth/rect.width, sy=stage.offsetHeight/rect.height;
-    const from = hourglass.getBoundingClientRect(), to = (featured.querySelector(".card-vehicle") || featured).getBoundingClientRect();
+    const from = hourglass.getBoundingClientRect(), to = (featured.querySelector(".card-egg") || featured.querySelector(".card-vehicle") || featured).getBoundingClientRect();
     const x=(from.left+from.width/2-rect.left)*sx, y=(from.top+from.height/2-rect.top)*sy;
-    const dx=(to.left+to.width/2-rect.left)*sx-x, dy=(to.top+to.height*characterAbsorptionY(progress.stage)-rect.top)*sy-y;
+    const dx=(to.left+to.width/2-rect.left)*sx-x, dy=(to.top+to.height*(progress.egg ? .5 : characterAbsorptionY(progress.stage))-rect.top)*sy-y;
     // Deterministic low-discrepancy points in an ellipse around the category
     // absorption center: both axes vary, without per-vehicle tuning.
     const impactOffsets = Array.from({length:amount},(_,i)=>{
@@ -587,6 +591,8 @@
     if (!progress.friendly) {
       progress.friendship = Math.min(5, progress.friendship + Math.min(locked.amount, 5));
       if (progress.friendship === 5) progress.friendly = true;
+    } else if (progress.masterMedal) {
+      chargeMedalOrEgg(progress, locked.amount);
     } else {
       const required = requiredEnergyForProgress(progress);
       progress.energy = Math.min(required, progress.energy + locked.amount);
@@ -620,7 +626,9 @@
         }
       }
       endTimeEnergyAllocationUi();
-      if (acquisitionType) {
+      if (!before.egg && progress.egg) {
+        showReward(eggReward(vehicleIndex), false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
+      } else if (acquisitionType) {
         const definition = acquisitionDefinitions[acquisitionType];
         if (definition) showReward({
           stage, vehicleIndex, isNew:true, kind:definition.rewardKind
@@ -725,7 +733,23 @@
       dailyBonusFlow = false;
       endToModeSelect();
     });
-    const sync = () => { button.hidden = !qaProgressModeEnabled(); scenarioButton.hidden = !qaProgressModeEnabled(); };
+    const eggButton = button.cloneNode(false);
+    eggButton.textContent = "QA：たまご（500・499・育成中）→ タイム＋8";
+    scenarioButton.after(eggButton);
+    eggButton.onclick = () => {
+      const qa = profileStore.getActiveQaState();
+      if (!qaProgressModeEnabled() || !qa.backupInitialized || timeEnergyAllocation()) return;
+      const sample = vehicles.map(({ index }) => ({
+        discovered: true, friendship: 5, friendly: true, stage: 5,
+        energy: index === 0 ? 500 : index === 1 ? 499 : 195, masterMedal: true,
+        ...(index > 1 ? { egg: true } : {})
+      }));
+      profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress: sample });
+      state.rewardProgress = sample;
+      syncCollectionFromRewardProgress();
+      button.click();
+    };
+    const sync = () => { eggButton.hidden = button.hidden = scenarioButton.hidden = !qaProgressModeEnabled(); };
     sync();
     button.addEventListener("click", () => {
       if (!qaProgressModeEnabled()) return;
@@ -793,9 +817,9 @@
     const progress = vehicleProgress(vehicleIndex);
     return progress.discovered ? progress.stage : 1;
   }
-  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500 });
+  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200 });
   function requiredEnergyForStage(stage) { return energyRequirementsByStage[stage] || 0; }
-  function energyStageForProgress(progress) { return progress.masterMedal ? 6 : progress.stage; }
+  function energyStageForProgress(progress) { return progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
   function requiredEnergyForProgress(progress) { return requiredEnergyForStage(energyStageForProgress(progress)); }
   function energyStageForRequired(required) { return ({ 30: 2, 50: 3, 100: 4, 200: 5 })[required] || 0; }
   function progressSpeechBubbleSpec(vehicleIndex) {
@@ -1660,6 +1684,22 @@
   function vehicleLogoTitlePath(vehicleIndex) {
     const stem = vehicles[vehicleIndex].stem;
     return `./assets/collection/07_vehicle_logo_title/${stem}_vehicle_logo_title.webp`;
+  }
+  function eggArtworkPath(index) {
+    return `./assets/collection/10_egg/egg_${vehicles[index].eggColor}.webp`;
+  }
+  function updateEgg(parent, className, index, visible) {
+    const existing = parent.querySelector("." + className);
+    if (!visible) { existing?.remove(); return; }
+    const egg = existing || document.createElement("img");
+    // Progress refresh runs on impact. Preserve the active absorption animation.
+    if (!existing) {
+      egg.className = className;
+      egg.alt = "";
+    }
+    const path = eggArtworkPath(index);
+    if (egg.getAttribute("src") !== path) egg.src = path;
+    if (!existing) parent.append(egg);
   }
   function masterMedalArtworkPath(vehicleIndex) {
     const stem = vehicles[vehicleIndex].stem;
@@ -4274,8 +4314,10 @@
     const progress = vehicleProgress(vehicleIndex);
     const frozen = state.energyDisplayOverride?.vehicleIndex === vehicleIndex && state.energyDisplayOverride.freezeEvolution;
     const playMedal = $("play-master-medal");
+    updateEgg($("play-stage"), "play-egg", vehicleIndex, progress.egg && !frozen);
     playMedal.hidden = frozen || !progress.masterMedal;
-    if (!frozen && progress.masterMedal) {
+    if (progress.egg) playMedal.hidden = false;
+    if (!playMedal.hidden) {
       playMedal.src = masterMedalArtworkPath(vehicleIndex);
       playMedal.alt = `${vehicles[vehicleIndex].nameJa}のマスターメダル`;
     }
@@ -4337,7 +4379,8 @@
     $("play-stage").appendChild(gain);
     const stage = $("play-stage");
     const source = document.querySelector(".answer-mark") || document.querySelector(".question-answer-card");
-    const target = kind === "friendship" ? $("friendship-progress") : sparkleOnly ? (kind === "time-bonus" ? ensureTimeEnergyHourglass() : $("answer-character")) : $("energy-capsule");
+    let target = kind === "friendship" ? $("friendship-progress") : sparkleOnly ? (kind === "time-bonus" ? ensureTimeEnergyHourglass() : $("answer-character")) : $("energy-capsule");
+    if (sparkleOnly && kind === "energy") target = stage.querySelector(".play-egg") || target;
     const stageRect = stage.getBoundingClientRect();
     const sourceRect = source?.getBoundingClientRect();
     const targetRect = target?.getBoundingClientRect();
@@ -4359,7 +4402,7 @@
         startY = (sourceRect.top + sourceRect.height / 2 - stageRect.top) / scale;
       }
       const endX = (targetRect.left + targetRect.width / 2 - stageRect.left) / scale;
-      const endY = (targetRect.top + targetRect.height * (sparkleOnly && kind === "energy" ? characterAbsorptionY(target.dataset.answerStage) : .5) - stageRect.top) / scale;
+      const endY = (targetRect.top + targetRect.height * (sparkleOnly && kind === "energy" ? (target.classList.contains("play-egg") ? .5 : characterAbsorptionY(target.dataset.answerStage)) : .5) - stageRect.top) / scale;
       gain.style.left = `${startX}px`;
       gain.style.top = `${startY}px`;
       dx = endX - startX;
@@ -4538,7 +4581,7 @@
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
     if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
-    if (!progress.friendly || (progress.masterMedal && progress.energy >= 500)) return null;
+    if (!progress.friendly || (progress.egg && progress.energy >= 200)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
     const inputCellCount = twoDigitMultiplicationInputCellCount(question);
     const limitMs = question.kind === "multiplication2x2"
@@ -4616,7 +4659,41 @@
     const acquisitionType = ({ 2: "robot", 3: "super_robot", 4: "super_robot_equipped", 5: "master_medal" })[stage];
     return acquisitionType ? commitAcquisition({ vehicleIndex, acquisitionType, stage, source }) : null;
   }
+  function chargeMedalOrEgg(progress, amount) {
+    const required = requiredEnergyForProgress(progress);
+    const appliedEnergy = Math.min(required, progress.energy + amount);
+    const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
+    if (acquired) progress.egg = true;
+    progress.energy = acquired ? 0 : appliedEnergy;
+    return { acquired, required, appliedEnergy };
+  }
+  function eggReward(vehicleIndex) {
+    return { stage: 6, vehicleIndex, isNew: true, kind: "egg", endsChallenge: true };
+  }
+  function saveEggAcquisition(vehicleIndex) {
+    // Checkpoint only this vehicle. The rest of an unfinished round still rolls back.
+    if (roundTransaction) {
+      if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
+      const checkpoint = roundTransaction.rewardProgress.slice();
+      checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
+      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint });
+      else profileStore.commitRewardProgressWithPoints(checkpoint);
+      roundTransaction.rewardProgress = checkpoint;
+    } else saveCollectionProgress();
+    const reward = eggReward(vehicleIndex);
+    addCompletedRewardToSession(reward);
+    return reward;
+  }
   function applyEnergyGain(progress, vehicleIndex, amount, { completeStage = true, source = "normal" } = {}) {
+    if (progress.masterMedal) {
+      if (!completeStage) {
+        const required = requiredEnergyForProgress(progress);
+        progress.energy = Math.min(required, progress.energy + amount);
+        return { required, appliedEnergy: progress.energy, reward: null };
+      }
+      const gain = chargeMedalOrEgg(progress, amount);
+      return { ...gain, reward: gain.acquired ? saveEggAcquisition(vehicleIndex) : null };
+    }
     const required = requiredEnergyForProgress(progress);
     progress.energy = Math.min(required, progress.energy + amount);
     const appliedEnergy = progress.energy;
@@ -4625,9 +4702,9 @@
   }
   function finishDeferredTimeBonusProgress(deferred) {
     const progress = vehicleProgress(deferred.vehicleIndex);
-    const gain = applyEnergyGain(progress, deferred.vehicleIndex, deferred.timeBonus.amount, { completeStage: false });
+    const gain = applyEnergyGain(progress, deferred.vehicleIndex, deferred.timeBonus.amount, { completeStage: progress.masterMedal });
     const { required, appliedEnergy } = gain;
-    const reward = !progress.masterMedal && progress.energy >= required ? completeEnergyStage(progress, deferred.vehicleIndex, "time_bonus") : null;
+    const reward = gain.reward || (!progress.masterMedal && progress.energy >= required ? completeEnergyStage(progress, deferred.vehicleIndex, "time_bonus") : null);
     if (!reward) saveCollectionProgress();
     return { reward, energyVisual: { vehicleIndex: deferred.vehicleIndex, energy: appliedEnergy, required, freezeEvolution: Boolean(reward?.stage >= 2) } };
   }
@@ -4676,7 +4753,7 @@
         // encounter, never on this fifth-heart answer.
         reward = commitAcquisition({ vehicleIndex, acquisitionType: "friendship_complete", stage: 1 });
       }
-    } else if (!progress.masterMedal || progress.energy < 500) {
+    } else if (!progress.egg || progress.energy < 200) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -5077,8 +5154,66 @@
     }
     } catch (error) { state.transitioning = false; throw error; }
   }
+  function showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone) {
+    const dialog = document.createElement("dialog");
+    dialog.id = "egg-discovery";
+    dialog.className = "time-up";
+    dialog.innerHTML = '<strong>おや？ なにかがおちているぞ？</strong><img alt="たまご"><button type="button">ひろってみる</button><p hidden>エネルギーをためて、たまごをそだてよう！</p>';
+    dialog.querySelector("img").src = eggArtworkPath(vehicleIndex);
+    dialog.oncancel = event => event.preventDefault();
+    document.body.append(dialog);
+    dialog.showModal();
+    if (!onDone) pauseGameTimer();
+    const button = dialog.querySelector("button");
+    const run = state.runId;
+    const ready = preloadFanfareSounds().catch(() => []);
+    const autoPickup = window.setTimeout(pickUpEgg, 5000);
+    dialog.addEventListener("close", () => window.clearTimeout(autoPickup), { once:true });
+    button.onclick = pickUpEgg;
+    async function pickUpEgg() {
+      if (button.disabled || !dialog.open || run !== state.runId) return;
+      window.clearTimeout(autoPickup);
+      button.disabled = button.hidden = true;
+      dialog.classList.add("picked");
+      dialog.querySelector("strong").textContent = vehicles[vehicleIndex].nameJa + "のたまご ゲット！";
+      setBackgroundMusicDucked(true);
+      ready.then(() => { if (dialog.open && run === state.runId) playFanfareSound(); });
+      async function showGrowingTip() {
+        await scanPause(2000);
+        if (!dialog.open || run !== state.runId) return;
+        dialog.querySelector("p").hidden = false;
+        await scanPause(1500);
+      }
+      await Promise.all([showGrowingTip(), prepareNextVisuals()]);
+      if (drawAfterReward && run === state.runId) {
+        const next = new Image();
+        next.src = rewardNextVehicleOverlayPath;
+        next.alt = "さあ、新しいのりものをさがしに行こう!!";
+        try {
+          await next.decode();
+          dialog.replaceChildren(next);
+          next.className = "egg-next";
+          await scanPause(rewardNextVehicleOverlayDurationMs);
+        } catch (_) { /* Continue even if transition artwork is unavailable. */ }
+      }
+      if (onDone && state.phonicsChargedShowcase) {
+        const card = state.phonicsChargedShowcase.querySelector(".collection-card");
+        if (card) updateEgg(card, "card-egg", vehicleIndex, true);
+        const panel = state.phonicsChargedShowcase.querySelector(".phonics-scan-progress");
+        if (panel) panel.hidden = true;
+      }
+      dialog.close();
+      dialog.remove();
+      setBackgroundMusicDucked(false);
+      if (run !== state.runId) return;
+      if (onDone) onDone();
+      else runAnswerTransition(advance);
+    }
+  }
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
+    const runId = state.runId;
+    if (kind === "egg") return showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone);
     const nextVehicleOverlay = $("reward-next-vehicle-overlay");
     const rewardMeta = $("reward-vehicle-meta");
     const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
@@ -5105,7 +5240,6 @@
     $("reward-image").alt = `${vehicle.nameJa}の獲得演出`;
     $("reward-screen").classList.toggle("reward-overlay", stage <= 5);
     $("reward-screen").classList.toggle("phonics-reward-overlay", Boolean(onDone) && state.collectionMode === "phonics-reward-select");
-    const runId = state.runId;
     // Every acquisition uses the same decoded fanfares, including collection rewards.
     const fanfareReady = (isNew || replay) ? preloadFanfareSounds().catch(() => []) : Promise.resolve([]);
     const nextVehicleOverlayReady = shouldShowNextVehicleOverlay
@@ -5364,6 +5498,7 @@
     return path ? `./${path.replace(/^\.\//, "")}` : vehicleArtworkPath(vehicleIndex);
   }
   function resultRewardLabel(item) {
+    if (item.kind === "egg") return "たまご";
     if (item.kind === "discovery") return "のりもの発見！";
     if (item.kind === "friendship") return "なかよしになったよ！";
     return ({ 2: "ロボットに進化！", 3: "スーパーロボットに進化！", 4: "スペシャル装備GET!", 5: "マスターメダルGET!" })[item.stage] || "GET!";
@@ -5400,7 +5535,7 @@
     $("result-gets-list").innerHTML = state.sessionResultGets.map((item) => {
       const vehicle = vehicles[item.vehicleIndex];
       const master = item.stage === 5;
-      const image = resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
+      const image = item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
       const imageClass = isEquippedSuperRobotArtwork(image) ? " class=\"is-equipped-super-robot\"" : "";
       return `<article class="result-new-get-card"><img${imageClass} src="${image}" alt="${vehicle.nameJa}" decoding="async"><div><span>${resultRewardLabel(item)}</span><strong>GET!</strong></div><i aria-hidden="true">✦</i></article>`;
     }).join("");
@@ -5889,6 +6024,7 @@
           energy.append(bar);
           card.append(energy);
         }
+        updateEgg(card, "card-egg", idx, progress.egg);
         const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
         if (Number(card.dataset.stage) !== correctStage) {
           card.dataset.stage = String(correctStage);
@@ -5966,10 +6102,6 @@
         reward = commitAcquisition({ vehicleIndex, acquisitionType: "friendship_complete", stage: 1, source: "phonics" });
       }
       if (!reward) saveCollectionProgress();
-    } else if (progress.masterMedal) {
-      const required = 500;
-      progress.energy = Math.min(required, progress.energy + amounts.energy);
-      saveCollectionProgress();
     } else {
       const gain = applyEnergyGain(progress, vehicleIndex, amounts.energy);
       reward = gain.reward;
@@ -6164,6 +6296,7 @@
           image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
+      updateEgg(chargedCard, "card-egg", chosen, current.egg);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -6848,6 +6981,7 @@
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
+        ${progress.egg ? `<img class="card-egg" src="${eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
@@ -6937,6 +7071,7 @@
     robotArt.alt = `${vehicle.nameJa}のロボット`;
     robotArt.className = `detail-character${progress.stage >= 3 ? "" : " is-silhouette"}`;
     superArt.className = `detail-character${equippedSuperRobotVisible ? " is-equipped-super-robot" : ""}`;
+    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg);
     layout.querySelector(".detail-slot-super").hidden = !threeUp;
     layout.querySelector(".detail-chevron-two").hidden = !threeUp;
 
@@ -7932,7 +8067,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
