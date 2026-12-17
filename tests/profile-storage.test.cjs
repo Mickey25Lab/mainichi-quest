@@ -435,3 +435,66 @@ test("daily collection slot does not accumulate and parent reset is isolated", (
   store.setTopCollectionLastUsedJst(day);
   assert.notEqual(store.getTopCollectionLastUsedJst(), "2026-12-17");
 });
+
+const eggSource = require("node:fs").readFileSync(require("node:path").join(__dirname, "../dist/app.js"), "utf8");
+function eggHarness() {
+  const context = { };
+  const section = (start, end) => eggSource.slice(eggSource.indexOf(start), eggSource.indexOf(end, eggSource.indexOf(start)));
+  require("node:vm").runInNewContext([
+    section("function emptyVehicleProgress()", "function loadRewardProgress()"),
+    section("const energyRequirementsByStage", "function energyStageForRequired"),
+    section("function chargeMedalOrEgg(", "function finishDeferredTimeBonusProgress(")
+  ].join("\n"), context);
+  return context;
+}
+test("medal needs a positive charge, discards overflow and only awards one egg", () => {
+  const h = eggHarness();
+  for (const [energy, amount] of [[490,10],[499,1],[495,20],[500,1],[500,20]]) {
+    const p = h.normalizeVehicleProgress({ discovered:true, friendly:true, stage:5, masterMedal:true, energy });
+    assert.equal(p.egg, undefined);
+    assert.equal(h.chargeMedalOrEgg(p,0).acquired,false);
+    assert.equal(h.chargeMedalOrEgg(p,amount).acquired,true);
+    assert.equal(p.energy,0);
+    assert.equal(h.requiredEnergyForProgress(p),200);
+    for (const n of [1,199,20]) assert.equal(h.chargeMedalOrEgg(p,n).acquired,false);
+    assert.equal(p.energy,200);
+    assert.equal(p.masterMedal,true);
+  }
+  const p = { masterMedal:true, energy:480 };
+  assert.equal(h.chargeMedalOrEgg(p,10).acquired,false);
+  assert.equal(p.energy,490);
+});
+test("egg checkpoint survives interrupted round, preserves points and isolates unrelated vehicles and players", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const a = store.createProfile("A");
+  const old = [499,10].map(energy => ({ discovered:true, friendly:true, friendship:5, stage:5, energy, masterMedal:true }));
+  store.setRewardProgress(old);
+  store.initializePointLedger(old);
+  const total = store.getPointLedger().total;
+  const live = store.getRewardProgress();
+  live[1].energy = 18;
+  const h = Object.assign(eggHarness(), {
+    roundTransaction:{ profileId:a.profileId, rewardProgress:old }, profileStore:store,
+    vehicleProgress:i=>live[i], qaProgressModeEnabled:()=>false, addCompletedRewardToSession:()=>{}
+  });
+  assert.equal(h.applyEnergyGain(live[0],0,3).reward.kind,"egg");
+  const b = store.createProfile("B");
+  const next = makeStore(storage);
+  next.setActiveProfile(b.profileId);
+  assert.equal(next.getRewardProgress(),null);
+  next.setActiveProfile(a.profileId);
+  const saved = next.getRewardProgress();
+  assert.equal(saved[1].energy,10);
+  assert.equal(h.normalizeVehicleProgress(saved[0]).egg,true);
+  assert.equal(saved[0].energy,0);
+  assert.equal(next.getPointLedger().total,total+1);
+  saved[0].energy=195;
+  next.commitRewardProgressWithPoints(saved);
+  assert.equal(makeStore(storage).getRewardProgress()[0].energy,195);
+  assert.equal(next.getPointLedger().total,total+196);
+});
+test("all vehicle IDs use the approved egg palette", () => {
+  const rows = [...eggSource.matchAll(/"(\d\d)_[a-z_]+\.webp", "#[a-f0-9]+", "[a-z-]+", "([a-z]+)"\]/gi)];
+  assert.deepEqual(rows.map(m=>m[1]+m[2]), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
+});

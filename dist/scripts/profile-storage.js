@@ -369,7 +369,8 @@
       const bonuses = [30, 50, 100, 200];
       const completed = medal ? 4 : stage - 2;
       for (let i = 0; i < completed; i += 1) points += thresholds[i] + bonuses[i];
-      if (friendly) points += Math.max(0, Math.min(medal ? 500 : thresholds[completed], Math.floor(Number(raw.energy) || 0)));
+      if (medal && raw.egg === true) points += 500;
+      if (friendly) points += Math.max(0, Math.min(medal ? (raw.egg === true ? 200 : 500) : thresholds[completed], Math.floor(Number(raw.energy) || 0)));
       return points;
     }
     function getLevelAcknowledged() { return getActiveProfile()?.levelAcknowledged ?? null; }
