@@ -6350,3 +6350,8 @@ html.mq-viewport-landscape-pinned body {
 #egg-discovery [hidden] { display:none; }
 @media (prefers-reduced-motion:reduce) { #egg-discovery img { transition:none; } }
 #admin-panel-overlay .admin-card { max-height:calc(100dvh - 48px); overflow-y:auto; }
+
+.detail-egg.is-buddy { height:55%; left:78%; bottom:0; }
+.card-egg.is-buddy { height:42%; }
+#qa-scenarios:not([hidden]) { display:grid; gap:8px; margin:10px 0; }
+#qa-scenarios button { padding:12px; font-size:16px; border-radius:10px; }

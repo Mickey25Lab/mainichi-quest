@@ -711,57 +711,73 @@
   function setupTimeEnergyQaControls() {
     const qaButton = $("admin-qa-toggle");
     if (!qaButton || !$("admin-qa-toggle").parentElement) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "QA：タイムボーナス +8 → 30秒割り当て";
-    button.style.cssText = "margin:10px auto;padding:12px;font-size:16px;border-radius:10px";
-    qaButton.parentElement.after(button);
-    const scenarioButton = document.createElement("button");
-    scenarioButton.type = "button";
-    scenarioButton.textContent = "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）";
-    scenarioButton.style.cssText = "margin:10px auto;padding:12px;font-size:16px;border-radius:10px";
-    button.after(scenarioButton);
-    scenarioButton.addEventListener("click", () => {
-      if (!qaProgressModeEnabled()) return;
-      const qa = profileStore.getActiveQaState();
-      profileStore.setActiveQaState({
-        ...qa,
-        dailyBonusScenario: { date:japanDateKey(), questClaimDate:null },
-        timeEnergy: { balance:0, allocation:null, completed:[] }
+    const menu = document.createElement("div");
+    menu.id = "qa-scenarios";
+    menu.hidden = !qaProgressModeEnabled();
+    qaButton.parentElement.after(menu);
+    const scenarios = {
+      normal: "通常QA",
+      time: "タイムボーナス +8 → 30秒割り当て",
+      daily: "ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
+      egg: "たまご（500・499・育成中）→ タイム＋8",
+      hatch: "バディ孵化（全車195）→ タイム＋8",
+      buddy: "孵化済みバディ → 計算画面（わり算）"
+    };
+    for (const [key, label] of Object.entries(scenarios)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.qaScenario = key;
+      button.textContent = "QA：" + label;
+      button.addEventListener("click", () => {
+        const qa = profileStore.getActiveQaState();
+        // Preserve the original profile snapshot when switching samples.
+        profileStore.setActiveQaState({
+          qaEnabled: true, launchScenario: key,
+          backupInitialized: qa.backupInitialized,
+          progressBackup: qa.progressBackup,
+          rewardProgressBackup: qa.rewardProgressBackup
+        });
+        window.location.reload();
       });
-      profileStore.creditTimeEnergy(8, "qa-daily-bonus-" + japanDateKey());
-      $("admin-panel-overlay").hidden = true;
-      dailyBonusFlow = false;
-      endToModeSelect();
-    });
-    const eggButton = button.cloneNode(false);
-    eggButton.textContent = "QA：たまご（500・499・育成中）→ タイム＋8";
-    const hatchButton = button.cloneNode(false);
-    hatchButton.textContent = "QA：バディ孵化（全車195）→ タイム＋8";
-    scenarioButton.after(eggButton, hatchButton);
-    eggButton.onclick = () => startEggSample(false);
-    hatchButton.onclick = () => startEggSample(true);
-    function startEggSample(allEggs) {
-      const qa = profileStore.getActiveQaState();
-      if (!qaProgressModeEnabled() || !qa.backupInitialized || timeEnergyAllocation()) return;
-      const sample = vehicles.map(({ index }) => ({
-        discovered: true, friendship: 5, friendly: true, stage: 5,
-        energy: allEggs ? 195 : index === 0 ? 500 : index === 1 ? 499 : 195, masterMedal: true,
-        ...(allEggs || index > 1 ? { egg: true } : {})
-      }));
-      profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress: sample });
-      state.rewardProgress = sample;
-      syncCollectionFromRewardProgress();
-      button.click();
+      menu.append(button);
     }
-    const sync = () => { hatchButton.hidden = eggButton.hidden = button.hidden = scenarioButton.hidden = !qaProgressModeEnabled(); };
-    sync();
-    button.addEventListener("click", () => {
-      if (!qaProgressModeEnabled()) return;
-      profileStore.creditTimeEnergy(8,"qa-" + Date.now());
-      $("admin-panel-overlay").hidden = true;
-      void openTimeEnergyAllocation();
-    });
+    const qa = profileStore.getActiveQaState();
+    const key = qa.launchScenario;
+    if (qa.qaEnabled && qa.backupInitialized && Object.hasOwn(scenarios, key)) {
+      delete qa.launchScenario;
+      profileStore.setActiveQaState(qa);
+      const launch = () => {
+        if (!qaProgressModeEnabled() || key === "normal") return;
+        if (key === "daily") {
+          profileStore.setActiveQaState({ ...qa, dailyBonusScenario: { date:japanDateKey(), questClaimDate:null } });
+          profileStore.creditTimeEnergy(8, "qa-daily-bonus-" + japanDateKey());
+          endToModeSelect();
+          return;
+        }
+        if (["egg", "hatch", "buddy"].includes(key)) {
+          const sample = vehicles.map(({ index }) => ({
+            discovered: true, friendship: 5, friendly: true, stage: 5, masterMedal: true,
+            energy: key === "buddy" ? 200 : key === "egg" && index < 2 ? 500 - index : 195,
+            ...(key !== "egg" || index > 1 ? { egg:true } : {}),
+            ...(key === "buddy" ? { hatched:true } : {})
+          }));
+          profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress: sample });
+          state.rewardProgress = sample;
+          syncCollectionFromRewardProgress();
+        }
+        if (key === "buddy") {
+          state.previewQaInitialVehicleIndex = 0;
+          prepareInitialVehicle();
+          beginRound("normal");
+          return;
+        }
+        profileStore.creditTimeEnergy(8, "qa-" + Date.now());
+        void openTimeEnergyAllocation();
+      };
+      if ($("startup-loader")?.hidden !== false) launch();
+      else window.addEventListener("mique-startup-finished", launch, { once:true });
+      return;
+    }
     const pending = timeEnergyAllocation();
     if (pending && qaProgressModeEnabled())
       window.setTimeout(() => { if (qaProgressModeEnabled()) void openTimeEnergyAllocation(); },1500);
@@ -858,7 +874,8 @@
     const toggle = $("admin-qa-toggle");
     const enabled = qaProgressModeEnabled();
     toggle.setAttribute("aria-checked", String(enabled));
-    toggle.querySelector("span").textContent = enabled ? "ON" : "OFF";
+    toggle.querySelector("span").textContent = enabled ? "ON" : "選択";
+    $("qa-scenarios").hidden = !enabled;
   }
   function restoreQaProgressBackup() {
     qaCollectionManualOrders.delete(profileStore.getActiveProfileId());
@@ -877,8 +894,10 @@
     if (qaProgressModeEnabled()) {
       restoreQaProgressBackup();
     } else {
-      // QA progress snapshots and the QA enable flag are isolated per profile.
-      profileStore.setActiveQaState({ qaEnabled: true });
+      const menu = $("qa-scenarios");
+      menu.hidden = !menu.hidden;
+      if (!menu.hidden) menu.querySelector("button").focus();
+      return;
     }
     window.location.reload();
   }
@@ -1702,6 +1721,7 @@
       egg.className = className;
       egg.alt = "";
     }
+    egg.classList.toggle("is-buddy", Boolean(vehicleProgress(index).hatched));
     const path = vehicleProgress(index).hatched ? window.BuddyHatch.get(index).src : eggArtworkPath(index);
     if (egg.getAttribute("src") !== path) egg.src = path;
     if (!existing) parent.append(egg);
@@ -7010,7 +7030,7 @@
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
-        ${progress.egg ? `<img class="card-egg" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
+        ${progress.egg ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
@@ -7920,7 +7940,8 @@
     const energyMode = settings?.freePlayEnergyMode === "almost-zero" ? "almost-zero" : "normal";
     const toggle = $("parent-free-play-toggle");
     toggle.setAttribute("aria-checked", String(enabled));
-    toggle.querySelector("span").textContent = enabled ? "ON" : "OFF";
+    toggle.querySelector("span").textContent = enabled ? "ON" : "選択";
+    $("qa-scenarios").hidden = !enabled;
     const options = $("parent-free-play-energy");
     options.hidden = !enabled;
     options.querySelectorAll("[data-free-play-energy]").forEach((button) => {

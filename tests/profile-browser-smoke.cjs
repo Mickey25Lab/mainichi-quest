@@ -58,9 +58,10 @@ async function unlockAdmin(page, pin = "3710") {
 async function enterQaMode(page) {
   await unlockAdmin(page);
   assert.equal(await page.locator("#admin-qa-toggle").getAttribute("aria-checked"), "false");
+  await page.locator("#admin-qa-toggle").click();
   await Promise.all([
     page.waitForEvent("load"),
-    page.locator("#admin-qa-toggle").click()
+    page.locator('[data-qa-scenario="normal"]').click()
   ]);
   assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().qaEnabled), true);
   await page.locator("#profile-setup-overlay").waitFor({ state: "hidden" });
@@ -589,4 +590,17 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
  assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
  assert.deepEqual(errors,[]);
+});
+
+test("one PIN opens hatched buddy arithmetic directly", async (t) => {
+  const browser = await chromium.launch({ headless:true, ...(browserExecutable ? { executablePath:browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport:{ width:1024, height:665 } });
+  await createInitialProfile(page, "バディ");
+  await unlockAdmin(page);
+  await page.locator("#admin-qa-toggle").click();
+  assert.equal(await page.evaluate(() => !!window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().qaEnabled), false);
+  await page.locator('[data-qa-scenario="buddy"]').click();
+  await page.locator("#play-screen.active .play-egg.is-buddy").waitFor({ state:"visible", timeout:15000 });
+  assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress.filter(item => item.hatched).length), 20);
 });
