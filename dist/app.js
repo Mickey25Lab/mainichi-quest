@@ -300,7 +300,8 @@
       discovered, friendship: discovered ? Math.max(0, Math.min(5, Number(value.friendship) || 0)) : 0,
       friendly: discovered && Boolean(value.friendly), stage,
       energy: Math.min(hasEgg ? 200 : Infinity, Math.max(0, Number(value.energy) || 0)), masterMedal: discovered && Boolean(value.masterMedal),
-      ...(hasEgg ? { egg: true } : {})
+      ...(hasEgg ? { egg: true } : {}),
+      ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? { hatched: true } : {})
     };
   }
   function loadRewardProgress() {
@@ -626,8 +627,8 @@
         }
       }
       endTimeEnergyAllocationUi();
-      if (!before.egg && progress.egg) {
-        showReward(eggReward(vehicleIndex), false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
+      if ((!before.egg && progress.egg) || (!before.hatched && progress.hatched)) {
+        showReward(eggReward(vehicleIndex, progress.hatched), false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
       } else if (acquisitionType) {
         const definition = acquisitionDefinitions[acquisitionType];
         if (definition) showReward({
@@ -735,21 +736,25 @@
     });
     const eggButton = button.cloneNode(false);
     eggButton.textContent = "QA：たまご（500・499・育成中）→ タイム＋8";
-    scenarioButton.after(eggButton);
-    eggButton.onclick = () => {
+    const hatchButton = button.cloneNode(false);
+    hatchButton.textContent = "QA：バディ孵化（全車195）→ タイム＋8";
+    scenarioButton.after(eggButton, hatchButton);
+    eggButton.onclick = () => startEggSample(false);
+    hatchButton.onclick = () => startEggSample(true);
+    function startEggSample(allEggs) {
       const qa = profileStore.getActiveQaState();
       if (!qaProgressModeEnabled() || !qa.backupInitialized || timeEnergyAllocation()) return;
       const sample = vehicles.map(({ index }) => ({
         discovered: true, friendship: 5, friendly: true, stage: 5,
-        energy: index === 0 ? 500 : index === 1 ? 499 : 195, masterMedal: true,
-        ...(index > 1 ? { egg: true } : {})
+        energy: allEggs ? 195 : index === 0 ? 500 : index === 1 ? 499 : 195, masterMedal: true,
+        ...(allEggs || index > 1 ? { egg: true } : {})
       }));
       profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress: sample });
       state.rewardProgress = sample;
       syncCollectionFromRewardProgress();
       button.click();
-    };
-    const sync = () => { eggButton.hidden = button.hidden = scenarioButton.hidden = !qaProgressModeEnabled(); };
+    }
+    const sync = () => { hatchButton.hidden = eggButton.hidden = button.hidden = scenarioButton.hidden = !qaProgressModeEnabled(); };
     sync();
     button.addEventListener("click", () => {
       if (!qaProgressModeEnabled()) return;
@@ -1697,7 +1702,7 @@
       egg.className = className;
       egg.alt = "";
     }
-    const path = eggArtworkPath(index);
+    const path = vehicleProgress(index).hatched ? window.BuddyHatch.get(index).src : eggArtworkPath(index);
     if (egg.getAttribute("src") !== path) egg.src = path;
     if (!existing) parent.append(egg);
   }
@@ -4663,11 +4668,14 @@
     const required = requiredEnergyForProgress(progress);
     const appliedEnergy = Math.min(required, progress.energy + amount);
     const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
+    const hatched = Boolean(progress.egg && !progress.hatched && amount > 0 && appliedEnergy >= required);
+    if (hatched) progress.hatched = true;
     if (acquired) progress.egg = true;
     progress.energy = acquired ? 0 : appliedEnergy;
-    return { acquired, required, appliedEnergy };
+    return { acquired, hatched, required, appliedEnergy };
   }
-  function eggReward(vehicleIndex) {
+  function eggReward(vehicleIndex, hatched = false) {
+    if (hatched) return { stage: 7, vehicleIndex, isNew: true, kind: "buddy", endsChallenge: true };
     return { stage: 6, vehicleIndex, isNew: true, kind: "egg", endsChallenge: true };
   }
   function saveEggAcquisition(vehicleIndex) {
@@ -4680,7 +4688,7 @@
       else profileStore.commitRewardProgressWithPoints(checkpoint);
       roundTransaction.rewardProgress = checkpoint;
     } else saveCollectionProgress();
-    const reward = eggReward(vehicleIndex);
+    const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
     addCompletedRewardToSession(reward);
     return reward;
   }
@@ -4692,7 +4700,7 @@
         return { required, appliedEnergy: progress.energy, reward: null };
       }
       const gain = chargeMedalOrEgg(progress, amount);
-      return { ...gain, reward: gain.acquired ? saveEggAcquisition(vehicleIndex) : null };
+      return { ...gain, reward: gain.acquired || gain.hatched ? saveEggAcquisition(vehicleIndex) : null };
     }
     const required = requiredEnergyForProgress(progress);
     progress.energy = Math.min(required, progress.energy + amount);
@@ -4753,7 +4761,7 @@
         // encounter, never on this fifth-heart answer.
         reward = commitAcquisition({ vehicleIndex, acquisitionType: "friendship_complete", stage: 1 });
       }
-    } else if (!progress.egg || progress.energy < 200) {
+    } else if (!progress.hatched) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -5213,6 +5221,26 @@
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
+    if (kind === "buddy") {
+      if (!onDone) pauseGameTimer();
+      setBackgroundMusicDucked(true);
+      return window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio)
+        .catch(error => console.warn("Buddy animation unavailable", error))
+        .then(prepareNextVisuals)
+        .finally(() => {
+          setBackgroundMusicDucked(false);
+          if (runId !== state.runId) return;
+          const showcase = state.phonicsChargedShowcase;
+          if (onDone && showcase) {
+            const card = showcase.querySelector(".collection-card");
+            if (card) updateEgg(card, "card-egg", vehicleIndex, true);
+            const panel = showcase.querySelector(".phonics-scan-progress");
+            if (panel) panel.hidden = true;
+          }
+          if (onDone) onDone();
+          else runAnswerTransition(advance);
+        });
+    }
     if (kind === "egg") return showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone);
     const nextVehicleOverlay = $("reward-next-vehicle-overlay");
     const rewardMeta = $("reward-vehicle-meta");
@@ -5498,6 +5526,7 @@
     return path ? `./${path.replace(/^\.\//, "")}` : vehicleArtworkPath(vehicleIndex);
   }
   function resultRewardLabel(item) {
+    if (item.kind === "buddy") return window.BuddyHatch.get(item.vehicleIndex).name;
     if (item.kind === "egg") return "たまご";
     if (item.kind === "discovery") return "のりもの発見！";
     if (item.kind === "friendship") return "なかよしになったよ！";
@@ -5535,7 +5564,7 @@
     $("result-gets-list").innerHTML = state.sessionResultGets.map((item) => {
       const vehicle = vehicles[item.vehicleIndex];
       const master = item.stage === 5;
-      const image = item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
+      const image = item.kind === "buddy" ? window.BuddyHatch.get(item.vehicleIndex).src : item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
       const imageClass = isEquippedSuperRobotArtwork(image) ? " class=\"is-equipped-super-robot\"" : "";
       return `<article class="result-new-get-card"><img${imageClass} src="${image}" alt="${vehicle.nameJa}" decoding="async"><div><span>${resultRewardLabel(item)}</span><strong>GET!</strong></div><i aria-hidden="true">✦</i></article>`;
     }).join("");
@@ -6296,7 +6325,7 @@
           image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
-      updateEgg(chargedCard, "card-egg", chosen, current.egg);
+        if (!current.hatched) updateEgg(chargedCard, "card-egg", chosen, current.egg);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -6981,7 +7010,7 @@
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
-        ${progress.egg ? `<img class="card-egg" src="${eggArtworkPath(vehicle.index)}" alt="">` : ""}
+        ${progress.egg ? `<img class="card-egg" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
@@ -8067,7 +8096,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : state.hatched ? window.BuddyHatch.get(index).name : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
