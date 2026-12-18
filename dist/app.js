@@ -716,18 +716,18 @@
     menu.hidden = !qaProgressModeEnabled();
     qaButton.parentElement.after(menu);
     const scenarios = {
-      normal: "通常QA",
-      time: "タイムボーナス +8 → 30秒割り当て",
-      daily: "ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
-      egg: "たまご（500・499・育成中）→ タイム＋8",
-      hatch: "バディ孵化（全車195）→ タイム＋8",
-      buddy: "孵化済みバディ → 計算画面（わり算）"
+      normal: "QA：通常QA",
+      time: "QA：タイムボーナス +8 → 30秒割り当て",
+      daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
+      egg: "QA：たまご（500・499・育成中）→ タイム＋8",
+      hatch: "QA：バディ孵化（全車195）→ タイム＋8",
+      buddy: "QA：孵化済みバディ → 計算画面（わり算）"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.qaScenario = key;
-      button.textContent = "QA：" + label;
+      button.textContent = label;
       button.addEventListener("click", () => {
         const qa = profileStore.getActiveQaState();
         // Preserve the original profile snapshot when switching samples.
@@ -747,10 +747,13 @@
       delete qa.launchScenario;
       profileStore.setActiveQaState(qa);
       const launch = () => {
-        if (!qaProgressModeEnabled() || key === "normal") return;
+        if (key === "normal") return;
+        if (!qaProgressModeEnabled()) return;
+        const qa = profileStore.getActiveQaState();
         if (key === "daily") {
-          profileStore.setActiveQaState({ ...qa, dailyBonusScenario: { date:japanDateKey(), questClaimDate:null } });
+          profileStore.setActiveQaState({ ...qa, dailyBonusScenario: { date:japanDateKey(), questClaimDate:null }, timeEnergy: { balance:0, allocation:null, completed:[] } });
           profileStore.creditTimeEnergy(8, "qa-daily-bonus-" + japanDateKey());
+          dailyBonusFlow = false;
           endToModeSelect();
           return;
         }
