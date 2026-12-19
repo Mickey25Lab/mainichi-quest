@@ -52,6 +52,27 @@
     c.fill();
   }
 
+  // Keep the split path continuous, but mask the ink just inside each shell.
+  let ink;
+  function fissureLayer(egg,end) {
+    if (!ink) {
+      const layer=document.createElement("canvas");
+      layer.width=layer.height=640;
+      ink=layer.getContext("2d");
+    }
+    ink.clearRect(0,0,640,640);
+    ink.save();
+    ink.translate(102.5,40);
+    fissure(ink,path,end,5);
+    for (const [i,branch] of forks) fissure(ink,[path[i],...branch],branch.length*smooth((end-i)/2),2.35);
+    ink.restore();
+    ink.save();
+    ink.globalCompositeOperation="destination-in";
+    ink.drawImage(egg,6,6,628,628);
+    ink.restore();
+    return ink.canvas;
+  }
+
   function shell(c, egg, t, b) {
     let tilt = 0, end = 0;
     for (const [at,len,hz,amp] of [[.67,.51,5.5,9],[1.39,.61,8,12],[3.76,.5,12,4]]) {
@@ -63,6 +84,7 @@
       end += (stops[i]-end)*smooth((t-at)/.159);
     });
     const h = 245+122.5*(1-(1-smooth(t/.68))**2);
+    const cracks=end>0 ? fissureLayer(egg,end) : null;
     for (const side of b>0 ? [-1,1] : [0]) {
       c.save();
       if (side) c.translate(480+side*b*850,405-320*b+1420*b*b);
@@ -78,8 +100,7 @@
         c.clip();
       }
       c.drawImage(egg,-102.5,-40,640,640);
-      fissure(c,path,end,5);
-      for (const [i,branch] of forks) fissure(c,[path[i],...branch],branch.length*smooth((end-i)/2),2.35);
+      if (cracks) c.drawImage(cracks,-102.5,-40);
       c.restore();
     }
   }
