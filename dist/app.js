@@ -6092,6 +6092,7 @@
   }
   // A browse session starts only after the entry movie and its fade.
   let garageEntryPending = null;
+  let garageEntryBgmBlocked = false;
   function playGarageEntryMovie(prepare, durationMs) {
     if (garageEntryPending) return garageEntryPending;
     const runId = state.runId;
@@ -6113,6 +6114,8 @@
     events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
     let ready = null;
     let revealed = false;
+    garageEntryBgmBlocked = true;
+    if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
     garageEntryPending = (async () => {
       try {
@@ -6183,10 +6186,13 @@
           await new Promise(resolve => window.setTimeout(resolve, 500));
         }
         if (runId !== state.runId || !state.collectionUsed) return;
+        garageEntryBgmBlocked = false;
+        if (activeScreenId() === "collection-screen") syncBackgroundMusicForActiveScreen();
         state.collectionDeadline = Date.now() + durationMs;
         updateCollectionClock();
         state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
       } finally {
+        garageEntryBgmBlocked = false;
         video.pause();
         layer.remove();
         events.forEach(type => window.removeEventListener(type, block, true));
@@ -7658,7 +7664,8 @@
     return screens.find((screenId) => $(screenId).classList.contains("active")) || null;
   }
   function activeBgmGroup() {
-    return bgmConfig.screenGroups[activeScreenId()] || null;
+    const group = bgmConfig.screenGroups[activeScreenId()] || null;
+    return garageEntryBgmBlocked && group === "collection" ? null : group;
   }
   // Temporary silence is independent of the persistent parent BGM preference.
   let idleBgmSilenced = false;
@@ -7869,7 +7876,7 @@
     });
   }
   function setDesiredBgmGroup(group) {
-    const normalized = bgmTrack(group) ? group : null;
+    const normalized = bgmTrack(group) && !(garageEntryBgmBlocked && group === "collection") ? group : null;
     state.desiredBgmGroup = normalized;
     document.documentElement.dataset.bgmDesiredGroup = normalized || "";
     if (state.bgmSource && state.bgmGroup === normalized && state.bgmFadeTimer !== null) {
