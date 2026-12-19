@@ -23,3 +23,12 @@ test("approved video is deployed byte-for-byte",()=>{
   assert.equal(a.length,524818);
   assert.deepEqual(a,b);
 });
+
+test("video fills the app viewport without intrinsic grid sizing",()=>{
+  const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(body,/\$\("app"\)\.append\(layer\)/);
+  assert.match(body,/position:"absolute",inset:"0",display:"block",width:"100%",height:"100%"/);
+  assert.match(body,/objectFit:"cover",objectPosition:"center"/);
+  assert.match(body,/overflow:"hidden"/);
+  assert.doesNotMatch(body,/display:"grid"|placeItems:"center"/);
+});
