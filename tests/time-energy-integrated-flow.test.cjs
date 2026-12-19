@@ -24,6 +24,7 @@ function runScenario({elapsed=2000, wrong=false, interrupted=false}={}) {
     saveCollectionProgress:()=>{},currentStageForVehicle:()=>2,
     commitAcquisition:()=>null
   });
+  vm.runInContext(app.slice(app.indexOf("function isFused("), app.indexOf("function activeEnergy(")), ctx);
   vm.runInContext(bonus+"\n"+progression,ctx);
   const result=vm.runInContext("progressCollectionForCorrect(state.current)",ctx);
   assert.equal(result.energyGain,wrong?1:3);

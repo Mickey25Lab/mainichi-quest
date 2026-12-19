@@ -38,6 +38,7 @@ function timeBonusHarness(overrides = {}) {
     vehicleProgress: () => progress,
     performance: {now:()=>6000}
   });
+  vm.runInContext(app.slice(app.indexOf("function isFused("), app.indexOf("function activeEnergy(")), context);
   vm.runInContext(app.slice(a,b),context);
   return { context, run(question) {
     context.state.current = question;
