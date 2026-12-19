@@ -708,6 +708,51 @@
     const scenario = qaDailyBonusScenario();
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
+  function previewPatrolFusion() {
+    if (!qaProgressModeEnabled() || document.getElementById("patrol-fusion")) return;
+    const dialog = document.createElement("dialog");
+    dialog.id = "patrol-fusion";
+    dialog.setAttribute("aria-label", "パトカーのビースト合体");
+    dialog.style.cssText = "width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030615;color:white";
+    const video = document.createElement("video");
+    video.playsInline = true;
+    video.style.cssText = "width:100%;height:100%;object-fit:contain";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "閉じる";
+    close.style.cssText = "position:absolute;right:3%;top:3%;padding:12px 18px;border-radius:24px;background:#18294f;color:white;font-size:18px";
+    const message = document.createElement("p");
+    message.style.cssText = "position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none";
+    message.textContent = "読み込み中…";
+    dialog.append(video, message, close);
+    document.body.append(dialog);
+    const pauseOnHide = () => { if (document.hidden) video.pause(); };
+    document.addEventListener("visibilitychange", pauseOnHide);
+    close.onclick = () => dialog.close();
+    video.onended = () => dialog.close();
+    video.onplaying = () => { message.hidden = true; video.controls = false; };
+    video.onpause = () => { if (!video.ended) video.controls = true; };
+    video.onerror = () => {
+      message.hidden = false;
+      message.textContent = "動画を読み込めませんでした。閉じて再度お試しください。";
+    };
+    dialog.onclose = () => {
+      document.removeEventListener("visibilitychange", pauseOnHide);
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      dialog.remove();
+      startBackgroundMusic();
+    };
+    dialog.showModal();
+    stopBackgroundMusic({ clearDesired:false });
+    video.src = "./assets/fusion/patrol_beast_fusion_v10.mp4";
+    video.play().catch(() => {
+      if (!dialog.open || video.error) return;
+      message.hidden = true;
+      video.controls = true;
+    });
+  }
   function setupTimeEnergyQaControls() {
     const qaButton = $("admin-qa-toggle");
     if (!qaButton || !$("admin-qa-toggle").parentElement) return;
@@ -715,6 +760,11 @@
     menu.id = "qa-scenarios";
     menu.hidden = !qaProgressModeEnabled();
     qaButton.parentElement.after(menu);
+    const fusion = document.createElement("button");
+    fusion.type = "button";
+    fusion.textContent = "QA：パトカーのビースト合体（12秒）";
+    fusion.addEventListener("click", previewPatrolFusion);
+    menu.append(fusion);
     const scenarios = {
       normal: "QA：通常QA",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
@@ -7563,6 +7613,7 @@
     }
   }
   function canPlayBackgroundMusic(group = state.desiredBgmGroup) {
+    if (document.getElementById("patrol-fusion")) return false;
     if (!group || document.hidden || !state.bgmEnabled || idleBgmSilenced || activeBgmGroup() !== group) return false;
     if (group !== "game") return true;
     return (state.phase === "initial" || state.phase === "retry") && Boolean(state.current);
