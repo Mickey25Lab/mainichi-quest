@@ -6092,52 +6092,107 @@
   }
   // A browse session starts only after the entry movie and its fade.
   let garageEntryPending = null;
+  let garageEntryBgmBlocked = false;
   function playGarageEntryMovie(prepare, durationMs) {
     if (garageEntryPending) return garageEntryPending;
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
     layer.setAttribute("aria-hidden", "true");
-    Object.assign(layer.style, {position:"absolute",inset:"0",zIndex:"2147483646",background:"#eaf9ff",overflow:"hidden",touchAction:"none",transition:"opacity 150ms linear"});
+    // Keep the outgoing screen visible until the browser presents a decoded frame.
+    Object.assign(layer.style, {position:"absolute",inset:"0",zIndex:"2147483646",background:"transparent",opacity:"0",overflow:"hidden",touchAction:"none"});
     const video = document.createElement("video");
     video.src = "./assets/movies/garage/garage_entry.mp4";
     video.preload = "auto";
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    // Absolute positioning avoids intrinsic video sizing expanding a grid track on iPad Safari.
     Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
     layer.append(video);
     $("app").append(layer);
     const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
     const events = ["click","pointerdown","pointerup","touchstart","touchmove","touchend","keydown"];
     events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
-    const ready = Promise.resolve().then(prepare);
-    // Keep the last video frame visible until artwork is ready.
+    let ready = null;
+    let revealed = false;
+    garageEntryBgmBlocked = true;
+    if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
+    const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
     garageEntryPending = (async () => {
       try {
-        const playback = new Promise(resolve => {
+        const completed = await new Promise(resolve => {
           let done = false;
-          const finish = () => { if (done) return; done = true; clearTimeout(timeout); document.removeEventListener("visibilitychange", onVisibility); video.pause(); resolve(); };
+          let frameId = null;
+          let rafId = null;
+          const reveal = () => {
+            if (done || revealed || video.readyState < 2 || document.hidden) return;
+            revealed = true;
+            layer.style.opacity = "1";
+            void prepareOnce();
+          };
+          const onPlaying = () => {
+            if (typeof video.requestVideoFrameCallback === "function") {
+              frameId = video.requestVideoFrameCallback(reveal);
+            } else {
+              rafId = window.requestAnimationFrame(() => {
+                rafId = window.requestAnimationFrame(reveal);
+              });
+            }
+          };
+          const finish = (success = false) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timeout);
+            document.removeEventListener("visibilitychange", onVisibility);
+            video.removeEventListener("playing", onPlaying);
+            if (frameId !== null) video.cancelVideoFrameCallback?.(frameId);
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
+            video.pause();
+            resolve(success && revealed);
+          };
           const onVisibility = () => { if (document.hidden) finish(); };
-          const timeout = window.setTimeout(finish, 2500);
+          const timeout = window.setTimeout(finish, 3500);
           document.addEventListener("visibilitychange", onVisibility);
-          video.addEventListener("ended", finish, {once:true});
-          video.addEventListener("error", finish, {once:true});
+          video.addEventListener("playing", onPlaying, {once:true});
+          video.addEventListener("ended", () => finish(true), {once:true});
+          video.addEventListener("error", () => finish(), {once:true});
           video.muted = document.hidden || audioMutedForBackground;
           if (document.hidden) finish();
-          else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(finish); } });
+          else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(() => finish()); } });
         });
-        await playback;
-        video.pause();
-        await ready;
+        // Freeze the actual final frame, not an approximated white color.
+        // This retains its exact light gradient and color through the reveal.
+        if (completed) {
+          try {
+            const light = document.createElement("canvas");
+            light.width = video.videoWidth;
+            light.height = video.videoHeight;
+            const ctx = light.getContext("2d");
+            if (!ctx || !light.width || !light.height) throw new Error("Final frame unavailable");
+            ctx.drawImage(video, 0, 0);
+            light.style.cssText = video.style.cssText;
+            layer.append(light);
+            video.style.visibility = "hidden";
+          } catch (_) {
+            // A paused video frame is the fallback if canvas is unavailable.
+          }
+        }
+        await prepareOnce();
         if (runId !== state.runId || !state.collectionUsed) return;
-        layer.style.opacity = "0";
-        await new Promise(resolve => window.setTimeout(resolve, 150));
+        if (revealed) {
+          // Commit the opaque final frame before animating to transparent.
+          layer.style.transition = "opacity 500ms ease-out";
+          void layer.offsetWidth;
+          layer.style.opacity = "0";
+          await new Promise(resolve => window.setTimeout(resolve, 500));
+        }
         if (runId !== state.runId || !state.collectionUsed) return;
+        garageEntryBgmBlocked = false;
+        if (activeScreenId() === "collection-screen") syncBackgroundMusicForActiveScreen();
         state.collectionDeadline = Date.now() + durationMs;
         updateCollectionClock();
         state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
       } finally {
+        garageEntryBgmBlocked = false;
         video.pause();
         layer.remove();
         events.forEach(type => window.removeEventListener(type, block, true));
@@ -7609,7 +7664,8 @@
     return screens.find((screenId) => $(screenId).classList.contains("active")) || null;
   }
   function activeBgmGroup() {
-    return bgmConfig.screenGroups[activeScreenId()] || null;
+    const group = bgmConfig.screenGroups[activeScreenId()] || null;
+    return garageEntryBgmBlocked && group === "collection" ? null : group;
   }
   // Temporary silence is independent of the persistent parent BGM preference.
   let idleBgmSilenced = false;
@@ -7820,7 +7876,7 @@
     });
   }
   function setDesiredBgmGroup(group) {
-    const normalized = bgmTrack(group) ? group : null;
+    const normalized = bgmTrack(group) && !(garageEntryBgmBlocked && group === "collection") ? group : null;
     state.desiredBgmGroup = normalized;
     document.documentElement.dataset.bgmDesiredGroup = normalized || "";
     if (state.bgmSource && state.bgmGroup === normalized && state.bgmFadeTimer !== null) {

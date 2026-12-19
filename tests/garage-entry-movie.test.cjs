@@ -12,9 +12,9 @@ test("garage movie only wraps browse entry paths",()=>{
 });
 test("movie failure releases overlay and browsing timer starts after fade",()=>{
   const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
-  assert.match(body,/video\.addEventListener\("error", finish/);
-  assert.match(body,/setTimeout\(finish, 2500\)/);
-  assert.ok(body.indexOf('layer.style.opacity = "0"') < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
+  assert.match(body,/video\.addEventListener\("error", \(\) => finish\(\)/);
+  assert.match(body,/setTimeout\(finish, 3500\)/);
+  assert.ok(body.lastIndexOf('layer.style.opacity = "0"') < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
   assert.match(body,/finally\s*\{[\s\S]*layer\.remove\(\)/);
 });
 test("approved video is deployed byte-for-byte",()=>{
@@ -31,4 +31,19 @@ test("video fills the app viewport without intrinsic grid sizing",()=>{
   assert.match(body,/objectFit:"cover",objectPosition:"center"/);
   assert.match(body,/overflow:"hidden"/);
   assert.doesNotMatch(body,/display:"grid"|placeItems:"center"/);
+});
+
+test("garage entry keeps outgoing screen visible until a decoded video frame",()=>{
+  const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(body,/background:"transparent",opacity:"0"/);
+  assert.match(body,/video\.requestVideoFrameCallback\(reveal\)/);
+  assert.match(body,/video\.readyState < 2/);
+  assert.match(body,/revealed = true;\s*layer\.style\.opacity = "1";\s*void prepareOnce\(\)/);
+});
+test("garage entry fades the actual final video frame for 500ms before timing",()=>{
+  const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(body,/ctx\.drawImage\(video, 0, 0\)/);
+  assert.match(body,/layer\.append\(light\)/);
+  assert.match(body,/layer\.style\.transition = "opacity 500ms ease-out"/);
+  assert.ok(body.indexOf("window.setTimeout(resolve, 500)") < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
 });
