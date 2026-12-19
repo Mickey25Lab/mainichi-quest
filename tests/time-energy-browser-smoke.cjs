@@ -307,6 +307,7 @@ test("daily bonus without QA: automatic egg pickup after 5s continues to quest c
   await patrol.click();
   await page.locator("#phonics-grow-accept").click();
   await page.locator("#collection-screen:not(.is-quest-reward-select) #collection-grid .card-egg").waitFor();
+  await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:10000});
   assert.equal(await page.locator("#collection-seconds").innerText(),"60");
   const progress = await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0]);
   assert.equal(progress.egg,true);
