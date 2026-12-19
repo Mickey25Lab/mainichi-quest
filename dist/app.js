@@ -6098,15 +6098,16 @@
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
     layer.setAttribute("aria-hidden", "true");
-    Object.assign(layer.style, {position:"fixed",inset:"0",zIndex:"2147483646",background:"#eaf9ff",display:"grid",placeItems:"center",touchAction:"none",transition:"opacity 150ms linear"});
+    Object.assign(layer.style, {position:"absolute",inset:"0",zIndex:"2147483646",background:"#eaf9ff",overflow:"hidden",touchAction:"none",transition:"opacity 150ms linear"});
     const video = document.createElement("video");
     video.src = "./assets/movies/garage/garage_entry.mp4";
     video.preload = "auto";
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    Object.assign(video.style, {width:"100%",height:"100%",objectFit:"cover"});
+    // Absolute positioning avoids intrinsic video sizing expanding a grid track on iPad Safari.
+    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
     layer.append(video);
-    document.body.append(layer);
+    $("app").append(layer);
     const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
     const events = ["click","pointerdown","pointerup","touchstart","touchmove","touchend","keydown"];
     events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
