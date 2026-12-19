@@ -156,7 +156,7 @@
     c.globalAlpha=opacity;
     c.lineJoin="round";
     c.textBaseline="middle";
-    const font=size=>`900 ${size}px "Hiragino Maru Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif`;
+    const font=size=>`700 ${size}px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif`;
     const widths=parts.map(([text,size])=>{
       c.font=font(size);
       return c.measureText(text).width;
@@ -168,7 +168,7 @@
     let x=-total/2;
     parts.forEach(([text,size,gold],i)=>{
       c.font=font(size);
-      for(const [color,w,dy] of [["#041435",19,6],["#061837",16,0],[gold?"#c44900":"#0751a2",8,0]]) {
+      for(const [color,w,dy] of [["#041435",size*.19,2],[gold?"#ad4200":"#074887",size*.10,0]]) {
         c.strokeStyle=color;
         c.lineWidth=w;
         c.strokeText(text,x,dy);
