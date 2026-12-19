@@ -6090,7 +6090,59 @@
     $("phonics-grow-confirm").hidden = true;
     state.phonicsRewardSelectedVehicleIndex = null;
   }
+  // A browse session starts only after the entry movie and its fade.
+  let garageEntryPending = null;
+  function playGarageEntryMovie(prepare, durationMs) {
+    if (garageEntryPending) return garageEntryPending;
+    const runId = state.runId;
+    const layer = document.createElement("div");
+    layer.setAttribute("aria-hidden", "true");
+    Object.assign(layer.style, {position:"fixed",inset:"0",zIndex:"2147483646",background:"#eaf9ff",display:"grid",placeItems:"center",touchAction:"none",transition:"opacity 150ms linear"});
+    const video = document.createElement("video");
+    video.src = "./assets/movies/garage/garage_entry.mp4";
+    video.preload = "auto";
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    Object.assign(video.style, {width:"100%",height:"100%",objectFit:"cover"});
+    layer.append(video);
+    document.body.append(layer);
+    const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+    const events = ["click","pointerdown","pointerup","touchstart","touchmove","touchend","keydown"];
+    events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
+    const ready = Promise.resolve().then(prepare);
+    garageEntryPending = (async () => {
+      try {
+        await Promise.all([ready, new Promise(resolve => {
+          let done = false;
+          const finish = () => { if (done) return; done = true; clearTimeout(timeout); document.removeEventListener("visibilitychange", onVisibility); resolve(); };
+          const onVisibility = () => { if (document.hidden) finish(); };
+          const timeout = window.setTimeout(finish, 2500);
+          document.addEventListener("visibilitychange", onVisibility);
+          video.addEventListener("ended", finish, {once:true});
+          video.addEventListener("error", finish, {once:true});
+          video.muted = document.hidden || audioMutedForBackground;
+          video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(finish); } });
+        })]);
+        video.pause();
+        if (runId !== state.runId || !state.collectionUsed) return;
+        layer.style.opacity = "0";
+        await new Promise(resolve => window.setTimeout(resolve, 150));
+        if (runId !== state.runId || !state.collectionUsed) return;
+        state.collectionDeadline = Date.now() + durationMs;
+        updateCollectionClock();
+        state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      } finally {
+        video.pause();
+        layer.remove();
+        events.forEach(type => window.removeEventListener(type, block, true));
+        garageEntryPending = null;
+      }
+    })();
+    return garageEntryPending;
+  }
   function openNormalCollectionAfterPhonicsReward(durationMs = 30000) {
+    if (garageEntryPending) return;
+    return playGarageEntryMovie(() => {
     stopCollectionTimer();
     state.collectionClosing = false;
     setBackgroundMusicDucked(false);
@@ -6100,7 +6152,7 @@
     $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
     $("reward-screen").classList.remove("phonics-reward-overlay");
     resetCapsuleDialog();
-    state.collectionDeadline = Date.now() + durationMs;
+    state.collectionDeadline = 0;
     updateCapsuleHeader();
     state.collectionShowSessionMarkers = true;
     prepareCollectionCategoryTabs();
@@ -6148,8 +6200,7 @@
     });
     sizeCollectionStage();
     showScreen("collection-screen");
-    updateCollectionClock();
-    state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+    }, durationMs);
   }
   function finishDailyQuestBonusToCollection() {
     dailyBonusFlow = false;
@@ -6485,14 +6536,15 @@
     $("collection-button").disabled = true;
     $("collection-button").innerHTML = '<svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクション<small>みおわったよ</small></span>';
     const runId = state.runId;
+    return playGarageEntryMovie(async () => {
     await preloadCollectionVehicleArtwork();
     if (runId !== state.runId || !state.collectionUsed) return;
-    state.collectionDeadline = Date.now() + durationMs;
+    state.collectionDeadline = 0;
     updateCapsuleHeader();
     state.collectionShowSessionMarkers = showSessionMarkers;
     prepareCollectionCategoryTabs();
-    setCollectionCategory("summary"); renderCollectionGrid({ showSessionMarkers }); sizeCollectionStage(); showScreen("collection-screen"); updateCollectionClock();
-    state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+    setCollectionCategory("summary"); renderCollectionGrid({ showSessionMarkers }); sizeCollectionStage(); showScreen("collection-screen");
+    }, durationMs);
   }
   function updateCollectionClock() {
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
