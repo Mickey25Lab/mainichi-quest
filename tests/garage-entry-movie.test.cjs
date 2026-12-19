@@ -1,0 +1,34 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const app = fs.readFileSync(path.join(__dirname,"../dist/app.js"),"utf8");
+const section = (a,b) => app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+a.length));
+test("garage movie only wraps browse entry paths",()=>{
+  assert.match(section("function openCollection(","function updateCollectionClock"),/playGarageEntryMovie/);
+  assert.match(section("function openNormalCollectionAfterPhonicsReward(","function finishDailyQuestBonusToCollection"),/playGarageEntryMovie/);
+  assert.doesNotMatch(section("function openPhonicsRewardSelection(","let capsuleSelecting"),/playGarageEntryMovie/);
+  assert.equal((app.match(/playGarageEntryMovie\(/g)||[]).length,3);
+});
+test("movie failure releases overlay and browsing timer starts after fade",()=>{
+  const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(body,/video\.addEventListener\("error", finish/);
+  assert.match(body,/setTimeout\(finish, 2500\)/);
+  assert.ok(body.indexOf('layer.style.opacity = "0"') < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
+  assert.match(body,/finally\s*\{[\s\S]*layer\.remove\(\)/);
+});
+test("approved video is deployed byte-for-byte",()=>{
+  const a=fs.readFileSync(path.join(__dirname,"../asset-source/movies/garage/garage_entry.mp4"));
+  const b=fs.readFileSync(path.join(__dirname,"../dist/assets/movies/garage/garage_entry.mp4"));
+  assert.equal(a.length,524818);
+  assert.deepEqual(a,b);
+});
+
+test("video fills the app viewport without intrinsic grid sizing",()=>{
+  const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(body,/\$\("app"\)\.append\(layer\)/);
+  assert.match(body,/position:"absolute",inset:"0",display:"block",width:"100%",height:"100%"/);
+  assert.match(body,/objectFit:"cover",objectPosition:"center"/);
+  assert.match(body,/overflow:"hidden"/);
+  assert.doesNotMatch(body,/display:"grid"|placeItems:"center"/);
+});

@@ -6090,66 +6090,123 @@
     $("phonics-grow-confirm").hidden = true;
     state.phonicsRewardSelectedVehicleIndex = null;
   }
+  // A browse session starts only after the entry movie and its fade.
+  let garageEntryPending = null;
+  function playGarageEntryMovie(prepare, durationMs) {
+    if (garageEntryPending) return garageEntryPending;
+    const runId = state.runId;
+    const layer = document.createElement("div");
+    layer.id = "garage-entry-movie";
+    layer.setAttribute("aria-hidden", "true");
+    Object.assign(layer.style, {position:"absolute",inset:"0",zIndex:"2147483646",background:"#eaf9ff",overflow:"hidden",touchAction:"none",transition:"opacity 150ms linear"});
+    const video = document.createElement("video");
+    video.src = "./assets/movies/garage/garage_entry.mp4";
+    video.preload = "auto";
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    // Absolute positioning avoids intrinsic video sizing expanding a grid track on iPad Safari.
+    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    layer.append(video);
+    $("app").append(layer);
+    const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+    const events = ["click","pointerdown","pointerup","touchstart","touchmove","touchend","keydown"];
+    events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
+    const ready = Promise.resolve().then(prepare);
+    // Keep the last video frame visible until artwork is ready.
+    garageEntryPending = (async () => {
+      try {
+        const playback = new Promise(resolve => {
+          let done = false;
+          const finish = () => { if (done) return; done = true; clearTimeout(timeout); document.removeEventListener("visibilitychange", onVisibility); video.pause(); resolve(); };
+          const onVisibility = () => { if (document.hidden) finish(); };
+          const timeout = window.setTimeout(finish, 2500);
+          document.addEventListener("visibilitychange", onVisibility);
+          video.addEventListener("ended", finish, {once:true});
+          video.addEventListener("error", finish, {once:true});
+          video.muted = document.hidden || audioMutedForBackground;
+          if (document.hidden) finish();
+          else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(finish); } });
+        });
+        await playback;
+        video.pause();
+        await ready;
+        if (runId !== state.runId || !state.collectionUsed) return;
+        layer.style.opacity = "0";
+        await new Promise(resolve => window.setTimeout(resolve, 150));
+        if (runId !== state.runId || !state.collectionUsed) return;
+        state.collectionDeadline = Date.now() + durationMs;
+        updateCollectionClock();
+        state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      } finally {
+        video.pause();
+        layer.remove();
+        events.forEach(type => window.removeEventListener(type, block, true));
+        garageEntryPending = null;
+      }
+    })();
+    return garageEntryPending;
+  }
   function openNormalCollectionAfterPhonicsReward(durationMs = 30000) {
-    stopCollectionTimer();
-    state.collectionClosing = false;
-    setBackgroundMusicDucked(false);
-    setCollectionPresentationMode("browse");
-    // The browsing scene is ready; release the one persistent reward scrim.
-    document.getElementById("phonics-reward-scrim")?.remove();
-    $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
-    $("reward-screen").classList.remove("phonics-reward-overlay");
-    resetCapsuleDialog();
-    state.collectionDeadline = Date.now() + durationMs;
-    updateCapsuleHeader();
-    state.collectionShowSessionMarkers = true;
-    prepareCollectionCategoryTabs();
-    setCollectionCategory("summary");
-    // Keep the existing garage cards mounted to avoid flashing empty images.
-    $("collection-grid").querySelectorAll(".collection-card").forEach((card) => {
-      // Reward selection may disable cards; browsing must restore their detail links.
-      card.disabled = false;
-      card.removeAttribute("aria-disabled");
-      const idx = Number(card.dataset.vehicle);
-      const progress = vehicleProgress(idx);
-      const status = card.querySelector(".collection-card-status");
-      if (status?.classList.contains("collection-card-energy")) {
-        const max = requiredEnergyForProgress(progress);
-        const fill = status.querySelector("i");
-        if (fill) fill.style.height = Math.min(100, activeEnergy(progress) / max * 100)+"%";
-        status.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${max}`);
-      }
-      if (idx === state.phonicsLastRewardVehicleIndex) {
-        card.classList.add("is-up");
-        const hearts = card.querySelector(".collection-card-hearts");
-        if (hearts) {
-          hearts.setAttribute("aria-label", `なかよし ${progress.friendship} / 5`);
-          hearts.querySelectorAll("i").forEach((heart, i) => heart.classList.toggle("is-earned", 5-i <= progress.friendship));
+    if (garageEntryPending) return;
+    return playGarageEntryMovie(() => {
+      stopCollectionTimer();
+      state.collectionClosing = false;
+      setBackgroundMusicDucked(false);
+      setCollectionPresentationMode("browse");
+      // The browsing scene is ready; release the one persistent reward scrim.
+      document.getElementById("phonics-reward-scrim")?.remove();
+      $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
+      $("reward-screen").classList.remove("phonics-reward-overlay");
+      resetCapsuleDialog();
+      state.collectionDeadline = 0;
+      updateCapsuleHeader();
+      state.collectionShowSessionMarkers = true;
+      prepareCollectionCategoryTabs();
+      setCollectionCategory("summary");
+      // Keep the existing garage cards mounted to avoid flashing empty images.
+      $("collection-grid").querySelectorAll(".collection-card").forEach((card) => {
+        // Reward selection may disable cards; browsing must restore their detail links.
+        card.disabled = false;
+        card.removeAttribute("aria-disabled");
+        const idx = Number(card.dataset.vehicle);
+        const progress = vehicleProgress(idx);
+        const status = card.querySelector(".collection-card-status");
+        if (status?.classList.contains("collection-card-energy")) {
+          const max = requiredEnergyForProgress(progress);
+          const fill = status.querySelector("i");
+          if (fill) fill.style.height = Math.min(100, activeEnergy(progress) / max * 100)+"%";
+          status.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${max}`);
         }
-        if (progress.friendly && hearts) {
-          hearts.remove();
-          const energy = document.createElement("span");
-          energy.className = "collection-card-status collection-card-energy";
-          energy.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}`);
-          const bar = document.createElement("i");
-          bar.style.height = Math.min(100,activeEnergy(progress) / requiredEnergyForProgress(progress)*100)+"%";
-          energy.append(bar);
-          card.append(energy);
+        if (idx === state.phonicsLastRewardVehicleIndex) {
+          card.classList.add("is-up");
+          const hearts = card.querySelector(".collection-card-hearts");
+          if (hearts) {
+            hearts.setAttribute("aria-label", `なかよし ${progress.friendship} / 5`);
+            hearts.querySelectorAll("i").forEach((heart, i) => heart.classList.toggle("is-earned", 5-i <= progress.friendship));
+          }
+          if (progress.friendly && hearts) {
+            hearts.remove();
+            const energy = document.createElement("span");
+            energy.className = "collection-card-status collection-card-energy";
+            energy.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}`);
+            const bar = document.createElement("i");
+            bar.style.height = Math.min(100,activeEnergy(progress) / requiredEnergyForProgress(progress)*100)+"%";
+            energy.append(bar);
+            card.append(energy);
+          }
+          updateEgg(card, "card-egg", idx, progress.egg);
+          const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
+          if (Number(card.dataset.stage) !== correctStage) {
+            card.dataset.stage = String(correctStage);
+            const art = card.querySelector(".card-vehicle");
+            if (art) art.src = answerArtworkPath(idx,correctStage);
+          }
+          card.querySelector(".card-vehicle")?.classList.toggle("is-pre-friendship",!progress.friendly && correctStage === 2);
         }
-        updateEgg(card, "card-egg", idx, progress.egg);
-        const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
-        if (Number(card.dataset.stage) !== correctStage) {
-          card.dataset.stage = String(correctStage);
-          const art = card.querySelector(".card-vehicle");
-          if (art) art.src = answerArtworkPath(idx,correctStage);
-        }
-        card.querySelector(".card-vehicle")?.classList.toggle("is-pre-friendship",!progress.friendly && correctStage === 2);
-      }
-    });
-    sizeCollectionStage();
-    showScreen("collection-screen");
-    updateCollectionClock();
-    state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      });
+      sizeCollectionStage();
+      showScreen("collection-screen");
+    }, durationMs);
   }
   function finishDailyQuestBonusToCollection() {
     dailyBonusFlow = false;
@@ -6485,14 +6542,15 @@
     $("collection-button").disabled = true;
     $("collection-button").innerHTML = '<svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクション<small>みおわったよ</small></span>';
     const runId = state.runId;
-    await preloadCollectionVehicleArtwork();
-    if (runId !== state.runId || !state.collectionUsed) return;
-    state.collectionDeadline = Date.now() + durationMs;
-    updateCapsuleHeader();
-    state.collectionShowSessionMarkers = showSessionMarkers;
-    prepareCollectionCategoryTabs();
-    setCollectionCategory("summary"); renderCollectionGrid({ showSessionMarkers }); sizeCollectionStage(); showScreen("collection-screen"); updateCollectionClock();
-    state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+    return playGarageEntryMovie(async () => {
+      await preloadCollectionVehicleArtwork();
+      if (runId !== state.runId || !state.collectionUsed) return;
+      state.collectionDeadline = 0;
+      updateCapsuleHeader();
+      state.collectionShowSessionMarkers = showSessionMarkers;
+      prepareCollectionCategoryTabs();
+      setCollectionCategory("summary"); renderCollectionGrid({ showSessionMarkers }); sizeCollectionStage(); showScreen("collection-screen");
+    }, durationMs);
   }
   function updateCollectionClock() {
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
