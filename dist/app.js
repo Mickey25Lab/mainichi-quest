@@ -969,6 +969,7 @@
         const progress = progressStates[displayIndex % progressStates.length];
         if (progress) preset[vehicleIndex] = progress;
       });
+      preset[0] = { discovered:true, friendship:5, friendly:true, stage:4, energy:0, masterMedal:false };
       profileStore.setRewardProgress(preset);
       qaState.presetApplied = true;
       profileStore.setActiveQaState(qaState);
@@ -1022,6 +1023,7 @@
     openCollection({ showSessionMarkers: false, durationMs: 60000 });
   }
   function showScreen(id) {
+    closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
@@ -6493,6 +6495,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    closeCharacterInfo();
     cancelCollectionDrag({ restore:true });
     if (state.collectionClosing) return;
     if (state.collectionMode === "phonics-reward-select") {
@@ -6510,6 +6513,7 @@
     if (state.collectionTimerId !== null) { window.clearInterval(state.collectionTimerId); state.collectionTimerId = null; }
   }
   function setCollectionCategory(category) {
+    closeCharacterInfo();
     cancelCollectionDrag({ restore:true });
     clearCollectionPageSlide();
     const requestedCategory = category || "summary";
@@ -6954,7 +6958,7 @@
     else indicator.innerHTML = "";
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
-    items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => openVehicleDetail(Number(item.dataset.vehicle))));
+    items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => { const index=Number(item.dataset.vehicle); activateCharacterInfo(index,category,() => openVehicleDetail(index),"collection-screen"); }));
     if (collectionDrag?.active) {
       items.classList.remove("is-art-loading");
       items.querySelectorAll(".collection-scene-item").forEach(card => card.classList.toggle("is-drag-source", Number(card.dataset.vehicle) === collectionDrag.id));
@@ -7024,6 +7028,63 @@
     sizeCollectionStage();
     showScreen("collection-screen");
   }
+  // QA-only preview; keep the ordinary collection timer and navigation.
+  const characterInfoEntries = Object.freeze({
+    "0:super-robot": {
+      title:"スーパーロボット",
+      text:"<ruby>大<rt>おお</rt></ruby>きなトラックも<ruby>軽々<rt>かるがる</rt></ruby>と<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げられるほどの<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強大<rt>きょうだい</rt></ruby>な<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため、<ruby>決<rt>けっ</rt></ruby>して<ruby>逃<rt>に</rt></ruby>げずに<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！",
+      extra:"<ruby>仲間<rt>なかま</rt></ruby>との<ruby>約束<rt>やくそく</rt></ruby>を<ruby>胸<rt>むね</rt></ruby>に、<ruby>今日<rt>きょう</rt></ruby>も<ruby>全力<rt>ぜんりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>り、みんなの<ruby>笑顔<rt>えがお</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けるぞ！"
+    }
+  });
+  let characterInfoPending = null, characterInfoDialog = null;
+  function cancelCharacterInfoTap() {
+    if(characterInfoPending) clearTimeout(characterInfoPending.timer);
+    characterInfoPending = null;
+  }
+  function closeCharacterInfo() {
+    cancelCharacterInfoTap();
+    if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();characterInfoDialog=null;}
+  }
+  function characterInfoTap(key,single,double) {
+    if(characterInfoPending?.key===key){cancelCharacterInfoTap();double();return;}
+    cancelCharacterInfoTap();
+    characterInfoPending={key,timer:setTimeout(()=>{characterInfoPending=null;single();},250)};
+  }
+  function characterInfoEligible(index,category) {
+    return qaProgressModeEnabled() && state.collectionMode==="browse" && !state.collectionClosing &&
+      !capsuleSelecting && vehicleProgress(index).discovered && Boolean(characterInfoEntries[index+":"+category]);
+  }
+  function openCharacterInfo(index,category,navigate,sourceScreen) {
+    if(!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
+    closeCharacterInfo();
+    const entry=characterInfoEntries[index+":"+category];
+    const dialog=document.createElement("dialog");
+    dialog.className="mq-character-info";
+    dialog.setAttribute("aria-label",entry.title);
+    dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:rgba(0,19,48,.84);color:white;overflow:hidden;touch-action:manipulation;";
+    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-art{position:absolute;left:15%;top:1%;width:70%;height:60%;object-fit:contain;touch-action:manipulation;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;background:url("./assets/ui/collection/character_info_panel.webp") center/100% 100% no-repeat;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding:1.2% 4% 2%;gap:1%;text-shadow:0 2px 3px #000}.mq-info-logo{height:24%;max-width:75%;object-fit:contain}.mq-info-title{font-size:clamp(18px,3.2vh,36px);font-weight:900;line-height:1.1}.mq-info-body{border-top:2px solid #41bfff;width:100%;padding-top:1%;font-size:clamp(12px,2.65vh,26px);font-weight:700;text-align:center;line-height:1.6;overflow-wrap:anywhere}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-close,.mq-info-length{position:absolute;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;cursor:pointer}.mq-info-close{right:2%;top:2%;font-size:32px;width:50px;height:50px}.mq-info-length{left:2%;top:2%;font-size:14px;padding:8px}.mq-info-arrow{position:absolute;top:29%;font-size:56px;color:#ffda38;opacity:.35;pointer-events:none}.mq-info-arrow.prev{left:10%}.mq-info-arrow.next{right:10%}</style><img class="mq-info-art" alt=""><span class="mq-info-arrow prev" aria-hidden="true">❮</span><span class="mq-info-arrow next" aria-hidden="true">❯</span><section class="mq-info-panel"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div><div class="mq-info-body"></div></section><button class="mq-info-close" type="button" aria-label="閉じる">×</button><button class="mq-info-length" type="button">QA 長文</button>';
+    const art=dialog.querySelector(".mq-info-art");
+    art.src=vehicleProgress(index).stage>=5?equippedSuperRobotArtworkPath(index):superRobotArtworkPath(index);
+    art.alt=vehicles[index].nameJa+" "+entry.title;
+    dialog.querySelector(".mq-info-logo").src=vehicleLogoTitlePath(index);
+    dialog.querySelector(".mq-info-title").textContent=entry.title;
+    const body=dialog.querySelector(".mq-info-body");
+    body.innerHTML=entry.text;
+    const button=dialog.querySelector(".mq-info-length");
+    let long=false;
+    button.addEventListener("click",()=>{long=!long;body.innerHTML=entry.text+(long?entry.extra:"");button.textContent=long?"QA 通常文":"QA 長文";});
+    art.addEventListener("click",()=>characterInfoTap("overlay",closeCharacterInfo,()=>{closeCharacterInfo();if(!state.collectionClosing)navigate();}));
+    dialog.querySelector(".mq-info-close").addEventListener("click",closeCharacterInfo);
+    dialog.addEventListener("click",event=>{if(event.target===dialog)closeCharacterInfo();});
+    dialog.addEventListener("cancel",event=>{event.preventDefault();closeCharacterInfo();});
+    document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
+  }
+  function activateCharacterInfo(index,category,navigate,sourceScreen) {
+    if(!characterInfoEligible(index,category)){navigate();return;}
+    characterInfoTap(index+":"+category+":"+sourceScreen,()=>openCharacterInfo(index,category,navigate,sourceScreen),()=>{
+      if(!state.collectionClosing&&$(sourceScreen).classList.contains("active"))navigate();
+    });
+  }
   function attachDetailCategoryLink(element, category) {
     element.setAttribute("role", "button");
     element.setAttribute("tabindex", "0");
@@ -7032,7 +7093,7 @@
       if (element.hidden || element.closest("[hidden]")) return;
       openCollectionCategoryFromDetail(category);
     };
-    element.addEventListener("click", activate);
+    element.addEventListener("click", () => activateCharacterInfo(state.detailVehicleIndex,category,activate,"collection-detail-screen"));
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
