@@ -65,3 +65,32 @@ test("295 + 8 time allocation commits once and retains the other 19 vehicles", (
   assert.equal(s.getPointLedger().total,baseline+5);
   assert.equal(s.getTimeEnergy().balance,0);
 });
+
+test("QA and rewards use the same Canvas animation and four existing images for every stable ID", async () => {
+  const window = { MQProfileStorage: { createProfileStorage: () => ({}) } };
+  Function("window", readFileSync(require.resolve("../dist/scripts/buddy-hatch.js"), "utf8"))(window);
+  const calls = [];
+  window.BeastFusion = { play: config => calls.push(config) };
+  const { playFusion, order } = Function("window", `
+    const $=()=>null, audioContext=()=>{}, decodeAudio=()=>{},
+      stopBackgroundMusic=()=>{}, startBackgroundMusic=()=>{};
+    ${section("const rarityConfig =", "  const collectionDisplayOrder")}
+  ` +
+    source.match(/const collectionDisplayOrder = .*;/)[0] +
+    section("async function playFusion", "function setupTimeEnergyQaControls") +
+    section("function beastPath", "function energyStageForProgress") +
+    section("function equippedSuperRobotArtworkPath", "function eggArtworkPath") +
+    "return { playFusion, order:collectionDisplayOrder };")(window);
+  assert.equal(new Set(order).size,20);
+  for (const id of order) {
+    await playFusion(id);
+    const { urls } = calls.at(-1);
+    assert.equal(urls.length,4);
+    for (const url of urls) {
+      assert.ok(url.split("/").pop().startsWith(String(id+1).padStart(2,"0")+"_"));
+      assert.ok(readFileSync(require.resolve("../dist/"+url)).length>0);
+    }
+  }
+  assert.match(source,/playFusion\(Number\(picker.value\)\)/);
+  assert.match(source,/playFusion\(vehicleIndex\)/);
+});
