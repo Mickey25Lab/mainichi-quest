@@ -36,11 +36,8 @@ async function setupQa(page) {
   for (const digit of "3710") await page.locator('[data-admin-pin-digit="'+digit+'"]').click();
   await page.locator("#admin-panel-overlay").waitFor({state:"visible"});
   assert.equal(await page.getByRole("button",{name:/QA：タイムボーナス/}).isVisible(),false);
-  await Promise.all([page.waitForEvent("load"), page.locator("#admin-qa-toggle").click()]);
-  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
-  await page.locator("#admin-settings-button").click();
-  for (const digit of "3710") await page.locator('[data-admin-pin-digit="'+digit+'"]').click();
-  await page.locator("#admin-panel-overlay").waitFor({state:"visible"});
+  await page.locator("#admin-qa-toggle").click();
+  await page.getByRole("button",{name:/QA：タイムボーナス/}).waitFor();
 }
 function readTimeEnergy(page) {
   return page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getTimeEnergy());
@@ -103,6 +100,7 @@ test("time-energy storage and allocation APIs are available in the loaded browse
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1400,height:1050}});
   await setupQa(page);
+  await Promise.all([page.waitForEvent("load"), page.locator('[data-qa-scenario="normal"]').click()]);
   // Interface smoke only. This is not an actual learning-round-to-allocation E2E test.
   const wiring = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);

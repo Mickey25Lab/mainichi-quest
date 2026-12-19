@@ -498,3 +498,42 @@ test("all vehicle IDs use the approved egg palette", () => {
   const rows = [...eggSource.matchAll(/"(\d\d)_[a-z_]+\.webp", "#[a-f0-9]+", "[a-z-]+", "([a-z]+)"\]/gi)];
   assert.deepEqual(rows.map(m=>m[1]+m[2]), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
 });
+
+test("hatching checkpoints one vehicle before playback and cannot repeat on reload", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const a = store.createProfile("A");
+  const old = [195,199].map(energy => ({ discovered:true, friendly:true, friendship:5, stage:5, energy, masterMedal:true, egg:true }));
+  store.setRewardProgress(old);
+  store.initializePointLedger(old);
+  const total = store.getPointLedger().total;
+  const live = store.getRewardProgress();
+  live[1].energy = 200;
+  const rewards = [];
+  const h = Object.assign(eggHarness(), {
+    roundTransaction:{ profileId:a.profileId, rewardProgress:old }, profileStore:store,
+    vehicleProgress:i=>live[i], qaProgressModeEnabled:()=>false, addCompletedRewardToSession:r=>rewards.push(r)
+  });
+  assert.equal(h.applyEnergyGain(live[0],0,8).reward.kind,"buddy");
+  const next = makeStore(storage);
+  const saved = next.getRewardProgress();
+  const buddy = h.normalizeVehicleProgress(saved[0]);
+  assert.equal(buddy.hatched,true);
+  assert.equal(buddy.energy,200);
+  assert.equal(saved[1].energy,199);
+  assert.equal(next.getPointLedger().total,total+5);
+  assert.equal(h.applyEnergyGain(buddy,0,20).reward,null);
+  assert.equal(rewards.length,1);
+  next.setActiveProfile(store.createProfile("B").profileId);
+  assert.equal(next.getRewardProgress(),null);
+});
+
+test("only positive charges at the egg threshold hatch, including an older full egg", () => {
+  const h = eggHarness();
+  for (const energy of [199,200]) {
+    const p = { egg:true, masterMedal:true, energy };
+    assert.equal(h.chargeMedalOrEgg(p,0).hatched,false);
+    assert.equal(h.chargeMedalOrEgg(p,1).hatched,true);
+    assert.equal(h.chargeMedalOrEgg(p,1).hatched,false);
+  }
+});
