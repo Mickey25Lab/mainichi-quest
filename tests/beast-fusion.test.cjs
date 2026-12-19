@@ -1,0 +1,67 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
+const source = readFileSync(require.resolve("../dist/app.js"), "utf8");
+function section(start, end) {
+  const offset = source.indexOf(start);
+  assert.ok(offset >= 0 && source.indexOf(end, offset) > offset);
+  return source.slice(offset, source.indexOf(end, offset));
+}
+const { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused } =
+  Function(section("function emptyVehicleProgress()", "function loadRewardProgress()") +
+    section("const energyRequirementsByStage =", "function energyStageForRequired") +
+    section("function chargeMedalOrEgg(", "function eggReward(") +
+    "return { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused };")();
+const egg = { discovered:true, friendship:5, friendly:true, stage:5, energy:199, masterMedal:true, egg:true };
+test("hatch starts a separate empty 300 gauge; crossing once discards overflow", () => {
+  const p = {...egg};
+  assert.equal(chargeMedalOrEgg(p,8).hatched,true);
+  assert.equal(p.energy,200);
+  assert.equal(activeEnergy(p),0);
+  assert.equal(requiredEnergyForProgress(p),300);
+  assert.deepEqual(normalizeVehicleProgress(p),p);
+  for (const n of [295,299]) {
+    const next = {...p};
+    assert.equal(chargeMedalOrEgg(next,n).fused,false);
+    const restored = normalizeVehicleProgress(next);
+    assert.equal(activeEnergy(restored),n);
+    assert.equal(chargeMedalOrEgg(restored,n===295 ? 8 : 1).fused,true);
+    assert.equal(activeEnergy(restored),300);
+    assert.ok(isFused(normalizeVehicleProgress(restored)));
+    assert.equal(chargeMedalOrEgg(restored,12).fused,false);
+    assert.equal(restored.energy,200);
+  }
+});
+test("existing buddy retains egg points and gains fusion points only once, per profile", () => {
+  const data = new Map();
+  const memory = { getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,String(v)), removeItem:k=>data.delete(k) };
+  const s = createProfileStorage(memory);
+  s.createProfile("A");
+  const p = {...egg,energy:200,hatched:true};
+  s.setRewardProgress([p]);
+  const baseline = s.initializePointLedger([p]).total;
+  chargeMedalOrEgg(p,310);
+  for (let i=0;i<2;i++) assert.equal(s.commitRewardProgressWithPoints([p]).total,baseline+300);
+  assert.ok(isFused(createProfileStorage(memory).getRewardProgress()[0]));
+  s.createProfile("B");
+  assert.equal(s.getRewardProgress(),null);
+});
+test("295 + 8 time allocation commits once and retains the other 19 vehicles", () => {
+  const data = new Map();
+  const s = createProfileStorage({ getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,String(v)), removeItem:k=>data.delete(k) });
+  s.createProfile("A");
+  const before = Array.from({length:20},()=>({...egg,energy:200,hatched:true,fusionEnergy:295}));
+  s.setRewardProgress(before);
+  const baseline = s.initializePointLedger(before).total;
+  s.creditTimeEnergy(8,"bonus");
+  s.beginTimeEnergyAllocation("fusion",Date.now()+30000);
+  const locked = s.lockTimeEnergyVehicle("fusion",0);
+  const next = before.map(normalizeVehicleProgress);
+  assert.ok(chargeMedalOrEgg(next[0],locked.amount).fused);
+  assert.ok(s.commitTimeEnergyAllocation("fusion",next,before[0]));
+  assert.equal(s.commitTimeEnergyAllocation("fusion",next,before[0]),false);
+  assert.deepEqual(s.getRewardProgress().slice(1),before.slice(1));
+  assert.equal(s.getPointLedger().total,baseline+5);
+  assert.equal(s.getTimeEnergy().balance,0);
+});

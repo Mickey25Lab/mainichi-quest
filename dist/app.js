@@ -301,7 +301,10 @@
       friendly: discovered && Boolean(value.friendly), stage,
       energy: Math.min(hasEgg ? 200 : Infinity, Math.max(0, Number(value.energy) || 0)), masterMedal: discovered && Boolean(value.masterMedal),
       ...(hasEgg ? { egg: true } : {}),
-      ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? { hatched: true } : {})
+      ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? {
+        hatched: true,
+        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {})
+      } : {})
     };
   }
   function loadRewardProgress() {
@@ -480,7 +483,7 @@
         }
       }else{
         const needed=requiredEnergyForProgress(progress);
-        const initial=progress.energy,final=Math.min(needed,initial+amounts.energy);
+        const initial=activeEnergy(progress),final=Math.min(needed,initial+amounts.energy);
         const fill=panel.querySelector(".energy-fill"),current=panel.querySelector(".energy-value span");
         const required=panel.querySelector(".energy-value span:last-child");
         if(required)required.textContent=String(needed);
@@ -523,7 +526,7 @@
     let absorbed = 0;
     const update = () => {
       if (friendly) {
-        const value = Math.min(needed,progress.energy+absorbed);
+        const value = Math.min(needed,activeEnergy(progress)+absorbed);
         if (required) required.textContent = String(needed);
         if (fill) fill.style.height = Math.min(100,value/needed*100)+"%";
         if (current) current.textContent = String(value);
@@ -627,7 +630,7 @@
         }
       }
       endTimeEnergyAllocationUi();
-      if ((!before.egg && progress.egg) || (!before.hatched && progress.hatched)) {
+      if ((!before.egg && progress.egg) || (!before.hatched && progress.hatched) || (!isFused(before) && isFused(progress))) {
         showReward(eggReward(vehicleIndex, progress.hatched), false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
       } else if (acquisitionType) {
         const definition = acquisitionDefinitions[acquisitionType];
@@ -709,48 +712,73 @@
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
   function previewPatrolFusion() {
-    if (!qaProgressModeEnabled() || document.getElementById("patrol-fusion")) return;
-    const dialog = document.createElement("dialog");
-    dialog.id = "patrol-fusion";
-    dialog.setAttribute("aria-label", "パトカーのビースト合体");
-    dialog.style.cssText = "width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030615;color:white";
-    const video = document.createElement("video");
-    video.playsInline = true;
-    video.style.cssText = "width:100%;height:100%;object-fit:contain";
-    const close = document.createElement("button");
-    close.type = "button";
-    close.textContent = "閉じる";
-    close.style.cssText = "position:absolute;right:3%;top:3%;padding:12px 18px;border-radius:24px;background:#18294f;color:white;font-size:18px";
-    const message = document.createElement("p");
-    message.style.cssText = "position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none";
-    message.textContent = "読み込み中…";
-    dialog.append(video, message, close);
-    document.body.append(dialog);
-    const pauseOnHide = () => { if (document.hidden) video.pause(); };
-    document.addEventListener("visibilitychange", pauseOnHide);
-    close.onclick = () => dialog.close();
-    video.onended = () => dialog.close();
-    video.onplaying = () => { message.hidden = true; video.controls = false; };
-    video.onpause = () => { if (!video.ended) video.controls = true; };
-    video.onerror = () => {
-      message.hidden = false;
-      message.textContent = "動画を読み込めませんでした。閉じて再度お試しください。";
-    };
-    dialog.onclose = () => {
-      document.removeEventListener("visibilitychange", pauseOnHide);
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      dialog.remove();
-      startBackgroundMusic();
-    };
-    dialog.showModal();
-    stopBackgroundMusic({ clearDesired:false });
-    video.src = "./assets/fusion/patrol_beast_fusion_v10.mp4";
-    video.play().catch(() => {
-      if (!dialog.open || video.error) return;
-      message.hidden = true;
-      video.controls = true;
+    if (!$("qa-scenarios").hidden) return playFusion(0);
+  }
+  function playFusion(index) {
+    if (document.getElementById("patrol-fusion")) return Promise.resolve();
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.id = "patrol-fusion";
+      dialog.setAttribute("aria-label", vehicles[index].nameJa + "のビースト合体");
+      dialog.style.cssText = "width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030615;color:white";
+      const video = document.createElement("video");
+      video.playsInline = true;
+      video.style.cssText = "width:100%;height:100%;object-fit:contain";
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "閉じる";
+      close.style.cssText = "position:absolute;right:3%;top:3%;padding:12px 18px;border-radius:24px;background:#18294f;color:white;font-size:18px";
+      const message = document.createElement("p");
+      message.style.cssText = "position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none";
+      message.textContent = "読み込み中…";
+      dialog.append(video, message, close);
+      document.body.append(dialog);
+      const pauseOnHide = () => { if (document.hidden) video.pause(); };
+      document.addEventListener("visibilitychange", pauseOnHide);
+      close.onclick = () => dialog.close();
+      video.onended = () => dialog.close();
+      video.onplaying = () => { message.hidden = true; video.controls = false; };
+      video.onpause = () => { if (!video.ended) video.controls = true; };
+      let timer;
+      function reveal() {
+        if (!dialog.open || timer) return;
+        video.hidden = true;
+        message.hidden = true;
+        const art = document.createElement("img");
+        art.src = beastPath(index);
+        art.alt = vehicles[index].nameJa;
+        art.style.cssText = "position:absolute;top:7%;left:10%;width:80%;height:72%;object-fit:contain";
+        const title = document.createElement("strong");
+        title.style.cssText = "position:absolute;bottom:7%;width:100%;left:0;text-align:center;font-size:min(5vw,7vh);color:#ffe277";
+        title.innerHTML = "<ruby>合体<rt>がったい</rt></ruby>してビーストモードに<ruby>進化<rt>しんか</rt></ruby>！";
+        dialog.prepend(art, title);
+        timer = setTimeout(() => dialog.close(), 4500);
+      }
+      video.onerror = reveal;
+      dialog.onclose = () => {
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", pauseOnHide);
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        dialog.remove();
+        resolve();
+        startBackgroundMusic();
+      };
+      dialog.showModal();
+      stopBackgroundMusic({ clearDesired:false });
+      if (index !== 0) return reveal();
+      video.src = "./assets/fusion/patrol_beast_fusion_v10.mp4";
+      video.play().catch(error => {
+        if (!dialog.open || video.error) return;
+        if (error.name !== "NotAllowedError") return reveal();
+        const play = document.createElement("button");
+        play.textContent = "合体ムービーをみる";
+        play.style.cssText = "position:absolute;top:45%;left:50%;transform:translateX(-50%);padding:16px;font-size:22px";
+        play.onclick = () => { play.remove(); video.play().catch(reveal); };
+        dialog.append(play);
+        message.hidden = true;
+      });
     });
   }
   function setupTimeEnergyQaControls() {
@@ -771,6 +799,7 @@
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
       hatch: "QA：バディ孵化（全車195）→ タイム＋8",
+      fusion: "QA：ビースト合体（295/300）→ タイム＋8",
       buddy: "QA：孵化済みバディ → 計算画面（わり算）"
     };
     for (const [key, label] of Object.entries(scenarios)) {
@@ -807,12 +836,12 @@
           endToModeSelect();
           return;
         }
-        if (["egg", "hatch", "buddy"].includes(key)) {
+        if (["egg", "hatch", "buddy", "fusion"].includes(key)) {
           const sample = vehicles.map(({ index }) => ({
             discovered: true, friendship: 5, friendly: true, stage: 5, masterMedal: true,
-            energy: key === "buddy" ? 200 : key === "egg" && index < 2 ? 500 - index : 195,
+            energy: key === "buddy" || key === "fusion" ? 200 : key === "egg" && index < 2 ? 500 - index : 195,
             ...(key !== "egg" || index > 1 ? { egg:true } : {}),
-            ...(key === "buddy" ? { hatched:true } : {})
+            ...(key === "fusion" ? { hatched:true, fusionEnergy:295 } : key === "buddy" ? { hatched:true } : {})
           }));
           profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress: sample });
           state.rewardProgress = sample;
@@ -891,9 +920,14 @@
     const progress = vehicleProgress(vehicleIndex);
     return progress.discovered ? progress.stage : 1;
   }
-  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200 });
+  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300 });
   function requiredEnergyForStage(stage) { return energyRequirementsByStage[stage] || 0; }
-  function energyStageForProgress(progress) { return progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
+  function isFused(progress) { return Boolean(progress.hatched && progress.fusionEnergy >= 300); }
+  function activeEnergy(progress) { return progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
+  function beastPath(index) {
+    return window.BuddyHatch.get(index).src.replace("/11_beast_pet/", "/12_beast_mode/").replace(".webp", "_beast_mode.webp");
+  }
+  function energyStageForProgress(progress) { return progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
   function requiredEnergyForProgress(progress) { return requiredEnergyForStage(energyStageForProgress(progress)); }
   function energyStageForRequired(required) { return ({ 30: 2, 50: 3, 100: 4, 200: 5 })[required] || 0; }
   function progressSpeechBubbleSpec(vehicleIndex) {
@@ -901,7 +935,7 @@
     if (!progress.discovered || !progress.friendly || progress.masterMedal) return null;
     const visualEnergy = state.energyDisplayOverride?.vehicleIndex === vehicleIndex ? state.energyDisplayOverride : null;
     const required = visualEnergy?.required ?? requiredEnergyForProgress(progress);
-    const energy = visualEnergy?.energy ?? progress.energy;
+    const energy = visualEnergy?.energy ?? activeEnergy(progress);
     const stage = visualEnergy ? energyStageForRequired(required) : progress.stage;
     const threshold = Math.floor(required * 0.8);
     if (!required || stage < 2 || stage > 5 || energy < threshold) return null;
@@ -1767,7 +1801,7 @@
   }
   function updateEgg(parent, className, index, visible) {
     const existing = parent.querySelector("." + className);
-    if (!visible) { existing?.remove(); return; }
+    if (!visible || isFused(vehicleProgress(index))) { existing?.remove(); return; }
     const egg = existing || document.createElement("img");
     // Progress refresh runs on impact. Preserve the active absorption animation.
     if (!existing) {
@@ -1784,6 +1818,7 @@
     return `./assets/collection/06_medal/${stem}_master_medal.webp`;
   }
   function answerArtworkPath(vehicleIndex, stage) {
+    if (stage === 5 && isFused(vehicleProgress(vehicleIndex))) return beastPath(vehicleIndex);
     if (stage < 2) return null;
     if (stage === 2) return vehicleArtworkPath(vehicleIndex).replace(/^\.\//, "");
     const stem = vehicles[vehicleIndex].stem;
@@ -4411,9 +4446,9 @@
     if (!progress.friendly) return;
     const visualEnergy = state.energyDisplayOverride?.vehicleIndex === vehicleIndex ? state.energyDisplayOverride : null;
     const needed = visualEnergy?.required ?? (requiredEnergyForProgress(progress));
-    const currentEnergy = visualEnergy?.energy ?? progress.energy;
+    const currentEnergy = visualEnergy?.energy ?? activeEnergy(progress);
     const capsule = $("energy-capsule");
-    capsule.style.setProperty("--capsule-height", `${({ 30: 194, 50: 254, 100: 314, 200: 374, 500: 374 })[needed] || 194}px`);
+    capsule.style.setProperty("--capsule-height", `${({ 30: 194, 50: 254, 100: 314, 200: 374, 300: 374, 500: 374 })[needed] || 194}px`);
     $("energy-fill").style.height = `${Math.max(0, Math.min(100, (currentEnergy / needed) * 100))}%`;
     $("energy-current").textContent = String(currentEnergy);
     $("energy-required").textContent = String(needed);
@@ -4659,7 +4694,7 @@
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
     if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
-    if (!progress.friendly || (progress.egg && progress.energy >= 200)) return null;
+    if (!progress.friendly || isFused(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
     const inputCellCount = twoDigitMultiplicationInputCellCount(question);
     const limitMs = question.kind === "multiplication2x2"
@@ -4739,7 +4774,12 @@
   }
   function chargeMedalOrEgg(progress, amount) {
     const required = requiredEnergyForProgress(progress);
-    const appliedEnergy = Math.min(required, progress.energy + amount);
+    const appliedEnergy = Math.min(required, activeEnergy(progress) + amount);
+    if (progress.hatched) {
+      const fused = !isFused(progress) && amount > 0 && appliedEnergy >= required;
+      progress.fusionEnergy = appliedEnergy;
+      return { acquired:false, hatched:false, fused, required, appliedEnergy };
+    }
     const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
     const hatched = Boolean(progress.egg && !progress.hatched && amount > 0 && appliedEnergy >= required);
     if (hatched) progress.hatched = true;
@@ -4748,6 +4788,7 @@
     return { acquired, hatched, required, appliedEnergy };
   }
   function eggReward(vehicleIndex, hatched = false) {
+    if (isFused(vehicleProgress(vehicleIndex))) return { stage: 8, vehicleIndex, isNew: true, kind: "fusion", endsChallenge: true };
     if (hatched) return { stage: 7, vehicleIndex, isNew: true, kind: "buddy", endsChallenge: true };
     return { stage: 6, vehicleIndex, isNew: true, kind: "egg", endsChallenge: true };
   }
@@ -4767,13 +4808,13 @@
   }
   function applyEnergyGain(progress, vehicleIndex, amount, { completeStage = true, source = "normal" } = {}) {
     if (progress.masterMedal) {
-      if (!completeStage) {
+      if (!completeStage && !progress.hatched) {
         const required = requiredEnergyForProgress(progress);
         progress.energy = Math.min(required, progress.energy + amount);
         return { required, appliedEnergy: progress.energy, reward: null };
       }
       const gain = chargeMedalOrEgg(progress, amount);
-      return { ...gain, reward: gain.acquired || gain.hatched ? saveEggAcquisition(vehicleIndex) : null };
+      return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
     const required = requiredEnergyForProgress(progress);
     progress.energy = Math.min(required, progress.energy + amount);
@@ -4834,7 +4875,7 @@
         // encounter, never on this fifth-heart answer.
         reward = commitAcquisition({ vehicleIndex, acquisitionType: "friendship_complete", stage: 1 });
       }
-    } else if (!progress.hatched) {
+    } else if (!isFused(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -5294,10 +5335,10 @@
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
-    if (kind === "buddy") {
+    if (kind === "buddy" || kind === "fusion") {
       if (!onDone) pauseGameTimer();
       setBackgroundMusicDucked(true);
-      return window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio)
+      return (kind === "fusion" ? playFusion(vehicleIndex) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio))
         .catch(error => console.warn("Buddy animation unavailable", error))
         .then(prepareNextVisuals)
         .finally(() => {
@@ -5306,7 +5347,11 @@
           const showcase = state.phonicsChargedShowcase;
           if (onDone && showcase) {
             const card = showcase.querySelector(".collection-card");
-            if (card) updateEgg(card, "card-egg", vehicleIndex, true);
+            if (card) {
+              updateEgg(card, "card-egg", vehicleIndex, true);
+              const art = card.querySelector(".card-vehicle");
+              if (art && kind === "fusion") art.src = beastPath(vehicleIndex);
+            }
             const panel = showcase.querySelector(".phonics-scan-progress");
             if (panel) panel.hidden = true;
           }
@@ -5599,6 +5644,7 @@
     return path ? `./${path.replace(/^\.\//, "")}` : vehicleArtworkPath(vehicleIndex);
   }
   function resultRewardLabel(item) {
+    if (item.kind === "fusion") return "ビーストモード";
     if (item.kind === "buddy") return window.BuddyHatch.get(item.vehicleIndex).name;
     if (item.kind === "egg") return "たまご";
     if (item.kind === "discovery") return "のりもの発見！";
@@ -5617,8 +5663,8 @@
       if (after.friendly) {
         // Evolution resets energy. If the current stage gained energy later in
         // this play, show only that stage and highlight its new portion.
-        const from = after.stage === before.stage ? before.energy : 0;
-        if (after.energy > from) return { vehicle, after, type: "energy", from, to: after.energy, required: requiredEnergyForProgress(after) };
+        const from = energyStageForProgress(after) === energyStageForProgress(before) ? activeEnergy(before) : 0;
+        if (activeEnergy(after) > from) return { vehicle, after, type: "energy", from, to: activeEnergy(after), required: requiredEnergyForProgress(after) };
       }
       return null;
     }).filter(Boolean);
@@ -5637,7 +5683,7 @@
     $("result-gets-list").innerHTML = state.sessionResultGets.map((item) => {
       const vehicle = vehicles[item.vehicleIndex];
       const master = item.stage === 5;
-      const image = item.kind === "buddy" ? window.BuddyHatch.get(item.vehicleIndex).src : item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
+      const image = item.kind === "fusion" ? beastPath(item.vehicleIndex) : item.kind === "buddy" ? window.BuddyHatch.get(item.vehicleIndex).src : item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
       const imageClass = isEquippedSuperRobotArtwork(image) ? " class=\"is-equipped-super-robot\"" : "";
       return `<article class="result-new-get-card"><img${imageClass} src="${image}" alt="${vehicle.nameJa}" decoding="async"><div><span>${resultRewardLabel(item)}</span><strong>GET!</strong></div><i aria-hidden="true">✦</i></article>`;
     }).join("");
@@ -6013,13 +6059,13 @@
         for(let value=initial+1;value<=final;value++){paint(value);await scanPause(220);}
       }else{
         const needed=requiredEnergyForProgress(progress);
-        const initial=progress.energy,final=Math.min(needed,initial+amounts.energy);
+        const initial=activeEnergy(progress),final=Math.min(needed,initial+amounts.energy);
         const capsule=progressPanel.querySelector(".energy-capsule");
         const fill=progressPanel.querySelector(".energy-fill");
         const current=progressPanel.querySelector(".energy-value span");
         const required=progressPanel.querySelector(".energy-value span:last-child");
         required.textContent=String(needed);
-        const heights={30:194,50:254,100:314,200:374,500:374};
+        const heights={30:194,50:254,100:314,200:374,300:374,500:374};
         capsule.style.setProperty("--capsule-height",(heights[needed]||194)+"px");
         const paint=value=>{fill.style.height=Math.min(100,value/needed*100)+"%";current.textContent=String(value);};
         paint(initial);
@@ -6106,8 +6152,8 @@
       if (status?.classList.contains("collection-card-energy")) {
         const max = requiredEnergyForProgress(progress);
         const fill = status.querySelector("i");
-        if (fill) fill.style.height = Math.min(100, progress.energy / max * 100)+"%";
-        status.setAttribute("aria-label", `エネルギー ${progress.energy} / ${max}`);
+        if (fill) fill.style.height = Math.min(100, activeEnergy(progress) / max * 100)+"%";
+        status.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${max}`);
       }
       if (idx === state.phonicsLastRewardVehicleIndex) {
         card.classList.add("is-up");
@@ -6120,9 +6166,9 @@
           hearts.remove();
           const energy = document.createElement("span");
           energy.className = "collection-card-status collection-card-energy";
-          energy.setAttribute("aria-label", `エネルギー ${progress.energy} / ${requiredEnergyForProgress(progress)}`);
+          energy.setAttribute("aria-label", `エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}`);
           const bar = document.createElement("i");
-          bar.style.height = Math.min(100,progress.energy / requiredEnergyForProgress(progress)*100)+"%";
+          bar.style.height = Math.min(100,activeEnergy(progress) / requiredEnergyForProgress(progress)*100)+"%";
           energy.append(bar);
           card.append(energy);
         }
@@ -6398,13 +6444,13 @@
           image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
-        if (!current.hatched) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+        if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
           const fill = meter.querySelector("i");
-          meter.setAttribute("aria-label", `エネルギー ${current.energy} / ${maxEnergy}`);
-          if (fill) fill.style.height = `${Math.min(100, current.energy / maxEnergy * 100)}%`;
+          meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
+          if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
         }
       }
       if (chargedCard) {
@@ -7061,7 +7107,7 @@
       const formStage = complete ? 5 : Math.max(2, Math.min(5, progress.stage));
       const status = !discovered ? "" : !progress.friendly
         ? `<span class="collection-card-status collection-card-hearts" aria-label="なかよし ${progress.friendship} / 5">${[5,4,3,2,1].map((level) => `<i class="${level <= progress.friendship ? "is-earned" : ""}">♥</i>`).join("")}</span>`
-        : `<span class="collection-card-status collection-card-energy" aria-label="エネルギー ${progress.energy} / ${requiredEnergyForProgress(progress)}"><i style="height:${Math.min(100, progress.energy / (requiredEnergyForProgress(progress)) * 100)}%"></i></span>`;
+        : `<span class="collection-card-status collection-card-energy" aria-label="エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}"><i style="height:${Math.min(100, activeEnergy(progress) / (requiredEnergyForProgress(progress)) * 100)}%"></i></span>`;
       const artPath = discovered ? answerArtworkPath(vehicle.index, formStage) : vehicleArtworkPath(0);
       const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
       const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
@@ -7077,13 +7123,13 @@
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
-      const energyGrew = progress.stage === before.stage && progress.energy > before.energy;
+      const energyGrew = progress.stage === before.stage && activeEnergy(progress) > activeEnergy(before);
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
-        ${progress.egg ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
+        ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
@@ -7113,10 +7159,10 @@
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     if (progress.friendly) {
       const needed = requiredEnergyForProgress(progress);
-      panel.querySelector(".energy-capsule").style.setProperty("--capsule-height", `${({30:194,50:254,100:314,200:374,500:374})[needed] || 194}px`);
-      panel.querySelector(".energy-fill").style.height = `${Math.max(0,Math.min(100,progress.energy / needed * 100))}%`;
+      panel.querySelector(".energy-capsule").style.setProperty("--capsule-height", `${({30:194,50:254,100:314,200:374,300:374,500:374})[needed] || 194}px`);
+      panel.querySelector(".energy-fill").style.height = `${Math.max(0,Math.min(100,activeEnergy(progress) / needed * 100))}%`;
       const values = panel.querySelectorAll(".energy-value span");
-      values[0].textContent = String(progress.energy);
+      values[0].textContent = String(activeEnergy(progress));
       values[values.length - 1].textContent = String(needed);
     } else {
       panel.querySelectorAll(".friendship-heart").forEach((heart, index) => {
@@ -7181,7 +7227,7 @@
     const vehiclePath = vehicleArtworkPath(vehicleIndex);
     const robotPath = robotArtworkPath(vehicleIndex);
     const superPath = threeUp
-      ? (progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
+      ? (isFused(progress) ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
       : null;
     const medalPath = progress.masterMedal ? masterMedalArtworkPath(vehicleIndex) : null;
     const medalHologramPath = progress.masterMedal
@@ -8171,7 +8217,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : state.hatched ? window.BuddyHatch.get(index).name : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
