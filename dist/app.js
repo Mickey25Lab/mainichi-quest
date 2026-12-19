@@ -749,6 +749,16 @@
     });
     menu.append(picker, fusion);
 
+    const infoPreview = document.createElement("button");
+    infoPreview.type = "button";
+    infoPreview.textContent = "QA：キャラクター説明パネル（パトカー）";
+    infoPreview.addEventListener("click", () => {
+      const qa=profileStore.getActiveQaState();
+      profileStore.setActiveQaState({qaEnabled:true,launchScenario:"normal",backupInitialized:qa.backupInitialized,progressBackup:qa.progressBackup,rewardProgressBackup:qa.rewardProgressBackup});
+      window.location.reload();
+    });
+    menu.append(infoPreview);
+
     const scenarios = {
       normal: "QA：通常QA",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
@@ -7033,7 +7043,7 @@
     "0:super-robot": {
       title:"スーパーロボット",
       text:"<ruby>大<rt>おお</rt></ruby>きなトラックも<ruby>軽々<rt>かるがる</rt></ruby>と<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げられるほどの<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強大<rt>きょうだい</rt></ruby>な<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため、<ruby>決<rt>けっ</rt></ruby>して<ruby>逃<rt>に</rt></ruby>げずに<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！",
-      extra:"<ruby>仲間<rt>なかま</rt></ruby>との<ruby>約束<rt>やくそく</rt></ruby>を<ruby>胸<rt>むね</rt></ruby>に、<ruby>今日<rt>きょう</rt></ruby>も<ruby>全力<rt>ぜんりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>り、みんなの<ruby>笑顔<rt>えがお</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けるぞ！"
+      extra:"<ruby>仲間<rt>なかま</rt></ruby>との<ruby>約束<rt>やくそく</rt></ruby>を<ruby>胸<rt>むね</rt></ruby>に、<ruby>今日<rt>きょう</rt></ruby>も<ruby>全力<rt>ぜんりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>り、みんなの<ruby>笑顔<rt>えがお</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けるんだぞ！"
     }
   });
   let characterInfoPending = null, characterInfoDialog = null;
@@ -7082,7 +7092,7 @@
   function activateCharacterInfo(index,category,navigate,sourceScreen) {
     if(!characterInfoEligible(index,category)){navigate();return;}
     characterInfoTap(index+":"+category+":"+sourceScreen,()=>openCharacterInfo(index,category,navigate,sourceScreen),()=>{
-      if(!state.collectionClosing&&$(sourceScreen).classList.contains("active"))navigate();
+      if(characterInfoEligible(index,category)&&$(sourceScreen).classList.contains("active"))navigate();
     });
   }
   function attachDetailCategoryLink(element, category) {
