@@ -789,7 +789,7 @@
         if (key === "character-info") {
           const sample=state.rewardProgress.map(p=>({...p}));
           sample[0]={discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0};
-          state.rewardProgress=sample;syncCollectionFromRewardProgress();
+          state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
           void openCollection({showSessionMarkers:false,durationMs:300000});
           return;
         }
@@ -7044,6 +7044,7 @@
   function closeCharacterInfo(){
     ++characterInfoRequest;cancelCharacterInfoTap();
     if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();characterInfoDialog=null;}
+    document.querySelectorAll(".mq-info-underlying").forEach(el=>el.classList.remove("mq-info-underlying"));
   }
   function characterInfoTap(key,single,double){
     if(characterInfoPending?.key===key){cancelCharacterInfoTap();double();return;}
@@ -7078,7 +7079,7 @@
     dialog.className="mq-character-info";
     dialog.setAttribute("aria-label",entry.title);
     dialog.style.cssText="position:fixed;inset:auto;margin:0;max-width:none;max-height:none;border:0;padding:0;background:rgba(0,19,48,.84);color:white;overflow:hidden;touch-action:manipulation;";
-    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:72%;object-fit:contain;touch-action:manipulation;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:24px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:10px}.mq-info-logo{width:31%;height:100%;object-fit:contain;object-position:left center}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:center}.mq-info-title small{font-size:23px;margin-right:10px}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-close{position:absolute;top:28px;right:28px;z-index:10}.mq-info-canvas .mq-info-arrow{z-index:10}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-close" type="button" aria-label="閉じる"><span aria-hidden="true"></span></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
+    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:manipulation;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:24px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:10px}.mq-info-logo{width:31%;height:100%;object-fit:contain;object-position:left center}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:center}.mq-info-title small{font-size:23px;margin-right:10px}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-close{position:absolute;top:28px;right:28px;z-index:10}.mq-info-canvas .mq-info-arrow{z-index:10}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-close" type="button" aria-label="閉じる"><span aria-hidden="true"></span></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
     const art=dialog.querySelector(".mq-info-art"),logo=dialog.querySelector(".mq-info-logo"),frame=dialog.querySelector(".mq-info-frame");
     const title=dialog.querySelector(".mq-info-title");
     if(entry.label){const small=document.createElement("small");small.innerHTML="スペシャル<ruby>装備<rt>そうび</rt></ruby>";title.append(small);}
@@ -7086,7 +7087,7 @@
     const body=dialog.querySelector(".mq-info-body");body.innerHTML=entry.text;
     art.alt=vehicles[index].nameJa+" "+entry.title;
     const button=dialog.querySelector(".mq-info-length");
-    const testText="<ruby>大<rt>おお</rt></ruby>きなトラックも<ruby>軽々<rt>かるがる</rt></ruby>と<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げられるほどの<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強大<rt>きょうだい</rt></ruby>な<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため、<ruby>決<rt>けっ</rt></ruby>して<ruby>逃<rt>に</rt></ruby>げずに<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るために<ruby>今日<rt>きょう</rt></ruby>も<ruby>戦<rt>たたか</rt></ruby>うんだ！";
+    const testText="<ruby>大<rt>おお</rt></ruby>きなトラックも<ruby>軽々<rt>かるがる</rt></ruby>と<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げられるほどの<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強大<rt>きょうだい</rt></ruby>な<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため、<ruby>決<rt>けっ</rt></ruby>して<ruby>逃<rt>に</rt></ruby>げずに<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため<ruby>今日<rt>きょう</rt></ruby>も<ruby>戦<rt>たたか</rt></ruby>うんだ！";
     button.hidden=category!=="super-robot";
     let long=false;button.addEventListener("click",()=>{long=!long;body.innerHTML=long?testText:entry.text;button.textContent=long?"QA 通常文":"QA 80文字";});
     const categories=characterInfoOrder.filter(c=>characterInfoEligible(index,c));
@@ -7107,6 +7108,7 @@
     positionCharacterInfo(dialog,stage);
     if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();}
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
+    stage.querySelectorAll(".collection-close-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
   }
   function activateCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)){navigate();return;}
@@ -7189,10 +7191,7 @@
         if (questBonusSelecting || timeEnergySelecting) openPhonicsGrowConfirm(vehicleIndex);
         return;
       }
-      else {
-        const category=detailCategoryForVehicle(vehicleIndex);
-        activateCharacterInfo(vehicleIndex,category,()=>openVehicleDetail(vehicleIndex),"collection-screen");
-      }
+      else openVehicleDetail(vehicleIndex);
     }));
   }
   // Clone the original answer-screen panels so the design stays identical.
