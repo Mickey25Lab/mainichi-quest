@@ -4624,7 +4624,7 @@ html.mq-viewport-landscape-pinned body {
 .phonics-intro-screen #phonics-intro-back,
 .phonics-youtube-screen #phonics-youtube-back,
 .phonics-words-screen #phonics-words-back {font-size:21.7px;}
-.play-screen #assist-button {font-size:calc(var(--keypad-remainder-label-size) * .7);}
+.play-screen #assist-button {font-size:21.7px;}
 @media(prefers-reduced-motion:reduce){
   .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot .collection-scene-art{animation:none!important}
   .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot::before,
@@ -5176,7 +5176,7 @@ html.mq-viewport-landscape-pinned body {
   z-index:12;
   top:auto; left:auto;
   right:10px;
-  bottom:8px;
+  bottom:0;
   display:block;
   width:36px;
   height:30px;
@@ -5222,7 +5222,7 @@ html.mq-viewport-landscape-pinned body {
    engines. The CSS image box represents the entire square asset canvas.
    bottomOffset = positive means above the name band's upper boundary. */
 #collection-grid .collection-card {
-  --summary-name-top:38px; /* name-band: bottom 8px + height 30px */
+  --summary-name-top:30px; /* name-band: flush bottom + height 30px */
   --summary-canvas-bottom-offset:0px;
   --summary-canvas-scale:1;
 }
@@ -5390,7 +5390,9 @@ html.mq-viewport-landscape-pinned body {
    Keep the name above other overlays so descenders are not obscured. */
 #collection-grid .collection-card .name-band {
   z-index:10;
-  right:8px;
+  left:0;
+  right:0;
+  bottom:0;
   padding:0;
   justify-content:center;
   overflow:visible;
@@ -5400,7 +5402,9 @@ html.mq-viewport-landscape-pinned body {
   box-sizing:border-box;
   width:100%;
   min-width:0;
-  padding:0 5px;
+  padding:0 46px;
+  font-size:15px;
+  letter-spacing:0;
   position:relative;
   z-index:1;
   overflow:visible;
