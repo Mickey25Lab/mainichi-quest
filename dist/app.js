@@ -6262,6 +6262,8 @@
         // Reward selection may disable cards; browsing must restore their detail links.
         card.disabled = false;
         card.removeAttribute("aria-disabled");
+        // Remaining-to-next-stage badges belong only to bonus selection.
+        card.querySelector(".card-bonus-remaining")?.remove();
         const idx = Number(card.dataset.vehicle);
         const progress = vehicleProgress(idx);
         const status = card.querySelector(".collection-card-status");
