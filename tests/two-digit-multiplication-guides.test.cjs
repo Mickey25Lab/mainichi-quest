@@ -52,7 +52,7 @@ test("guided and unguided 2x2 question sets keep their own ranges and calculatio
   }
 });
 
-test("the cyan operand guide is a rounded connected background in the 2x2 panel", () => {
+test("the operand guide uses independent upper and lower backgrounds in the 2x2 panel", () => {
   assert.match(html, /id="multiplication-2x2-operation-guide"/);
   assert.match(html, /id="multiplication-2x2-sum-operator"/);
   assert.match(app, /guideStage: 1/);
@@ -119,4 +119,9 @@ test("zero mode keeps the ordinary final multiplication left-to-right digit bloc
   };
   const order = [3, ...calculationInputOrder(245, 1)];
   assert.deepEqual(order, [3, 2, 0, 1]); // 49×50: initial 0, then 5, then 2→4 (45 is written 4 then 5, final 20 starts with 2)
+});
+
+ test("MQ-54: upper and lower guide backgrounds have separate colors and rounded shapes", () => {
+  assert.match(css, /height:48px;\s*background:#c7edff;\s*border-radius:var\(--operation-guide-radius\)/);
+  assert.match(css, /height:48px;\s*background:#86c9f4;\s*border-radius:var\(--operation-guide-radius\)/);
 });
