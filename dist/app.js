@@ -370,7 +370,7 @@
     roundTransaction = null;
     try {
       if (!pending.incubatorApplied) {
-        applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount);
+        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount) || [];
         if (pending.incubatorTrigger) markIncubatorTrigger();
         pending.incubatorApplied = true;
       }
@@ -383,6 +383,7 @@
       if (pending.timeEnergyAmount > 0) {
         profileStore.creditTimeEnergy(pending.timeEnergyAmount, pending.timeEnergyEventId);
       }
+      return pending.incubatorRewards || [];
     } catch (error) {
       roundTransaction = pending;
       throw error;
@@ -5635,7 +5636,7 @@
     if (!panel.hidden) resultTimerId = window.setInterval(tick, 200);
   }
   function finishRound() {
-    commitRoundTransaction();
+    const incubatorRewards = commitRoundTransaction() || [];
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
@@ -5645,6 +5646,9 @@
     } else if (state.finalElapsedMs < previousBest) {
       saveBestTime(state.finalElapsedMs);
     }
+    playIncubatorAchievements(incubatorRewards, presentFinishedRound);
+  }
+  function presentFinishedRound() {
     renderResultSummary();
     $("collection-button").disabled = false;
     $("collection-button").innerHTML = '<svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクションを見る</span>';
@@ -6382,7 +6386,7 @@
         || questBonusClaimedDate() === questBonusSelectionDate) return;
       questBonusClaimPendingDate = questBonusSelectionDate;
     }
-    let reward = null;
+    let reward = null, incubatorRewards = [];
     if (!progress.friendly) {
       progress.friendship = Math.min(5, progress.friendship + amounts.friendship);
       if (progress.friendship === 5) {
@@ -6392,7 +6396,7 @@
     } else {
       const gain = applyEnergyGain(progress, vehicleIndex, amounts.energy);
       reward = gain.reward;
-      applyIncubatorSession(amounts.energy);
+      incubatorRewards = applyIncubatorSession(amounts.energy) || [];
       saveCollectionProgress();
     }
     // The selected quest charge and its once-per-day claim are saved together.
@@ -6400,11 +6404,12 @@
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
     if (completedQuestBonus) onFinished = finishDailyQuestBonusToCollection;
     // Retain the existing card DOM and artwork; only patch progress indicators.
+    const finishWithIncubator = () => playIncubatorAchievements(incubatorRewards, onFinished);
     if (reward) {
-      showReward(reward, false, onFinished);
+      showReward(reward, false, finishWithIncubator);
       return;
     }
-    onFinished();
+    finishWithIncubator();
   }
   function startPhonicsRewardVehicleSelection() {
     void runPhonicsCrossScan();
@@ -6481,6 +6486,17 @@
     if (qaProgressModeEnabled()) return;
     if (roundTransaction) { roundTransaction.incubatorTrigger = true; return; }
     incubatorPending = window.MQIncubator.unlock(incubatorState(), state.rewardProgress, true);
+  }
+  function playIncubatorAchievements(rewards, done) {
+    const queue = [...(rewards || [])];
+    const runId = state.runId;
+    const next = () => {
+      if (runId !== state.runId) return;
+      const reward = queue.shift();
+      if (!reward) { done(); return; }
+      showReward(reward, false, next);
+    };
+    next();
   }
   function applyIncubatorSession(earned) {
     if (qaProgressModeEnabled()) return;
