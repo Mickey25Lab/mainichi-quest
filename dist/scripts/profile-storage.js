@@ -500,7 +500,7 @@
         return clone(allocation);
       });
     }
-    function commitTimeEnergyAllocation(eventId, nextProgress, expectedPrevious = null) {
+    function commitTimeEnergyAllocation(eventId, nextProgress, expectedPrevious = null, { incubator = undefined } = {}) {
       if (!Array.isArray(nextProgress) || nextProgress.length !== 20) throw new Error("invalid progress");
       const qa = getActiveQaState();
       if (qa.qaEnabled) {
@@ -516,7 +516,7 @@
         state.completed = state.completed.slice(-100);
         state.allocation = null;
         // The QA ledger and its vehicle state must be saved in the SAME QA-key write.
-        setActiveQaState({ ...qa, timeEnergy:state, timeEnergyRewardProgress:clone(nextProgress) });
+        setActiveQaState({ ...qa, timeEnergy:state, timeEnergyRewardProgress:clone(nextProgress), ...(incubator !== undefined ? { incubator:clone(incubator) } : {}) });
         return true;
       }
       return mutateTimeEnergy((state, profile) => {
@@ -549,6 +549,7 @@
         }
         ledger.observedProgress = clone(nextProgress);
         profile.progress.rewardProgressPhase1 = clone(nextProgress);
+        if (incubator !== undefined) profile.progress.incubator = clone(incubator);
         // The collection stages are refreshed by the existing collection sync path.
         return true;
       });
