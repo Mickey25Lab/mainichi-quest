@@ -368,8 +368,8 @@
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
     try {
-      if (pending.incubatorTrigger) markIncubatorTrigger();
       applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount);
+      if (pending.incubatorTrigger) markIncubatorTrigger();
       saveCollectionProgress();
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
@@ -6381,10 +6381,10 @@
     } else {
       const gain = applyEnergyGain(progress, vehicleIndex, amounts.energy);
       reward = gain.reward;
-      if (!reward) saveCollectionProgress();
+      applyIncubatorSession(amounts.energy);
+      saveCollectionProgress();
     }
     // The selected quest charge and its once-per-day claim are saved together.
-    if (progress.friendly) { applyIncubatorSession(amounts.energy); saveCollectionProgress(); }
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
     if (completedQuestBonus) onFinished = finishDailyQuestBonusToCollection;
