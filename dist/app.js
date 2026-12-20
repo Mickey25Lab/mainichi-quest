@@ -353,6 +353,7 @@
       recentVehicleHistory: [...state.recentVehicleHistory],
       acquisitionHistory: [],
       timeEnergyAmount: 0,
+      incubatorEarned: 0,
       timeEnergyEventId: "round-" + (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2))
     };
   }
@@ -367,6 +368,8 @@
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
     try {
+      if (pending.incubatorTrigger) markIncubatorTrigger();
+      applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount);
       saveCollectionProgress();
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
@@ -619,6 +622,7 @@
       if (!committed) return false;
       const before = state.rewardProgress[vehicleIndex];
       state.rewardProgress = next;
+      if (before.egg || progress.egg) { markIncubatorTrigger(); saveCollectionProgress(); }
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
       state.phonicsLastRewardVehicleIndex = vehicleIndex;
@@ -878,7 +882,8 @@
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined });
+    incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
   }
@@ -4813,7 +4818,9 @@
         progress.energy = Math.min(required, progress.energy + amount);
         return { required, appliedEnergy: progress.energy, reward: null };
       }
+      const wasEgg = progress.egg;
       const gain = chargeMedalOrEgg(progress, amount);
+      if (amount > 0 && (wasEgg || gain.acquired)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
     const required = requiredEnergyForProgress(progress);
@@ -4879,6 +4886,7 @@
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
+      if (roundTransaction) roundTransaction.incubatorEarned += energyGain;
       const timeBonus = getTimeBonusForCorrect(question);
       // Time-qualified answers earn pink time energy, never an extra blue +1.
       // Do not credit persistent balance until the entire round (including retry) ends.
@@ -5814,6 +5822,7 @@
   }
 
   function endToModeSelect() {
+    closeIncubatorRoom();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     const keepTimeUp = !$("time-up").hidden;
@@ -6227,6 +6236,8 @@
         if (runId !== state.runId || !state.collectionUsed) return;
         garageEntryBgmBlocked = false;
         if (activeScreenId() === "collection-screen") syncBackgroundMusicForActiveScreen();
+        await announceIncubatorUnlock(runId);
+        if (runId !== state.runId || !state.collectionUsed) return;
         state.collectionDeadline = Date.now() + durationMs;
         updateCollectionClock();
         state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
@@ -6373,6 +6384,7 @@
       if (!reward) saveCollectionProgress();
     }
     // The selected quest charge and its once-per-day claim are saved together.
+    if (progress.friendly) { applyIncubatorSession(amounts.energy); saveCollectionProgress(); }
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
     if (completedQuestBonus) onFinished = finishDailyQuestBonusToCollection;
@@ -6444,7 +6456,79 @@
       return progress.discovered && progress.friendly;
     });
   }
+
+  // Incubator data is stored alongside reward progress; never use QA data to unlock live slots.
+  let incubatorPending = null;
+  function incubatorState() { return window.MQIncubator.normalize(incubatorPending ?? profileStore.getIncubator()); }
+  function markIncubatorTrigger() {
+    if (qaProgressModeEnabled()) return;
+    if (roundTransaction) { roundTransaction.incubatorTrigger = true; return; }
+    incubatorPending = window.MQIncubator.unlock(incubatorState(), state.rewardProgress, true);
+  }
+  function applyIncubatorSession(earned) {
+    if (qaProgressModeEnabled()) return;
+    const result = window.MQIncubator.distribute(incubatorState(), state.rewardProgress, earned);
+    incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && result.state.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
+    state.rewardProgress = result.progress;
+    result.rewards.forEach(addCompletedRewardToSession);
+  }
+  const incubatorAsset = "./assets/ui/collection/incubator/";
+  function refreshIncubatorButton() {
+    const button = $("incubator-room-button");
+    if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
+  }
+  function closeIncubatorRoom() {
+    const room = $("incubator-room"); if (room) room.hidden = true;
+  }
+  function renderIncubatorRoom() {
+    const room = $("incubator-room");
+    const model = incubatorState();
+    const root = room.querySelector(".incubator-slots");
+    root.replaceChildren();
+    window.MQIncubator.slots.forEach((slot,index)=>{
+      const card = document.createElement("section"); card.className="incubator-slot";
+      const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:vehicleProgress(target);
+      const label=document.createElement("strong"); label.textContent=slot.rate+"%"; card.append(label);
+      const chamber=document.createElement("div"); chamber.className="incubator-chamber";
+      const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"インキュベーター":"未解放"; chamber.append(img);
+      if(unlocked&&p&&window.MQIncubator.eligible(p)){const art=document.createElement("img");art.className="incubator-target";art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);}
+      card.append(chamber);
+      if(!unlocked){const hint=document.createElement("p");hint.textContent="たまご "+slot.eggs+"こで かいほう";card.append(hint);}
+      else {
+        const status=document.createElement("p");status.textContent=p?vehicles[target].nameJa+" "+activeEnergy(p)+"/"+requiredEnergyForProgress(p):"そだてるたまご・バディをえらぼう";card.append(status);
+        const select=document.createElement("select");select.setAttribute("aria-label",slot.rate+"%の育成対象");
+        const empty=new Option("セットしない","");select.add(empty);
+        state.rewardProgress.forEach((entry,i)=>{if(window.MQIncubator.eligible(entry)&&!model.targets.some((t,j)=>j!==index&&t===i))select.add(new Option(vehicles[i].nameJa+(entry.hatched?"（バディ）":"（たまご）"),String(i)));});
+        select.value=target===null?"":String(target);
+        select.onchange=()=>{if(state.collectionClosing||Date.now()>=state.collectionDeadline)return;profileStore.setIncubator(window.MQIncubator.select(incubatorState(),index,select.value===""?null:Number(select.value),state.rewardProgress));renderIncubatorRoom();};
+        card.append(select);
+      }
+      root.append(card);
+    });
+  }
+  function openIncubatorRoom() {
+    if(state.collectionClosing||state.collectionMode!=="browse"||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
+    renderIncubatorRoom(); $("incubator-room").hidden=false;
+  }
+  async function announceIncubatorUnlock(runId) {
+    const model=incubatorState(); if(qaProgressModeEnabled()||model.unlocked<=model.announced)return;
+    const dialog=document.createElement("dialog");dialog.className="incubator-unlock";
+    const first=model.announced===0;
+    dialog.innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp"><h2></h2><p></p><button type="button">OK</button>';
+    dialog.querySelector("h2").textContent=first?"インキュベータールームの鍵 ゲット！":"インキュベーター かいほう！";
+    dialog.querySelector("p").textContent=first?"たまごやバディをセットしよう！ エネルギー100をゲットすると、10%ならここにも10たまるよ！":"新しいインキュベーターがつかえるよ！";
+    document.body.append(dialog);dialog.showModal();
+    await new Promise(resolve=>{dialog.querySelector("button").onclick=resolve;dialog.addEventListener("cancel",e=>{e.preventDefault();resolve();},{once:true});});
+    dialog.close();dialog.remove();if(runId!==state.runId)return;
+    profileStore.setIncubator({...model,announced:model.unlocked});refreshIncubatorButton();
+  }
+  document.addEventListener("click",event=>{
+    if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
+    if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
+  });
+
   function updateCapsuleHeader() {
+    refreshIncubatorButton();
     $("collection-item-count").textContent = String(availableEnergyCapsuleCount());
     $("collection-item-owned").textContent = "× " + availableEnergyCapsuleCount();
     $("collection-item-use").disabled = !availableEnergyCapsuleCount() || !capsuleEligibleIndexes().length;
@@ -6655,6 +6739,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    closeIncubatorRoom();
     $("collection-exit-confirm").hidden = true;
     closeCharacterInfo();
     cancelCollectionDrag({ restore:true });
