@@ -316,6 +316,7 @@
     };
   }
   function loadRewardProgress() {
+    incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
@@ -368,8 +369,11 @@
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
     try {
-      applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount);
-      if (pending.incubatorTrigger) markIncubatorTrigger();
+      if (!pending.incubatorApplied) {
+        applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount);
+        if (pending.incubatorTrigger) markIncubatorTrigger();
+        pending.incubatorApplied = true;
+      }
       saveCollectionProgress();
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
@@ -622,6 +626,7 @@
       if (!committed) return false;
       const before = state.rewardProgress[vehicleIndex];
       state.rewardProgress = next;
+      if ((!before.hatched && progress.hatched) || (!isFused(before) && isFused(progress))) releaseIncubatorTarget(vehicleIndex);
       if (before.egg || progress.egg) { markIncubatorTrigger(); saveCollectionProgress(); }
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
@@ -4804,7 +4809,10 @@
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
       if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint });
-      else profileStore.commitRewardProgressWithPoints(checkpoint);
+      else {
+        profileStore.commitRewardProgressWithPoints(checkpoint, { incubator: incubatorPending ?? undefined });
+        incubatorPending = null;
+      }
       roundTransaction.rewardProgress = checkpoint;
     } else saveCollectionProgress();
     const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
@@ -4820,6 +4828,7 @@
       }
       const wasEgg = progress.egg;
       const gain = chargeMedalOrEgg(progress, amount);
+      if (gain.hatched || gain.fused) releaseIncubatorTarget(vehicleIndex);
       if (amount > 0 && (wasEgg || gain.acquired)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
@@ -5858,6 +5867,8 @@
   }
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
+    closeIncubatorRoom();
+    refreshIncubatorButton();
     state.rewardCardInputLocked = false;
     setRewardScreenInputLock(false);
     const selectionMode = mode === "phonics-reward-select";
@@ -6460,6 +6471,12 @@
   // Incubator data is stored alongside reward progress; never use QA data to unlock live slots.
   let incubatorPending = null;
   function incubatorState() { return window.MQIncubator.normalize(incubatorPending ?? profileStore.getIncubator()); }
+  function releaseIncubatorTarget(vehicleIndex) {
+    if (qaProgressModeEnabled()) return;
+    const model = incubatorState();
+    model.targets = model.targets.map(t => t === vehicleIndex ? null : t);
+    incubatorPending = model;
+  }
   function markIncubatorTrigger() {
     if (qaProgressModeEnabled()) return;
     if (roundTransaction) { roundTransaction.incubatorTrigger = true; return; }
@@ -6467,15 +6484,17 @@
   }
   function applyIncubatorSession(earned) {
     if (qaProgressModeEnabled()) return;
-    const result = window.MQIncubator.distribute(incubatorState(), state.rewardProgress, earned);
-    incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && result.state.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
+    const before = incubatorState();
+    const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
+    incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
     state.rewardProgress = result.progress;
     result.rewards.forEach(addCompletedRewardToSession);
+    return result.rewards;
   }
   const incubatorAsset = "./assets/ui/collection/incubator/";
   function refreshIncubatorButton() {
     const button = $("incubator-room-button");
-    if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
+    if (button) button.hidden = qaProgressModeEnabled() || !incubatorState().unlocked || state.collectionMode !== "browse";
   }
   function closeIncubatorRoom() {
     const room = $("incubator-room"); if (room) room.hidden = true;
