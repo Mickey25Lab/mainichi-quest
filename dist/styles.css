@@ -6367,8 +6367,8 @@ html.mq-viewport-landscape-pinned body {
   white-space:nowrap; text-shadow:0 1px 2px #000;
 }
 .collection-card .card-bonus-remaining.is-reachable {
-  background:#38c9f5; color:#fff34a; text-shadow:0 1px 2px #075478,0 0 2px #075478;
-  box-shadow:0 0 5px rgba(56,201,245,.65);
+  background:#7C3AED; color:#fff; text-shadow:0 1px 2px #4c1d95;
+  box-shadow:0 0 5px rgba(124,58,237,.65);
 }
 .is-phonics-art-only .card-bonus-remaining { display:none; }
 /* MQ-26: the companion itself must receive pointer events, not the robot. */
