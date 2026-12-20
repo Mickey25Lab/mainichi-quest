@@ -56,7 +56,7 @@ test("the operand guide uses independent upper and lower backgrounds in the 2x2 
   assert.match(html, /id="multiplication-2x2-operation-guide"/);
   assert.match(html, /id="multiplication-2x2-sum-operator"/);
   assert.match(app, /guideStage: 1/);
-  assert.match(app, /operationGuide\.dataset\.stage = model\.specialZero \? "tens" : \(model\.guideStage === 1 \? "ones" : "tens"\)/);
+  assert.match(app, /operationGuide\.dataset\.stage = model\.specialZero \? "tens" : \(model\.guideStage === 1 \? "ones" : model\.guideStage === 3 \? "between" : "tens"\)/);
   assert.match(app, /model\.guideStage = 2/);
   assert.match(app, /model\.sumOperatorVisible = true/);
   assert.match(css, /\.multiplication-2x2-operation-guide/);
@@ -122,6 +122,12 @@ test("zero mode keeps the ordinary final multiplication left-to-right digit bloc
 });
 
  test("MQ-54: upper and lower guide backgrounds have separate colors and rounded shapes", () => {
-  assert.match(css, /height:48px;\s*background:#c7edff;\s*border-radius:var\(--operation-guide-radius\)/);
-  assert.match(css, /height:48px;\s*background:#86c9f4;\s*border-radius:var\(--operation-guide-radius\)/);
+  assert.match(css, /height:54px;\s*background:#c7edff;\s*border-radius:var\(--operation-guide-radius\)/);
+  assert.match(css, /height:54px;\s*background:#64b5ec;\s*border-radius:var\(--operation-guide-radius\)/);
+});
+
+test("MQ-54: upper guide remains visible during row transition",()=>{
+ assert.match(app,/model\.guideStage === 1 \|\| model\.guideStage === 2 \|\| model\.guideStage === 3/);
+ assert.match(css,/data-stage="between"\]::before/);
+ assert.doesNotMatch(css,/data-stage="between"\]::after/);
 });
