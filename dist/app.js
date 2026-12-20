@@ -6635,8 +6635,8 @@
     stopResultTimer();
     setCollectionPresentationMode("browse");
     state.collectionUsed = true;
-    $("collection-button").disabled = true;
-    $("collection-button").innerHTML = '<svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクション<small>みおわったよ</small></span>';
+    // collectionUsed already blocks duplicate calls; keep the outgoing button
+    // visually unchanged until the garage movie covers the result screen.
     const runId = state.runId;
     return playGarageEntryMovie(async () => {
       await preloadCollectionVehicleArtwork();
