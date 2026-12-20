@@ -6390,3 +6390,40 @@ html.mq-viewport-landscape-pinned body {
 .multiplication-panel.is-horizontal-arithmetic .multiplication-multiplier { column-gap:0; }
 .multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplicand span:nth-child(2)),
 .multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplier span:nth-child(2)) { column-gap:8px; }
+
+
+/* MQ-46: remaining amount is visible before choosing either bonus target. */
+.collection-card .card-bonus-remaining {
+  position:absolute; top:5px; right:5px; z-index:14; pointer-events:none;
+  padding:2px 5px; border-radius:5px; background:rgba(0,19,48,.9);
+  color:#8ee8ff; font-size:17px; font-weight:900; line-height:1.2;
+  white-space:nowrap; text-shadow:0 1px 2px #000;
+}
+.collection-card .card-bonus-remaining.is-reachable {
+  background:#7C3AED; color:#fff; text-shadow:0 1px 2px #4c1d95;
+  box-shadow:0 0 5px rgba(124,58,237,.65);
+}
+.is-phonics-art-only .card-bonus-remaining { display:none; }
+/* MQ-26: the companion itself must receive pointer events, not the robot. */
+#collection-detail-screen .detail-egg { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+#collection-detail-screen .detail-evolution-slot { touch-action:manipulation; }
+/* MQ-27: independent hit regions; artwork, shadow and stacking stay unchanged. */
+.collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot { pointer-events:none; }
+.collection-category-scene[data-category="super-robot"] .collection-super-hit {
+  position:absolute; display:block; pointer-events:auto; touch-action:none; cursor:pointer;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+}
+/* Separate siblings above all visual robot layers; rear hit regions win overlaps. */
+.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-front {
+  left:calc(var(--item-x) - var(--item-size) * .38);
+  top:calc(var(--item-y) + var(--item-size) * .32);
+  width:calc(var(--item-size) * .76); height:calc(var(--item-size) * .63);
+  z-index:1000;
+}
+.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-rear {
+  left:calc(var(--item-x) - var(--item-size) * .55);
+  top:calc(var(--item-y) - var(--item-size) * .05);
+  width:calc(var(--item-size) * 1.10); height:calc(var(--item-size) * 1.05);
+  z-index:1001;
+}
+.collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }

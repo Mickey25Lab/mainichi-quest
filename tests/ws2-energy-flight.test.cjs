@@ -9,7 +9,7 @@ const judge = app.slice(app.indexOf("function judge(answer)"), app.indexOf("func
 
 test("WS2 reward qualification credits pink once, before visual arrival", () => {
   assert.match(app, /if \(timeBonus && roundTransaction\) \{ roundTransaction\.timeEnergyAmount \+= timeBonus\.amount; pinkGain = timeBonus\.amount; \}/);
-  assert.match(judge, /if \(progression\.pinkGain\) window\.setTimeout\(/);
+  assert.match(judge, /if \(progression\.pinkGain\) \{[\s\S]*?window\.setTimeout\(/);
   assert.match(judge, /playEnergyOrbFlight\("pink", \(\) => updateTimeEnergyHourglass\(0, true\)\)/);
   assert.doesNotMatch(flight + wrapper, /creditTimeEnergy|commitTimeEnergy|applyEnergyGain|saveCollectionProgress/);
 });
@@ -30,9 +30,9 @@ test("WS2 visual flight guards stale callbacks and next question has bounded tim
   assert.doesNotMatch(flight + wrapper, /await |finishInitialQuestion\(|advance\(/);
   assert.match(flight, /visualRun !== state\.runId/);
   assert.match(flight, /visualQuestion !== state\.current/);
-  assert.match(flight, /fallbackTimer = window\.setTimeout\(arrive, progressGainAnimationDurationMs \+ 120\)/);
+  assert.match(flight, /fallbackTimer = window\.setTimeout\(arrive, flightDurationMs \+ 120\)/);
   assert.match(judge, /window\.setTimeout\(next, correct \? Math\.max\(/);
-  assert.match(judge, /2 \* \(progressGainTotalDurationMs \+ 120\)/);
+  assert.match(judge, /Math\.max\(rewardSparkleDelayMs \+ progressGainTotalDurationMs, pinkFlightDelayMs \+ pinkFlightDurationMs\)/);
 });
 
 test("WS2 time bonus launch uses one sound per orb and fades at distributed impact", () => {
@@ -41,4 +41,14 @@ test("WS2 time bonus launch uses one sound per orb and fades at distributed impa
   assert.match(discharge, /playTimeEnergyPulseSound\(i\)/);
   assert.match(discharge, /impactX=dx\+impactOffsets\[i\]\.x, impactY=dy\+impactOffsets\[i\]\.y/);
   assert.match(discharge, /scale\(1\.3\)`,opacity:0/);
+});
+
+test("MQ-42 pink flight overlaps blue and uses independent faster timing", () => {
+  const n = name => Number(app.match(new RegExp("const " + name + " = (\\d+);"))[1]);
+  assert.ok(n("pinkFlightDelayMs") < n("rewardSparkleDelayMs") + n("progressGainAnimationDurationMs"));
+  assert.equal(n("pinkFlightDelayMs"), 800);
+  assert.equal(n("pinkFlightDurationMs"), 850);
+  assert.ok(n("pinkFlightDurationMs") < n("progressGainAnimationDurationMs"));
+  assert.match(wrapper, /flightDurationMs: kind === "pink" \? pinkFlightDurationMs : progressGainAnimationDurationMs/);
+  assert.match(flight, /duration: flightDurationMs/);
 });

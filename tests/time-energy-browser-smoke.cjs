@@ -272,7 +272,7 @@ test("a correct answer starts the shared robot flash on the egg after progress r
   await page.waitForFunction(() => window.flashOnEgg === true, null, {timeout:10000});
 });
 
-test("daily bonus without QA: automatic egg pickup after 5s continues to quest charge and 60s garage", {timeout:90000}, async t => {
+test("daily bonus without QA: automatic egg pickup after 5s continues to quest charge and 120s garage", {timeout:90000}, async t => {
   const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1400,height:1050}});
@@ -308,7 +308,7 @@ test("daily bonus without QA: automatic egg pickup after 5s continues to quest c
   await page.locator("#phonics-grow-accept").click();
   await page.locator("#collection-screen:not(.is-quest-reward-select) #collection-grid .card-egg").waitFor();
   await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:10000});
-  assert.equal(await page.locator("#collection-seconds").innerText(),"60");
+  assert.equal(await page.locator("#collection-seconds").innerText(),"120");
   const progress = await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0]);
   assert.equal(progress.egg,true);
   assert.equal(progress.energy,10);
