@@ -5817,6 +5817,7 @@
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     const keepTimeUp = !$("time-up").hidden;
+    $("collection-exit-confirm").hidden = true;
     stopResultTimer();
     resetCapsuleDialog();
     if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
@@ -6423,7 +6424,7 @@
     $("collection-screen").classList.toggle("is-quest-reward-select", quest);
     if (quest) {
       $("collection-screen").classList.remove("is-phonics-reward-intro-open");
-      $("collection-header-title").innerHTML = `クエスト<ruby>達成<rt>たっせい</rt></ruby>！ そだてるのりものをえらぼう！`;
+      $("collection-header-title").innerHTML = `クエスト<ruby>達成<rt>たっせい</rt></ruby>！ ＋${phonicsGrowthAmounts().energy}エネルギー！`;
       if (!timeEnergySelecting) startQuestBonusTimer();
     } else $("phonics-reward-intro-continue").focus();
   }
@@ -6652,6 +6653,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    $("collection-exit-confirm").hidden = true;
     closeCharacterInfo();
     cancelCollectionDrag({ restore:true });
     if (state.collectionClosing) return;
@@ -7360,9 +7362,15 @@
   function exitCollection() {
     cancelCollectionDrag({ restore:true });
     if (state.collectionMode === "phonics-reward-select") return;
-    $("collection-exit-confirm").hidden = false; $("collection-exit-no").focus();
+    const dialog = $("collection-exit-confirm");
+    const stage = activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage");
+    stage.append(dialog);
+    dialog.hidden = false; $("collection-exit-no").focus();
   }
-  function closeCollectionExit() { $("collection-exit-confirm").hidden = true; $("collection-exit").focus(); }
+  function closeCollectionExit() {
+    $("collection-exit-confirm").hidden = true;
+    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : "collection-exit").focus();
+  }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
     const terminal = isFused(progress);
@@ -7401,10 +7409,10 @@
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
-      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameEn}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
+      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
-        <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
+        <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
@@ -8853,7 +8861,7 @@
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
-  $("detail-back").addEventListener("click", () => { setCollectionCategory("summary"); sizeCollectionStage(); showScreen("collection-screen"); exitCollection(); });
+  $("detail-back").addEventListener("click", exitCollection);
   document.querySelectorAll(".number-key").forEach((button) => button.addEventListener("click", () => inputNumber(button.dataset.number)));
   document.querySelectorAll(".counting-key").forEach((button) => button.addEventListener("click", () => inputCountingAnswer(Number(button.dataset.countingNumber))));
   $("clear-key").addEventListener("click", clearInput); $("long-division-skip-key").addEventListener("click", skipLongDivisionSlot); $("remainder-key").addEventListener("click", chooseRemainder); $("no-remainder-key").addEventListener("click", chooseNoRemainder);
