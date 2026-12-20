@@ -885,7 +885,9 @@
       const qa = profileStore.getActiveQaState();
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
-      if (questBonusClaimPendingDate && qaDailyBonusScenario()) qaNext.dailyBonusScenario = { ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate };
+      if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
+        Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
+      }
       profileStore.setActiveQaState(qaNext);
       incubatorPending = null;
       questBonusClaimPendingDate = null;
@@ -4809,7 +4811,7 @@
   }
   function saveEggAcquisition(vehicleIndex) {
     // Checkpoint only this vehicle. The rest of an unfinished round still rolls back.
-    if (roundTransaction) {
+    if (roundTransaction && !roundTransaction.deferEggCheckpoint) {
       if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
@@ -6260,7 +6262,7 @@
         events.forEach(type => window.removeEventListener(type, block, true));
         layer.remove();
         await announceIncubatorUnlock(runId);
-        if (runId !== state.runId || !state.collectionUsed) return;
+        if (runId !== state.runId || activeScreenId() !== "collection-screen") return;
         state.collectionDeadline = Date.now() + durationMs;
         updateCollectionClock();
         state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
@@ -6394,6 +6396,9 @@
         || questBonusClaimedDate() === questBonusSelectionDate) return;
       questBonusClaimPendingDate = questBonusSelectionDate;
     }
+    // The normal reward, incubator gains and quest claim share one progress commit.
+    beginRoundTransaction();
+    roundTransaction.deferEggCheckpoint = true;
     let reward = null, incubatorRewards = [];
     if (!progress.friendly) {
       progress.friendship = Math.min(5, progress.friendship + amounts.friendship);
@@ -6404,9 +6409,9 @@
     } else {
       const gain = applyEnergyGain(progress, vehicleIndex, amounts.energy);
       reward = gain.reward;
-      incubatorRewards = applyIncubatorSession(amounts.energy) || [];
-      saveCollectionProgress();
+      roundTransaction.incubatorEarned = amounts.energy;
     }
+    incubatorRewards = commitRoundTransaction() || [];
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
@@ -6784,6 +6789,8 @@
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
     const displaySeconds = seconds <= 10 ? seconds : Math.ceil(seconds / 10) * 10;
     $("collection-seconds").textContent = String(displaySeconds); $("detail-seconds").textContent = String(displaySeconds);
+    const incubatorClock = $("incubator-seconds");
+    if (incubatorClock) incubatorClock.textContent = String(displaySeconds);
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
