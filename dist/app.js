@@ -342,6 +342,7 @@
     state.rewardProgress = roundTransaction.rewardProgress;
     state.collection = roundTransaction.collection;
     state.recentVehicleHistory = roundTransaction.recentVehicleHistory;
+    incubatorPending = null;
     roundTransaction = null;
     capsuleSpendPending = false;
   }
@@ -880,10 +881,12 @@
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       profileStore.setRewardProgress(state.rewardProgress);
-      if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
-        const qa = profileStore.getActiveQaState();
-        profileStore.setActiveQaState({ ...qa, dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
-      }
+      const qa = profileStore.getActiveQaState();
+      const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
+      if (incubatorPending !== null) qaNext.incubator = incubatorPending;
+      if (questBonusClaimPendingDate && qaDailyBonusScenario()) qaNext.dailyBonusScenario = { ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate };
+      profileStore.setActiveQaState(qaNext);
+      incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
       return;
@@ -4809,11 +4812,10 @@
       if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
-      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint });
-      else {
-        profileStore.commitRewardProgressWithPoints(checkpoint, { incubator: incubatorPending ?? undefined });
-        incubatorPending = null;
-      }
+      const incubatorCheckpoint = window.MQIncubator.unlock(incubatorState(), checkpoint, true);
+      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
+      else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
+      incubatorPending = null;
       roundTransaction.rewardProgress = checkpoint;
     } else saveCollectionProgress();
     const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
@@ -4824,13 +4826,16 @@
     if (progress.masterMedal) {
       if (!completeStage && !progress.hatched) {
         const required = requiredEnergyForProgress(progress);
+        const before = progress.energy;
         progress.energy = Math.min(required, progress.energy + amount);
+        if (progress.egg && progress.energy > before) markIncubatorTrigger();
         return { required, appliedEnergy: progress.energy, reward: null };
       }
       const wasEgg = progress.egg;
+      const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
       if (gain.hatched || gain.fused) releaseIncubatorTarget(vehicleIndex);
-      if (amount > 0 && (wasEgg || gain.acquired)) markIncubatorTrigger();
+      if (gain.acquired || (wasEgg && gain.appliedEnergy > beforeEnergy)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
     const required = requiredEnergyForProgress(progress);
@@ -6477,15 +6482,21 @@
 
   // Incubator data is stored alongside reward progress; never use QA data to unlock live slots.
   let incubatorPending = null;
-  function incubatorState() { return window.MQIncubator.normalize(incubatorPending ?? profileStore.getIncubator()); }
+  function incubatorState() {
+    const saved = qaProgressModeEnabled() ? profileStore.getActiveQaState().incubator : profileStore.getIncubator();
+    return window.MQIncubator.normalize(incubatorPending ?? saved);
+  }
+  function persistIncubatorState(value) {
+    if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), incubator:value });
+    else profileStore.setIncubator(value);
+    incubatorPending = null;
+  }
   function releaseIncubatorTarget(vehicleIndex) {
-    if (qaProgressModeEnabled()) return;
     const model = incubatorState();
     model.targets = model.targets.map(t => t === vehicleIndex ? null : t);
     incubatorPending = model;
   }
   function markIncubatorTrigger() {
-    if (qaProgressModeEnabled()) return;
     if (roundTransaction) { roundTransaction.incubatorTrigger = true; return; }
     incubatorPending = window.MQIncubator.unlock(incubatorState(), state.rewardProgress, true);
   }
@@ -6501,7 +6512,6 @@
     next();
   }
   function applyIncubatorSession(earned) {
-    if (qaProgressModeEnabled()) return;
     const before = incubatorState();
     const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
     incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
@@ -6512,7 +6522,7 @@
   const incubatorAsset = "./assets/ui/collection/incubator/";
   function refreshIncubatorButton() {
     const button = $("incubator-room-button");
-    if (button) button.hidden = qaProgressModeEnabled() || !incubatorState().unlocked || state.collectionMode !== "browse";
+    if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
   }
   function closeIncubatorRoom() {
     const room = $("incubator-room"); if (room) room.hidden = true;
@@ -6537,7 +6547,7 @@
         const empty=new Option("セットしない","");select.add(empty);
         state.rewardProgress.forEach((entry,i)=>{if(window.MQIncubator.eligible(entry)&&!model.targets.some((t,j)=>j!==index&&t===i))select.add(new Option(vehicles[i].nameJa+(entry.hatched?"（バディ）":"（たまご）"),String(i)));});
         select.value=target===null?"":String(target);
-        select.onchange=()=>{if(state.collectionClosing||Date.now()>=state.collectionDeadline)return;profileStore.setIncubator(window.MQIncubator.select(incubatorState(),index,select.value===""?null:Number(select.value),state.rewardProgress));renderIncubatorRoom();};
+        select.onchange=()=>{if(state.collectionClosing||Date.now()>=state.collectionDeadline)return;persistIncubatorState(window.MQIncubator.select(incubatorState(),index,select.value===""?null:Number(select.value),state.rewardProgress));renderIncubatorRoom();};
         card.append(select);
       }
       root.append(card);
@@ -6548,7 +6558,7 @@
     renderIncubatorRoom(); $("incubator-room").hidden=false;
   }
   async function announceIncubatorUnlock(runId) {
-    const model=incubatorState(); if(qaProgressModeEnabled()||model.unlocked<=model.announced)return;
+    const model=incubatorState(); if(model.unlocked<=model.announced)return;
     const dialog=document.createElement("dialog");dialog.className="incubator-unlock";
     const first=model.announced===0;
     dialog.innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp"><h2></h2><p></p><button type="button">OK</button>';
@@ -6557,7 +6567,7 @@
     document.body.append(dialog);dialog.showModal();
     await new Promise(resolve=>{dialog.querySelector("button").onclick=resolve;dialog.addEventListener("cancel",e=>{e.preventDefault();resolve();},{once:true});});
     dialog.close();dialog.remove();if(runId!==state.runId)return;
-    profileStore.setIncubator({...model,announced:model.unlocked});refreshIncubatorButton();
+    persistIncubatorState({...model,announced:model.unlocked});refreshIncubatorButton();
   }
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
