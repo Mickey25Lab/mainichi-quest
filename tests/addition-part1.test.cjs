@@ -25,3 +25,15 @@ test("three additional basic arithmetic modes obey bounds and unique equations",
  for(const x of q){assert.ok(x.multiplicand>=1 && x.multiplier>=1);assert.equal(x.remainder,0);if(mode==="addition2"){assert.equal(x.quotient,x.multiplicand+x.multiplier);assert.ok(x.quotient>=6 && x.quotient<=19);}else{assert.equal(x.quotient,x.multiplicand-x.multiplier);assert.ok(x.quotient>=1 && x.multiplicand<=(mode==="subtraction1"?10:19));}}
  }
 });
+
+test("MQ-53: only horizontal arithmetic removes answer borders and matches equation font",()=>{
+ const css=fs.readFileSync(require("node:path").join(__dirname,"../dist/styles.css"),"utf8");
+ assert.match(css,/\.multiplication-panel\.is-horizontal-arithmetic \.multiplication-answer-slot\s*\{\s*font-size:96px; border:0; background:transparent; box-shadow:none;/);
+ assert.match(css,/\.multiplication-panel\.is-horizontal-arithmetic \.multiplication-answer-slot\.is-active\s*\{\s*background:transparent; box-shadow:none;/);
+});
+
+test("MQ-53: correct circle is behind arithmetic content only",()=>{
+ const css=fs.readFileSync(require("node:path").join(__dirname,"../dist/styles.css"),"utf8");
+ assert.match(css,/\.question-answer-card\.correct:not\(\.number-card-mode\):not\(\.counting-mode\) \.answer-mark \{ z-index:0; \}/);
+ assert.match(css,/\.question-answer-card\.correct :is\(\.long-division-panel,\.multiplication-panel,\.multiplication-2x2-panel,\.multiplication-2x2-sum-operator\) \{ z-index:1; \}/);
+});
