@@ -6358,6 +6358,39 @@ html.mq-viewport-landscape-pinned body {
 #qa-scenarios:not([hidden]) { display:grid; gap:8px; margin:10px 0; }
 #qa-scenarios button { padding:12px; font-size:16px; border-radius:10px; }
 
+/* Horizontal arithmetic reuses the existing multiplication panel and input cells. */
+.multiplication-panel.is-horizontal-arithmetic {
+  grid-template-columns: max-content max-content max-content max-content max-content;
+  grid-template-rows:78px;
+  gap:0 12px;
+  align-items:center;
+  white-space:nowrap;
+}
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplicand { grid-area:1 / 1 / 2 / 2; }
+.multiplication-panel.is-horizontal-arithmetic .multiplication-operator { grid-area:1 / 2 / 2 / 3; }
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplier { grid-area:1 / 3 / 2 / 4 !important; }
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplicand span,
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplier span,
+.multiplication-panel.is-horizontal-arithmetic .multiplication-operator { font-size:96px; }
+.multiplication-panel.is-horizontal-arithmetic .multiplication-bar {
+  grid-area:1 / 4 / 2 / 5; display:block; width:64px; height:78px;
+  background:none; border-radius:0;
+}
+.multiplication-panel.is-horizontal-arithmetic .multiplication-bar::before {
+  content:"="; display:flex; align-items:center; justify-content:center;
+  height:100%; font-size:96px; font-weight:700; line-height:1;
+}
+.multiplication-panel.is-horizontal-arithmetic .multiplication-answer-row {
+  grid-area:1 / 5 / 2 / 6; justify-self:center;
+}
+.multiplication-panel.is-horizontal-arithmetic .multiplication-answer-slot { font-size:68px; }
+
+/* Two-digit operands use the same digit components, with tighter spacing only when needed. */
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplicand,
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplier { column-gap:0; }
+.multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplicand span:nth-child(2)),
+.multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplier span:nth-child(2)) { column-gap:8px; }
+
 
 /* MQ-46: remaining amount is visible before choosing either bonus target. */
 .collection-card .card-bonus-remaining {
