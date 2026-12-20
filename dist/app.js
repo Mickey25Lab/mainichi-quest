@@ -624,12 +624,13 @@
       }
     }
     try {
-      const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, state.rewardProgress[vehicleIndex]);
-      if (!committed) return false;
       const before = state.rewardProgress[vehicleIndex];
+      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched)));
+      const model = window.MQIncubator.unlock(window.MQIncubator.reconcile(incubatorState(), state.rewardProgress, next), next, chargedEggOrBuddy);
+      const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
+      if (!committed) return false;
       state.rewardProgress = next;
-      if ((!before.hatched && progress.hatched) || (!isFused(before) && isFused(progress))) releaseIncubatorTarget(vehicleIndex);
-      if (before.egg || progress.egg) { markIncubatorTrigger(); saveCollectionProgress(); }
+      incubatorPending = null;
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
       state.phonicsLastRewardVehicleIndex = vehicleIndex;
