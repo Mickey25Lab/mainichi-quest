@@ -166,6 +166,7 @@
     profile.progress.openingMovieLastPlayedJst = typeof value.progress?.openingMovieLastPlayedJst === "string" ? value.progress.openingMovieLastPlayedJst : null;
     profile.progress.questBonusClaimDate = typeof value.progress?.questBonusClaimDate === "string" ? value.progress.questBonusClaimDate : null;
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
+    profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
     const dailyMission = value.progress?.dailyMission;
     profile.progress.dailyMission = {
       date: typeof dailyMission?.date === "string" ? dailyMission.date : null,
@@ -410,7 +411,7 @@
           recentEvents: [{ id: "migration-v1", type: "initial-migration", points: total }] };
       }).pointLedger;
     }
-    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null } = {}) {
+    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null, incubator = undefined } = {}) {
       if (!Array.isArray(progress)) throw new Error("reward progress array required");
       return mutateActiveProfile((profile) => {
         if (questBonusClaimDate) {
@@ -444,6 +445,7 @@
         if (ledger.recentEvents.length > 500) ledger.recentEvents = ledger.recentEvents.slice(-500);
         ledger.observedProgress = clone(progress);
         profile.progress.rewardProgressPhase1 = clone(progress);
+        if (incubator !== undefined) profile.progress.incubator = clone(incubator);
       }).pointLedger;
     }
 
@@ -551,6 +553,8 @@
         return true;
       });
     }
+    function getIncubator() { return clone(getActiveProfile()?.progress.incubator ?? null); }
+    function setIncubator(value) { return mutateActiveProfile(profile => { profile.progress.incubator = clone(value); }); }
     function getRewardProgress() { return clone(getActiveProfile()?.progress.rewardProgressPhase1 ?? null); }
     function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? clone(value) : null; }); }
     function getProgressSnapshot() {
@@ -717,7 +721,7 @@
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
       listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
-      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress,
+      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
       getPointLedger, initializePointLedger, commitRewardProgressWithPoints,
       getLevelAcknowledged, setLevelAcknowledged,
