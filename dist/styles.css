@@ -6424,10 +6424,10 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .question-answer-card.correct :is(.long-division-panel,.multiplication-panel,.multiplication-2x2-panel,.multiplication-2x2-sum-operator) { z-index:1; }
 
 /* Incubator: stays within the garage screen so the existing timer is shared. */
-#incubator-room-button{position:absolute;right:17%;top:2.5%;width:5%;aspect-ratio:1;border:1px solid #80cfff;border-radius:10px;background:#102d50;padding:3px;z-index:4}
+#incubator-room-button{position:absolute;right:220px;top:28px;width:65px;height:65px;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
 #incubator-room-button img{width:100%;height:100%;object-fit:contain}
 #incubator-room[hidden],#incubator-room-button[hidden]{display:none!important}
-#incubator-room{position:absolute;inset:0 0 6%;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
+#incubator-room{position:absolute;inset:0;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
 #incubator-room header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #incubator-room h2{margin:0;font-size:clamp(18px,3vw,38px);text-shadow:0 2px 5px #000}
 #incubator-room button,#incubator-room select,.incubator-unlock button{background:#153a61;color:white;border:1px solid #79d5ff;border-radius:8px;padding:.5em;font:inherit}
@@ -6443,3 +6443,24 @@ html.mq-viewport-landscape-pinned body {
 .incubator-unlock::backdrop{background:#050c1bd9}
 .incubator-unlock img{width:100px;height:100px;object-fit:contain;animation:incubator-glow 1s alternate infinite}
 @keyframes incubator-glow{to{filter:drop-shadow(0 0 20px #61ddff)}}
+
+/* The facility shares the collection screen's reference-stage coordinates and clock. */
+.collection-screen.is-capsule-select #incubator-room-button,
+.collection-stage.is-category-view #incubator-room-button{display:none!important}
+.incubator-clock{font-size:30px;font-weight:900;color:#fff1a0;white-space:nowrap;text-shadow:0 2px 5px #000}
+.incubator-clock strong{font-size:1.5em}
+.incubator-choose{min-width:160px;font-size:25px!important;font-weight:900}
+.incubator-picker{position:absolute;inset:12% 6% 6%;z-index:2;display:flex;flex-direction:column;min-height:0;padding:20px;background:rgba(7,23,46,.98);border:3px solid #7ad7ff;border-radius:20px;box-shadow:0 12px 35px #000a}
+.incubator-picker h3{font-size:30px;margin:0 0 12px}
+.incubator-picker-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:150px;gap:12px;overflow:auto;flex:1;min-height:0;align-content:start;padding:5px}
+#incubator-room .incubator-picker-card{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;padding:5px;gap:3px;font-size:19px;line-height:1.1}
+.incubator-picker-card img{width:90px;height:90px;object-fit:contain}
+.incubator-picker-card small{color:#a6edff;font-size:18px}
+#incubator-room .incubator-picker-card[aria-pressed="true"]{border:3px solid #ffdf64;background:#31506a}
+.incubator-picker-actions{display:flex;justify-content:center;gap:20px;padding-top:12px}
+.incubator-picker-actions button{min-width:180px;font-size:25px!important}
+.incubator-key{width:130px;height:130px;filter:drop-shadow(0 0 14px #ffd768);animation:incubator-key-reveal .8s ease-out both}
+.incubator-unlock-art{position:relative;isolation:isolate}
+.incubator-unlock-art:has(.incubator-key)::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse,#ffcf6a60,transparent 65%);animation:incubator-glow 1s alternate infinite}
+@keyframes incubator-key-reveal{from{opacity:0;transform:scale(.6) rotate(-16deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+@media (prefers-reduced-motion:reduce){.incubator-key,.incubator-unlock img,.incubator-unlock-art::before{animation:none!important}}
