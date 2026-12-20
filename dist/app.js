@@ -111,7 +111,10 @@
   const correctFeedbackDurationMs = 560 * 1.5;
   const progressGainHoldDurationMs = 0;
   const rewardSparkleDelayMs = 100;
-  const timeBonusHoldDurationMs = 400;
+  const timeBonusHoldDurationMs = 100;
+  const pinkFlightDelayMs = rewardSparkleDelayMs + progressGainAnimationDurationMs - 80;
+  const normalCollectionDurationMs = 60000;
+  const missionCollectionDurationMs = 120000;
   const progressGainAnimationDurationMs = 1180;
   const progressGainTotalDurationMs = progressGainHoldDurationMs + progressGainAnimationDurationMs;
   const progressGainCleanupDurationMs = 40;
@@ -5189,13 +5192,15 @@
             renderVehicleProgressUi(state.current.vehicleIndex);
             showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
             if (reward) flashEnergyCapsule();
-            if (progression.pinkGain) window.setTimeout(() => {
-              if (visualRun === state.runId && $("play-screen").classList.contains("active")) {
-                $("answer-character").classList.remove("ws2-energy-absorbed");
+          });
+          if (progression.pinkGain) {
+            const visualQuestion = state.current;
+            window.setTimeout(() => {
+              if (visualRun === state.runId && visualQuestion === state.current && $("play-screen").classList.contains("active")) {
                 playEnergyOrbFlight("pink", () => updateTimeEnergyHourglass(0, true));
               }
-            }, 400);
-          });
+            }, pinkFlightDelayMs);
+          }
         }
       }
       if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
@@ -5235,7 +5240,7 @@
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? rewardSparkleDelayMs + 2 * (progressGainTotalDurationMs + 120) + 400 + 80 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? pinkFlightDelayMs + progressGainTotalDurationMs + 240 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
@@ -6201,7 +6206,7 @@
     })();
     return garageEntryPending;
   }
-  function openNormalCollectionAfterPhonicsReward(durationMs = 30000) {
+  function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs) {
     if (garageEntryPending) return;
     return playGarageEntryMovie(() => {
       stopCollectionTimer();
@@ -6268,9 +6273,9 @@
     state.phonicsChargedShowcase?.remove();
     state.phonicsChargedShowcase = null;
     state.phonicsShowcaseGeometry = null;
-    openNormalCollectionAfterPhonicsReward(60000);
+    openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs);
   }
-  function showPhonicsCollectionHandoff(durationMs = 30000) {
+  function showPhonicsCollectionHandoff(durationMs = normalCollectionDurationMs) {
     const stage=$("collection-stage"), geometry=state.phonicsShowcaseGeometry;
     const showcase=state.phonicsChargedShowcase;
     $("reward-screen").classList.remove("active");
@@ -6589,7 +6594,7 @@
     }, 100);
   }
 
-  async function openCollection({ showSessionMarkers = true, durationMs = 30000 } = {}) {
+  async function openCollection({ showSessionMarkers = true, durationMs = normalCollectionDurationMs } = {}) {
     if (state.collectionUsed || state.collectionClosing) return;
     stopResultTimer();
     setCollectionPresentationMode("browse");
@@ -7003,7 +7008,8 @@
     const shadow = kind === "medal" ? "" : '<span class="collection-scene-shadow"></span>';
     const artClasses = `collection-scene-art${grayscale ? " is-pre-friendship" : ""}${layout.flip ? " is-flipped" : ""}`;
     const shadowClass = layout.shadowVariant ? ` is-${layout.shadowVariant}` : "";
-    return `<button class="collection-scene-item collection-scene-item-${kind}${shadowClass}${isNew ? " is-new" : ""}" data-vehicle="${vehicleIndex}" aria-label="${vehicle.nameJa}" style="z-index:${rowDepth};--item-x:${layout.x}px;--item-y:${top}px;--item-size:${layout.size}px;--shadow-x:${layout.x}px;--shadow-y:${shadowY}px;--shadow-width:${shadowWidth}px;--shadow-height:${shadowHeight}px">${shadow}<img class="${artClasses}" src="${artworkPath}" alt="" decoding="async">${isNew ? '<span class="collection-scene-new-orb" aria-hidden="true">NEW</span>' : ""}</button>`;
+    const hitArea = kind === "super-robot" ? '<span class="collection-super-hit" aria-hidden="true"></span>' : "";
+    return `<button class="collection-scene-item collection-scene-item-${kind}${shadowClass}${isNew ? " is-new" : ""}" data-vehicle="${vehicleIndex}" aria-label="${vehicle.nameJa}" style="z-index:${rowDepth};--item-x:${layout.x}px;--item-y:${top}px;--item-size:${layout.size}px;--shadow-x:${layout.x}px;--shadow-y:${shadowY}px;--shadow-width:${shadowWidth}px;--shadow-height:${shadowHeight}px">${shadow}${hitArea}<img class="${artClasses}" src="${artworkPath}" alt="" decoding="async">${isNew ? '<span class="collection-scene-new-orb" aria-hidden="true">NEW</span>' : ""}</button>`;
   }
   function renderVehicleCollectionScene() {
     return collectionSceneOrder("vehicle").slice(0, vehicleCollectionSlots.length).map((vehicleIndex, position) => {
@@ -7163,9 +7169,12 @@
     document.querySelectorAll(".mq-info-underlying").forEach(el=>el.classList.remove("mq-info-underlying"));
     if(hadDialog && characterInfoPointerInput)document.activeElement?.blur?.();
   }
+  const characterInfoDoubleTapMs = 500;
   function characterInfoTap(key,single,double){
     if(characterInfoPending?.key===key){cancelCharacterInfoTap();double();return;}
-    cancelCharacterInfoTap();characterInfoPending={key,timer:setTimeout(()=>{characterInfoPending=null;single();},250)};
+    cancelCharacterInfoTap();
+    characterInfoPending={key,timer:setTimeout(()=>{characterInfoPending=null;},characterInfoDoubleTapMs)};
+    single();
   }
   function characterInfoEligible(index,category){
     const p=vehicleProgress(index);
@@ -7189,7 +7198,6 @@
   }
   async function openCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
-    cancelCharacterInfoTap();
     const request=++characterInfoRequest;
     const entry=characterInfoEntries[index+":"+category];
     const stage=sourceScreen==="collection-detail-screen"?document.querySelector(".collection-detail-stage"):$("collection-stage");
@@ -7244,7 +7252,16 @@
     dialog.addEventListener("pointerup",event=>{
       if(characterInfoPointerInput&&event.target.closest("button"))event.target.closest("button").blur();
     });
-    art.addEventListener("click",()=>characterInfoTap("overlay",closeCharacterInfo,()=>{closeCharacterInfo();if(!state.collectionClosing)navigate();}));
+    art.addEventListener("click",()=>{
+      const key=index+":"+category+":"+sourceScreen;
+      if(characterInfoPending?.key===key){closeCharacterInfo();if(!state.collectionClosing)navigate();}
+      else { closeCharacterInfo(); }
+    });
+    // A quick second tap can land outside the enlarged artwork after the modal opens.
+    dialog.addEventListener("click",event=>{
+      if(event.target.closest("button")||event.target===art||event.target.closest(".mq-info-panel"))return;
+      if(characterInfoPending?.key===index+":"+category+":"+sourceScreen){closeCharacterInfo();if(!state.collectionClosing)navigate();event.stopImmediatePropagation();}
+    },true);
     dialog.querySelector(".mq-info-close").addEventListener("click",closeCharacterInfo);
     dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.classList.contains("mq-info-canvas"))closeCharacterInfo();});
     dialog.addEventListener("cancel",event=>{event.preventDefault();closeCharacterInfo();});
@@ -7263,7 +7280,7 @@
     if(!characterInfoEligible(index,category)){navigate();return;}
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     characterInfoTap(index+":"+category+":"+sourceScreen,()=>void openCharacterInfo(index,category,navigate,sourceScreen),()=>{
-      if(characterInfoEligible(index,category)&&$(sourceScreen).classList.contains("active"))navigate();
+      if(characterInfoEligible(index,category)&&$(sourceScreen).classList.contains("active")){closeCharacterInfo();navigate();}
     });
   }
   window.addEventListener("resize",()=>{if(characterInfoDialog){const stage=$("collection-detail-screen").classList.contains("active")?document.querySelector(".collection-detail-stage"):$("collection-stage");requestAnimationFrame(()=>{if(characterInfoDialog)positionCharacterInfo(characterInfoDialog,stage);});}});
@@ -7275,7 +7292,14 @@
       if (element.hidden || element.closest("[hidden]")) return;
       openCollectionCategoryFromDetail(category);
     };
-    element.addEventListener("click", event => {const i=state.detailVehicleIndex,p=vehicleProgress(i);const kind=event.target.closest(".detail-egg")?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;activateCharacterInfo(i,kind,activate,"collection-detail-screen");});
+    element.addEventListener("click", event => {
+      if(performance.now()<detailSwipeSuppressUntil)return;
+      const i=state.detailVehicleIndex,p=vehicleProgress(i);
+      const companion=event.target.closest(".detail-egg");
+      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;
+      if(companion){if(characterInfoEligible(i,kind))activateCharacterInfo(i,kind,()=>characterInfoNavigate(i,kind,"collection-detail-screen"),"collection-detail-screen");return;}
+      activateCharacterInfo(i,kind,activate,"collection-detail-screen");
+    });
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
@@ -7296,6 +7320,14 @@
     $("collection-exit-confirm").hidden = false; $("collection-exit-no").focus();
   }
   function closeCollectionExit() { $("collection-exit-confirm").hidden = true; $("collection-exit").focus(); }
+  function bonusRemainingLabel(progress) {
+    if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
+    const terminal = isFused(progress);
+    const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
+    const amounts = phonicsGrowthAmounts();
+    const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
+    return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -7330,7 +7362,7 @@
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameEn : "???"}</span></span>
-        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
+        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
     document.querySelectorAll(".collection-card").forEach((card) => card.addEventListener("click", () => {
@@ -8768,6 +8800,8 @@
     const deltaX = event.clientX - state.collectionSwipeStartX;
     state.collectionSwipeStartX = null;
     if (Math.abs(deltaX) < 70) return;
+    suppressCollectionClick=true;
+    cancelCharacterInfoTap();
     setCollectionCategoryPage(deltaX < 0 ? state.collectionCategoryPage + 1 : state.collectionCategoryPage - 1);
   });
   attachDetailCategoryLink(document.querySelector(".detail-slot-vehicle"), "vehicle");
@@ -8827,10 +8861,11 @@
     recordIdleBgmInteraction();
     resumeAudioAfterVisible("touchstart");
   }, { passive: true });
+  let detailSwipeSuppressUntil = 0;
   let touchStartX = 0;
   $("detail-picture").addEventListener("touchstart", (event) => { touchStartX = event.changedTouches[0].clientX; }, { passive: true });
   $("detail-picture").addEventListener("touchend", (event) => {
     const delta = event.changedTouches[0].clientX - touchStartX;
-    if (Math.abs(delta) > 55) moveVehicleDetail(delta > 0 ? -1 : 1);
+    if (Math.abs(delta) > 55) { detailSwipeSuppressUntil=performance.now()+500; cancelCharacterInfoTap(); moveVehicleDetail(delta > 0 ? -1 : 1); }
   }, { passive: true });
 })();
