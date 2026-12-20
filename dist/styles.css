@@ -6374,12 +6374,20 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-27: independent hit regions; artwork, shadow and stacking stay unchanged. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot { pointer-events:none; }
 .collection-category-scene[data-category="super-robot"] .collection-super-hit {
-  position:absolute; display:block; pointer-events:auto; z-index:10; touch-action:none;
+  position:absolute; display:block; pointer-events:auto; touch-action:none; cursor:pointer;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
-.collection-category-scene[data-category="super-robot"] .is-front .collection-super-hit {
-  left:12%; right:12%; top:32%; bottom:5%;
+/* Separate siblings above all visual robot layers; rear hit regions win overlaps. */
+.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-front {
+  left:calc(var(--item-x) - var(--item-size) * .38);
+  top:calc(var(--item-y) + var(--item-size) * .32);
+  width:calc(var(--item-size) * .76); height:calc(var(--item-size) * .63);
+  z-index:1000;
 }
-.collection-category-scene[data-category="super-robot"] .is-rear .collection-super-hit {
-  left:-5%; right:-5%; top:-5%; bottom:0;
+.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-rear {
+  left:calc(var(--item-x) - var(--item-size) * .55);
+  top:calc(var(--item-y) - var(--item-size) * .05);
+  width:calc(var(--item-size) * 1.10); height:calc(var(--item-size) * 1.05);
+  z-index:1001;
 }
-.collection-category-scene.is-page-sliding .collection-super-hit { pointer-events:none; }
+.collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
