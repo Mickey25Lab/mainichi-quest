@@ -4014,9 +4014,9 @@
     });
     const operationGuide = $("multiplication-2x2-operation-guide");
     const unguided = state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero";
-    const isGuidedMultiplicationRow = (model.specialZero && model.inputStep > 0) || (!unguided && (model.guideStage === 1 || model.guideStage === 2));
+    const isGuidedMultiplicationRow = (model.specialZero && model.inputStep > 0) || (!unguided && (model.guideStage === 1 || model.guideStage === 2 || model.guideStage === 3));
     operationGuide.hidden = !isGuidedMultiplicationRow;
-    operationGuide.dataset.stage = model.specialZero ? "tens" : (model.guideStage === 1 ? "ones" : "tens");
+    operationGuide.dataset.stage = model.specialZero ? "tens" : (model.guideStage === 1 ? "ones" : model.guideStage === 3 ? "between" : "tens");
     $("multiplication-2x2-shift-guide").hidden = unguided || !model.shiftGuideVisible;
     const sumOperator = $("multiplication-2x2-sum-operator");
     sumOperator.hidden = unguided || !model.sumOperatorVisible;
