@@ -87,3 +87,7 @@
 - version：ユーザー向け変更がないため変更しない。
 - Cloudflare Preview確認：PR #185で固有URLとブランチURLが自動発行された。
 - 次の独立PR候補：変更種別ごとのテスト最小セットとworktree cleanup手順の具体化。
+
+## 本番配信の自動照合（2026-12-20）
+
+既存の `verify-cloudflare-production.yml` は main push ごと、および従来の日次・手動起動で実行する。本番 `release-meta.json` の production/main、数値Version、完全SHA、releaseCommit を GitHub の最新mainと照合する。各試行でmainを再取得し、HTTP要求は10秒で打ち切る。20秒間隔で最大20回試行し、成功時はVersionとSHAをActionsログに記録、未一致・通信失敗が続けばジョブを失敗として記録する。GitHub APIには既存の読み取り権限のジョブトークンのみを使い、Cloudflareには送らない。定期実行を増やさず、アプリ・保存データ・公開処理そのものは変更しない。CI成功と本番配信成功は区別する。ロールバックは本PRのrevert。
