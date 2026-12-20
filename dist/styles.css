@@ -6431,3 +6431,24 @@ html.mq-viewport-landscape-pinned body {
   z-index:1001;
 }
 .collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+
+/* Incubator: stays within the garage screen so the existing timer is shared. */
+#incubator-room-button{position:absolute;right:17%;top:2.5%;width:5%;aspect-ratio:1;border:1px solid #80cfff;border-radius:10px;background:#102d50;padding:3px;z-index:4}
+#incubator-room-button img{width:100%;height:100%;object-fit:contain}
+#incubator-room[hidden],#incubator-room-button[hidden]{display:none!important}
+#incubator-room{position:absolute;inset:0 0 6%;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
+#incubator-room header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#incubator-room h2{margin:0;font-size:clamp(18px,3vw,38px);text-shadow:0 2px 5px #000}
+#incubator-room button,#incubator-room select,.incubator-unlock button{background:#153a61;color:white;border:1px solid #79d5ff;border-radius:8px;padding:.5em;font:inherit}
+.incubator-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2%;align-items:center;flex:1;min-height:0}
+.incubator-slot{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-shadow:0 2px 5px #000}
+.incubator-slot strong{font-size:clamp(20px,3vw,42px)}
+.incubator-chamber{width:100%;aspect-ratio:1;position:relative}
+.incubator-machine{width:100%;height:100%;object-fit:contain}
+.incubator-target{position:absolute;left:25%;top:24%;width:50%;height:52%;object-fit:contain}
+.incubator-slot p{margin:0;font-size:clamp(12px,1.6vw,24px)}
+.incubator-slot select{max-width:100%;font-size:clamp(12px,1.5vw,22px)}
+.incubator-unlock{max-width:min(80vw,600px);text-align:center;color:white;background:#102b50;border:2px solid #8ceaff;border-radius:20px;padding:24px;box-shadow:0 0 40px #63dfff}
+.incubator-unlock::backdrop{background:#050c1bd9}
+.incubator-unlock img{width:100px;height:100px;object-fit:contain;animation:incubator-glow 1s alternate infinite}
+@keyframes incubator-glow{to{filter:drop-shadow(0 0 20px #61ddff)}}
