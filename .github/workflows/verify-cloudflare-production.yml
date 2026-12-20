@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/scripts/verify-cloudflare-production*'
       - '.github/workflows/verify-cloudflare-production.yml'
+  push:
+    branches: [main]
   schedule:
     - cron: '17 21 * * *'
   workflow_dispatch:
@@ -25,11 +27,13 @@ jobs:
   verify-production:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify release metadata matches main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/verify-cloudflare-production.mjs
