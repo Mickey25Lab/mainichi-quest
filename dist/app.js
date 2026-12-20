@@ -5835,9 +5835,9 @@
   }
 
   function endToModeSelect() {
-    closeIncubatorRoom();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
+    closeIncubatorRoom();
     const keepTimeUp = !$("time-up").hidden;
     $("collection-exit-confirm").hidden = true;
     stopResultTimer();
