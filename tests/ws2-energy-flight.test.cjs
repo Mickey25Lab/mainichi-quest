@@ -46,8 +46,8 @@ test("WS2 time bonus launch uses one sound per orb and fades at distributed impa
 test("MQ-42 pink flight overlaps blue and uses independent faster timing", () => {
   const n = name => Number(app.match(new RegExp("const " + name + " = (\\d+);"))[1]);
   assert.ok(n("pinkFlightDelayMs") < n("rewardSparkleDelayMs") + n("progressGainAnimationDurationMs"));
-  assert.equal(n("pinkFlightDelayMs"), 900);
-  assert.equal(n("pinkFlightDurationMs"), 700);
+  assert.equal(n("pinkFlightDelayMs"), 800);
+  assert.equal(n("pinkFlightDurationMs"), 850);
   assert.ok(n("pinkFlightDurationMs") < n("progressGainAnimationDurationMs"));
   assert.match(wrapper, /flightDurationMs: kind === "pink" \? pinkFlightDurationMs : progressGainAnimationDurationMs/);
   assert.match(flight, /duration: flightDurationMs/);
