@@ -2363,32 +2363,25 @@ html.mq-viewport-landscape-pinned body {
   position:absolute;
   background:var(--operation-guide-fill);
 }
-.multiplication-2x2-operation-guide[data-stage="ones"]::before {
-  inset:0 0 auto 0;
-  height:48px;
-  border-radius:var(--operation-guide-radius) var(--operation-guide-radius) 0 var(--operation-guide-radius);
-}
-.multiplication-2x2-operation-guide[data-stage="ones"]::after {
-  right:0;
-  bottom:0;
-  width:var(--multiplication-2x2-column);
-  height:calc(48px + 5px);
-  border-radius:0 0 var(--operation-guide-radius) var(--operation-guide-radius);
-}
+.multiplication-2x2-operation-guide[data-stage="ones"]::before,
+.multiplication-2x2-operation-guide[data-stage="between"]::before,
 .multiplication-2x2-operation-guide[data-stage="tens"]::before {
-  left:0;
-  top:0;
-  width:var(--multiplication-2x2-column);
-  height:100%;
-  border-radius:var(--operation-guide-radius) 0 var(--operation-guide-radius) var(--operation-guide-radius);
+  inset:0 0 auto 0;
+  height:54px;
+  background:#c7edff;
+  border-radius:var(--operation-guide-radius);
 }
+.multiplication-2x2-operation-guide[data-stage="ones"]::after,
 .multiplication-2x2-operation-guide[data-stage="tens"]::after {
-  top:0;
-  right:0;
-  width:calc(var(--multiplication-2x2-column) + var(--multiplication-2x2-gap));
-  height:48px;
-  border-radius:0 var(--operation-guide-radius) var(--operation-guide-radius) 0;
+  top:53px;
+  bottom:auto;
+  width:var(--multiplication-2x2-column);
+  height:54px;
+  background:#64b5ec;
+  border-radius:var(--operation-guide-radius);
 }
+.multiplication-2x2-operation-guide[data-stage="ones"]::after { right:0; }
+.multiplication-2x2-operation-guide[data-stage="tens"]::after { right:calc(var(--multiplication-2x2-column) + var(--multiplication-2x2-gap)); }
 .multiplication-2x2-operator { grid-column:2; grid-row:2; display:flex; align-items:center; justify-content:center; font-size:62px; line-height:1; }
 .multiplication-2x2-bar { grid-column:2 / 5; height:8px; align-self:center; border-radius:999px; background:var(--navy); }
 .multiplication-2x2-bar-first { grid-row:3; }
@@ -5988,17 +5981,6 @@ html.mq-viewport-landscape-pinned body {
 .multiplication-2x2-panel.is-three-digit .multiplication-2x2-bar { grid-column:2 / 6; }
 .multiplication-2x2-panel.is-three-digit .multiplication-2x2-bar-sum { grid-column:1 / 6; }
 .multiplication-2x2-panel.is-three-digit .multiplication-2x2-shift-guide { grid-column:5; }
-.multiplication-2x2-panel.is-three-digit .multiplication-2x2-operation-guide[data-stage="tens"]::before {
-  top:0; left:0; width:100%; height:48px;
-  border-radius:var(--operation-guide-radius) var(--operation-guide-radius) 0 var(--operation-guide-radius);
-}
-.multiplication-2x2-panel.is-three-digit .multiplication-2x2-operation-guide[data-stage="tens"]::after {
-  top:auto; bottom:0; right:calc(var(--multiplication-2x2-column) + var(--multiplication-2x2-gap));
-  width:var(--multiplication-2x2-column); height:53px;
-  border-radius:0 0 var(--operation-guide-radius) var(--operation-guide-radius);
-}
-
-
 /* Compact learning-screen corner controls (1400 × 1050 reference stage).
    Keep widths and typography unchanged; halve vertical edge spacing. */
 :root {
@@ -6387,7 +6369,12 @@ html.mq-viewport-landscape-pinned body {
 .multiplication-panel.is-horizontal-arithmetic .multiplication-answer-row {
   grid-area:1 / 5 / 2 / 6; justify-self:center;
 }
-.multiplication-panel.is-horizontal-arithmetic .multiplication-answer-slot { font-size:68px; }
+.multiplication-panel.is-horizontal-arithmetic .multiplication-answer-slot {
+  font-size:96px; border:0; background:transparent; box-shadow:none;
+}
+.multiplication-panel.is-horizontal-arithmetic .multiplication-answer-slot.is-active {
+  background:transparent; box-shadow:none;
+}
 
 /* Two-digit operands use the same digit components, with tighter spacing only when needed. */
 .multiplication-panel.is-horizontal-arithmetic .multiplication-multiplicand,
@@ -6431,6 +6418,10 @@ html.mq-viewport-landscape-pinned body {
   z-index:1001;
 }
 .collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+
+/* MQ-53: grading circle below arithmetic content, above the card surface. */
+.play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }
+.play-screen .question-answer-card.correct :is(.long-division-panel,.multiplication-panel,.multiplication-2x2-panel,.multiplication-2x2-sum-operator) { z-index:1; }
 
 /* Incubator: stays within the garage screen so the existing timer is shared. */
 #incubator-room-button{position:absolute;right:17%;top:2.5%;width:5%;aspect-ratio:1;border:1px solid #80cfff;border-radius:10px;background:#102d50;padding:3px;z-index:4}

@@ -47,3 +47,10 @@ test("garage entry fades the actual final video frame for 500ms before timing",(
   assert.match(body,/layer\.style\.transition = "opacity 500ms ease-out"/);
   assert.ok(body.indexOf("window.setTimeout(resolve, 500)") < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
 });
+
+test("MQ-56: result collection handoff keeps the outgoing button unchanged and guards repeat calls",()=>{
+ const body=section("function openCollection(","function updateCollectionClock");
+ assert.ok(body.indexOf("if (state.collectionUsed || state.collectionClosing) return;") < body.indexOf("state.collectionUsed = true;"));
+ assert.ok(body.indexOf("state.collectionUsed = true;") < body.indexOf("playGarageEntryMovie("));
+ assert.doesNotMatch(body,/collection-button.*(?:disabled|innerHTML)/);
+});
