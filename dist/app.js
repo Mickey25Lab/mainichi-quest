@@ -6251,6 +6251,8 @@
         if (runId !== state.runId || !state.collectionUsed) return;
         garageEntryBgmBlocked = false;
         if (activeScreenId() === "collection-screen") syncBackgroundMusicForActiveScreen();
+        events.forEach(type => window.removeEventListener(type, block, true));
+        layer.remove();
         await announceIncubatorUnlock(runId);
         if (runId !== state.runId || !state.collectionUsed) return;
         state.collectionDeadline = Date.now() + durationMs;
