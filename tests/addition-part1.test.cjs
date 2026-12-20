@@ -13,7 +13,15 @@ test("addition part 1: ten unique positive pairs with sum at most ten", () => {
   }
 });
 test("addition mode uses existing calculation input and defaults off",()=>{
-  assert.match(app,/modeId === "addition1" \|\| modeId === "subtraction"/);
-  assert.match(app,/state.mode === "addition1" \? makeAdditionQuestions\(\)/);
-  assert.match(app,/question.kind === "addition" \? Array.from\(\{length: answerSlots\}, \(_, i\) => i\)/);
+  assert.match(app,/modeId === "addition1" \|\| modeId === "addition2"/);
+  assert.ok(app.includes("makeBasicArithmeticQuestions(state.mode)"));
+  assert.ok(app.includes('(question.kind === "addition" || question.kind === "basic-subtraction") ? Array.from({length: answerSlots}, (_, i) => i)'));
+});
+
+test("three additional basic arithmetic modes obey bounds and unique equations",()=>{
+ const generate=new Function(extract("shuffle")+"\n"+extract("makeAdditionQuestions")+"\n"+extract("makeBasicArithmeticQuestions")+"\nreturn makeBasicArithmeticQuestions;")();
+ for(const mode of ["addition2","subtraction1","subtraction2"]) for(let i=0;i<100;i++){
+ const q=generate(mode); assert.equal(q.length,10); assert.equal(new Set(q.map(x=>x.multiplicand+":"+x.multiplier)).size,10);
+ for(const x of q){assert.ok(x.multiplicand>=1 && x.multiplier>=1);assert.equal(x.remainder,0);if(mode==="addition2"){assert.equal(x.quotient,x.multiplicand+x.multiplier);assert.ok(x.quotient>=6 && x.quotient<=19);}else{assert.equal(x.quotient,x.multiplicand-x.multiplier);assert.ok(x.quotient>=1 && x.multiplicand<=(mode==="subtraction1"?10:19));}}
+ }
 });

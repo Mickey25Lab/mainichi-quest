@@ -6384,3 +6384,9 @@ html.mq-viewport-landscape-pinned body {
   grid-area:1 / 5 / 2 / 6; justify-self:center;
 }
 .multiplication-panel.is-horizontal-arithmetic .multiplication-answer-slot { font-size:68px; }
+
+/* Two-digit operands use the same digit components, with tighter spacing only when needed. */
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplicand,
+.multiplication-panel.is-horizontal-arithmetic .multiplication-multiplier { column-gap:0; }
+.multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplicand span:nth-child(2)),
+.multiplication-panel.is-horizontal-arithmetic:has(.multiplication-multiplier span:nth-child(2)) { column-gap:8px; }
