@@ -115,8 +115,8 @@
   const normalCollectionDurationMs = 60000;
   const missionCollectionDurationMs = 120000;
   const progressGainAnimationDurationMs = 1180;
-  const pinkFlightDelayMs = 900;
-  const pinkFlightDurationMs = 700;
+  const pinkFlightDelayMs = 800;
+  const pinkFlightDurationMs = 850;
   const progressGainTotalDurationMs = progressGainHoldDurationMs + progressGainAnimationDurationMs;
   const progressGainCleanupDurationMs = 40;
   const vehicleDustCleanupMs = 980;
