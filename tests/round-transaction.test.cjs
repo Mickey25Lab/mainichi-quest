@@ -26,6 +26,10 @@ function createHarness(persisted = { progress: [{ energy: 10 }], collection: [2]
     profileStore: store,
     state: { rewardProgress: structuredClone(data.progress), collection: [...data.collection], recentVehicleHistory: [...data.recent] },
     capsuleSpendPending: false,
+    incubatorPending: null,
+    questBonusClaimPendingDate: null,
+    applyIncubatorSession: () => [],
+    markIncubatorTrigger: () => {},
     qaProgressModeEnabled: () => false,
     saveCollectionProgress() {
       vm.runInContext("saveRewardProgress()", context);
@@ -83,7 +87,7 @@ test("a profile change cannot commit another child's pending rewards", () => {
 
 test("round lifecycle is wired to start, normal completion and quit", () => {
   assert.match(source, /function beginRound\([^]*?beginRoundTransaction\(\)/);
-  assert.match(source, /function finishRound\(\)\s*\{\s*commitRoundTransaction\(\)/);
+  assert.match(source, /function finishRound\(\)\s*\{\s*const incubatorRewards = commitRoundTransaction\(\)/);
   assert.match(source, /function endToModeSelect\(\)\s*\{\s*cancelDailyMissionAttempt\(\);\s*discardRoundTransaction\(\)/);
   assert.match(source, /function saveCollection\(\)\s*\{\s*if \(roundTransaction\) return/);
   assert.match(source, /function saveRecentVehicles\(\)\s*\{\s*if \(roundTransaction\) return/);
