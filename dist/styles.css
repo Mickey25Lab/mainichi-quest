@@ -2364,18 +2364,20 @@ html.mq-viewport-landscape-pinned body {
   background:var(--operation-guide-fill);
 }
 .multiplication-2x2-operation-guide[data-stage="ones"]::before,
+.multiplication-2x2-operation-guide[data-stage="between"]::before,
 .multiplication-2x2-operation-guide[data-stage="tens"]::before {
   inset:0 0 auto 0;
-  height:48px;
+  height:54px;
   background:#c7edff;
   border-radius:var(--operation-guide-radius);
 }
 .multiplication-2x2-operation-guide[data-stage="ones"]::after,
 .multiplication-2x2-operation-guide[data-stage="tens"]::after {
-  bottom:0;
+  top:53px;
+  bottom:auto;
   width:var(--multiplication-2x2-column);
-  height:48px;
-  background:#86c9f4;
+  height:54px;
+  background:#64b5ec;
   border-radius:var(--operation-guide-radius);
 }
 .multiplication-2x2-operation-guide[data-stage="ones"]::after { right:0; }
@@ -6416,3 +6418,7 @@ html.mq-viewport-landscape-pinned body {
   z-index:1001;
 }
 .collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+
+/* MQ-53: grading circle below arithmetic content, above the card surface. */
+.play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }
+.play-screen .question-answer-card.correct :is(.long-division-panel,.multiplication-panel,.multiplication-2x2-panel,.multiplication-2x2-sum-operator) { z-index:1; }
