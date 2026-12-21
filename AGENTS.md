@@ -95,5 +95,20 @@
 
 ## チャット報告のQR・実画面証拠
 
-- Branch Preview URLは最新headのCloudflareチェック・PRコメントで照合する。QRはローカルでPNG生成し、実ファイルの存在と内容を確認して、チャット本文にMarkdown画像 `![iPad用QRコード](sandbox:/mnt/data/<実ファイル名>.png)` として直接表示する。ダウンロードリンクだけ、外部QR画像の埋め込み、カード内の画像だけで代替しない。URLも併記する。本文表示不能なら明記し、PRのQRコメントへのリンクを補助にする。
-- UI変更の自己レビューでは対象画面の実キャプチャを可能な限り取得・目視し、問題があれば修正・再撮影する。最終報告には対象画面の実PNGを同じ本文直接表示方式で添える。取得不能時は理由と代替検証を報告し、画像を必須の完了条件にはしない。無関係な固定画面を一律撮影しない。
+- **QRコードの直接表示は必須。2026-12-22にKimiが正常表示を確認した方式を毎回使用する。** 最新headに対応する実際のCloudflare Branch Preview URLをチェックとPRコメントで照合したうえで、ユーザーに見えるPython実行出力（分析出力）で `qrcode` を使用し、PNGを生成・保存して `IPython.display.display(img)` で実画像を表示する。回答本文の画像リンクだけでは完了としない。
+- 標準実装例（URLとファイル名は毎回、実際のPRに合わせる）：
+
+```python
+import qrcode
+from IPython.display import display
+url = "https://actual-branch-preview.pages.dev"  # 実際に確認したURLに置換
+qr = qrcode.QRCode(box_size=9, border=4)
+qr.add_data(url)
+qr.make(fit=True)
+img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+img.save("/mnt/data/PR番号_QR.png")
+display(img)
+```
+
+- 白地・黒色・十分な余白のQRとし、実行出力に画像が出たことを確認する。実際のURLとPNGへのリンクも補助として併記する。外部画像、カード内画像、Markdown画像参照、ファイル添付・ダウンロードリンクのみでは代替しない。自動化タスクにも同一手順を含める。実行出力が使えない場合は表示未確認と明記し、確認済みURLとGitHubのQRコメントを補助として提供する。
+- UI変更の自己レビューでは対象画面の実キャプチャを可能な限り取得・目視し、問題があれば修正・再撮影する。報告時も可能な限りユーザーに見えるPython実行出力で実PNGを直接表示する。取得不能時は理由と代替検証を報告し、画像を必須の完了条件にはしない。無関係な固定画面を一律撮影しない。
