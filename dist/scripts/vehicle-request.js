@@ -18,7 +18,7 @@ function record(storage,{profileId,date,selected,skip=false,now=new Date()}){
 }
 function ranking(rows){const counts=new Map();for(const row of rows)for(const id of new Set(row.selected||[]))if(ids.has(id))counts.set(id,(counts.get(id)||0)+1);
  let prev=-1,rank=0;return master.filter(x=>counts.has(x.id)).map(x=>({...x,votes:counts.get(x.id)})).sort((a,b)=>b.votes-a.votes).slice(0,10).map((x,i)=>{if(x.votes!==prev)rank=i+1;prev=x.votes;return {...x,rank};});}
-function open({profileId,playerName="ぷれいやー",date,qa,valid}){
+function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>{}}){
  if(document.getElementById("mq-vehicle-request"))return;
  let storage,rows;try{storage=qa?{getItem:()=>null,setItem:()=>{}}:root.localStorage;rows=read(storage);if(rows.some(r=>r.profileId===profileId&&r.date===date))return;}catch(e){console.error(e);return;}
  const selected=new Set();let group=null;const dialog=document.createElement("dialog");dialog.id="mq-vehicle-request";dialog.setAttribute("aria-label","のりものリクエスト");
@@ -26,12 +26,12 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid}){
  const button=(label,fn,cls)=>{const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;};
  let timer=null,finished=false;const deadline=Date.now()+durationMs;
  const stopClock=()=>{if(timer!==null){root.clearInterval(timer);timer=null;}};
- const close=()=>{finished=true;stopClock();root.speechSynthesis?.cancel();dialog.close();dialog.remove();};
+ const close=()=>{finished=true;stopClock();root.speechSynthesis?.cancel();dialog.close();dialog.remove();onClose();};
  dialog.addEventListener("cancel",e=>e.preventDefault());
  function commit(skip){if(finished)return;if(!valid()){close();return;}try{if(!record(storage,{profileId,date,selected:[...selected],skip})){close();return;}if(skip){close();return;}finished=true;stopClock();rows=qa?[{selected:[...selected]}]:read(storage);showRanking();}catch(e){error.textContent="ほぞんできなかったよ。もういちどためしてね。";}}
  const title=el("h1","のりものリクエスト");title.className="mq-vote-title";const intro=el("p","つぎにつくってほしい のりものを 4つ えらんでね！");
  const body=el("div",null,"mq-vote-body"),nav=el("nav"),list=el("div",null,"mq-vote-list"),footer=el("div",null,"mq-vote-footer"),slots=el("div",null,"mq-vote-slots"),status=el("strong"),error=el("p",null,"mq-vote-error");error.setAttribute("role","alert");
- const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("スキップ",()=>commit(true),"mq-vote-skip");
+ const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("やめる",()=>commit(true),"mq-vote-skip");
  const selectionHeader=el("div",null,"mq-selection-heading");selectionHeader.append(el("strong",hiragana(String(playerName))+"がえらんだくるま"));
  const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong","120");clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
  function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));seconds.textContent=String(remaining);if(remaining===0)commit(selected.size===0);}

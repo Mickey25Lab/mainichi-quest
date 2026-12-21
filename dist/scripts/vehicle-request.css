@@ -136,3 +136,12 @@
 #mq-vehicle-request .mq-vote-actions .mq-vote-primary{display:flex;justify-content:center;align-items:center;text-align:center;box-sizing:border-box;padding:4px 6px;line-height:1.15;letter-spacing:0;font-size:clamp(15px,1.65vw,20px);border-width:2px;width:clamp(148.5px,17.6vw,209px)}
 #mq-vehicle-request .mq-vote-actions .mq-vote-primary:disabled{border-width:2px}
 @media(max-width:800px){#mq-vehicle-request .mq-vote-actions .mq-vote-primary{width:auto;flex:1}#mq-vehicle-request .mq-vote-actions .mq-vote-count{font-size:14px}}
+
+/* Fit the largest category (12 vehicles) without scrolling on landscape tablets. */
+#mq-vehicle-request .mq-vote-actions .mq-vote-count{justify-self:center}
+#mq-vehicle-request .mq-vote-list{grid-template-rows:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);align-content:stretch;gap:4px;overflow:hidden}
+#mq-vehicle-request .mq-vote-card{height:auto;min-height:0}
+#mq-vehicle-request .mq-vote-card>button:first-child{padding-top:0;padding-bottom:0;line-height:1.05}
+#mq-vehicle-request .mq-vote-card>button.mq-vote-speak{min-height:0}
+#mq-vehicle-request .mq-vote-skip{border-width:2px}
+@media(max-width:600px){#mq-vehicle-request .mq-vote-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}}
