@@ -205,6 +205,22 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
     });
     observer.observe(dialog,{attributes:true,subtree:true});
   });
+  await page.evaluate(()=>{
+    window.incubatorHandoffFrames=[];
+    const sample=()=>{
+      const garage=document.querySelector("#collection-screen.active");
+      const movie=document.querySelector("#garage-entry-movie");
+      const scrim=document.querySelector(".incubator-unlock-scene-scrim");
+      const dialog=scrim?.querySelector(".incubator-unlock");
+      const visible=el=>!!el&&getComputedStyle(el).display!=="none"&&getComputedStyle(el).visibility!=="hidden"&&Number(getComputedStyle(el).opacity)>0;
+      if(garage&&movie)window.incubatorMovieStarted=true;
+      if(window.incubatorMovieStarted&&garage){
+        window.incubatorHandoffFrames.push({movie:visible(movie),scrim:visible(scrim),dialog:visible(dialog)});
+      }
+      if(!dialog||movie)requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   await pickup.click();
   assert.equal(await tip.isHidden(),true);
   assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
@@ -218,16 +234,28 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
   // This QA preset already has eggs above the unlock thresholds. The first
   // actual acquisition opens the key/tutorial before the garage clock starts.
-  const keyDialog = page.locator("dialog.incubator-key-dialog");
+  const keyDialog = page.locator(".incubator-unlock-scene-scrim .incubator-key-dialog");
   await keyDialog.waitFor({state:"visible"});
   assert.equal(await keyDialog.locator("h2 ruby rt").textContent(),"かぎ");
   assert.match(await keyDialog.locator("p").textContent(),/はかせ/);
   assert.equal(await page.locator(".incubator-unlock-scene-scrim").count(),1);
+  await page.locator("#garage-entry-movie").waitFor({state:"detached"});
+  const frames=await page.evaluate(()=>window.incubatorHandoffFrames);
+  assert.ok(frames.some(f=>f.movie)&&frames.some(f=>f.scrim&&f.dialog),"movie and notification frames must both be observed");
+  assert.ok(frames.every(f=>f.movie||(f.scrim&&f.dialog)),JSON.stringify(frames.filter(f=>!f.movie&&!(f.scrim&&f.dialog))));
   await keyDialog.locator("button").click();
   await keyDialog.waitFor({state:"detached"});
   await page.locator("#incubator-room").waitFor({state:"visible"});
   assert.equal(await page.locator("#incubator-room .incubator-room-background").evaluate(img=>img.complete&&img.naturalWidth>0),true);
   assert.equal(await page.locator("#incubator-room .incubator-machine").evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),true);
+  const coverage=await page.locator("#incubator-room").evaluate(room=>{
+    const background=room.querySelector(".incubator-room-background"),stage=room.closest(".collection-stage");
+    const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+    return {image:box(background),room:box(room),stage:box(stage),natural:[background.naturalWidth,background.naturalHeight],layout:[background.offsetWidth,background.offsetHeight]};
+  });
+  assert.deepEqual(coverage.layout,[1400,1050]);
+  assert.deepEqual(coverage.natural,[1400,1050]);
+  coverage.image.forEach((edge,index)=>{assert.ok(Math.abs(edge-coverage.room[index])<1,JSON.stringify(coverage));assert.ok(Math.abs(edge-coverage.stage[index])<1,JSON.stringify(coverage));});
   await page.locator("#garage-entry-movie").waitFor({state:"detached"});
   const tutorial=page.locator("dialog.incubator-tutorial");
   assert.equal(await tutorial.count(),0,"Tutorial must wait for the first pod tap");

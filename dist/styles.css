@@ -6671,3 +6671,15 @@ html.mq-viewport-landscape-pinned body {
 #incubator-room .incubator-slot.is-incubator-muted{filter:grayscale(1)}
 #incubator-room .incubator-achievement-caption{position:absolute;top:10%;left:0;width:100%;margin:0;text-align:center;white-space:nowrap;color:#ffe269;font-size:clamp(22px,3.2vw,42px);font-weight:900;text-shadow:0 3px 5px #020b1c,0 0 16px #ffb733;z-index:6}
 #collection-screen.is-incubator-room:has(#incubator-room.is-incubator-achievement) .collection-time-panel{visibility:hidden}
+
+/* Separate fixed reference canvas from padded facility content. */
+#incubator-room{padding:0;overflow:hidden}
+#incubator-room .incubator-room-backdrop{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+#incubator-room .incubator-room-backdrop .incubator-room-background{position:absolute;left:0;top:0;right:auto;bottom:auto;width:1400px;height:1050px;min-width:0;min-height:0;max-width:none;max-height:none;object-fit:cover;object-position:center;z-index:0}
+#incubator-room .incubator-room-content{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;padding:42px 56px 140px;z-index:1}
+#incubator-room .incubator-picker{z-index:20}
+#incubator-room .incubator-achievement-caption{z-index:6}
+/* Scrim and notification share the app compositor, underneath the entry movie. */
+.incubator-unlock-scene-scrim{display:grid;place-items:center;pointer-events:auto;touch-action:none}
+.incubator-unlock-scene-scrim>.incubator-unlock{position:relative;inset:auto;display:grid;grid-template-rows:minmax(0,100px) 50px minmax(0,1fr) 56px;align-items:center;justify-items:center;gap:6px;margin:0}
+@media(max-height:570px){.incubator-unlock-scene-scrim>.incubator-unlock{grid-template-rows:minmax(0,65px) 40px minmax(0,1fr) 46px}}
