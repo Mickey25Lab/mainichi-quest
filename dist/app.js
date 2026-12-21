@@ -6189,9 +6189,11 @@
     garageEntryPending = (async()=>{
       try {
         const runId=state.runId;
-        await playGarageEntryTransition(prepare);
-        if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
-        await announceIncubatorUnlock(runId);
+        let unlockFlow=null;
+        await playGarageEntryTransition(prepare,{beforeReveal:incubatorState().unlocked>incubatorState().announced?()=>{
+          if(runId===state.runId&&activeScreenId()==="collection-screen")unlockFlow=announceIncubatorUnlock(runId);
+        }:undefined});
+        if(unlockFlow)await unlockFlow;
         if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
         state.collectionDeadline=Date.now()+durationMs;
         updateCollectionClock();
@@ -6200,7 +6202,7 @@
     })();
     return garageEntryPending;
   }
-  async function playGarageEntryTransition(prepare) {
+  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
@@ -6232,6 +6234,7 @@
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
             layer.style.opacity = "1";
+            if(coverDialog?.open)coverDialog.close();
             void prepareOnce();
           };
           const onPlaying = () => {
@@ -6283,7 +6286,14 @@
         }
         await prepareOnce();
         if (runId !== state.runId) return;
-        if (revealed) {
+        if(coverDialog?.open)coverDialog.close();
+        // Stage modal and backdrop together before exposing the collection.
+        // A native dialog is in the top layer; show it only as the final frame is released.
+        events.forEach(type => window.removeEventListener(type, block, true));
+        if(beforeReveal){
+          layer.remove();
+          beforeReveal();
+        }else if (revealed) {
           // Commit the opaque final frame before animating to transparent.
           layer.style.transition = "opacity 500ms ease-out";
           void layer.offsetWidth;
@@ -6309,7 +6319,10 @@
       state.collectionClosing = false;
       setBackgroundMusicDucked(false);
       setCollectionPresentationMode("browse");
-      // The browsing scene is ready; release the one persistent reward scrim.
+      // Keep the handoff caption and scrim intact until the movie covers them.
+      state.phonicsChargedShowcase?.remove();
+      state.phonicsChargedShowcase=null;
+      state.phonicsShowcaseGeometry=null;
       document.getElementById("phonics-reward-scrim")?.remove();
       $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
       $("reward-screen").classList.remove("phonics-reward-overlay");
@@ -6391,9 +6404,6 @@
       stage.append(showcase);
     }
     window.setTimeout(()=>{
-      state.phonicsChargedShowcase?.remove();
-      state.phonicsChargedShowcase=null;
-      state.phonicsShowcaseGeometry=null;
       openNormalCollectionAfterPhonicsReward(durationMs);
     },2500);
   }
@@ -6622,7 +6632,9 @@
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
     const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
-    const close=document.createElement("button");close.type="button";close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");close.innerHTML='<span aria-hidden="true"></span>';close.onclick=()=>panel.remove();panel.append(close);
+    const close=$("collection-exit").cloneNode(true);close.removeAttribute("id");close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");
+    const back=$("incubator-room-back");close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
     const pick=async target=>{
@@ -6675,7 +6687,7 @@
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      setIncubatorDialog(dialog,"インキュベータールーム を<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>で エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>で エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
       dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
       setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>でエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
       await waitIncubatorDialog(dialog);return runId===state.runId;
@@ -6695,15 +6707,16 @@
       }
       dialog.showModal();await waitIncubatorDialog(dialog);
       if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
+      if(first){
+        dialog.querySelector("button").disabled=true;
+        persistIncubatorState({...incubatorState(),announced:model.unlocked,tutorialPending:true});
+        refreshIncubatorButton();
+        await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverDialog:dialog});
+      }else{
+        persistIncubatorState({...incubatorState(),announced:model.unlocked});
+        refreshIncubatorButton();if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);
+      }
     }finally{if(dialog.open)dialog.close();dialog.remove();}
-    if(first){
-      persistIncubatorState({...incubatorState(),announced:model.unlocked,tutorialPending:true});
-      refreshIncubatorButton();
-      await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);});
-    }else{
-      persistIncubatorState({...incubatorState(),announced:model.unlocked});
-      refreshIncubatorButton();if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);
-    }
   }
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();

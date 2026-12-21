@@ -6606,8 +6606,10 @@ html.mq-viewport-landscape-pinned body {
 .incubator-picker h3{font-size:42px;color:#8feaff;text-shadow:0 0 12px #00aaff;margin:0 0 5px;line-height:1.2}
 .incubator-picker-instruction{font-size:28px;font-weight:600;margin:0 0 18px}
 .incubator-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:calc((100% - 32px)/3);gap:16px;align-content:start}
-#incubator-room .incubator-picker-close{position:absolute;right:22px;top:22px;width:65px;height:65px;min-width:0;padding:0;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c}
-#incubator-room .incubator-picker-close span{position:absolute;inset:0}
-#incubator-room .incubator-picker-close span::before,#incubator-room .incubator-picker-close span::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:5px;background:white;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg)}
-#incubator-room .incubator-picker-close span::after{transform:translate(-50%,-50%) rotate(-45deg)}
+#incubator-room .incubator-picker-close{position:absolute;right:22px;top:22px;min-width:0;padding:0;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;display:flex;align-items:center;justify-content:center;color:white}
 @media(max-height:570px){.incubator-unlock.incubator-tutorial p,.incubator-unlock.incubator-key-dialog p{font-size:clamp(13px,2.6vh,17px)}}
+
+/* Match the fraction bar to the widest section of the chamber. */
+.incubator-energy-digital{top:46%;transform:translateY(-50%)}
+/* A fixed heading row prevents ruby on page one changing its measured box. */
+.incubator-unlock.incubator-tutorial h2{height:100%;display:flex;align-items:center;justify-content:center;display:block;align-content:center}

@@ -239,6 +239,7 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   });
   const firstFrame=await geometry();
   assert.equal(await tutorial.locator("h2 ruby rt").textContent(),"つか");
+  assert.match(await tutorial.locator("h2").textContent(),/^インキュベーターを/);
   assert.match(await tutorial.locator("p").textContent(),/エネルギーがたまるんだ/);
   await tutorial.getByRole("button",{name:"つぎへ"}).click();
   assert.match(await tutorial.locator("h2").textContent(),/10%のエネルギー/);
@@ -248,6 +249,9 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   await tutorial.getByRole("button",{name:"OK",exact:true}).click();
   await tutorial.waitFor({state:"detached"});
   await page.locator(".incubator-picker").waitFor({state:"visible"});
+  const closeSize=await page.locator(".incubator-picker-close").evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+  const backSize=await page.locator("#incubator-room-back").evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+  assert.deepEqual(closeSize,backSize);
   await page.locator(".incubator-picker-card").first().click();
   await page.locator("#incubator-room .incubator-target-shadow").waitFor({state:"visible"});
   assert.equal(await page.locator("#incubator-room .incubator-mini-vehicle").count(),1);
