@@ -261,8 +261,8 @@
   // image canvas; vehicle identity and visible alpha bounds never participate.
   const superRobotDisplaySettings = Object.freeze({
     answer: Object.freeze({
-      superRobot: Object.freeze({ scale:0.65, x:58.15, y:278.3 }),
-      superRobotEquipped: Object.freeze({ scale:0.65, x:58.15, y:278.3 })
+      superRobot: Object.freeze({ scale:0.65, x:58.15, y:152.9 }),
+      superRobotEquipped: Object.freeze({ scale:0.65, x:58.15, y:152.9 })
     }),
     collectionDetail: Object.freeze({
       superRobot: Object.freeze({ scale:2, x:"10.5%", y:"8%" }),
