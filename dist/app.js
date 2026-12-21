@@ -6561,12 +6561,13 @@
     window.MQIncubator.slots.forEach((slot,index)=>{
       const card = document.createElement("section"); card.className="incubator-slot";
       const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:vehicleProgress(target);
-      const label=document.createElement("strong"); label.textContent=slot.rate+"%"; card.append(label);
+      card.classList.toggle("is-locked",!unlocked);
       const chamber=document.createElement("div"); chamber.className="incubator-chamber";
       const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"インキュベーター":"未解放"; chamber.append(img);
+      if(unlocked){const rate=document.createElement("strong");rate.className="incubator-rate";rate.textContent=slot.rate+"%";chamber.append(rate);}
       if(unlocked&&p&&window.MQIncubator.eligible(p)){const art=document.createElement("img");art.className="incubator-target";art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);}
       card.append(chamber);
-      if(!unlocked){const hint=document.createElement("p");hint.textContent="たまご "+slot.eggs+"こで かいほう";card.append(hint);}
+      if(!unlocked){const hint=document.createElement("p");hint.className="incubator-lock-hint";hint.textContent="たまご "+slot.eggs+"こで かいほう";card.append(hint);const spacer=document.createElement("span");spacer.className="incubator-choose-spacer";spacer.setAttribute("aria-hidden","true");card.append(spacer);}
       else {
         const status=document.createElement("p");status.textContent=p?vehicles[target].nameJa+" "+activeEnergy(p)+"/"+requiredEnergyForProgress(p):"そだてるたまご・バディをえらぼう";card.append(status);
         const choose=document.createElement("button");choose.type="button";choose.className="incubator-choose";choose.textContent=target===null?"セットする":"こうかん・はずす";

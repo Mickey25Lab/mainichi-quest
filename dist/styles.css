@@ -6464,3 +6464,32 @@ html.mq-viewport-landscape-pinned body {
 .incubator-unlock-art:has(.incubator-key)::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse,#ffcf6a60,transparent 65%);animation:incubator-glow 1s alternate infinite}
 @keyframes incubator-key-reveal{from{opacity:0;transform:scale(.6) rotate(-16deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @media (prefers-reduced-motion:reduce){.incubator-key,.incubator-unlock img,.incubator-unlock-art::before{animation:none!important}}
+
+/* Incubator iPad review: identical pod geometry, in-art digital displays, shared garage styling. */
+#incubator-room{z-index:1005;padding:3% 4% 10%;isolation:isolate}
+.collection-stage:has(#incubator-room:not([hidden])) .collection-categories{visibility:hidden;pointer-events:none}
+#incubator-room header{min-height:65px}
+#incubator-room h2{font-size:38px;font-weight:900}
+#incubator-room #incubator-room-back{min-width:115px;height:65px;background:linear-gradient(#214e80,#0c294f);border:2px solid #a5eaff;border-radius:12px;box-shadow:0 5px 0 #06152c;font-size:26px;font-weight:900}
+.incubator-slots{align-items:end;gap:2%;padding-bottom:2%}
+.incubator-slot{display:grid;grid-template-rows:auto 48px 64px;justify-items:center;align-items:center;gap:6px}
+.incubator-chamber{width:100%;aspect-ratio:1;position:relative;align-self:end}
+.incubator-slot .incubator-rate{position:absolute;left:50%;top:84%;transform:translate(-50%,-50%);width:19%;font-family:ui-monospace,"Courier New",monospace;font-size:22px;font-weight:900;letter-spacing:-1px;line-height:1;text-align:center;color:#79fff4;text-shadow:0 0 4px #00faff,0 0 8px #00bbff;font-variant-numeric:tabular-nums;pointer-events:none}
+.incubator-slot p{font-size:23px;line-height:1.2;font-weight:800;min-height:0}
+.incubator-slot .incubator-lock-hint{color:#ffe6a4;font-size:25px}
+.incubator-choose-spacer{height:64px}
+#incubator-room .incubator-choose{height:62px;min-width:195px;background:linear-gradient(#2878b8,#123769);border:2px solid #9ceaff;border-radius:13px;box-shadow:0 5px 0 #071b34;font-weight:900}
+.incubator-clock{position:absolute;right:24px;bottom:24px;z-index:5;padding:8px 20px;border:3px solid #ffb63d;border-radius:14px;background:linear-gradient(#ed651b,#bb2d12);box-shadow:0 4px 0 #6b230c,0 0 14px #ff982e88;color:#fff;font-size:28px;line-height:1.1;font-weight:900}
+.incubator-clock strong{font-size:1.35em;color:#fff18d}
+.incubator-picker{inset:12% 6% 12%;padding:24px}
+.incubator-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:196px;gap:16px}
+#incubator-room .incubator-picker-card{font-size:25px;border:2px solid #75caff;border-radius:14px;background:linear-gradient(#245584,#102b4c)}
+.incubator-picker-card img{width:125px;height:125px}
+.incubator-picker-card small{font-size:23px;font-weight:800}
+#incubator-room .incubator-picker-actions button,.incubator-unlock button{background:linear-gradient(#2878b8,#123769);border:2px solid #a5eaff;border-radius:12px;box-shadow:0 4px 0 #071b34;font-size:24px;font-weight:900;min-width:120px;padding:12px 22px}
+.incubator-unlock{width:min(620px,82vw);box-sizing:border-box;padding:30px 35px}
+.incubator-unlock h2{font-size:28px;line-height:1.35;margin:20px 0}
+.incubator-unlock p{font-size:20px;line-height:1.6;min-height:64px;word-break:auto-phrase}
+.incubator-key{width:156px;height:156px;filter:drop-shadow(0 0 18px #ffd768)}
+.incubator-unlock-art:has(.incubator-key)::after{content:"";position:absolute;inset:-12px;pointer-events:none;z-index:-1;background:radial-gradient(circle,#ffdc7080 0%,transparent 65%);animation:incubator-glow 1s alternate infinite}
+@media(prefers-reduced-motion:reduce){.incubator-unlock-art::after{animation:none!important}}
