@@ -1,0 +1,44 @@
+name: Visual review evidence
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [head, base]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        if: matrix.target == 'base'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.58.2
+      - name: Capture registered scenarios
+        env:
+          REVIEW_SHA: ${{ matrix.target == 'head' && github.event.pull_request.head.sha || github.event.pull_request.base.sha }}
+          REVIEW_ROOT: ${{ matrix.target == 'head' && 'dist' || 'baseline/dist' }}
+        run: node tests/visual-review/run.cjs
+      - name: Save evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-review-${{ matrix.target }}-${{ github.event.pull_request.head.sha }}
+          path: visual-review/
+          if-no-files-found: error
+          retention-days: 14
