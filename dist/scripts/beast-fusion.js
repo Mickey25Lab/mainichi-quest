@@ -84,6 +84,11 @@
     }
     return function frame(t) {
       c.save();
+      // Match the 1400×1050 hatch/stage canvas without stretching the 16:9 choreography.
+      c.fillStyle="#030615"; c.fillRect(0,0,1400,1050);
+      c.translate(0,(1050-720*1400/1280)/2);
+      c.scale(1400/1280,1400/1280);
+      c.beginPath(); c.rect(0,0,1280,720); c.clip();
       c.fillStyle="#030615"; c.fillRect(0,0,1280,720);
       glow(640,360,714,"#103567",.95);
       c.globalAlpha=.8;
@@ -189,17 +194,15 @@
     const dialog=document.createElement("dialog");
     dialog.id="beast-fusion";
     dialog.setAttribute("aria-label",name+"のビースト合体");
-    dialog.style.cssText="width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030615;color:white";
+    dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#030615;color:white;overflow:hidden";
+    dialog.oncancel=e=>e.preventDefault();
     const canvas=document.createElement("canvas");
-    canvas.width=1280; canvas.height=720;
+    canvas.width=1400; canvas.height=1050;
     canvas.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
-    const close=document.createElement("button");
-    close.type="button"; close.textContent="閉じる";
-    close.style.cssText="position:absolute;right:3%;top:3%;padding:12px 18px;border-radius:24px;background:#18294f;color:white;font-size:18px";
     const message=document.createElement("p");
     message.style.cssText="position:absolute;inset:40% 0 auto;text-align:center";
     message.textContent="読み込み中…";
-    dialog.append(canvas,message,close);
+    dialog.append(canvas,message);
     document.body.append(dialog);
     const controller=new AbortController();
     let frame,source,timeout,ctx,buffer,draw,started,offset=0,running=false,held=false;
@@ -245,7 +248,6 @@
     }
     function visibility() { if(document.hidden) pause(); else resume(); }
     const closed=new Promise(resolve=>{dialog.onclose=()=>resolve(null);});
-    close.onclick=()=>dialog.close();
     try {
       dialog.showModal();
       document.addEventListener("visibilitychange",visibility);
