@@ -227,6 +227,13 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   assert.match(await unlock.locator("h2").innerText(),/エネルギー/);
   await unlock.getByRole("button",{name:"OK",exact:true}).click();
   await unlock.waitFor({state:"detached"});
+  assert.equal(await page.locator("#collection-screen .collection-screen-nav").isVisible(),false);
+  assert.equal(await page.locator("#incubator-room .incubator-rate").count(),3);
+  assert.equal(await page.locator("#incubator-room .incubator-choose").count(),0);
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await page.locator(".incubator-picker").waitFor({state:"visible"});
+  await page.locator(".incubator-picker-card").first().click();
+  assert.equal(await page.locator("#incubator-room .incubator-target-shadow").count(),1);
   await page.locator("#incubator-room-back").click();
   await patrol.click();
   await page.locator("#collection-detail-screen .detail-egg").waitFor();

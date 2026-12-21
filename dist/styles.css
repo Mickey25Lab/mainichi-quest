@@ -6493,3 +6493,27 @@ html.mq-viewport-landscape-pinned body {
 .incubator-key{width:156px;height:156px;filter:drop-shadow(0 0 18px #ffd768)}
 .incubator-unlock-art:has(.incubator-key)::after{content:"";position:absolute;inset:-12px;pointer-events:none;z-index:-1;background:radial-gradient(circle,#ffdc7080 0%,transparent 65%);animation:incubator-glow 1s alternate infinite}
 @media(prefers-reduced-motion:reduce){.incubator-unlock-art::after{animation:none!important}}
+
+/* iPad second review: one shared clock, direct pod interaction, quiet facility chrome. */
+#collection-screen.is-incubator-room > .collection-categories,
+#collection-screen.is-incubator-room .collection-screen-nav{display:none!important;pointer-events:none!important}
+#collection-screen.is-incubator-room .collection-stage > .collection-time-panel:not(.collection-capsule-time){z-index:1010}
+#incubator-room{padding:3% 4% 10%}
+#incubator-room header{justify-content:flex-end}
+#incubator-room #incubator-room-back{white-space:nowrap;font-weight:500;font-size:25px;padding:0 18px;margin-right:-16px}
+.incubator-slots{align-items:center; padding-bottom:0}
+.incubator-slot{display:grid;grid-template-rows:auto 42px;gap:8px;align-items:center}
+#incubator-room .incubator-chamber{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:none;box-shadow:none;min-width:0;align-self:end}
+#incubator-room button.incubator-chamber{cursor:pointer;touch-action:manipulation}
+#incubator-room button.incubator-chamber:focus-visible{outline:3px solid #91eaff;outline-offset:3px;border-radius:20px}
+.incubator-machine,.incubator-target,.incubator-target-shadow,.incubator-rate{pointer-events:none}
+.incubator-target{left:30%;top:29%;width:40%;height:41.6%;z-index:2}
+.incubator-target-shadow{position:absolute;left:35%;top:70%;width:30%;height:5%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,8,22,.75),rgba(0,8,22,.28) 55%,transparent 75%);z-index:1;filter:blur(2px)}
+.incubator-progress{grid-row:2;font-size:23px;font-weight:600}
+.collection-header .collection-item-button{
+  right:97px;height:65px;min-height:65px;padding:3px 9px;gap:2px;
+  border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);
+  box-shadow:0 5px 0 #06152c;
+}
+.collection-header .collection-item-symbol img{width:55px;height:55px;object-fit:contain}
+#incubator-room-button{right:220px}

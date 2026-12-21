@@ -6550,8 +6550,12 @@
     const button = $("incubator-room-button");
     if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
   }
+  function setIncubatorRoomVisible(visible) {
+    $("incubator-room").hidden = !visible;
+    $("collection-screen").classList.toggle("is-incubator-room", visible);
+  }
   function closeIncubatorRoom() {
-    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove(); room.hidden = true; }
+    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove(); setIncubatorRoomVisible(false); }
   }
   function renderIncubatorRoom() {
     const room = $("incubator-room");
@@ -6562,19 +6566,15 @@
       const card = document.createElement("section"); card.className="incubator-slot";
       const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:vehicleProgress(target);
       card.classList.toggle("is-locked",!unlocked);
-      const chamber=document.createElement("div"); chamber.className="incubator-chamber";
-      const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"インキュベーター":"未解放"; chamber.append(img);
+      const chamber=document.createElement(unlocked?"button":"div"); chamber.className="incubator-chamber";
+      if(unlocked){chamber.type="button";chamber.setAttribute("aria-label",slot.rate+"%の育成対象をえらぶ");chamber.onclick=()=>openIncubatorPicker(index);}
+      const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"":"未解放"; chamber.append(img);
       if(unlocked){const rate=document.createElement("strong");rate.className="incubator-rate";rate.textContent=slot.rate+"%";chamber.append(rate);}
-      if(unlocked&&p&&window.MQIncubator.eligible(p)){const art=document.createElement("img");art.className="incubator-target";art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);}
-      card.append(chamber);
-      if(!unlocked){const hint=document.createElement("p");hint.className="incubator-lock-hint";hint.textContent="たまご "+slot.eggs+"こで かいほう";card.append(hint);const spacer=document.createElement("span");spacer.className="incubator-choose-spacer";spacer.setAttribute("aria-hidden","true");card.append(spacer);}
-      else {
-        const status=document.createElement("p");status.textContent=p?vehicles[target].nameJa+" "+activeEnergy(p)+"/"+requiredEnergyForProgress(p):"そだてるたまご・バディをえらぼう";card.append(status);
-        const choose=document.createElement("button");choose.type="button";choose.className="incubator-choose";choose.textContent=target===null?"セットする":"こうかん・はずす";
-        choose.setAttribute("aria-label",slot.rate+"%の育成対象をえらぶ");
-        choose.onclick=()=>openIncubatorPicker(index);
-        card.append(choose);
-      }
+      if(unlocked&&p&&window.MQIncubator.eligible(p)){
+        const shadow=document.createElement("span");shadow.className="incubator-target-shadow";shadow.setAttribute("aria-hidden","true");chamber.append(shadow);
+        const art=document.createElement("img");art.className="incubator-target"+(p.hatched?" is-buddy":" is-egg");art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);
+        const status=document.createElement("p");status.className="incubator-progress";status.textContent=vehicles[target].nameJa+" "+activeEnergy(p)+"/"+requiredEnergyForProgress(p);card.append(chamber,status);
+      }else card.append(chamber);
       root.append(card);
     });
   }
@@ -6607,7 +6607,7 @@
   }
   function openIncubatorRoom() {
     if(state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
-    renderIncubatorRoom(); $("incubator-room").hidden=false;
+    renderIncubatorRoom(); setIncubatorRoomVisible(true);
   }
   async function announceIncubatorUnlock(runId) {
     const model=incubatorState(); if(model.unlocked<=model.announced)return;
@@ -6627,7 +6627,7 @@
         heading.textContent="インキュベータールームの鍵 ゲット！";message.textContent="あたらしいへやが ひらくよ！";
         dialog.showModal();await step();if(runId!==state.runId)return;
       }else dialog.showModal();
-      renderIncubatorRoom();$("incubator-room").hidden=false;
+      renderIncubatorRoom();setIncubatorRoomVisible(true);
       art.innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
       heading.textContent=first?"インキュベータールーム かいほう！":"インキュベーター かいほう！";
       message.textContent=first?"そだてたい たまごやバディを セットしよう！":"あたらしいインキュベーターがつかえるよ！";
@@ -6850,8 +6850,6 @@
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
     const displaySeconds = seconds <= 10 ? seconds : Math.ceil(seconds / 10) * 10;
     $("collection-seconds").textContent = String(displaySeconds); $("detail-seconds").textContent = String(displaySeconds);
-    const incubatorClock = $("incubator-seconds");
-    if (incubatorClock) incubatorClock.textContent = String(displaySeconds);
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
