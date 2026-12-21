@@ -6190,9 +6190,11 @@
       try {
         const runId=state.runId;
         let unlockFlow=null;
-        await playGarageEntryTransition(prepare,{beforeReveal:incubatorState().unlocked>incubatorState().announced?()=>{
-          if(runId===state.runId&&activeScreenId()==="collection-screen")unlockFlow=announceIncubatorUnlock(runId);
-        }:undefined});
+        await playGarageEntryTransition(prepare,{beforeReveal:()=>{
+          if(runId!==state.runId||activeScreenId()!=="collection-screen"||incubatorState().unlocked<=incubatorState().announced)return false;
+          unlockFlow=announceIncubatorUnlock(runId);
+          return true;
+        }});
         if(unlockFlow)await unlockFlow;
         if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
         state.collectionDeadline=Date.now()+durationMs;
@@ -6202,7 +6204,7 @@
     })();
     return garageEntryPending;
   }
-  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog}={}) {
+  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
@@ -6235,6 +6237,7 @@
             revealed = true;
             layer.style.opacity = "1";
             if(coverDialog?.open)coverDialog.close();
+            coverScrim?.remove();
             void prepareOnce();
           };
           const onPlaying = () => {
@@ -6287,12 +6290,15 @@
         await prepareOnce();
         if (runId !== state.runId) return;
         if(coverDialog?.open)coverDialog.close();
+        coverScrim?.remove();
         // Stage modal and backdrop together before exposing the collection.
         // A native dialog is in the top layer; show it only as the final frame is released.
         events.forEach(type => window.removeEventListener(type, block, true));
-        if(beforeReveal){
+        const hasUnlock=beforeReveal?.()===true;
+        if(hasUnlock){
+          // The dialog and its independent scene scrim are already mounted before
+          // the movie is removed. Do not expose a bare collection frame.
           layer.remove();
-          beforeReveal();
         }else if (revealed) {
           // Commit the opaque final frame before animating to transparent.
           layer.style.transition = "opacity 500ms ease-out";
@@ -6590,7 +6596,9 @@
       if(unlocked&&p&&window.MQIncubator.eligible(p)){
         const shadow=document.createElement("span");shadow.className="incubator-target-shadow";shadow.setAttribute("aria-hidden","true");chamber.append(shadow);
         const art=document.createElement("img");art.className="incubator-target"+(p.hatched?" is-buddy":" is-egg");art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);
-        const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
+        if(!p.hatched){
+          const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
+        }
         const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
         const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
         const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
@@ -6598,11 +6606,14 @@
       }else card.append(chamber);
       fragment.append(card);
     });
-    const background=new Image();background.src=incubatorAsset+"incubator-room.webp";
+    const background=new Image();background.className="incubator-room-background";background.alt="";background.setAttribute("aria-hidden","true");background.src=incubatorAsset+"incubator-room.webp";
     const assets=[background,...fragment.querySelectorAll("img")];
     const results=await Promise.allSettled(assets.map(img=>img.decode()));
     if(runId!==state.runId)return false;
     if(results.some(result=>result.status==="rejected"))return false;
+    // Reuse the exact decoded element for the visible background, not a separate CSS URL.
+    room.querySelector(".incubator-room-background")?.remove();
+    room.prepend(background);
     root.replaceChildren(fragment);
     return true;
   }
@@ -6697,13 +6708,14 @@
     const model=incubatorState();if(model.unlocked<=model.announced)return;
     const first=model.announced===0,profileId=profileStore.getActiveProfileId();
     const dialog=createIncubatorDialog(first?"incubator-key-dialog":"incubator-slot-dialog");
+    const scrim=document.createElement("div");scrim.className="incubator-unlock-scene-scrim";scrim.setAttribute("aria-hidden","true");$("app").append(scrim);
     try{
       if(first){
         dialog.querySelector(".incubator-unlock-art").innerHTML='<svg class="incubator-key" viewBox="0 0 128 128" aria-label="かぎ" role="img"><path d="M50 14a35 35 0 1 0 21 62l14 14v13h13v13h16V94L78 58A35 35 0 0 0 50 14Zm0 17a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z" fill="#ffdd69" stroke="#fff2bd" stroke-width="4"/></svg>';
         setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<span class=\"incubator-key-button-label\"><ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る</span>");
       }else{
         dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
-        setIncubatorDialog(dialog,"インキュベーター かいほう！","あたらしいインキュベーターがつかえるよ！","OK");
+        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","","OK");
       }
       dialog.showModal();await waitIncubatorDialog(dialog);
       if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
@@ -6711,12 +6723,12 @@
         dialog.querySelector("button").disabled=true;
         persistIncubatorState({...incubatorState(),announced:model.unlocked,tutorialPending:true});
         refreshIncubatorButton();
-        await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverDialog:dialog});
+        await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverDialog:dialog,coverScrim:scrim});
       }else{
         persistIncubatorState({...incubatorState(),announced:model.unlocked});
         refreshIncubatorButton();if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);
       }
-    }finally{if(dialog.open)dialog.close();dialog.remove();}
+    }finally{if(dialog.open)dialog.close();dialog.remove();scrim.remove();}
   }
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();

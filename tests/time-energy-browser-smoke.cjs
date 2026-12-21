@@ -222,9 +222,12 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   await keyDialog.waitFor({state:"visible"});
   assert.equal(await keyDialog.locator("h2 ruby rt").textContent(),"かぎ");
   assert.match(await keyDialog.locator("p").textContent(),/はかせ/);
+  assert.equal(await page.locator(".incubator-unlock-scene-scrim").count(),1);
   await keyDialog.locator("button").click();
   await keyDialog.waitFor({state:"detached"});
   await page.locator("#incubator-room").waitFor({state:"visible"});
+  assert.equal(await page.locator("#incubator-room .incubator-room-background").evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  assert.equal(await page.locator("#incubator-room .incubator-machine").evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),true);
   await page.locator("#garage-entry-movie").waitFor({state:"detached"});
   const tutorial=page.locator("dialog.incubator-tutorial");
   assert.equal(await tutorial.count(),0,"Tutorial must wait for the first pod tap");
