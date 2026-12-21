@@ -6436,3 +6436,19 @@ html.mq-viewport-landscape-pinned body {
 #collection-detail-screen .detail-egg { filter:drop-shadow(3px 8px 6px rgba(0,5,19,.72)); }
 #collection-detail-screen .detail-egg.is-buddy { filter:drop-shadow(5px 12px 8px rgba(0,5,19,.72)); }
 #collection-detail-screen .detail-evolution-slot .detail-character.is-beast-mode { filter:drop-shadow(6px 17px 12px rgba(0,5,19,.72)); }
+
+/* PR #292 iPad feedback: logical 1400px stage; move the super slot and its label together. */
+#collection-detail-screen .detail-evolution-layout.is-three-up .detail-slot-super { left:calc(56% - 30px); }
+#collection-detail-screen .detail-evolution-layout.is-three-up .detail-chevron-two { left:calc(46.7% - 15px); }
+/* Align companion canvas bottoms with the vehicle's ground line. */
+#collection-detail-screen .detail-evolution-layout.is-three-up .detail-egg,
+#collection-detail-screen .detail-evolution-layout.is-three-up .detail-egg.is-buddy { bottom:calc(-12.5% - 0px); }
+/* Keep the medal portrait independent of the lowered name band. */
+#collection-grid .collection-card.complete { --summary-canvas-bottom-offset:-60px; }
+#collection-grid .collection-card .name-band-text { font-size:18px; }
+/* Horizontal division: the separator sits behind the red circle, while the answer remains readable. */
+.play-screen .question-answer-card.correct:not(.long-division-mode):not(.multiplication-mode):not(.multiplication-2x2-mode):not(.number-card-mode):not(.counting-mode) .answer-card { z-index:auto; }
+.play-screen .question-answer-card.correct:not(.long-division-mode):not(.multiplication-mode):not(.multiplication-2x2-mode):not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:1; }
+.play-screen .question-answer-card.correct:not(.long-division-mode):not(.multiplication-mode):not(.multiplication-2x2-mode):not(.number-card-mode):not(.counting-mode) :is(.problem-card,.answer-label,#answer-text) { position:relative; z-index:2; }
+/* Preserve absolute horizontal-answer anchors. */
+.play-screen .question-answer-card.correct:not(.long-division-mode):not(.multiplication-mode):not(.multiplication-2x2-mode):not(.number-card-mode):not(.counting-mode) :is(.answer-label,#answer-text) { position:absolute; }
