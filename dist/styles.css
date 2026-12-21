@@ -6452,3 +6452,9 @@ html.mq-viewport-landscape-pinned body {
 
 /* Fast-answer text is independent of the grading-circle layer. Keep it above arithmetic. */
 .play-screen .question-answer-card > .time-bonus-fast-label { z-index:100; }
+
+/* PR #292: double the navigation touch targets, keeping the visible chevrons fixed. */
+.collection-nav-chevron { width:112px; height:176px; min-width:112px; min-height:176px; touch-action:manipulation; }
+.collection-nav-chevron-left span { left:28px; }
+.collection-nav-chevron-right span { left:calc(100% - 28px); }
+.collection-category-scene .collection-nav-chevron { width:320px; height:480px; min-width:320px; min-height:480px; }
