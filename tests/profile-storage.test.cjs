@@ -438,7 +438,7 @@ test("daily collection slot does not accumulate and parent reset is isolated", (
 
 const eggSource = require("node:fs").readFileSync(require("node:path").join(__dirname, "../dist/app.js"), "utf8");
 function eggHarness() {
-  const context = { };
+  const context = { incubatorPending: null, markIncubatorTrigger:()=>{}, releaseIncubatorTarget:()=>{}, incubatorState:()=>null, window:{MQIncubator:require("../dist/scripts/incubator.js")} };
   const section = (start, end) => eggSource.slice(eggSource.indexOf(start), eggSource.indexOf(end, eggSource.indexOf(start)));
   require("node:vm").runInNewContext([
     section("function emptyVehicleProgress()", "function loadRewardProgress()"),

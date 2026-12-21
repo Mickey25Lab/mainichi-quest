@@ -316,6 +316,7 @@
     };
   }
   function loadRewardProgress() {
+    incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
@@ -341,6 +342,7 @@
     state.rewardProgress = roundTransaction.rewardProgress;
     state.collection = roundTransaction.collection;
     state.recentVehicleHistory = roundTransaction.recentVehicleHistory;
+    incubatorPending = null;
     roundTransaction = null;
     capsuleSpendPending = false;
   }
@@ -353,6 +355,7 @@
       recentVehicleHistory: [...state.recentVehicleHistory],
       acquisitionHistory: [],
       timeEnergyAmount: 0,
+      incubatorEarned: 0,
       timeEnergyEventId: "round-" + (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2))
     };
   }
@@ -367,6 +370,11 @@
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
     try {
+      if (!pending.incubatorApplied) {
+        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount) || [];
+        if (pending.incubatorTrigger) markIncubatorTrigger();
+        pending.incubatorApplied = true;
+      }
       saveCollectionProgress();
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
@@ -376,6 +384,7 @@
       if (pending.timeEnergyAmount > 0) {
         profileStore.creditTimeEnergy(pending.timeEnergyAmount, pending.timeEnergyEventId);
       }
+      return pending.incubatorRewards || [];
     } catch (error) {
       roundTransaction = pending;
       throw error;
@@ -615,10 +624,13 @@
       }
     }
     try {
-      const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, state.rewardProgress[vehicleIndex]);
-      if (!committed) return false;
       const before = state.rewardProgress[vehicleIndex];
+      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched)));
+      const model = window.MQIncubator.unlock(window.MQIncubator.reconcile(incubatorState(), state.rewardProgress, next), next, chargedEggOrBuddy);
+      const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
+      if (!committed) return false;
       state.rewardProgress = next;
+      incubatorPending = null;
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
       state.phonicsLastRewardVehicleIndex = vehicleIndex;
@@ -778,7 +790,13 @@
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
       hatch: "QA：バディ孵化（全車195）→ タイム＋8",
       fusion: "QA：ビースト合体（295/300）→ タイム＋8",
-      buddy: "QA：孵化済みバディ → 計算画面（わり算）"
+      buddy: "QA：孵化済みバディ → 計算画面（わり算）",
+      "incubator-key": "QA：インキュベーター初回解放（鍵）",
+      "incubator-blue": "QA：青インキュベーター解放済み",
+      "incubator-purple": "QA：紫インキュベーター解放直前",
+      "incubator-gold": "QA：金インキュベーター解放直前",
+      "incubator-all": "QA：インキュベーター全3台解放済み",
+      "incubator-growth": "QA：インキュベーター孵化・合体直前"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
@@ -808,6 +826,20 @@
         if (!qaProgressModeEnabled()) return;
         const qa = profileStore.getActiveQaState();
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
+        if (key.startsWith("incubator-")) {
+          const preset = window.MQIncubator.qaScenario(key);
+          profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress:preset.progress, incubator:preset.state, timeEnergy:{balance:0,allocation:null,completed:[]} });
+          state.rewardProgress = preset.progress;
+          incubatorPending = null;
+          syncCollectionFromRewardProgress();
+          if (preset.charge) {
+            profileStore.creditTimeEnergy(preset.charge, "qa-incubator-"+Date.now());
+            void openTimeEnergyAllocation();
+          } else {
+            void openCollection({showSessionMarkers:false,durationMs:300000});
+          }
+          return;
+        }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
@@ -884,15 +916,20 @@
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       profileStore.setRewardProgress(state.rewardProgress);
+      const qa = profileStore.getActiveQaState();
+      const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
+      if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
-        const qa = profileStore.getActiveQaState();
-        profileStore.setActiveQaState({ ...qa, dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
+        Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
+      profileStore.setActiveQaState(qaNext);
+      incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined });
+    incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
   }
@@ -4808,12 +4845,14 @@
   }
   function saveEggAcquisition(vehicleIndex) {
     // Checkpoint only this vehicle. The rest of an unfinished round still rolls back.
-    if (roundTransaction) {
+    if (roundTransaction && !roundTransaction.deferEggCheckpoint) {
       if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
-      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint });
-      else profileStore.commitRewardProgressWithPoints(checkpoint);
+      const incubatorCheckpoint = window.MQIncubator.unlock(incubatorState(), checkpoint, true);
+      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
+      else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
+      incubatorPending = null;
       roundTransaction.rewardProgress = checkpoint;
     } else saveCollectionProgress();
     const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
@@ -4824,10 +4863,16 @@
     if (progress.masterMedal) {
       if (!completeStage && !progress.hatched) {
         const required = requiredEnergyForProgress(progress);
+        const before = progress.energy;
         progress.energy = Math.min(required, progress.energy + amount);
+        if (progress.egg && progress.energy > before) markIncubatorTrigger();
         return { required, appliedEnergy: progress.energy, reward: null };
       }
+      const wasEgg = progress.egg;
+      const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
+      if (gain.hatched || gain.fused) releaseIncubatorTarget(vehicleIndex);
+      if (gain.acquired || (wasEgg && gain.appliedEnergy > beforeEnergy)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
     const required = requiredEnergyForProgress(progress);
@@ -4893,6 +4938,7 @@
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
+      if (roundTransaction) roundTransaction.incubatorEarned += energyGain;
       const timeBonus = getTimeBonusForCorrect(question);
       // Time-qualified answers earn pink time energy, never an extra blue +1.
       // Do not credit persistent balance until the entire round (including retry) ends.
@@ -5348,7 +5394,7 @@
       else runAnswerTransition(advance);
     }
   }
-  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
+  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
     if (kind === "buddy" || kind === "fusion") {
@@ -5361,7 +5407,7 @@
           setBackgroundMusicDucked(false);
           if (runId !== state.runId) return;
           const showcase = state.phonicsChargedShowcase;
-          if (onDone && showcase) {
+          if (onDone && showcase && incubatorSlot===null) {
             const card = showcase.querySelector(".collection-card");
             if (card) {
               updateEgg(card, "card-egg", vehicleIndex, true);
@@ -5632,7 +5678,7 @@
     if (!panel.hidden) resultTimerId = window.setInterval(tick, 200);
   }
   function finishRound() {
-    commitRoundTransaction();
+    const incubatorRewards = commitRoundTransaction() || [];
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
@@ -5642,6 +5688,9 @@
     } else if (state.finalElapsedMs < previousBest) {
       saveBestTime(state.finalElapsedMs);
     }
+    playIncubatorAchievements(incubatorRewards, presentFinishedRound);
+  }
+  function presentFinishedRound() {
     renderResultSummary();
     $("collection-button").disabled = false;
     $("collection-button").innerHTML = '<svg class="ui-icon collection-gem" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#gem"></use></svg><span class="collection-copy">コレクションを見る</span>';
@@ -5832,6 +5881,7 @@
     discardRoundTransaction();
     const request = vehicleRequestHandoff;
     vehicleRequestHandoff = null;
+    closeIncubatorRoom();
     const keepTimeUp = !$("time-up").hidden;
     $("collection-exit-confirm").hidden = true;
     stopResultTimer();
@@ -5880,6 +5930,8 @@
   }
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
+    closeIncubatorRoom();
+    refreshIncubatorButton();
     state.rewardCardInputLocked = false;
     setRewardScreenInputLock(false);
     const selectionMode = mode === "phonics-reward-select";
@@ -6165,6 +6217,27 @@
   let garageEntryBgmBlocked = false;
   function playGarageEntryMovie(prepare, durationMs) {
     if (garageEntryPending) return garageEntryPending;
+    garageEntryPending = (async()=>{
+      let unlockScene=null;
+      try {
+        const runId=state.runId;
+        await playGarageEntryTransition(async()=>{
+          if(runId!==state.runId)return;
+          // Prepare the entire notification before the garage is exposed, even
+          // if the movie cannot play. A single in-stage layer owns scrim and panel.
+          unlockScene=prepareIncubatorUnlock(runId);
+          await prepare();
+        },{beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
+        if(unlockScene)await announceIncubatorUnlock(runId,unlockScene);
+        if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
+        state.collectionDeadline=Date.now()+durationMs;
+        updateCollectionClock();
+        state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }finally{unlockScene?.scrim.remove();garageEntryPending=null;}
+    })();
+    return garageEntryPending;
+  }
+  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
@@ -6177,6 +6250,13 @@
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    if(protectUnlock){
+      // Cover the garage even before the first decoded video frame. Keep the
+      // video hidden until it is ready so the browser cannot expose the grid.
+      layer.style.background="#050c1b";
+      layer.style.opacity="1";
+      video.style.visibility="hidden";
+    }
     layer.append(video);
     $("app").append(layer);
     const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -6187,7 +6267,6 @@
     garageEntryBgmBlocked = true;
     if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
-    garageEntryPending = (async () => {
       try {
         const completed = await new Promise(resolve => {
           let done = false;
@@ -6196,7 +6275,11 @@
           const reveal = () => {
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
+            video.style.visibility="visible";
             layer.style.opacity = "1";
+            // The decoded movie covers the previous scene before it is removed.
+            coverScrim?.remove();
+            if(coverDialog?.open)coverDialog.close();
             void prepareOnce();
           };
           const onPlaying = () => {
@@ -6246,30 +6329,37 @@
             // A paused video frame is the fallback if canvas is unavailable.
           }
         }
+        // In the playback failure path, retain an opaque cover while preparing.
+        if(!revealed){layer.style.background="#050c1b";layer.style.opacity="1";}
         await prepareOnce();
-        if (runId !== state.runId || !state.collectionUsed) return;
-        if (revealed) {
+        if (runId !== state.runId) return;
+        if(coverDialog?.open)coverDialog.close();
+        coverScrim?.remove();
+        const hasUnlock=beforeReveal?.()===true;
+        if(hasUnlock){
+          // Commit the complete garage + scrim + notification under the final
+          // video frame before releasing it. No native top-layer handoff.
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(runId!==state.runId)return;
+          layer.remove();
+        }else if (revealed) {
           // Commit the opaque final frame before animating to transparent.
           layer.style.transition = "opacity 500ms ease-out";
           void layer.offsetWidth;
           layer.style.opacity = "0";
           await new Promise(resolve => window.setTimeout(resolve, 500));
         }
-        if (runId !== state.runId || !state.collectionUsed) return;
+        if (runId !== state.runId) return;
         garageEntryBgmBlocked = false;
         if (activeScreenId() === "collection-screen") syncBackgroundMusicForActiveScreen();
-        state.collectionDeadline = Date.now() + durationMs;
-        updateCollectionClock();
-        state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+        events.forEach(type => window.removeEventListener(type, block, true));
+        layer.remove();
       } finally {
         garageEntryBgmBlocked = false;
         video.pause();
         layer.remove();
         events.forEach(type => window.removeEventListener(type, block, true));
-        garageEntryPending = null;
       }
-    })();
-    return garageEntryPending;
   }
   function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs) {
     if (garageEntryPending) return;
@@ -6278,7 +6368,10 @@
       state.collectionClosing = false;
       setBackgroundMusicDucked(false);
       setCollectionPresentationMode("browse");
-      // The browsing scene is ready; release the one persistent reward scrim.
+      // Keep the handoff caption and scrim intact until the movie covers them.
+      state.phonicsChargedShowcase?.remove();
+      state.phonicsChargedShowcase=null;
+      state.phonicsShowcaseGeometry=null;
       document.getElementById("phonics-reward-scrim")?.remove();
       $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
       $("reward-screen").classList.remove("phonics-reward-overlay");
@@ -6365,9 +6458,6 @@
       stage.append(showcase);
     }
     window.setTimeout(()=>{
-      state.phonicsChargedShowcase?.remove();
-      state.phonicsChargedShowcase=null;
-      state.phonicsShowcaseGeometry=null;
       openNormalCollectionAfterPhonicsReward(durationMs);
     },2500);
   }
@@ -6396,7 +6486,10 @@
         || questBonusClaimedDate() === questBonusSelectionDate) return;
       questBonusClaimPendingDate = questBonusSelectionDate;
     }
-    let reward = null;
+    // The normal reward, incubator gains and quest claim share one progress commit.
+    beginRoundTransaction();
+    roundTransaction.deferEggCheckpoint = true;
+    let reward = null, incubatorRewards = [];
     if (!progress.friendly) {
       progress.friendship = Math.min(5, progress.friendship + amounts.friendship);
       if (progress.friendship === 5) {
@@ -6406,18 +6499,20 @@
     } else {
       const gain = applyEnergyGain(progress, vehicleIndex, amounts.energy);
       reward = gain.reward;
-      if (!reward) saveCollectionProgress();
+      roundTransaction.incubatorEarned = amounts.energy;
     }
+    incubatorRewards = commitRoundTransaction() || [];
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
     if (completedQuestBonus) onFinished = finishDailyQuestBonusToCollection;
     // Retain the existing card DOM and artwork; only patch progress indicators.
+    const finishWithIncubator = () => playIncubatorAchievements(incubatorRewards, onFinished);
     if (reward) {
-      showReward(reward, false, onFinished);
+      showReward(reward, false, finishWithIncubator);
       return;
     }
-    onFinished();
+    finishWithIncubator();
   }
   function startPhonicsRewardVehicleSelection() {
     void runPhonicsCrossScan();
@@ -6480,7 +6575,287 @@
       return progress.discovered && progress.friendly;
     });
   }
+
+  // Incubator data is stored alongside reward progress; never use QA data to unlock live slots.
+  let incubatorPending = null;
+  function incubatorState() {
+    const saved = qaProgressModeEnabled() ? profileStore.getActiveQaState().incubator : profileStore.getIncubator();
+    return window.MQIncubator.normalize(incubatorPending ?? saved);
+  }
+  function persistIncubatorState(value) {
+    if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), incubator:value });
+    else profileStore.setIncubator(value);
+    incubatorPending = null;
+  }
+  function releaseIncubatorTarget(vehicleIndex) {
+    const model = incubatorState();
+    model.targets = model.targets.map(t => t === vehicleIndex ? null : t);
+    incubatorPending = model;
+  }
+  function markIncubatorTrigger() {
+    if (roundTransaction) { roundTransaction.incubatorTrigger = true; return; }
+    incubatorPending = window.MQIncubator.unlock(incubatorState(), state.rewardProgress, true);
+  }
+  function playIncubatorAchievements(rewards, done) {
+    const queue = [...(rewards || [])].sort((a,b)=>a.incubatorSlot-b.incubatorSlot);
+    if(!queue.length){done();return;}
+    const runId=state.runId, profileId=profileStore.getActiveProfileId();
+    const valid=()=>runId===state.runId&&profileId===profileStore.getActiveProfileId();
+    const room=$("incubator-room");
+    const originalScreen=activeScreenId(), originalInputLock=state.rewardScreenInputLocked;
+    // A temporary scene snapshot restores the just-completed targets for the
+    // explanation only. Persisted progress and released slots are never rolled back.
+    let sceneModel={...incubatorState(),targets:[...incubatorState().targets]};
+    let sceneProgress=state.rewardProgress.map(p=>({...p}));
+    for(const reward of queue){
+      sceneModel.targets[reward.incubatorSlot]=reward.vehicleIndex;
+      const p=sceneProgress[reward.vehicleIndex];
+      if(reward.kind==="buddy"){p.hatched=false;p.energy=200;}
+      else{p.hatched=true;p.fusionEnergy=300;}
+    }
+    const next=async()=>{
+      if(!valid())return;
+      const reward=queue.shift();
+      if(!reward){
+        closeIncubatorRoom();
+        if(originalScreen&&activeScreenId()!==originalScreen)showScreen(originalScreen);
+        setRewardScreenInputLock(originalInputLock);
+        done();return;
+      }
+      // The preceding screen stays visible until the entire room is decoded.
+      const ready=await renderIncubatorRoom({model:sceneModel,progress:sceneProgress,highlightSlot:reward.incubatorSlot});
+      if(!valid())return;
+      if(ready){
+        sizeCollectionStage();setIncubatorRoomVisible(true);showScreen("collection-screen");
+        setRewardScreenInputLock(true);
+        // Keep the focused scene visible for four full seconds after paint.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if(!valid())return;
+        playIncubatorAchievementSound();
+        await new Promise(resolve=>window.setTimeout(resolve,4000));
+      }
+      if(!valid())return;
+      sceneModel.targets[reward.incubatorSlot]=null;
+      // The movie overlays the current room; keep it mounted through loading
+      // and the following reward. Restore the original screen only once.
+      showReward(reward,false,()=>{void next();});
+    };
+    void next();
+  }
+  function applyIncubatorSession(earned) {
+    const before = incubatorState();
+    const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
+    incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
+    state.rewardProgress = result.progress;
+    result.rewards.forEach(addCompletedRewardToSession);
+    return result.rewards;
+  }
+  const incubatorAsset = "./assets/ui/collection/incubator/";
+  function refreshIncubatorButton() {
+    const button = $("incubator-room-button");
+    if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
+  }
+  function setIncubatorRoomVisible(visible) {
+    $("incubator-room").hidden = !visible;
+    $("collection-screen").classList.toggle("is-incubator-room", visible);
+  }
+  function closeIncubatorRoom() {
+    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove();room.classList.remove("is-incubator-achievement");room.querySelector(".incubator-achievement-caption")?.remove();setIncubatorRoomVisible(false); }
+  }
+  async function renderIncubatorRoom({model=incubatorState(),progress=state.rewardProgress,highlightSlot=null}={}) {
+    const room = $("incubator-room");
+    const root = room.querySelector(".incubator-slots");
+    const fragment=document.createDocumentFragment();
+    const runId=state.runId;
+    window.MQIncubator.slots.forEach((slot,index)=>{
+      const card = document.createElement("section"); card.className="incubator-slot";
+      const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:progress[target];
+      card.classList.toggle("is-locked",!unlocked);
+      card.classList.toggle("is-incubator-muted",highlightSlot!==null&&index!==highlightSlot);
+      card.classList.toggle("is-incubator-highlighted",highlightSlot===index);
+      const chamber=document.createElement("button"); chamber.className="incubator-chamber";chamber.type="button";
+      chamber.setAttribute("aria-label",unlocked?slot.rate+"%の育成対象をえらぶ":slot.eggs+"個目の卵で解放されるインキュベーター");
+      chamber.onclick=()=>unlocked?openIncubatorPicker(index):showLockedIncubator(index);
+      const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"":"未解放"; chamber.append(img);
+      if(unlocked){const rate=document.createElement("strong");rate.className="incubator-rate";rate.textContent=slot.rate+"%";chamber.append(rate);}
+      if(unlocked&&p&&(window.MQIncubator.eligible(p)||highlightSlot!==null)){
+        const shadow=document.createElement("span");shadow.className="incubator-target-shadow";shadow.setAttribute("aria-hidden","true");chamber.append(shadow);
+        const art=document.createElement("img");art.className="incubator-target"+(p.hatched?" is-buddy":" is-egg");art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);
+        if(!p.hatched){
+          const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
+        }
+        const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+        const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
+        const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        status.append(numerator,denominator);chamber.append(status);card.append(chamber);
+      }else card.append(chamber);
+      if(highlightSlot===index){
+        const glints=document.createElement("span");glints.className="incubator-achievement-glints";glints.setAttribute("aria-hidden","true");
+        const positions=[[9,18],[25,8],[74,9],[91,22],[95,48],[87,76],[69,87],[29,87],[10,69],[5,43],[42,6],[57,91]];
+        positions.forEach(([x,y],n)=>{const point=document.createElement("i");point.style.setProperty("--x",x+"%");point.style.setProperty("--y",y+"%");point.style.setProperty("--delay",(-n*.29)+"s");point.style.setProperty("--size",(13+n%4*5)+"px");glints.append(point);});
+        chamber.append(glints);
+      }
+      fragment.append(card);
+    });
+    const background=new Image();background.className="incubator-room-background";background.alt="";background.setAttribute("aria-hidden","true");background.src=incubatorAsset+"incubator-room.webp";
+    const assets=[background,...fragment.querySelectorAll("img")];
+    const results=await Promise.allSettled(assets.map(img=>img.decode()));
+    if(runId!==state.runId)return false;
+    if(results.some(result=>result.status==="rejected"))return false;
+    // Reuse the exact decoded element for the visible background, not a separate CSS URL.
+    room.querySelector(".incubator-room-backdrop").replaceChildren(background);
+    root.replaceChildren(fragment);
+    room.classList.toggle("is-incubator-achievement",highlightSlot!==null);
+    room.querySelector(".incubator-achievement-caption")?.remove();
+    if(highlightSlot!==null){
+      const caption=document.createElement("strong");caption.className="incubator-achievement-caption";caption.textContent="インキュベーターでエネルギーがたまったよ！";room.append(caption);
+    }
+    return true;
+  }
+  async function openIncubatorPicker(index) {
+    if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive)return;
+    const model=incubatorState(), room=$("incubator-room");
+    if(index>=model.unlocked)return;
+    if(model.tutorialPending){
+      const runId=state.runId, profileId=profileStore.getActiveProfileId();
+      const remaining=Math.max(0,state.collectionDeadline-Date.now());
+      stopCollectionTimer();
+      incubatorTutorialActive=true;
+      try {
+        if(!await showIncubatorTutorial(runId))return;
+        if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
+        persistIncubatorState({...incubatorState(),tutorialPending:false});
+      }finally{
+        incubatorTutorialActive=false;
+        if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
+          state.collectionDeadline=Date.now()+remaining;
+          updateCollectionClock();
+          if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+        }
+      }
+      if(runId!==state.runId||state.collectionClosing||room.hidden)return;
+    }
+    const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
+    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
+    const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
+    const close=$("collection-exit").cloneNode(true);close.removeAttribute("id");close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");
+    const back=$("incubator-room-back");close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    close.onclick=()=>panel.remove();panel.append(close);
+    const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
+    let picking=false;
+    const pick=async target=>{
+      if(picking||state.collectionClosing||Date.now()>=state.collectionDeadline)return;
+      picking=true;
+      const current=incubatorState();
+      persistIncubatorState(window.MQIncubator.select(current,index,current.targets[index]===target?null:target,state.rewardProgress));
+      await renderIncubatorRoom();
+      panel.remove();
+    };
+    state.rewardProgress.forEach((entry,i)=>{
+      if(!window.MQIncubator.eligible(entry)||model.targets.some((t,j)=>j!==index&&t===i))return;
+      const button=document.createElement("button");button.type="button";button.className="incubator-picker-card";
+      button.setAttribute("aria-pressed",String(model.targets[index]===i));
+      const art=document.createElement("img");art.src=entry.hatched?window.BuddyHatch.get(i).src:eggArtworkPath(i);art.alt="";
+      const name=document.createElement("span");name.textContent=entry.hatched?window.BuddyHatch.get(i).name:vehicles[i].nameJa;
+      const gauge=document.createElement("small");gauge.textContent=activeEnergy(entry)+"/"+requiredEnergyForProgress(entry);
+      button.append(art,name,gauge);button.onclick=()=>pick(i);grid.append(button);
+    });
+    room.querySelector(".incubator-picker")?.remove();room.append(panel);
+  }
+  let incubatorRoomOpening=false;
+  async function openIncubatorRoom() {
+    if(incubatorRoomOpening||state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
+    incubatorRoomOpening=true;
+    try{if(await renderIncubatorRoom()&&!state.collectionClosing&&Date.now()<state.collectionDeadline&&activeScreenId()==="collection-screen")setIncubatorRoomVisible(true);}
+    finally{incubatorRoomOpening=false;}
+  }
+  let incubatorTutorialActive=false;
+  function createIncubatorDialog(kind) {
+    const dialog=document.createElement("dialog");dialog.className="incubator-unlock "+kind;
+    dialog.innerHTML='<div class="incubator-unlock-art"></div><h2></h2><p></p><button type="button"></button>';
+    document.body.append(dialog);
+    return dialog;
+  }
+  function waitIncubatorDialog(dialog) {
+    return new Promise(resolve=>{
+      const button=dialog.querySelector("button");
+      const done=()=>{dialog.removeEventListener("cancel",cancel);button.onclick=null;resolve();};
+      const cancel=e=>{e.preventDefault();};
+      button.onclick=done;dialog.addEventListener("cancel",cancel);
+    });
+  }
+  function setIncubatorDialog(dialog,heading,message,label) {
+    dialog.querySelector("h2").innerHTML=heading;
+    dialog.querySelector("p").innerHTML=message;
+    dialog.querySelector("button").innerHTML=label;
+  }
+  async function showLockedIncubator(index) {
+    if(state.collectionClosing||incubatorTutorialActive||$("incubator-room").hidden||index<incubatorState().unlocked)return;
+    const slot=window.MQIncubator.slots[index];if(!slot)return;
+    const runId=state.runId,profileId=profileStore.getActiveProfileId();
+    const remaining=Math.max(0,state.collectionDeadline-Date.now());
+    if(!remaining)return;
+    stopCollectionTimer();incubatorTutorialActive=true;
+    const dialog=createIncubatorDialog("incubator-tutorial incubator-locked-dialog");
+    dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
+    const count=index===1?"5つ":"10<ruby>個<rt>こ</rt></ruby>";
+    setIncubatorDialog(dialog,"まだ<ruby>使<rt>つか</rt></ruby>えないよ！",count+"<ruby>目<rt>め</rt></ruby>の<ruby>卵<rt>たまご</rt></ruby>をゲットしたら<br><ruby>使<rt>つか</rt></ruby>えるようになるよ！","OK");
+    try{dialog.showModal();await waitIncubatorDialog(dialog);}
+    finally{
+      if(dialog.open)dialog.close();dialog.remove();incubatorTutorialActive=false;
+      if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!$("incubator-room").hidden){
+        state.collectionDeadline=Date.now()+remaining;updateCollectionClock();state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
+  }
+  async function showIncubatorTutorial(runId) {
+    const dialog=createIncubatorDialog("incubator-tutorial");
+    dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
+    try{
+      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
+      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      await waitIncubatorDialog(dialog);return runId===state.runId;
+    }finally{if(dialog.open)dialog.close();dialog.remove();}
+  }
+  function prepareIncubatorUnlock(runId) {
+    const model=incubatorState();if(model.unlocked<=model.announced)return null;
+    const first=model.announced===0,profileId=profileStore.getActiveProfileId();
+    const scrim=document.createElement("div");scrim.className="incubator-unlock-scene-scrim";
+    const dialog=document.createElement("section");dialog.className="incubator-unlock "+(first?"incubator-key-dialog":"incubator-slot-dialog");
+    dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","incubator-unlock-title");
+    dialog.innerHTML='<div class="incubator-unlock-art"></div><h2 id="incubator-unlock-title"></h2><p></p><button type="button"></button>';
+      if(first){
+        dialog.querySelector(".incubator-unlock-art").innerHTML='<svg class="incubator-key" viewBox="0 0 128 128" aria-label="かぎ" role="img"><path d="M50 14a35 35 0 1 0 21 62l14 14v13h13v13h16V94L78 58A35 35 0 0 0 50 14Zm0 17a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z" fill="#ffdd69" stroke="#fff2bd" stroke-width="4"/></svg>';
+        setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<span class=\"incubator-key-button-label\"><ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る</span>");
+      }else{
+        dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
+        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーター ゲット！","すごいインキュベーターを<br>はかせが<ruby>作<rt>つく</rt></ruby>ってくれたよ！","<span class=\"incubator-key-button-label\">インキュベータールームに<ruby>行<rt>い</rt></ruby>く</span>");
+      }
+
+    scrim.append(dialog);
+    $("app").append(scrim);
+    return {model,first,profileId,scrim,dialog,runId};
+  }
+  async function announceIncubatorUnlock(runId,scene) {
+    const {model,first,profileId,scrim,dialog}=scene;
+    try{
+      if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
+      await waitIncubatorDialog(dialog);
+      if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
+      dialog.querySelector("button").disabled=true;
+      persistIncubatorState({...incubatorState(),announced:model.unlocked,...(first?{tutorialPending:true}:{})});
+      refreshIncubatorButton();
+      await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverScrim:scrim});
+    }finally{scrim.remove();}
+  }
+  document.addEventListener("click",event=>{
+    if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
+    if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
+  });
+
   function updateCapsuleHeader() {
+    refreshIncubatorButton();
     $("collection-item-count").textContent = String(availableEnergyCapsuleCount());
     $("collection-item-owned").textContent = "× " + availableEnergyCapsuleCount();
     $("collection-item-use").disabled = !availableEnergyCapsuleCount() || !capsuleEligibleIndexes().length;
@@ -6691,6 +7066,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    closeIncubatorRoom();
     $("collection-exit-confirm").hidden = true;
     closeCharacterInfo();
     cancelCollectionDrag({ restore:true });
@@ -8057,6 +8433,18 @@
   }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
   function playStartSound() { if (!state.startSound) preloadStartSound(); state.startSound.currentTime = 0; state.startSound.play().catch(() => {}); }
+  function playIncubatorAchievementSound() {
+    try{
+      if(document.hidden||audioContext().state!=="running")return;
+      // A rising, bright bell arpeggio with soft shimmering overtones;
+      // independent of the acquisition fanfare.
+      [523.25,659.25,783.99,1046.5,1318.5,1567.98,2093].forEach((hz,n)=>{
+        tone(hz,n*.105,.62,"sine",.085);
+        tone(hz*2,n*.105+.025,.32,"sine",.022);
+      });
+      [1046.5,1318.5,1567.98].forEach((hz,n)=>tone(hz,.85+n*.075,.85,"sine",.048));
+    }catch(_) {}
+  }
   function playFanfareSound() {
     const buffers = state.fanfareSoundBuffers;
     if (buffers.length !== fanfareSoundPaths.length) { preloadFanfareSounds(); tone(660, 0, .15, "sine", .18); tone(880, .16, .3, "sine", .18); return; }

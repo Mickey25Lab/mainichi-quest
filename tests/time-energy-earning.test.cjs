@@ -18,7 +18,7 @@ test("only completing a round credits pending time energy using an event ID", ()
   const end = app.indexOf("let timeEnergySelecting", start);
   const section = app.slice(start, end);
   assert.match(section, /profileStore\.creditTimeEnergy\(pending\.timeEnergyAmount, pending\.timeEnergyEventId\)/);
-  assert.match(app, /function finishRound\(\) \{\s*commitRoundTransaction\(\)/);
+  assert.match(app, /function finishRound\(\) \{\s*const incubatorRewards = commitRoundTransaction\(\)/);
   assert.match(app, /timeEnergyAmount: 0/);
   assert.match(app, /function beginRoundTransaction\(\) \{\s*discardRoundTransaction\(\)/);
 });

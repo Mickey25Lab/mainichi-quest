@@ -205,6 +205,24 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
     });
     observer.observe(dialog,{attributes:true,subtree:true});
   });
+  await page.evaluate(()=>{
+    window.incubatorHandoffFrames=[];
+    const sample=()=>{
+      const garage=document.querySelector("#collection-screen.active");
+      const movie=document.querySelector("#garage-entry-movie");
+      const scrim=document.querySelector(".incubator-unlock-scene-scrim");
+      const dialog=scrim?.querySelector(".incubator-unlock");
+      const visible=el=>!!el&&getComputedStyle(el).display!=="none"&&getComputedStyle(el).visibility!=="hidden"&&Number(getComputedStyle(el).opacity)>0;
+      if(garage&&movie)window.incubatorMovieStarted=true;
+      if(window.incubatorMovieStarted&&garage){
+        const outgoing=document.querySelector("#phonics-scan-showcase .is-collection-handoff");
+        const egg=document.querySelector("#egg-discovery[open]");
+        window.incubatorHandoffFrames.push({movie:visible(movie),scrim:visible(scrim),dialog:visible(dialog),outgoing:visible(outgoing)||visible(egg)});
+      }
+      if(!dialog||movie)requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   await pickup.click();
   assert.equal(await tip.isHidden(),true);
   assert.match(await page.locator("#egg-discovery strong").innerText(),/パトカーのたまご ゲット！/);
@@ -216,6 +234,70 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   await patrol.locator(".card-egg").waitFor();
   assert.match(await patrol.locator(".card-egg").getAttribute("src"),/egg_blue\.webp$/);
   assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
+  // This QA preset already has eggs above the unlock thresholds. The first
+  // actual acquisition opens the key/tutorial before the garage clock starts.
+  const keyDialog = page.locator(".incubator-unlock-scene-scrim .incubator-key-dialog");
+  await keyDialog.waitFor({state:"visible"});
+  assert.equal(await keyDialog.locator("h2 ruby rt").textContent(),"かぎ");
+  assert.match(await keyDialog.locator("p").textContent(),/はかせ/);
+  assert.equal(await page.locator(".incubator-unlock-scene-scrim").count(),1);
+  await page.locator("#garage-entry-movie").waitFor({state:"detached"});
+  const frames=await page.evaluate(()=>window.incubatorHandoffFrames);
+  assert.ok(frames.some(f=>f.movie)&&frames.some(f=>f.scrim&&f.dialog),"movie and notification frames must both be observed");
+  assert.ok(frames.every(f=>f.movie||(f.scrim&&f.dialog)||f.outgoing),JSON.stringify(frames.filter(f=>!f.movie&&!(f.scrim&&f.dialog)&&!f.outgoing)));
+  await keyDialog.locator("button").click();
+  await keyDialog.waitFor({state:"detached"});
+  await page.locator("#incubator-room").waitFor({state:"visible"});
+  assert.equal(await page.locator("#incubator-room .incubator-room-background").evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  assert.equal(await page.locator("#incubator-room .incubator-machine").evaluateAll(imgs=>imgs.every(img=>img.complete&&img.naturalWidth>0)),true);
+  const coverage=await page.locator("#incubator-room").evaluate(room=>{
+    const background=room.querySelector(".incubator-room-background"),stage=room.closest(".collection-stage");
+    const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+    return {image:box(background),room:box(room),stage:box(stage),natural:[background.naturalWidth,background.naturalHeight],layout:[background.offsetWidth,background.offsetHeight]};
+  });
+  assert.deepEqual(coverage.layout,[1400,1050]);
+  assert.deepEqual(coverage.natural,[1400,1050]);
+  coverage.image.forEach((edge,index)=>{assert.ok(Math.abs(edge-coverage.room[index])<1,JSON.stringify(coverage));assert.ok(Math.abs(edge-coverage.stage[index])<1,JSON.stringify(coverage));});
+  await page.locator("#garage-entry-movie").waitFor({state:"detached"});
+  const tutorial=page.locator("dialog.incubator-tutorial");
+  assert.equal(await tutorial.count(),0,"Tutorial must wait for the first pod tap");
+  assert.equal(await page.locator("#collection-screen .collection-screen-nav").isVisible(),false);
+  assert.equal(await page.locator("#incubator-room .incubator-rate").count(),3);
+  assert.equal(await page.locator("#incubator-room .incubator-choose").count(),0);
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await tutorial.waitFor({state:"visible"});
+  const geometry=()=>tutorial.evaluate(el=>{
+    const box=node=>{const r=node.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+    return [box(el),box(el.querySelector(".incubator-unlock-art")),box(el.querySelector("h2")),box(el.querySelector("button"))];
+  });
+  const firstFrame=await geometry();
+  assert.equal(await tutorial.locator("h2 ruby rt").textContent(),"つか");
+  assert.match(await tutorial.locator("h2").textContent(),/^インキュベーターを/);
+  assert.match(await tutorial.locator("p").textContent(),/いつものクエストで/);
+  assert.equal(await tutorial.locator("h2").evaluate(el=>getComputedStyle(el).color),"rgb(255, 226, 105)");
+  assert.match(await tutorial.locator("p").textContent(),/エネルギーがたまるんだ/);
+  await tutorial.getByRole("button",{name:"つぎへ"}).click();
+  assert.match(await tutorial.locator("h2").textContent(),/10%のエネルギー/);
+  assert.match(await tutorial.locator("p").textContent(),/いつものクエストで/);
+  assert.match(await tutorial.locator("p").textContent(),/10エネルギー/);
+  const secondFrame=await geometry();
+  secondFrame.forEach((rect,i)=>rect.forEach((value,j)=>assert.ok(Math.abs(value-firstFrame[i][j])<1.5,"Tutorial anchors must not shift")));
+  await tutorial.getByRole("button",{name:"OK",exact:true}).click();
+  await tutorial.waitFor({state:"detached"});
+  await page.locator(".incubator-picker").waitFor({state:"visible"});
+  const closeSize=await page.locator(".incubator-picker-close").evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+  const backSize=await page.locator("#incubator-room-back").evaluate(el=>[el.offsetWidth,el.offsetHeight]);
+  assert.deepEqual(closeSize,backSize);
+  await page.locator(".incubator-picker-card").first().click();
+  await page.locator("#incubator-room .incubator-target-shadow").waitFor({state:"visible"});
+  assert.equal(await page.locator("#incubator-room .incubator-mini-vehicle").count(),1);
+  assert.equal(await page.locator("#incubator-room .incubator-energy-digital span").count(),2);
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await page.locator(".incubator-picker-card[aria-pressed=true]").click();
+  await page.locator("#incubator-room .incubator-target-shadow").waitFor({state:"detached"});
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await page.locator(".incubator-picker-close").click();
+  await page.locator("#incubator-room-back").click();
   await patrol.click();
   await page.locator("#collection-detail-screen .detail-egg").waitFor();
   const egg = page.locator(".detail-egg");
