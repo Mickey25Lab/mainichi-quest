@@ -27,5 +27,70 @@ module.exports = [
     await snap("initial");
     await dialog.locator("nav button").nth(7).click();
     await snap("category");
+  }},
+  {id:"garage-detail-fusion", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    // Synthetic browser context only; seed real storage APIs, never a live profile.
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({
+        discovered:i!==2,friendship:i===2?0:5,friendly:i!==2,
+        stage:i===0?4:i===1?5:i===2?1:3,energy:0,masterMedal:false
+      })));
+      store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
+      const key="warizan-robot:profiles-v1", registry=JSON.parse(localStorage.getItem(key));
+      const profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId());
+      profile.energyCapsuleCount=10;
+      localStorage.setItem(key,JSON.stringify(registry));
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#incubator-room-button").waitFor();
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+    const badge=page.locator("#collection-item-count");
+    assert.equal(await badge.textContent(),"10");
+    const updated=await badge.evaluate(e=>getComputedStyle(e).position==="absolute");
+    await snap("garage");
+    if(updated){
+      const geometry=await page.evaluate(()=>{
+        const r=id=>document.getElementById(id).getBoundingClientRect();
+        const a=r("incubator-room-button"),b=r("collection-item-button"),c=r("collection-item-count"),d=r("collection-exit");
+        return {gap:b.left-a.right,badgeClearance:d.left-c.right,overlap:c.left<b.right&&c.right>b.left&&c.top<b.bottom&&c.bottom>b.top};
+      });
+      assert.ok(geometry.gap>0&&geometry.badgeClearance>0&&geometry.overlap,JSON.stringify(geometry));
+    }
+    await page.locator('.collection-card[data-vehicle="0"]').click();
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await page.waitForFunction(()=>document.querySelector("#detail-evolution-layout").style.visibility!=="hidden");
+    const unknown=page.locator("#detail-equipment-unknown");
+    if(updated)assert.equal(await unknown.isVisible(),true);
+    await snap("stage4");
+    await page.locator("#detail-next").click();
+    await page.waitForFunction(()=>document.querySelector("#detail-evolution-layout").style.visibility!=="hidden");
+    if(updated)assert.equal(await unknown.isVisible(),false);
+    await snap("stage5");
+    await page.locator("#detail-next").click();
+    if(updated)assert.equal(await unknown.isVisible(),false);
+    // Reload before invoking the existing QA movie button; no reward mutation.
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#admin-settings-button").click();
+    for(const digit of "3710") await page.locator('[data-admin-pin-digit="'+digit+'"]').click();
+    await page.locator("#admin-qa-toggle").click();
+    await page.getByRole("button",{name:/QA：選んだ車種のビースト合体を再生/}).click();
+    const dialog=page.locator("#beast-fusion");
+    await dialog.waitFor({timeout:30000});
+    const canvas=dialog.locator("canvas");
+    await page.waitForFunction(()=>{const d=document.querySelector("#beast-fusion");return d&&d.querySelector("p")?.hidden===true;},null,{timeout:30000}).catch(()=>{});
+    if(await dialog.isVisible()){
+      const size=await canvas.evaluate(c=>({w:c.width,h:c.height,fit:getComputedStyle(c).objectFit}));
+      if(updated){assert.deepEqual(size,{w:1400,h:1050,fit:"contain"});assert.equal(await dialog.locator("button").count(),0);}
+      await snap("fusion");
+    } else throw Error("Fusion closed before capture");
+    await dialog.waitFor({state:"detached",timeout:30000});
+    await snap("fusion-ended");
   }}
 ];
