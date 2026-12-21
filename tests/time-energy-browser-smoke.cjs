@@ -220,11 +220,16 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   // actual acquisition opens the key/tutorial before the garage clock starts.
   const unlock = page.locator("dialog.incubator-unlock");
   await unlock.waitFor({state:"visible"});
-  assert.match(await unlock.locator("h2").innerText(),/鍵 ゲット/);
+  assert.equal(await unlock.locator("h2 ruby rt").textContent(),"かぎ");
+  assert.match(await unlock.locator("h2").textContent(),/ゲット/);
   await unlock.getByRole("button",{name:"つぎへ"}).click();
-  assert.match(await unlock.locator("h2").innerText(),/ルーム かいほう/);
+  assert.equal(await unlock.locator("h2 ruby rt").textContent(),"つか");
   await unlock.getByRole("button",{name:"つぎへ"}).click();
-  assert.match(await unlock.locator("h2").innerText(),/エネルギー/);
+  assert.match(await unlock.locator("h2").textContent(),/どんどんたまるよ/);
+  await unlock.getByRole("button",{name:"つぎへ"}).click();
+  assert.match(await unlock.locator("h2").textContent(),/10%のエネルギー/);
+  assert.match(await unlock.locator("p").textContent(),/10エネルギー/);
+  assert.equal(await unlock.locator("p rt").count(),6);
   await unlock.getByRole("button",{name:"OK",exact:true}).click();
   await unlock.waitFor({state:"detached"});
   assert.equal(await page.locator("#collection-screen .collection-screen-nav").isVisible(),false);

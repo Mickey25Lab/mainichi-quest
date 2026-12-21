@@ -6624,15 +6624,22 @@
     try {
       if(first){
         art.innerHTML='<svg class="incubator-key" viewBox="0 0 128 128" aria-label="かぎ" role="img"><path d="M50 14a35 35 0 1 0 21 62l14 14v13h13v13h16V94L78 58A35 35 0 0 0 50 14Zm0 17a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z" fill="#ffdd69" stroke="#fff2bd" stroke-width="4"/></svg>';
-        heading.textContent="インキュベータールームの鍵 ゲット！";message.textContent="あたらしいへやが ひらくよ！";
+        heading.innerHTML="インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！";message.innerHTML="あたらしい<ruby>部屋<rt>へや</rt></ruby>に <ruby>入<rt>はい</rt></ruby>れるよ！";
         dialog.showModal();await step();if(runId!==state.runId)return;
       }else dialog.showModal();
       renderIncubatorRoom();setIncubatorRoomVisible(true);
       art.innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
-      heading.textContent=first?"インキュベータールーム かいほう！":"インキュベーター かいほう！";
-      message.textContent=first?"そだてたい たまごやバディを セットしよう！":"あたらしいインキュベーターがつかえるよ！";
+      heading.innerHTML=first?"インキュベータールーム を<ruby>使<rt>つか</rt></ruby>えるよ！":"インキュベーター かいほう！";
+      message.innerHTML=first?"<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを セットしよう！":"あたらしいインキュベーターがつかえるよ！";
       button.textContent=first?"つぎへ":"OK";await step();if(runId!==state.runId)return;
-      if(first){heading.textContent="エネルギーが たまるよ！";message.textContent="がくしゅうで エネルギーを100ゲットすると、ここにも10たまるよ！ セットしたら、いつもどおり がくしゅうしよう！";button.textContent="OK";await step();if(runId!==state.runId)return;}
+      if(first){
+        heading.textContent="エネルギーが どんどんたまるよ！";
+        message.innerHTML="いつもの<ruby>学習<rt>がくしゅう</rt></ruby>で エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、エネルギーがたまるんだ！";
+        button.textContent="つぎへ";await step();if(runId!==state.runId)return;
+        heading.textContent="10%のエネルギーが たまるよ！";
+        message.innerHTML="10％（パーセントとよむよ）のインキュベーターだから、<br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>でエネルギーを100ゲットすると、ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！";
+        button.textContent="OK";await step();if(runId!==state.runId)return;
+      }
       persistIncubatorState({...model,announced:model.unlocked});refreshIncubatorButton();
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }

@@ -6517,3 +6517,9 @@ html.mq-viewport-landscape-pinned body {
 }
 .collection-header .collection-item-symbol img{width:55px;height:55px;object-fit:contain}
 #incubator-room-button{right:220px}
+
+/* Four-page incubator tutorial: keep ruby readings clear and long copy readable. */
+.incubator-unlock ruby{ruby-position:over}
+.incubator-unlock rt{font-size:.55em;font-weight:500;line-height:1}
+.incubator-unlock{max-height:92dvh;overflow:auto}
+.incubator-unlock p{line-height:1.8;overflow-wrap:anywhere}
