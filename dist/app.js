@@ -777,7 +777,13 @@
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
       hatch: "QA：バディ孵化（全車195）→ タイム＋8",
       fusion: "QA：ビースト合体（295/300）→ タイム＋8",
-      buddy: "QA：孵化済みバディ → 計算画面（わり算）"
+      buddy: "QA：孵化済みバディ → 計算画面（わり算）",
+      "incubator-key": "QA：インキュベーター初回解放（鍵）",
+      "incubator-blue": "QA：青インキュベーター解放済み",
+      "incubator-purple": "QA：紫インキュベーター解放直前",
+      "incubator-gold": "QA：金インキュベーター解放直前",
+      "incubator-all": "QA：インキュベーター全3台解放済み",
+      "incubator-growth": "QA：インキュベーター孵化・合体直前"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
@@ -806,6 +812,20 @@
         if (key === "normal") return;
         if (!qaProgressModeEnabled()) return;
         const qa = profileStore.getActiveQaState();
+        if (key.startsWith("incubator-")) {
+          const preset = window.MQIncubator.qaScenario(key);
+          profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress:preset.progress, incubator:preset.state, timeEnergy:{balance:0,allocation:null,completed:[]} });
+          state.rewardProgress = preset.progress;
+          incubatorPending = null;
+          syncCollectionFromRewardProgress();
+          if (preset.charge) {
+            profileStore.creditTimeEnergy(preset.charge, "qa-incubator-"+Date.now());
+            void openTimeEnergyAllocation();
+          } else {
+            void openCollection({showSessionMarkers:false,durationMs:300000});
+          }
+          return;
+        }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
