@@ -3734,12 +3734,12 @@ html.mq-viewport-landscape-pinned body {
 .detail-evolution-layout.is-two-up .detail-slot-robot { grid-column:3; }
 .detail-evolution-layout.is-three-up { left:2%; right:2%; top:13%; bottom:3.5%; display:block; }
 .detail-evolution-layout.is-three-up .detail-evolution-slot { position:absolute; z-index:2; bottom:0; width:33%; height:72%; display:block; }
-.detail-evolution-layout.is-three-up .detail-slot-vehicle { left:-3.5%; }
+.detail-evolution-layout.is-three-up .detail-slot-vehicle { left:-6.5%; }
 /* Prefer smaller evolution artworks when overlapping hit regions compete. */
 #collection-detail-screen .detail-evolution-layout.is-three-up .detail-slot-vehicle { z-index:5; }
 #collection-detail-screen .detail-evolution-layout.is-three-up .detail-slot-robot { z-index:4; }
 #collection-detail-screen .detail-evolution-layout.is-three-up .detail-slot-super { z-index:3; }
-.detail-evolution-layout.is-three-up .detail-slot-robot { left:21%; }
+.detail-evolution-layout.is-three-up .detail-slot-robot { left:15%; }
 .detail-evolution-layout.is-three-up .detail-slot-super { left:56%; }
 .detail-evolution-layout.is-three-up .detail-art-box { position:absolute; inset:0; overflow:visible; transform:translateY(-12.5%); }
 .detail-evolution-slot { min-width:0; height:100%; display:grid; grid-template-rows:minmax(0,1fr) 9.5%; align-items:end; }
@@ -3768,8 +3768,8 @@ html.mq-viewport-landscape-pinned body {
 .detail-evolution-chevron { align-self:end; position:relative; z-index:1; width:100%; height:44px; margin-bottom:34px; filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px rgba(68,225,255,1)) drop-shadow(0 0 14px rgba(24,102,255,.82)); }
 .detail-evolution-layout.is-two-up .detail-evolution-chevron { position:absolute; left:46.25%; bottom:36%; width:7.5%; height:12%; margin:0; }
 .detail-evolution-layout.is-three-up .detail-evolution-chevron { display:block; position:absolute; z-index:1; bottom:28%; width:4%; height:6%; margin:0; }
-.detail-evolution-layout.is-three-up .detail-chevron-one { left:22.8%; }
-.detail-evolution-layout.is-three-up .detail-chevron-two { left:49.7%; }
+.detail-evolution-layout.is-three-up .detail-chevron-one { left:18.3%; }
+.detail-evolution-layout.is-three-up .detail-chevron-two { left:46.7%; }
 .detail-evolution-chevron::before { content:""; position:absolute; inset:16% -15%; border-radius:50%; background:radial-gradient(ellipse,rgba(48,219,255,.34),rgba(20,93,255,0) 68%); }
 .detail-evolution-chevron i { position:absolute; top:8%; width:61%; height:84%; border:0; background:linear-gradient(135deg,#fff 0 16%,#82f3ff 28%,#1599ff 58%,#244dcb 100%); clip-path:polygon(0 0,48% 0,100% 50%,48% 100%,0 100%,52% 50%); }
 .detail-evolution-chevron i:first-child { left:0; opacity:.66; }
@@ -6422,3 +6422,17 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-53: grading circle below arithmetic content, above the card surface. */
 .play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }
 .play-screen .question-answer-card.correct :is(.long-division-panel,.multiplication-panel,.multiplication-2x2-panel,.multiplication-2x2-sum-operator) { z-index:1; }
+
+/* MQ-28: extend selected tab face to the stage floor without lifting the footer. */
+.collection-screen .collection-categories .category-button.selected,
+.collection-detail-screen .collection-categories .category-button.selected {
+  transform: none;
+  height:65px; min-height:65px; max-height:65px;
+  align-self:flex-end;
+}
+.collection-screen .collection-categories .category-button.selected::after,
+.collection-detail-screen .collection-categories .category-button.selected::after { content:none; }
+/* MQ-60: companion and beast artwork share the existing detail shadow direction. */
+#collection-detail-screen .detail-egg { filter:drop-shadow(3px 8px 6px rgba(0,5,19,.72)); }
+#collection-detail-screen .detail-egg.is-buddy { filter:drop-shadow(5px 12px 8px rgba(0,5,19,.72)); }
+#collection-detail-screen .detail-evolution-slot .detail-character.is-beast-mode { filter:drop-shadow(6px 17px 12px rgba(0,5,19,.72)); }
