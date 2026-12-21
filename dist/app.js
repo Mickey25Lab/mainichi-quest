@@ -5394,7 +5394,7 @@
       else runAnswerTransition(advance);
     }
   }
-  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution" }, drawAfterReward = false, onDone = null) {
+  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
     if (kind === "buddy" || kind === "fusion") {
@@ -5407,7 +5407,7 @@
           setBackgroundMusicDucked(false);
           if (runId !== state.runId) return;
           const showcase = state.phonicsChargedShowcase;
-          if (onDone && showcase) {
+          if (onDone && showcase && incubatorSlot===null) {
             const card = showcase.querySelector(".collection-card");
             if (card) {
               updateEgg(card, "card-egg", vehicleIndex, true);
@@ -6602,7 +6602,7 @@
     const runId=state.runId, profileId=profileStore.getActiveProfileId();
     const valid=()=>runId===state.runId&&profileId===profileStore.getActiveProfileId();
     const room=$("incubator-room");
-    const originalScreen=activeScreenId();
+    const originalScreen=activeScreenId(), originalInputLock=state.rewardScreenInputLocked;
     // A temporary scene snapshot restores the just-completed targets for the
     // explanation only. Persisted progress and released slots are never rolled back.
     let sceneModel={...incubatorState(),targets:[...incubatorState().targets]};
@@ -6619,6 +6619,7 @@
       if(!reward){
         closeIncubatorRoom();
         if(originalScreen&&activeScreenId()!==originalScreen)showScreen(originalScreen);
+        setRewardScreenInputLock(originalInputLock);
         done();return;
       }
       // The preceding screen stays visible until the entire room is decoded.
@@ -6627,14 +6628,16 @@
       if(ready){
         sizeCollectionStage();setIncubatorRoomVisible(true);showScreen("collection-screen");
         setRewardScreenInputLock(true);
-        // Wait for a painted frame before counting the full two seconds.
+        // Keep the focused scene visible for four full seconds after paint.
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        await new Promise(resolve=>window.setTimeout(resolve,2000));
+        if(!valid())return;
+        playIncubatorAchievementSound();
+        await new Promise(resolve=>window.setTimeout(resolve,4000));
       }
       if(!valid())return;
       sceneModel.targets[reward.incubatorSlot]=null;
-      closeIncubatorRoom();
-      if(originalScreen&&activeScreenId()!==originalScreen)showScreen(originalScreen);
+      // The movie overlays the current room; keep it mounted through loading
+      // and the following reward. Restore the original screen only once.
       showReward(reward,false,()=>{void next();});
     };
     void next();
@@ -6670,8 +6673,9 @@
       card.classList.toggle("is-locked",!unlocked);
       card.classList.toggle("is-incubator-muted",highlightSlot!==null&&index!==highlightSlot);
       card.classList.toggle("is-incubator-highlighted",highlightSlot===index);
-      const chamber=document.createElement(unlocked?"button":"div"); chamber.className="incubator-chamber";
-      if(unlocked){chamber.type="button";chamber.setAttribute("aria-label",slot.rate+"%の育成対象をえらぶ");chamber.onclick=()=>openIncubatorPicker(index);}
+      const chamber=document.createElement("button"); chamber.className="incubator-chamber";chamber.type="button";
+      chamber.setAttribute("aria-label",unlocked?slot.rate+"%の育成対象をえらぶ":slot.eggs+"個目の卵で解放されるインキュベーター");
+      chamber.onclick=()=>unlocked?openIncubatorPicker(index):showLockedIncubator(index);
       const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"":"未解放"; chamber.append(img);
       if(unlocked){const rate=document.createElement("strong");rate.className="incubator-rate";rate.textContent=slot.rate+"%";chamber.append(rate);}
       if(unlocked&&p&&(window.MQIncubator.eligible(p)||highlightSlot!==null)){
@@ -6685,6 +6689,12 @@
         const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
         status.append(numerator,denominator);chamber.append(status);card.append(chamber);
       }else card.append(chamber);
+      if(highlightSlot===index){
+        const glints=document.createElement("span");glints.className="incubator-achievement-glints";glints.setAttribute("aria-hidden","true");
+        const positions=[[9,18],[25,8],[74,9],[91,22],[95,48],[87,76],[69,87],[29,87],[10,69],[5,43],[42,6],[57,91]];
+        positions.forEach(([x,y],n)=>{const point=document.createElement("i");point.style.setProperty("--x",x+"%");point.style.setProperty("--y",y+"%");point.style.setProperty("--delay",(-n*.29)+"s");point.style.setProperty("--size",(13+n%4*5)+"px");glints.append(point);});
+        chamber.append(glints);
+      }
       fragment.append(card);
     });
     const background=new Image();background.className="incubator-room-background";background.alt="";background.setAttribute("aria-hidden","true");background.src=incubatorAsset+"incubator-room.webp";
@@ -6779,13 +6789,32 @@
     dialog.querySelector("p").innerHTML=message;
     dialog.querySelector("button").innerHTML=label;
   }
+  async function showLockedIncubator(index) {
+    if(state.collectionClosing||incubatorTutorialActive||$("incubator-room").hidden||index<incubatorState().unlocked)return;
+    const slot=window.MQIncubator.slots[index];if(!slot)return;
+    const runId=state.runId,profileId=profileStore.getActiveProfileId();
+    const remaining=Math.max(0,state.collectionDeadline-Date.now());
+    if(!remaining)return;
+    stopCollectionTimer();incubatorTutorialActive=true;
+    const dialog=createIncubatorDialog("incubator-tutorial incubator-locked-dialog");
+    dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
+    const count=index===1?"5つ":"10<ruby>個<rt>こ</rt></ruby>";
+    setIncubatorDialog(dialog,"まだ<ruby>使<rt>つか</rt></ruby>えないよ！",count+"<ruby>目<rt>め</rt></ruby>の<ruby>卵<rt>たまご</rt></ruby>をゲットしたら<br><ruby>使<rt>つか</rt></ruby>えるようになるよ！","OK");
+    try{dialog.showModal();await waitIncubatorDialog(dialog);}
+    finally{
+      if(dialog.open)dialog.close();dialog.remove();incubatorTutorialActive=false;
+      if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!$("incubator-room").hidden){
+        state.collectionDeadline=Date.now()+remaining;updateCollectionClock();state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
+  }
   async function showIncubatorTutorial(runId) {
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>で エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
       dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>でエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
@@ -6801,7 +6830,7 @@
         setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<span class=\"incubator-key-button-label\"><ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る</span>");
       }else{
         dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
-        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","すごいインキュベーターを<br>はかせが<ruby>作<rt>つく</rt></ruby>ってくれたよ！","<span class=\"incubator-key-button-label\">インキュベータールームに<ruby>行<rt>い</rt></ruby>く</span>");
+        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーター ゲット！","すごいインキュベーターを<br>はかせが<ruby>作<rt>つく</rt></ruby>ってくれたよ！","<span class=\"incubator-key-button-label\">インキュベータールームに<ruby>行<rt>い</rt></ruby>く</span>");
       }
 
     scrim.append(dialog);
@@ -8404,6 +8433,18 @@
   }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
   function playStartSound() { if (!state.startSound) preloadStartSound(); state.startSound.currentTime = 0; state.startSound.play().catch(() => {}); }
+  function playIncubatorAchievementSound() {
+    try{
+      if(document.hidden||audioContext().state!=="running")return;
+      // A rising, bright bell arpeggio with soft shimmering overtones;
+      // independent of the acquisition fanfare.
+      [523.25,659.25,783.99,1046.5,1318.5,1567.98,2093].forEach((hz,n)=>{
+        tone(hz,n*.105,.62,"sine",.085);
+        tone(hz*2,n*.105+.025,.32,"sine",.022);
+      });
+      [1046.5,1318.5,1567.98].forEach((hz,n)=>tone(hz,.85+n*.075,.85,"sine",.048));
+    }catch(_) {}
+  }
   function playFanfareSound() {
     const buffers = state.fanfareSoundBuffers;
     if (buffers.length !== fanfareSoundPaths.length) { preloadFanfareSounds(); tone(660, 0, .15, "sine", .18); tone(880, .16, .3, "sine", .18); return; }

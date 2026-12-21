@@ -6683,3 +6683,16 @@ html.mq-viewport-landscape-pinned body {
 .incubator-unlock-scene-scrim{display:grid;place-items:center;pointer-events:auto;touch-action:none}
 .incubator-unlock-scene-scrim>.incubator-unlock{position:relative;inset:auto;display:grid;grid-template-rows:minmax(0,100px) 50px minmax(0,1fr) 56px;align-items:center;justify-items:center;gap:6px;margin:0}
 @media(max-height:570px){.incubator-unlock-scene-scrim>.incubator-unlock{grid-template-rows:minmax(0,65px) 40px minmax(0,1fr) 46px}}
+
+/* Incubator notification hierarchy and focused achievement presentation. */
+.incubator-unlock h2{color:#ffe269;text-shadow:0 2px 5px #082142}
+.incubator-unlock.incubator-locked-dialog h2{color:#fff}
+.incubator-locked-dialog .incubator-unlock-art img{filter:grayscale(1);animation:none}
+.incubator-unlock.incubator-slot-dialog h2{white-space:nowrap;font-size:clamp(15px,3vw,28px)}
+#incubator-room.is-incubator-achievement .incubator-room-backdrop{filter:grayscale(1)}
+#incubator-room .incubator-achievement-caption{top:280px;font-size:46px;white-space:nowrap}
+.incubator-achievement-glints{position:absolute;inset:0;pointer-events:none;z-index:4}
+.incubator-achievement-glints i{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0 12%,#fff1a0 21%,#ffd35d55 45%,transparent 72%);filter:drop-shadow(0 0 5px #ffe77b);animation:incubator-achievement-twinkle 1.2s var(--delay) ease-in-out infinite;opacity:0}
+.incubator-achievement-glints i::after{content:"";position:absolute;inset:12%;background:linear-gradient(90deg,transparent 43%,#fff5c3 49%,#fff5c3 51%,transparent 57%),linear-gradient(0deg,transparent 43%,#fff5c3 49%,#fff5c3 51%,transparent 57%);border-radius:50%}
+@keyframes incubator-achievement-twinkle{0%,100%{opacity:.12;transform:translate(-50%,-50%) scale(.45)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.incubator-achievement-glints i{animation:none;opacity:.8}}

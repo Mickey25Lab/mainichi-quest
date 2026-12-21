@@ -273,9 +273,12 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   const firstFrame=await geometry();
   assert.equal(await tutorial.locator("h2 ruby rt").textContent(),"つか");
   assert.match(await tutorial.locator("h2").textContent(),/^インキュベーターを/);
+  assert.match(await tutorial.locator("p").textContent(),/いつものクエストで/);
+  assert.equal(await tutorial.locator("h2").evaluate(el=>getComputedStyle(el).color),"rgb(255, 226, 105)");
   assert.match(await tutorial.locator("p").textContent(),/エネルギーがたまるんだ/);
   await tutorial.getByRole("button",{name:"つぎへ"}).click();
   assert.match(await tutorial.locator("h2").textContent(),/10%のエネルギー/);
+  assert.match(await tutorial.locator("p").textContent(),/いつものクエストで/);
   assert.match(await tutorial.locator("p").textContent(),/10エネルギー/);
   const secondFrame=await geometry();
   secondFrame.forEach((rect,i)=>rect.forEach((value,j)=>assert.ok(Math.abs(value-firstFrame[i][j])<1.5,"Tutorial anchors must not shift")));
