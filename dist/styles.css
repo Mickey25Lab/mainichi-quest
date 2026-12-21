@@ -6621,3 +6621,13 @@ html.mq-viewport-landscape-pinned body {
 /* The scene scrim provides the navy layer, so the native modal must not double-darken it. */
 .incubator-key-dialog::backdrop,.incubator-slot-dialog::backdrop{background:transparent}
 .incubator-energy-digital{top:47.33%;right:19.33%}
+
+/* Facility floor: preserve the original centered cover crop across the entire room. */
+#incubator-room .incubator-room-background{display:block;position:absolute;inset:0;width:100%;height:100%;min-width:100%;min-height:100%;max-width:none;max-height:none;margin:0;padding:0;object-fit:cover;object-position:50% 50%;transform:none;z-index:-1;pointer-events:none}
+#incubator-room .incubator-slots{transform:translateY(100px)}
+.incubator-slot-dialog button{display:block;width:auto;max-width:100%;min-width:310px;white-space:nowrap;padding:0 20px;line-height:1.35}
+#incubator-room.is-incubator-achievement header{visibility:hidden}
+#incubator-room.is-incubator-achievement{pointer-events:none}
+#incubator-room .incubator-slot.is-incubator-muted{filter:grayscale(1)}
+#incubator-room .incubator-achievement-caption{position:absolute;top:10%;left:0;width:100%;margin:0;text-align:center;white-space:nowrap;color:#ffe269;font-size:clamp(22px,3.2vw,42px);font-weight:900;text-shadow:0 3px 5px #020b1c,0 0 16px #ffb733;z-index:6}
+#collection-screen.is-incubator-room:has(#incubator-room.is-incubator-achievement) .collection-time-panel{visibility:hidden}

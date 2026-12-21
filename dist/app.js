@@ -6549,15 +6549,47 @@
     incubatorPending = window.MQIncubator.unlock(incubatorState(), state.rewardProgress, true);
   }
   function playIncubatorAchievements(rewards, done) {
-    const queue = [...(rewards || [])];
-    const runId = state.runId;
-    const next = () => {
-      if (runId !== state.runId) return;
-      const reward = queue.shift();
-      if (!reward) { done(); return; }
-      showReward(reward, false, next);
+    const queue = [...(rewards || [])].sort((a,b)=>a.incubatorSlot-b.incubatorSlot);
+    if(!queue.length){done();return;}
+    const runId=state.runId, profileId=profileStore.getActiveProfileId();
+    const valid=()=>runId===state.runId&&profileId===profileStore.getActiveProfileId();
+    const room=$("incubator-room");
+    const originalScreen=activeScreenId();
+    // A temporary scene snapshot restores the just-completed targets for the
+    // explanation only. Persisted progress and released slots are never rolled back.
+    let sceneModel={...incubatorState(),targets:[...incubatorState().targets]};
+    let sceneProgress=state.rewardProgress.map(p=>({...p}));
+    for(const reward of queue){
+      sceneModel.targets[reward.incubatorSlot]=reward.vehicleIndex;
+      const p=sceneProgress[reward.vehicleIndex];
+      if(reward.kind==="buddy"){p.hatched=false;p.energy=200;}
+      else{p.hatched=true;p.fusionEnergy=300;}
+    }
+    const next=async()=>{
+      if(!valid())return;
+      const reward=queue.shift();
+      if(!reward){
+        closeIncubatorRoom();
+        if(originalScreen&&activeScreenId()!==originalScreen)showScreen(originalScreen);
+        done();return;
+      }
+      // The preceding screen stays visible until the entire room is decoded.
+      const ready=await renderIncubatorRoom({model:sceneModel,progress:sceneProgress,highlightSlot:reward.incubatorSlot});
+      if(!valid())return;
+      if(ready){
+        sizeCollectionStage();setIncubatorRoomVisible(true);showScreen("collection-screen");
+        setRewardScreenInputLock(true);
+        // Wait for a painted frame before counting the full two seconds.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await new Promise(resolve=>window.setTimeout(resolve,2000));
+      }
+      if(!valid())return;
+      sceneModel.targets[reward.incubatorSlot]=null;
+      closeIncubatorRoom();
+      if(originalScreen&&activeScreenId()!==originalScreen)showScreen(originalScreen);
+      showReward(reward,false,()=>{void next();});
     };
-    next();
+    void next();
   }
   function applyIncubatorSession(earned) {
     const before = incubatorState();
@@ -6577,23 +6609,24 @@
     $("collection-screen").classList.toggle("is-incubator-room", visible);
   }
   function closeIncubatorRoom() {
-    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove(); setIncubatorRoomVisible(false); }
+    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove();room.classList.remove("is-incubator-achievement");room.querySelector(".incubator-achievement-caption")?.remove();setIncubatorRoomVisible(false); }
   }
-  async function renderIncubatorRoom() {
+  async function renderIncubatorRoom({model=incubatorState(),progress=state.rewardProgress,highlightSlot=null}={}) {
     const room = $("incubator-room");
-    const model = incubatorState();
     const root = room.querySelector(".incubator-slots");
     const fragment=document.createDocumentFragment();
     const runId=state.runId;
     window.MQIncubator.slots.forEach((slot,index)=>{
       const card = document.createElement("section"); card.className="incubator-slot";
-      const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:vehicleProgress(target);
+      const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:progress[target];
       card.classList.toggle("is-locked",!unlocked);
+      card.classList.toggle("is-incubator-muted",highlightSlot!==null&&index!==highlightSlot);
+      card.classList.toggle("is-incubator-highlighted",highlightSlot===index);
       const chamber=document.createElement(unlocked?"button":"div"); chamber.className="incubator-chamber";
       if(unlocked){chamber.type="button";chamber.setAttribute("aria-label",slot.rate+"%の育成対象をえらぶ");chamber.onclick=()=>openIncubatorPicker(index);}
       const img=document.createElement("img"); img.className="incubator-machine"; img.src=incubatorAsset+"incubator-"+slot.color+(unlocked?"":"-locked")+".webp"; img.alt=unlocked?"":"未解放"; chamber.append(img);
       if(unlocked){const rate=document.createElement("strong");rate.className="incubator-rate";rate.textContent=slot.rate+"%";chamber.append(rate);}
-      if(unlocked&&p&&window.MQIncubator.eligible(p)){
+      if(unlocked&&p&&(window.MQIncubator.eligible(p)||highlightSlot!==null)){
         const shadow=document.createElement("span");shadow.className="incubator-target-shadow";shadow.setAttribute("aria-hidden","true");chamber.append(shadow);
         const art=document.createElement("img");art.className="incubator-target"+(p.hatched?" is-buddy":" is-egg");art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);
         if(!p.hatched){
@@ -6615,6 +6648,11 @@
     room.querySelector(".incubator-room-background")?.remove();
     room.prepend(background);
     root.replaceChildren(fragment);
+    room.classList.toggle("is-incubator-achievement",highlightSlot!==null);
+    room.querySelector(".incubator-achievement-caption")?.remove();
+    if(highlightSlot!==null){
+      const caption=document.createElement("strong");caption.className="incubator-achievement-caption";caption.textContent="インキュベーターでエネルギーがたまったよ！";room.append(caption);
+    }
     return true;
   }
   async function openIncubatorPicker(index) {
@@ -6715,7 +6753,7 @@
         setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<span class=\"incubator-key-button-label\"><ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る</span>");
       }else{
         dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
-        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","","OK");
+        setIncubatorDialog(dialog,"<ruby>新<rt>あたら</rt></ruby>しいインキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","すごいインキュベーターを<br>はかせが<ruby>作<rt>つく</rt></ruby>ってくれたよ！","<span class=\"incubator-key-button-label\">インキュベータールームに<ruby>行<rt>い</rt></ruby>く</span>");
       }
       dialog.showModal();await waitIncubatorDialog(dialog);
       if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
@@ -6725,8 +6763,10 @@
         refreshIncubatorButton();
         await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverDialog:dialog,coverScrim:scrim});
       }else{
+        dialog.querySelector("button").disabled=true;
         persistIncubatorState({...incubatorState(),announced:model.unlocked});
-        refreshIncubatorButton();if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);
+        refreshIncubatorButton();
+        await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverDialog:dialog,coverScrim:scrim});
       }
     }finally{if(dialog.open)dialog.close();dialog.remove();scrim.remove();}
   }

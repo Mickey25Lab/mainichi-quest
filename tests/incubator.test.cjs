@@ -39,3 +39,5 @@ test("time-energy allocation persists slot unlock and cannot repeat",()=>{
   assert.equal(fresh.getIncubator().unlocked,1);
   assert.equal(fresh.commitTimeEnergyAllocation("incubator-test",next,p[0],{incubator:model}),false);
 });
+
+test("simultaneous completions retain slot order for pre-movie highlights",()=>{const q=m.qaScenario("incubator-growth");const r=m.distribute(q.state,q.progress,100);assert.deepEqual(r.rewards.map(x=>[x.incubatorSlot,x.vehicleIndex,x.kind]),[[0,1,"buddy"],[1,2,"fusion"],[2,3,"buddy"]]);assert.deepEqual(r.state.targets,[null,null,null]);assert.equal(r.progress[1].hatched,true);assert.equal(r.progress[2].fusionEnergy,300);assert.equal(r.progress[3].hatched,true);assert.deepEqual(q.state.targets,[1,2,3]);});
