@@ -756,8 +756,21 @@
       if (!menu.hidden) playFusion(Number(picker.value));
     });
     menu.append(picker, fusion);
+    const exportVotes = document.createElement("button");
+    exportVotes.type = "button";
+    exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
+    exportVotes.addEventListener("click", () => {
+      try {
+        const data = window.MQVehicleRequest.exportData(localStorage);
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:"application/json"}));
+        const a = document.createElement("a"); a.href=url; a.download="maique-vehicle-votes.json"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) { console.error(error); setAdminActionStatus("投票データを出力できませんでした。"); }
+    });
+    menu.append(exportVotes);
 
     const scenarios = {
+      "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
@@ -794,6 +807,7 @@
         if (key === "normal") return;
         if (!qaProgressModeEnabled()) return;
         const qa = profileStore.getActiveQaState();
+        if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
@@ -3592,7 +3606,7 @@
   function openModeSelect() {
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen");
+    showFixedScreenWhenReady("mode-select-screen", [], resumeVehicleRequest);
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -5816,6 +5830,8 @@
   function endToModeSelect() {
     cancelDailyMissionAttempt();
     discardRoundTransaction();
+    const request = vehicleRequestHandoff;
+    vehicleRequestHandoff = null;
     const keepTimeUp = !$("time-up").hidden;
     $("collection-exit-confirm").hidden = true;
     stopResultTimer();
@@ -5833,7 +5849,22 @@
     showFixedScreenWhenReady("mode-select-screen", [], () => {
       $("time-up").hidden = true;
       state.collectionClosing = false;
+      if (request && request.profileId === profileStore.getActiveProfileId() && request.date === japanDateKey() && request.qa === qaProgressModeEnabled()) openVehicleRequest(request.qa);
+      else resumeVehicleRequest();
     });
+  }
+
+  function resumeVehicleRequest() {
+    if (qaProgressModeEnabled() || questBonusClaimedDate() !== japanDateKey()) return;
+    try {
+      if (window.MQVehicleRequest.hasPending(localStorage, profileStore.getActiveProfileId(), japanDateKey())) openVehicleRequest();
+    } catch (error) { console.error("Vehicle request resume failed", error); }
+  }
+
+  function openVehicleRequest(qa = false) {
+    const profileId = profileStore.getActiveProfileId(), date = japanDateKey();
+    if (!profileId || (!qa && (qaProgressModeEnabled() || questBonusClaimedDate() !== date))) return;
+    window.MQVehicleRequest.open({ profileId, playerName:profileStore.getActiveProfile()?.displayName || "ぷれいやー", date, qa, onClose:() => { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen", []); }, valid:() => profileId === profileStore.getActiveProfileId() && date === japanDateKey() && qa === qaProgressModeEnabled() });
   }
 
   function renderCollectionBaseTitle() {
@@ -6304,7 +6335,12 @@
       showScreen("collection-screen");
     }, durationMs);
   }
+  let vehicleRequestHandoff = null;
   function finishDailyQuestBonusToCollection() {
+    vehicleRequestHandoff = { profileId:profileStore.getActiveProfileId(), date:japanDateKey(), qa:qaProgressModeEnabled() };
+    if (!vehicleRequestHandoff.qa) {
+      try { window.MQVehicleRequest.markPending(localStorage, vehicleRequestHandoff); } catch (error) { console.error("Vehicle request pending save failed", error); }
+    }
     dailyBonusFlow = false;
     state.phonicsChargedShowcase?.remove();
     state.phonicsChargedShowcase = null;
