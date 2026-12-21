@@ -1,6 +1,10 @@
 const {chromium}=require("playwright");
 const fs=require("node:fs"),path=require("node:path"),http=require("node:http");
-const scenarios=require("./scenarios.cjs");
+const registered=require("./scenarios.cjs");
+const ids=[...new Set((process.env.REVIEW_SCENARIOS||"").split(",").map(x=>x.trim()).filter(Boolean))];
+if(!ids.length) { console.log("No visual evidence requested."); process.exit(0); }
+for(const id of ids) if(!registered.some(s=>s.id===id)) throw Error("Unknown scenario: "+id);
+const scenarios=registered.filter(s=>ids.includes(s.id));
 const root=path.resolve(process.env.REVIEW_ROOT||"dist");
 const out=path.resolve(process.env.REVIEW_OUT||"visual-review");
 const sha=process.env.REVIEW_SHA;
