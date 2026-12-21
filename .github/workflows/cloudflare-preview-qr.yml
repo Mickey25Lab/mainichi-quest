@@ -14,7 +14,8 @@ on:
 
 permissions:
   issues: write
-  pull-requests: read
+  pull-requests: write
+  checks: read
 
 concurrency:
   group: cloudflare-preview-qr-${{ github.event.issue.number || inputs.pr_number }}
@@ -25,6 +26,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.issue.pull_request != null &&
+       github.event.issue.state == 'open' &&
        github.event.comment.user.login == 'cloudflare-workers-and-pages[bot]' &&
        contains(github.event.comment.body, 'Deploy successful!'))
     runs-on: ubuntu-latest
@@ -45,7 +47,20 @@ jobs:
             }
 
             const { data: pull } = await github.rest.pulls.get({owner, repo, pull_number: prNumber});
+            if (pull.state !== 'open' || pull.merged || pull.head.repo?.full_name !== owner + '/' + repo) {
+              core.info('Skipping closed or external PR');
+              return;
+            }
             const commitSha = pull.head.sha;
+            const checks = await github.paginate(github.rest.checks.listForRef, {
+              owner, repo, ref: commitSha, per_page: 100,
+            });
+            const deployment = checks.find(c => c.name === 'Cloudflare Pages' &&
+              c.app?.slug === 'cloudflare-workers-and-pages' && c.head_sha === commitSha);
+            if (deployment?.status !== 'completed' || deployment.conclusion !== 'success') {
+              core.info('Waiting for successful preview of current head');
+              return;
+            }
             // Always read the latest Cloudflare comment: created events can
             // arrive before Cloudflare edits the deployment result in place.
             const comments = await github.paginate(github.rest.issues.listComments, {
@@ -56,6 +71,12 @@ jobs:
               c.body?.includes('Deploy successful!')
             );
             const latest = deploymentComments.at(-1);
+            const commitPattern = /Latest commit:[\s\S]*?<code>([a-f0-9]{7,40})<\/code>/i;
+            const reportedSha = latest?.body?.match(commitPattern)?.[1]?.toLowerCase();
+            if (!reportedSha || !commitSha.startsWith(reportedSha)) {
+              core.info('Cloudflare comment is not for current head');
+              return;
+            }
             if (!latest) {
               core.info('No successful Cloudflare deployment comment yet');
               return;
@@ -68,6 +89,11 @@ jobs:
               return;
             }
             const url = 'https://' + found[1].toLowerCase();
+            const checkUrl = deployment.output?.summary?.match(/Branch Preview URL:[\s\S]*?https:\/\/([a-z0-9-]+\.mainichi-quest-63c\.pages\.dev)\b/i)?.[1];
+            if (checkUrl?.toLowerCase() !== found[1].toLowerCase()) {
+              core.info('Preview URL does not match current head check');
+              return;
+            }
             const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=16&data=' +
               encodeURIComponent(url);
             const marker = '<!-- mainichi-quest-cloudflare-preview-qr -->';
@@ -88,6 +114,11 @@ jobs:
             // Existing PR updates get an updated SHA when the next successful preview arrives.
             const previous = comments.find(c => c.user?.login === 'github-actions[bot]' &&
               c.body?.includes(marker));
+            const { data: current } = await github.rest.pulls.get({owner, repo, pull_number: prNumber});
+            if (current.state !== 'open' || current.head.sha !== commitSha) {
+              core.info('PR closed or changed while preparing preview notification');
+              return;
+            }
             if (previous) {
               if (previous.body === body) {
                 core.info('Preview QR comment is already current');
