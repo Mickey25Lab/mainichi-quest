@@ -96,3 +96,29 @@
 #mq-vehicle-request .mq-vote-skip{flex:none;min-height:44px}
 #mq-vehicle-request .mq-vote-clock.collection-time-panel{position:static;transform:none;flex:none;width:clamp(108px,14vw,180px);min-width:0;height:44px;font-size:clamp(15px,2vw,25px);padding:2px 5px;white-space:nowrap;display:flex;align-items:center;justify-content:center}
 @media(max-width:600px){#mq-vehicle-request .mq-vote-body{grid-template-columns:135px minmax(0,1fr);gap:5px}#mq-vehicle-request nav button{font-size:11px}#mq-vehicle-request .mq-vote-actions{flex-wrap:wrap}#mq-vehicle-request .mq-vote-clock.collection-time-panel{width:100px}#mq-vehicle-request .mq-vote-count{font-size:16px}}
+
+/* Kimi review: light group buttons, dark vehicle cards and separate gold action. */
+#mq-vehicle-request nav button{background:#ccecff;color:#102746;border:1px solid #8bc9ee}
+#mq-vehicle-request nav button[aria-pressed=true]{background:#e9f8ff;color:#102746;border:2px solid #49c9ff;box-shadow:inset 4px 0 #168bd7}
+#mq-vehicle-request .mq-vote-card{background:#24466c;border:1px solid #7199c4}
+#mq-vehicle-request .mq-vote-card>button:first-child{color:#fff}
+#mq-vehicle-request .mq-vote-card>button:first-child[aria-pressed=true]{background:transparent;color:#75e1ff}
+#mq-vehicle-request .mq-vote-card>button:first-child[aria-pressed=true]::after{color:#75e1ff}
+#mq-vehicle-request .mq-card-selected{background:#164f7c;border:2px solid #75e1ff}
+#mq-vehicle-request .mq-vote-card>button.mq-vote-speak{color:#fff}
+#mq-vehicle-request .mq-card-selected>button.mq-vote-speak{color:#75e1ff}
+#mq-vehicle-request .mq-selection-heading{display:flex;justify-content:center;align-items:baseline;gap:16px;min-width:0;color:#e2f5ff;font-size:clamp(16px,2vw,23px);font-weight:800;line-height:1.2;margin-bottom:5px}
+#mq-vehicle-request .mq-selection-heading>strong:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mq-vehicle-request .mq-selection-heading .mq-vote-count{font-size:clamp(15px,1.7vw,20px);color:#ffe474;flex:none}
+#mq-vehicle-request .mq-vote-slots .mq-slot-name{overflow:hidden;line-height:1.15;padding-top:2px}
+#mq-vehicle-request .mq-vote-slots .mq-slot-name ruby{white-space:nowrap}
+#mq-vehicle-request .mq-vote-slots .mq-slot-name rt{font-weight:400}
+#mq-vehicle-request .mq-vote-actions{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;position:relative;gap:8px}
+#mq-vehicle-request .mq-vote-actions .mq-vote-primary{grid-column:2;grid-row:1;width:clamp(150px,19vw,220px);justify-self:center}
+#mq-vehicle-request .mq-vote-footer .mq-vote-primary:not(:disabled){background:linear-gradient(#ffe28a,#ffbd45);color:#34250d;border:2px solid #fff0b8;box-shadow:0 0 12px #ffcc6577}
+#mq-vehicle-request .mq-vote-skip{grid-column:3;grid-row:1;justify-self:start;margin-left:auto;margin-right:calc(clamp(108px,14vw,180px) + 7px);padding:5px 7px}
+#mq-vehicle-request .mq-vote-clock.collection-time-panel{grid-column:3;grid-row:1;justify-self:end}
+#mq-vehicle-request .mq-vote-rank-footer{position:relative;min-height:52px}
+#mq-vehicle-request .mq-rank-clock.collection-time-panel{position:absolute;right:0;bottom:0;width:clamp(108px,14vw,180px);min-width:0;height:44px;font-size:clamp(15px,2vw,25px);display:flex;align-items:center;justify-content:center}
+@media(max-width:800px){#mq-vehicle-request .mq-vote-actions{display:flex;justify-content:flex-end;gap:4px}#mq-vehicle-request .mq-vote-skip{margin:0}#mq-vehicle-request .mq-vote-actions .mq-vote-primary{width:auto;flex:1}#mq-vehicle-request .mq-selection-heading{gap:6px}}
+@media(min-width:801px){#mq-vehicle-request .mq-vote-actions{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}#mq-vehicle-request .mq-vote-actions .mq-vote-primary{width:clamp(135px,16vw,190px)}#mq-vehicle-request .mq-vote-skip{margin-right:calc(clamp(108px,14vw,180px) + 6px);font-size:clamp(12px,1.35vw,17px)}}

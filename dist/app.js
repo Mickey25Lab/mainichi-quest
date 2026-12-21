@@ -5864,7 +5864,7 @@
   function openVehicleRequest(qa = false) {
     const profileId = profileStore.getActiveProfileId(), date = japanDateKey();
     if (!profileId || (!qa && (qaProgressModeEnabled() || questBonusClaimedDate() !== date))) return;
-    window.MQVehicleRequest.open({ profileId, date, qa, valid:() => profileId === profileStore.getActiveProfileId() && date === japanDateKey() && qa === qaProgressModeEnabled() });
+    window.MQVehicleRequest.open({ profileId, playerName:profileStore.getActiveProfile()?.displayName || "ぷれいやー", date, qa, valid:() => profileId === profileStore.getActiveProfileId() && date === japanDateKey() && qa === qaProgressModeEnabled() });
   }
 
   function renderCollectionBaseTitle() {
