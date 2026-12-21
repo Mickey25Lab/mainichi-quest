@@ -224,7 +224,7 @@
     ["Concrete Mixer", "ミキサー車", "09_Concrete_Mixer.webp", "09_concrete_mixer.webp", "#27de75", "special", "orange"],
     ["Bulldozer", "ブルドーザー", "10_Bulldozer.webp", "10_bulldozer.webp", "#f4b21b", "special", "orange"],
     ["Road Roller", "ロードローラー", "11_Road_Roller.webp", "11_road_roller.webp", "#f0a515", "special", "orange"],
-    ["Tanker Truck", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special", "orange"],
+    ["Tank Lorry", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special", "orange"],
     ["Watering Truck", "散水車", "13_Watering_Truck.webp", "13_watering_truck.webp", "#27afff", "normal", "blue"],
     ["Kindergarten Bus", "幼稚園バス", "14_Kindergarten_Bus.webp", "14_kindergarten_bus.webp", "#ffd322", "normal", "orange"],
     ["Sightseeing Bus", "観光バス", "15_Sightseeing_Bus.webp", "15_sightseeing_bus.webp", "#f04b42", "normal", "red"],
