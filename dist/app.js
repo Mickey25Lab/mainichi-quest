@@ -758,6 +758,7 @@
     menu.append(picker, fusion);
 
     const scenarios = {
+      "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
@@ -794,6 +795,7 @@
         if (key === "normal") return;
         if (!qaProgressModeEnabled()) return;
         const qa = profileStore.getActiveQaState();
+        if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
@@ -5814,6 +5816,8 @@
   }
 
   function endToModeSelect() {
+    const request = vehicleRequestHandoff;
+    vehicleRequestHandoff = null;
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     const keepTimeUp = !$("time-up").hidden;
@@ -5833,7 +5837,14 @@
     showFixedScreenWhenReady("mode-select-screen", [], () => {
       $("time-up").hidden = true;
       state.collectionClosing = false;
+      if (request && request.profileId === profileStore.getActiveProfileId() && request.date === japanDateKey() && request.qa === qaProgressModeEnabled()) openVehicleRequest(request.qa);
     });
+  }
+
+  function openVehicleRequest(qa = false) {
+    const profileId = profileStore.getActiveProfileId(), date = japanDateKey();
+    if (!profileId || (!qa && (qaProgressModeEnabled() || questBonusClaimedDate() !== date))) return;
+    window.MQVehicleRequest.open({ profileId, date, qa, valid:() => profileId === profileStore.getActiveProfileId() && date === japanDateKey() && qa === qaProgressModeEnabled() });
   }
 
   function renderCollectionBaseTitle() {
@@ -6304,7 +6315,9 @@
       showScreen("collection-screen");
     }, durationMs);
   }
+  let vehicleRequestHandoff = null;
   function finishDailyQuestBonusToCollection() {
+    vehicleRequestHandoff = { profileId:profileStore.getActiveProfileId(), date:japanDateKey(), qa:qaProgressModeEnabled() };
     dailyBonusFlow = false;
     state.phonicsChargedShowcase?.remove();
     state.phonicsChargedShowcase = null;

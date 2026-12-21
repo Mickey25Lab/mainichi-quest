@@ -1,0 +1,22 @@
+#mq-vehicle-request{box-sizing:border-box;width:min(96vw,1100px);height:min(94dvh,760px);max-width:none;max-height:none;border:2px solid #64b6ff;border-radius:18px;background:#102746;color:#fff;padding:14px;overflow:auto;font-family:inherit}
+#mq-vehicle-request::backdrop{background:#071323db}
+#mq-vehicle-request h1,#mq-vehicle-request h2,#mq-vehicle-request p{margin:4px 0;text-align:center}
+#mq-vehicle-request h1{font-size:clamp(20px,3vw,30px)}
+#mq-vehicle-request button{font:inherit;color:#fff;background:#24466c;border:1px solid #7199c4;border-radius:9px;min-height:36px;padding:5px 9px;cursor:pointer}
+#mq-vehicle-request button[aria-pressed=true]{background:#166a9c;border:2px solid #80e6ff}
+#mq-vehicle-request button:disabled{opacity:.45;cursor:default}
+#mq-vehicle-request .mq-vote-body{display:grid;grid-template-columns:minmax(140px,24%) 1fr;gap:10px;height:calc(100% - 155px);min-height:180px}
+#mq-vehicle-request nav{display:grid;gap:4px;align-content:start;overflow:auto}
+#mq-vehicle-request .mq-vote-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;overflow:auto}
+#mq-vehicle-request .mq-vote-card{display:flex;gap:3px;min-width:0}
+#mq-vehicle-request .mq-vote-card>button:first-child{flex:1;min-width:0;overflow-wrap:anywhere;min-height:54px}
+#mq-vehicle-request rt{font-size:.58em}
+#mq-vehicle-request .mq-vote-footer{text-align:center;padding-top:5px}
+#mq-vehicle-request .mq-vote-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:5px 0}
+#mq-vehicle-request .mq-vote-slots span{border:1px dashed #7199c4;border-radius:8px;padding:6px}
+#mq-vehicle-request .mq-vote-primary{background:#1769a7;font-weight:bold;margin-right:10px}
+#mq-vehicle-request .mq-vote-ranking{list-style:none;padding:0;max-width:650px;margin:10px auto}
+#mq-vehicle-request .mq-vote-ranking li{display:grid;grid-template-columns:65px 1fr 70px;gap:8px;padding:8px;border-bottom:1px solid #486887}
+#mq-vehicle-request .mq-voted{background:#236589}
+#mq-vehicle-request .mq-vote-error{color:#ffb5b5}
+@media(max-width:600px){#mq-vehicle-request .mq-vote-list{grid-template-columns:1fr}#mq-vehicle-request .mq-vote-body{grid-template-columns:135px 1fr}#mq-vehicle-request .mq-vote-slots{font-size:11px}}
