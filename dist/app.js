@@ -6856,9 +6856,11 @@
 
   function updateCapsuleHeader() {
     refreshIncubatorButton();
-    $("collection-item-count").textContent = String(availableEnergyCapsuleCount());
-    $("collection-item-owned").textContent = "× " + availableEnergyCapsuleCount();
-    $("collection-item-use").disabled = !availableEnergyCapsuleCount() || !capsuleEligibleIndexes().length;
+    const count = availableEnergyCapsuleCount();
+    $("collection-item-count").textContent = String(count);
+    $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
+    $("collection-item-owned").textContent = "× " + count;
+    $("collection-item-use").disabled = !count || !capsuleEligibleIndexes().length;
   }
   function clearCapsuleChoiceTimer() {
     if (capsuleChoiceTimer !== null) window.clearInterval(capsuleChoiceTimer);
@@ -7910,6 +7912,7 @@
     logo.hidden = !discovered;
     layout.hidden = !discovered;
     medalDisplay.hidden = !discovered || !progress.masterMedal;
+    $("detail-equipment-unknown").hidden = !threeUp || progress.stage >= 5;
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;
