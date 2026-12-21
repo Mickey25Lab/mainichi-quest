@@ -261,8 +261,8 @@
   // image canvas; vehicle identity and visible alpha bounds never participate.
   const superRobotDisplaySettings = Object.freeze({
     answer: Object.freeze({
-      superRobot: Object.freeze({ scale:0.65, x:138.15, y:278.3 }),
-      superRobotEquipped: Object.freeze({ scale:0.65, x:138.15, y:278.3 })
+      superRobot: Object.freeze({ scale:0.65, x:88.15, y:278.3 }),
+      superRobotEquipped: Object.freeze({ scale:0.65, x:88.15, y:278.3 })
     }),
     collectionDetail: Object.freeze({
       superRobot: Object.freeze({ scale:2, x:"10.5%", y:"8%" }),
@@ -4675,12 +4675,12 @@
     const card = $("question-answer-card");
     const mark = card.querySelector(".answer-mark");
     if (!mark || !card.classList.contains("correct")) return;
-    mark.querySelectorAll(".time-bonus-fast-label").forEach(node => node.remove());
+    card.querySelectorAll(".time-bonus-fast-label").forEach(node => node.remove());
     const label = document.createElement("span");
     label.className = "time-bonus-fast-label";
     label.textContent = "はやい！";
     label.style.setProperty("--time-count-font-size", getComputedStyle($("progress-count")).fontSize);
-    mark.append(label);
+    card.append(label);
   }
   function timeBonusAnswerDigits(question) {
     if ((question.kind === "multiplication" || question.kind === "subtraction" || question.kind === "addition" || question.kind === "basic-subtraction") || question.kind === "multiplication2x2") return String(question.product).length;
@@ -7271,6 +7271,8 @@
     art.alt=vehicles[index].nameJa+" "+entry.title;
     const artScale=({vehicle:.7,robot:.7,"super-robot":1.1,medal:.72,egg:.5,buddy:.6,beast:1.1})[category]||1;
     art.style.transform="scale("+artScale+")";art.style.transformOrigin="center center";
+    // Align the smaller companion canvases to the vehicle artwork baseline.
+    if(category==="egg"||category==="buddy")art.style.top=`calc(-1% + ${(0.7-artScale)*35}%)`;
     const button=dialog.querySelector(".mq-info-length");
     const testText="<ruby>大<rt>おお</rt></ruby>きなトラックも<ruby>軽々<rt>かるがる</rt></ruby>と<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げられるほどの<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強大<rt>きょうだい</rt></ruby>な<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため、<ruby>決<rt>けっ</rt></ruby>して<ruby>逃<rt>に</rt></ruby>げずに<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るため<ruby>今日<rt>きょう</rt></ruby>も<ruby>戦<rt>たたか</rt></ruby>うんだ！";
     button.hidden=!qaProgressModeEnabled()||index!==0||category!=="super-robot";
