@@ -6458,3 +6458,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-nav-chevron-left span { left:28px; }
 .collection-nav-chevron-right span { left:calc(100% - 28px); }
 .collection-category-scene .collection-nav-chevron { width:320px; height:480px; min-width:320px; min-height:480px; }
+
+/* PR #292: navigation hit targets above collection artwork and interaction layers. */
+.collection-category-scene .collection-nav-chevron,
+#collection-detail-screen .detail-nav-chevron { z-index:10001; }
