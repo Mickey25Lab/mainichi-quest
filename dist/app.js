@@ -6227,7 +6227,7 @@
           // if the movie cannot play. A single in-stage layer owns scrim and panel.
           unlockScene=prepareIncubatorUnlock(runId);
           await prepare();
-        },{beforeReveal:()=>Boolean(unlockScene)});
+        },{beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
         if(unlockScene)await announceIncubatorUnlock(runId,unlockScene);
         if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
         state.collectionDeadline=Date.now()+durationMs;
@@ -6237,7 +6237,7 @@
     })();
     return garageEntryPending;
   }
-  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim}={}) {
+  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
@@ -6250,6 +6250,13 @@
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    if(protectUnlock){
+      // Cover the garage even before the first decoded video frame. Keep the
+      // video hidden until it is ready so the browser cannot expose the grid.
+      layer.style.background="#050c1b";
+      layer.style.opacity="1";
+      video.style.visibility="hidden";
+    }
     layer.append(video);
     $("app").append(layer);
     const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -6268,6 +6275,7 @@
           const reveal = () => {
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
+            video.style.visibility="visible";
             layer.style.opacity = "1";
             // The decoded movie covers the previous scene before it is removed.
             coverScrim?.remove();

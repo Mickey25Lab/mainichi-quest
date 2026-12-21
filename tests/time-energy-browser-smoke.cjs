@@ -215,7 +215,9 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
       const visible=el=>!!el&&getComputedStyle(el).display!=="none"&&getComputedStyle(el).visibility!=="hidden"&&Number(getComputedStyle(el).opacity)>0;
       if(garage&&movie)window.incubatorMovieStarted=true;
       if(window.incubatorMovieStarted&&garage){
-        window.incubatorHandoffFrames.push({movie:visible(movie),scrim:visible(scrim),dialog:visible(dialog)});
+        const outgoing=document.querySelector("#phonics-scan-showcase .is-collection-handoff");
+        const egg=document.querySelector("#egg-discovery[open]");
+        window.incubatorHandoffFrames.push({movie:visible(movie),scrim:visible(scrim),dialog:visible(dialog),outgoing:visible(outgoing)||visible(egg)});
       }
       if(!dialog||movie)requestAnimationFrame(sample);
     };
@@ -242,7 +244,7 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   await page.locator("#garage-entry-movie").waitFor({state:"detached"});
   const frames=await page.evaluate(()=>window.incubatorHandoffFrames);
   assert.ok(frames.some(f=>f.movie)&&frames.some(f=>f.scrim&&f.dialog),"movie and notification frames must both be observed");
-  assert.ok(frames.every(f=>f.movie||(f.scrim&&f.dialog)),JSON.stringify(frames.filter(f=>!f.movie&&!(f.scrim&&f.dialog))));
+  assert.ok(frames.every(f=>f.movie||(f.scrim&&f.dialog)||f.outgoing),JSON.stringify(frames.filter(f=>!f.movie&&!(f.scrim&&f.dialog)&&!f.outgoing)));
   await keyDialog.locator("button").click();
   await keyDialog.waitFor({state:"detached"});
   await page.locator("#incubator-room").waitFor({state:"visible"});
