@@ -84,13 +84,19 @@ module.exports = [
     const dialog=page.locator("#beast-fusion");
     await dialog.waitFor({timeout:30000});
     const canvas=dialog.locator("canvas");
-    await page.waitForFunction(()=>{const d=document.querySelector("#beast-fusion");return d&&d.querySelector("p")?.hidden===true;},null,{timeout:30000}).catch(()=>{});
+    await page.waitForFunction(()=>{const d=document.querySelector("#beast-fusion");return d&&(d.querySelector("p")?.hidden===true||d.querySelector("p button"));},null,{timeout:20000});
+    const resume=dialog.getByRole("button",{name:"タップして再生"});
+    if(await resume.isVisible())await resume.click();
+    await dialog.locator("p").waitFor({state:"hidden",timeout:15000});
+    const started=Date.now();
+    await page.waitForTimeout(9500);
     if(await dialog.isVisible()){
       const size=await canvas.evaluate(c=>({w:c.width,h:c.height,fit:getComputedStyle(c).objectFit}));
-      if(updated){assert.deepEqual(size,{w:1400,h:1050,fit:"contain"});assert.equal(await dialog.locator("button").count(),0);}
+      if(updated){assert.deepEqual(size,{w:1400,h:1050,fit:"contain"});assert.equal(await dialog.getByRole("button",{name:"閉じる"}).count(),0);}
       await snap("fusion");
     } else throw Error("Fusion closed before capture");
     await dialog.waitFor({state:"detached",timeout:30000});
+    assert.ok(Date.now()-started>=12000&&Date.now()-started<=20000,"fusion did not complete near 14 seconds");
     await snap("fusion-ended");
   }}
 ];
