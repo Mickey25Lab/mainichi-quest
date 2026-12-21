@@ -218,36 +218,35 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   assert.equal(await patrol.locator(".collection-card-energy").getAttribute("aria-label"),"エネルギー 0 / 200");
   // This QA preset already has eggs above the unlock thresholds. The first
   // actual acquisition opens the key/tutorial before the garage clock starts.
-  const unlock = page.locator("dialog.incubator-unlock");
-  await unlock.waitFor({state:"visible"});
-  const tutorialGeometry = async () => unlock.evaluate(el => {
-    const box = node => { const r=node.getBoundingClientRect(); return [r.x,r.y,r.width,r.height]; };
-    return [box(el),box(el.querySelector(".incubator-unlock-art")),box(el.querySelector("h2")),box(el.querySelector("button"))];
-  });
-  const tutorialFrame = await tutorialGeometry();
-  const assertTutorialFrame = async () => {
-    const current = await tutorialGeometry();
-    current.forEach((rect,i) => rect.forEach((value,j) => assert.ok(Math.abs(value-tutorialFrame[i][j])<1.5,"Tutorial anchors must not shift between pages")));
-  };
-  assert.equal(await unlock.locator("h2 ruby rt").textContent(),"かぎ");
-  assert.match(await unlock.locator("h2").textContent(),/ゲット/);
-  await unlock.getByRole("button",{name:"つぎへ"}).click();
-  assert.equal(await unlock.locator("h2 ruby rt").textContent(),"つか");
-  await assertTutorialFrame();
-  await unlock.getByRole("button",{name:"つぎへ"}).click();
-  assert.match(await unlock.locator("h2").textContent(),/どんどんたまるよ/);
-  await assertTutorialFrame();
-  await unlock.getByRole("button",{name:"つぎへ"}).click();
-  assert.match(await unlock.locator("h2").textContent(),/10%のエネルギー/);
-  await assertTutorialFrame();
-  assert.match(await unlock.locator("p").textContent(),/10エネルギー/);
-  assert.equal(await unlock.locator("p rt").count(),6);
-  await unlock.getByRole("button",{name:"OK",exact:true}).click();
-  await unlock.waitFor({state:"detached"});
+  const keyDialog = page.locator("dialog.incubator-key-dialog");
+  await keyDialog.waitFor({state:"visible"});
+  assert.equal(await keyDialog.locator("h2 ruby rt").textContent(),"かぎ");
+  assert.match(await keyDialog.locator("p").textContent(),/はかせ/);
+  await keyDialog.locator("button").click();
+  await keyDialog.waitFor({state:"detached"});
+  await page.locator("#incubator-room").waitFor({state:"visible"});
+  await page.locator("#garage-entry-movie").waitFor({state:"detached"});
+  const tutorial=page.locator("dialog.incubator-tutorial");
+  assert.equal(await tutorial.count(),0,"Tutorial must wait for the first pod tap");
   assert.equal(await page.locator("#collection-screen .collection-screen-nav").isVisible(),false);
   assert.equal(await page.locator("#incubator-room .incubator-rate").count(),3);
   assert.equal(await page.locator("#incubator-room .incubator-choose").count(),0);
   await page.locator("#incubator-room .incubator-chamber").first().click();
+  await tutorial.waitFor({state:"visible"});
+  const geometry=()=>tutorial.evaluate(el=>{
+    const box=node=>{const r=node.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+    return [box(el),box(el.querySelector(".incubator-unlock-art")),box(el.querySelector("h2")),box(el.querySelector("button"))];
+  });
+  const firstFrame=await geometry();
+  assert.equal(await tutorial.locator("h2 ruby rt").textContent(),"つか");
+  assert.match(await tutorial.locator("p").textContent(),/エネルギーがたまるんだ/);
+  await tutorial.getByRole("button",{name:"つぎへ"}).click();
+  assert.match(await tutorial.locator("h2").textContent(),/10%のエネルギー/);
+  assert.match(await tutorial.locator("p").textContent(),/10エネルギー/);
+  const secondFrame=await geometry();
+  secondFrame.forEach((rect,i)=>rect.forEach((value,j)=>assert.ok(Math.abs(value-firstFrame[i][j])<1.5,"Tutorial anchors must not shift")));
+  await tutorial.getByRole("button",{name:"OK",exact:true}).click();
+  await tutorial.waitFor({state:"detached"});
   await page.locator(".incubator-picker").waitFor({state:"visible"});
   await page.locator(".incubator-picker-card").first().click();
   assert.equal(await page.locator("#incubator-room .incubator-target-shadow").count(),1);
