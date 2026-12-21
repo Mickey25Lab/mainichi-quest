@@ -6708,6 +6708,6 @@ html.mq-viewport-landscape-pinned body {
 #detail-equipment-unknown {
   position:absolute;right:7%;top:12%;z-index:4;padding:4px 9px;border:2px solid #94d9ff;
   border-radius:10px;background:rgba(10,33,73,.88);color:white;font-size:26px;font-weight:900;
-  line-height:1.2;text-shadow:0 2px 2px #06152c;pointer-events:none;
+  line-height:1.2;text-shadow:0 2px 2px #06152c;pointer-events:none;white-space:nowrap;
 }
 #detail-equipment-unknown[hidden] {display:none!important}
