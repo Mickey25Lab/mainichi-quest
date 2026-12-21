@@ -1,11 +1,12 @@
 name: Visual review evidence
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 permissions:
   contents: read
 jobs:
   capture:
+    if: contains(join(github.event.pull_request.labels.*.name, ','), 'visual-review:')
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
@@ -29,8 +30,15 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.58.2
+      - name: Select explicitly requested scenarios
+        id: scenarios
+        env:
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          node -e 'const ids=JSON.parse(process.env.LABELS_JSON).filter(x=>x.startsWith("visual-review:")).map(x=>x.slice(14)); if(!ids.length || ids.some(x=>! /^[a-z0-9-]+$/.test(x))) throw Error("Invalid visual review labels"); require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT,"ids="+ids.join(",")+"\n")'
       - name: Capture registered scenarios
         env:
+          REVIEW_SCENARIOS: ${{ steps.scenarios.outputs.ids }}
           REVIEW_SHA: ${{ matrix.target == 'head' && github.event.pull_request.head.sha || github.event.pull_request.base.sha }}
           REVIEW_ROOT: ${{ matrix.target == 'head' && 'dist' || 'baseline/dist' }}
         run: node tests/visual-review/run.cjs
