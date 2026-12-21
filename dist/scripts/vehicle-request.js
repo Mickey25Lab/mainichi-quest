@@ -2,6 +2,10 @@
 "use strict";
 const master=typeof module==="object"&&module.exports?require("./vehicle-request-master.js"):root.MQVehicleRequestMaster;
 const key="maique:vehicle-requests-v1";
+const pendingKey="maique:vehicle-request-pending-v1";
+function pending(storage){const rows=JSON.parse(storage.getItem(pendingKey)||"[]");if(!Array.isArray(rows))throw Error("Invalid pending store");return rows;}
+function markPending(storage,{profileId,date}){if(!profileId)return;const rows=pending(storage).filter(r=>r.profileId!==profileId);storage.setItem(pendingKey,JSON.stringify([...rows,{profileId,date}]));}
+function hasPending(storage,profileId,date){return pending(storage).some(r=>r.profileId===profileId&&r.date===date)&&!read(storage).some(r=>r.profileId===profileId&&r.date===date);}
 const ids=new Set(master.map(x=>x.id));
 const groups=[...new Set(master.map(x=>x.group))];
 function read(storage){const raw=storage.getItem(key);if(raw===null)return [];const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error("Invalid vote store");return rows;}
@@ -30,5 +34,6 @@ function open({profileId,date,qa,valid}){
  function showRanking(){root.speechSynthesis?.cancel();dialog.replaceChildren(el("h1","リクエスト かんりょう！"),el("h2","のりもの にんきランキング TOP10"));const ol=el("ol",null,"mq-vote-ranking");for(const v of ranking(rows)){const li=el("li");li.classList.toggle("mq-voted",selected.has(v.id));li.append(el("strong",(["","🥇","🥈","🥉"][v.rank]||v.rank+"位")),el("span",v.name),el("strong",v.votes+"票"));ol.append(li);}dialog.append(ol,el("small",qa?"QA：テスト投票":"この端末のプレイヤーの累積票"),button("とじる",close,"mq-vote-primary"));}
  body.append(nav,list);footer.append(status,slots,error,submit,skip);dialog.append(title,intro,body,footer);document.body.append(dialog);render();dialog.showModal();
 }
-const api={master,groups,read,record,ranking,open};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
+function exportData(storage){return {schemaVersion:1,ballots:read(storage),ranking:ranking(read(storage))};}
+const api={master,groups,read,record,ranking,open,markPending,hasPending,exportData};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
