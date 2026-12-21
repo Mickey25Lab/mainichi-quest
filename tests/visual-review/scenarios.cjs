@@ -11,9 +11,9 @@ async function start(page, url) {
 module.exports = [
   {id:"collection", async run({page,url,snap}) {
     await start(page,url);
-    await snap("top");
     await page.locator("#top-collection-button").click();
     await page.locator("#collection-screen.active").waitFor();
+    await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
   }},
   {id:"vehicle-request", async run({page,url,snap}) {
