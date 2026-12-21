@@ -6563,11 +6563,12 @@
   function closeIncubatorRoom() {
     const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove(); setIncubatorRoomVisible(false); }
   }
-  function renderIncubatorRoom() {
+  async function renderIncubatorRoom() {
     const room = $("incubator-room");
     const model = incubatorState();
     const root = room.querySelector(".incubator-slots");
-    root.replaceChildren();
+    const fragment=document.createDocumentFragment();
+    const runId=state.runId;
     window.MQIncubator.slots.forEach((slot,index)=>{
       const card = document.createElement("section"); card.className="incubator-slot";
       const unlocked=index<model.unlocked, target=model.targets[index], p=target===null?null:vehicleProgress(target);
@@ -6579,10 +6580,21 @@
       if(unlocked&&p&&window.MQIncubator.eligible(p)){
         const shadow=document.createElement("span");shadow.className="incubator-target-shadow";shadow.setAttribute("aria-hidden","true");chamber.append(shadow);
         const art=document.createElement("img");art.className="incubator-target"+(p.hatched?" is-buddy":" is-egg");art.src=p.hatched?window.BuddyHatch.get(target).src:eggArtworkPath(target);art.alt=vehicles[target].nameJa;chamber.append(art);
-        const status=document.createElement("p");status.className="incubator-progress";status.textContent=vehicles[target].nameJa+" "+activeEnergy(p)+"/"+requiredEnergyForProgress(p);card.append(chamber,status);
+        const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
+        const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+        const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
+        const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        status.append(numerator,denominator);chamber.append(status);card.append(chamber);
       }else card.append(chamber);
-      root.append(card);
+      fragment.append(card);
     });
+    const background=new Image();background.src=incubatorAsset+"incubator-room.webp";
+    const assets=[background,...fragment.querySelectorAll("img")];
+    const results=await Promise.allSettled(assets.map(img=>img.decode()));
+    if(runId!==state.runId)return false;
+    if(results.some(result=>result.status==="rejected"))return false;
+    root.replaceChildren(fragment);
+    return true;
   }
   async function openIncubatorPicker(index) {
     if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive)return;
@@ -6608,12 +6620,18 @@
       if(runId!==state.runId||state.collectionClosing||room.hidden)return;
     }
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
-    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%　そだてるたまご・バディをえらぼう";panel.append(heading);
+    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
+    const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
+    const close=document.createElement("button");close.type="button";close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");close.innerHTML='<span aria-hidden="true"></span>';close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
-    const pick=target=>{
-      if(state.collectionClosing||Date.now()>=state.collectionDeadline)return;
-      persistIncubatorState(window.MQIncubator.select(incubatorState(),index,target,state.rewardProgress));
-      panel.remove();renderIncubatorRoom();
+    let picking=false;
+    const pick=async target=>{
+      if(picking||state.collectionClosing||Date.now()>=state.collectionDeadline)return;
+      picking=true;
+      const current=incubatorState();
+      persistIncubatorState(window.MQIncubator.select(current,index,current.targets[index]===target?null:target,state.rewardProgress));
+      await renderIncubatorRoom();
+      panel.remove();
     };
     state.rewardProgress.forEach((entry,i)=>{
       if(!window.MQIncubator.eligible(entry)||model.targets.some((t,j)=>j!==index&&t===i))return;
@@ -6624,15 +6642,14 @@
       const gauge=document.createElement("small");gauge.textContent=activeEnergy(entry)+"/"+requiredEnergyForProgress(entry);
       button.append(art,name,gauge);button.onclick=()=>pick(i);grid.append(button);
     });
-    const actions=document.createElement("div");actions.className="incubator-picker-actions";
-    const back=document.createElement("button");back.type="button";back.textContent="もどる";back.onclick=()=>panel.remove();
-    actions.append(back);
-    if(model.targets[index]!==null){const remove=document.createElement("button");remove.type="button";remove.textContent="はずす";remove.onclick=()=>pick(null);actions.append(remove);}
-    panel.append(actions);room.querySelector(".incubator-picker")?.remove();room.append(panel);
+    room.querySelector(".incubator-picker")?.remove();room.append(panel);
   }
-  function openIncubatorRoom() {
-    if(state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
-    renderIncubatorRoom(); setIncubatorRoomVisible(true);
+  let incubatorRoomOpening=false;
+  async function openIncubatorRoom() {
+    if(incubatorRoomOpening||state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
+    incubatorRoomOpening=true;
+    try{if(await renderIncubatorRoom()&&!state.collectionClosing&&Date.now()<state.collectionDeadline&&activeScreenId()==="collection-screen")setIncubatorRoomVisible(true);}
+    finally{incubatorRoomOpening=false;}
   }
   let incubatorTutorialActive=false;
   function createIncubatorDialog(kind) {
@@ -6660,7 +6677,7 @@
     try{
       setIncubatorDialog(dialog,"インキュベータールーム を<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>で エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
       dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>でエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつもの<ruby>学習<rt>がくしゅう</rt></ruby>でエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
@@ -6671,7 +6688,7 @@
     try{
       if(first){
         dialog.querySelector(".incubator-unlock-art").innerHTML='<svg class="incubator-key" viewBox="0 0 128 128" aria-label="かぎ" role="img"><path d="M50 14a35 35 0 1 0 21 62l14 14v13h13v13h16V94L78 58A35 35 0 0 0 50 14Zm0 17a13 13 0 1 1 0 26 13 13 0 0 1 0-26Z" fill="#ffdd69" stroke="#fff2bd" stroke-width="4"/></svg>';
-        setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る");
+        setIncubatorDialog(dialog,"インキュベータールームの<ruby>鍵<rt>かぎ</rt></ruby> ゲット！","はかせが「インキュベーター」を<ruby>作<rt>つく</rt></ruby>ってくれたよ！<br><br>この<ruby>鍵<rt>かぎ</rt></ruby>で<ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>ってみよう！","<span class=\"incubator-key-button-label\"><ruby>部屋<rt>へや</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る</span>");
       }else{
         dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
         setIncubatorDialog(dialog,"インキュベーター かいほう！","あたらしいインキュベーターがつかえるよ！","OK");
@@ -6682,10 +6699,10 @@
     if(first){
       persistIncubatorState({...incubatorState(),announced:model.unlocked,tutorialPending:true});
       refreshIncubatorButton();
-      await playGarageEntryTransition(()=>{renderIncubatorRoom();setIncubatorRoomVisible(true);});
+      await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);});
     }else{
       persistIncubatorState({...incubatorState(),announced:model.unlocked});
-      refreshIncubatorButton();renderIncubatorRoom();setIncubatorRoomVisible(true);
+      refreshIncubatorButton();if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);
     }
   }
   document.addEventListener("click",event=>{

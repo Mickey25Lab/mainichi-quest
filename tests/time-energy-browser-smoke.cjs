@@ -249,7 +249,14 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
   await tutorial.waitFor({state:"detached"});
   await page.locator(".incubator-picker").waitFor({state:"visible"});
   await page.locator(".incubator-picker-card").first().click();
-  assert.equal(await page.locator("#incubator-room .incubator-target-shadow").count(),1);
+  await page.locator("#incubator-room .incubator-target-shadow").waitFor({state:"visible"});
+  assert.equal(await page.locator("#incubator-room .incubator-mini-vehicle").count(),1);
+  assert.equal(await page.locator("#incubator-room .incubator-energy-digital span").count(),2);
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await page.locator(".incubator-picker-card[aria-pressed=true]").click();
+  await page.locator("#incubator-room .incubator-target-shadow").waitFor({state:"detached"});
+  await page.locator("#incubator-room .incubator-chamber").first().click();
+  await page.locator(".incubator-picker-close").click();
   await page.locator("#incubator-room-back").click();
   await patrol.click();
   await page.locator("#collection-detail-screen .detail-egg").waitFor();

@@ -6583,3 +6583,31 @@ html.mq-viewport-landscape-pinned body {
   .incubator-key-dialog[open],.incubator-slot-dialog[open]{grid-template-rows:minmax(0,65px) 40px minmax(0,1fr) 46px}
   .incubator-key-dialog button{height:44px}
 }
+
+/* Final facility polish: a single decoded scene, clear zero glyph, in-pod telemetry. */
+.incubator-slot{grid-template-rows:auto 42px}
+.incubator-slot .incubator-rate,.incubator-energy-digital{
+  font-family:"Arial",sans-serif;font-size:22px;font-weight:800;
+  font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"zero" 0;
+  letter-spacing:0;color:#79fff4;text-shadow:0 0 4px #00faff,0 0 8px #00bbff;
+}
+.incubator-target{top:auto;bottom:27%;left:30%;width:40%;height:41.6%;object-position:center bottom}
+.incubator-target-shadow{top:auto;bottom:25.5%;left:36%;width:28%;height:4%;filter:blur(1px)}
+.incubator-mini-vehicle{position:absolute;left:20%;bottom:27%;width:19%;height:19%;object-fit:contain;object-position:center bottom;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 2px #001427aa)}
+.incubator-energy-digital{position:absolute;right:18%;top:50%;width:15%;display:flex;flex-direction:column;align-items:stretch;justify-content:center;line-height:1.05;text-align:center;z-index:3;pointer-events:none}
+.incubator-energy-digital span:first-child{border-bottom:1px solid currentColor;padding-bottom:3px;box-shadow:0 2px 3px #00bbff55}
+.incubator-energy-digital span:last-child{padding-top:3px}
+.incubator-key-dialog button{display:block;white-space:nowrap;width:210px;line-height:1.35}
+.incubator-key-button-label{display:inline-block;white-space:nowrap}
+.incubator-unlock.incubator-tutorial{width:min(658px,70.38vw);padding-inline:20px}
+.incubator-unlock.incubator-tutorial p,.incubator-unlock.incubator-key-dialog p{font-size:clamp(15px,2vw,21px);line-height:1.55}
+.incubator-tutorial button,.incubator-tutorial button:focus,.incubator-tutorial button:focus-visible{outline:none;box-shadow:0 4px 0 #071b34;border:2px solid #a5eaff}
+.incubator-picker{inset:16px 16px 16px;z-index:20;padding:28px 48px 24px;background:rgba(7,23,46,.77)}
+.incubator-picker h3{font-size:42px;color:#8feaff;text-shadow:0 0 12px #00aaff;margin:0 0 5px;line-height:1.2}
+.incubator-picker-instruction{font-size:28px;font-weight:600;margin:0 0 18px}
+.incubator-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:calc((100% - 32px)/3);gap:16px;align-content:start}
+#incubator-room .incubator-picker-close{position:absolute;right:22px;top:22px;width:65px;height:65px;min-width:0;padding:0;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c}
+#incubator-room .incubator-picker-close span{position:absolute;inset:0}
+#incubator-room .incubator-picker-close span::before,#incubator-room .incubator-picker-close span::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:5px;background:white;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg)}
+#incubator-room .incubator-picker-close span::after{transform:translate(-50%,-50%) rotate(-45deg)}
+@media(max-height:570px){.incubator-unlock.incubator-tutorial p,.incubator-unlock.incubator-key-dialog p{font-size:clamp(13px,2.6vh,17px)}}
