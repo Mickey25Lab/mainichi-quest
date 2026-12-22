@@ -34,3 +34,17 @@ test("MQ-69: matching canvas, uniform scale, no manual dismissal, original endin
   assert.match(fusion,/if\(t>=14\) return dialog.close\(\)/);
   assert.match(fusion,/document.hidden\) pause\(\); else resume\(\)/);
 });
+
+test("MQ-69: completion logo is exactly twice previous dimensions and avoids artwork/caption collision",()=>{
+  const layout=Function("min","max",fusion.slice(fusion.indexOf("  function completionLayout"),fusion.indexOf("  function scene"))+";return completionLayout;")(Math.min,Math.max);
+  for(const aspect of [.5,1,1.5,2,3])for(const logoAspect of [.7,1,2,4,8]){
+    const height=Math.min(720,1100/aspect),beast={width:aspect,height:1},logo={width:logoAspect,height:1};
+    const old=Math.min(280,Math.max(120,640-height*aspect/2-48),100*logoAspect);
+    const x=layout(beast,logo,height);
+    assert.equal(x.logoWidth,2*old);assert.equal(x.logoHeight,2*old/logoAspect);
+    const artLeft=640-x.beastHeight*aspect/2,artTop=x.centerY-x.beastHeight/2;
+    assert.ok(30+x.logoWidth+16<=artLeft+1e-6||28+x.logoHeight+16<=artTop+1e-6);
+    assert.ok(x.centerY+x.beastHeight/2<=830+1e-6);
+  }
+  assert.match(fusion,/c.drawImage\(logo,30,28,completion.logoWidth,completion.logoHeight\)/);
+});

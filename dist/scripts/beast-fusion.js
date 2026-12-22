@@ -35,11 +35,27 @@
     c.fillRect(0,0,layer.width,layer.height);
     return layer;
   }
+  // Double the previous logo's drawn width and height, not its source bitmap.
+  // Keep the beast unchanged where possible; reserve space only if its bounding
+  // box would overlap the larger logo. The caption has its own bottom band.
+  function completionLayout(beast,logo,height) {
+    const aspect=beast.width/beast.height;
+    const previousWidth=min(280,max(120,640-height*aspect/2-48));
+    const logoWidth=2*min(previousWidth,100*logo.width/logo.height);
+    const logoHeight=logoWidth*logo.height/logo.width;
+    const left=30,top=28, gap=16, bottom=830;
+    const overlaps=left+logoWidth+gap>640-height*aspect/2 &&
+      top+logoHeight+gap>441-height/2;
+    const newHeight=overlaps?min(height,bottom-(top+logoHeight+gap)):height;
+    const centerY=overlaps?max(441,top+logoHeight+gap+newHeight/2):441;
+    return {logoWidth,logoHeight,beastHeight:newHeight,centerY};
+  }
   function scene(c,[robot,pet,beast,logo],options={}) {
     const {heights=[468,157,559], centers=[390,908], blue="#37afff",gold="#ffaf33",lightning=true}=options;
     // Keep sprite proportions; use the extra vertical space for larger artwork and breathing room.
     const fitHeight=(image,target,maxWidth,maxHeight)=>min(target,maxHeight,maxWidth*image.height/image.width);
     const fitted=[fitHeight(robot,heights[0]*1.24,690,690),fitHeight(pet,heights[1]*1.24,380,420),fitHeight(beast,heights[2]*1.29,1100,720)];
+    const completion=completionLayout(beast,logo,fitted[2]);
     const images=[robot,pet,beast];
     const white=[mask(robot,"white"),mask(pet,"white"),mask(beast,"#030818")];
     const tint=images.map(a=>mask(a,"#5dc7ff"));
@@ -72,9 +88,7 @@
       c.save();
       c.globalAlpha=smooth(t,9.04,9.49);
       c.translate(0,14*(1-c.globalAlpha));
-      const width=min(280, max(120, 640-fitted[2]*beast.width/beast.height/2-48));
-      const logoWidth=min(width,100*logo.width/logo.height);
-      c.drawImage(logo,30,28,logoWidth,logoWidth*logo.height/logo.width);
+      c.drawImage(logo,30,28,completion.logoWidth,completion.logoHeight);
       c.textAlign="center"; c.textBaseline="middle"; c.lineJoin="round";
       function label(s,x,y,size,color) {
         c.font="900 "+size+"px 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
@@ -184,7 +198,7 @@
           }
         }
         c.globalCompositeOperation="source-over";
-        if(t>=6.43) draw(2,640,480-39*smooth(t,8.42,9.36),168+(fitted[2]-168)*p,smooth(t,6.43,6.56),1-smooth(t,7.17,8.42),.27*(1-smooth(t,8.5,10)));
+        if(t>=6.43) draw(2,640,480+(completion.centerY-480)*smooth(t,8.42,9.36),168+(completion.beastHeight-168)*p,smooth(t,6.43,6.56),1-smooth(t,7.17,8.42),.27*(1-smooth(t,8.5,10)));
         if(t>9.04) caption(t);
       }
       c.restore();
