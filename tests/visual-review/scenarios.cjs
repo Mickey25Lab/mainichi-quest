@@ -50,6 +50,13 @@ module.exports = [
     await page.locator("#collection-screen.active").waitFor({timeout:45000});
     await page.locator("#incubator-room-button").waitFor();
     await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+    // The active screen is prepared behind the full-screen entry movie.
+    // Wait for the overlay to be removed, then require visible, unobstructed controls.
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
+    await page.waitForFunction(()=>["incubator-room-button","collection-item-button","collection-exit"].every(id=>{
+      const e=document.getElementById(id),r=e.getBoundingClientRect();
+      return r.width>0&&r.height>0&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    }),null,{timeout:15000});
     const badge=page.locator("#collection-item-count");
     assert.equal(await badge.textContent(),"10");
     const updated=await badge.evaluate(e=>getComputedStyle(e).position==="absolute");
