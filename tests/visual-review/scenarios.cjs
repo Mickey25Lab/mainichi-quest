@@ -60,6 +60,8 @@ module.exports = [
     const badge=page.locator("#collection-item-count");
     assert.equal(await badge.textContent(),"10");
     const updated=await badge.evaluate(e=>getComputedStyle(e).position==="absolute");
+    const revised=await badge.evaluate(e=>e.hasAttribute("data-empty"));
+    if(revised){assert.equal(await badge.getAttribute("data-empty"),"false");assert.equal(await badge.evaluate(e=>getComputedStyle(e).color),"rgb(23, 39, 64)");}
     await snap("garage");
     if(updated){
       const geometry=await page.evaluate(()=>{
@@ -69,6 +71,32 @@ module.exports = [
       });
       assert.ok(geometry.gap>0&&geometry.badgeClearance>0&&geometry.overlap,JSON.stringify(geometry));
     }
+    // Exercise actual count updates through isolated storage, then reopen the garage.
+    for(const count of [0,1,99]){
+      await page.evaluate(count=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage);
+        const key="warizan-robot:profiles-v1",registry=JSON.parse(localStorage.getItem(key));
+        const profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId());
+        profile.energyCapsuleCount=count;
+        localStorage.setItem(key,JSON.stringify(registry));
+        store.setTopCollectionLastUsedJst(null);
+      },count);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
+      assert.equal(await badge.textContent(),String(count));
+      if(revised){
+        assert.equal(await badge.getAttribute("data-empty"),String(count===0));
+        const style=await badge.evaluate(e=>({color:getComputedStyle(e).color,bg:getComputedStyle(e).backgroundColor}));
+        assert.equal(style.color,count===0?"rgb(255, 255, 255)":"rgb(23, 39, 64)");
+        if(count===0)assert.equal(style.bg,"rgb(107, 114, 128)");
+      }
+      await snap("garage-count-"+count);
+    }
+    const stageRect=await page.locator("#collection-stage").boundingBox();
     // Reload before invoking the existing QA movie button; no reward mutation.
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#start-screen.active").waitFor();
@@ -84,7 +112,18 @@ module.exports = [
     if(await resume.isVisible())await resume.click();
     await dialog.locator("p").waitFor({state:"hidden",timeout:15000});
     const started=Date.now();
-    await page.waitForTimeout(9500);
+    if(revised){
+      const rect=await canvas.boundingBox();
+      assert.ok(Math.abs(rect.width-stageRect.width)<2&&Math.abs(rect.height-stageRect.height)<2,JSON.stringify({rect,stageRect}));
+      assert.ok(Math.abs(rect.x-stageRect.x)<2&&Math.abs(rect.y-stageRect.y)<2,JSON.stringify({rect,stageRect}));
+      await page.waitForTimeout(1000);
+      const bands=await canvas.evaluate(c=>{const ctx=c.getContext("2d");const sample=(y)=>Array.from(ctx.getImageData(700,y,1,1).data);return [sample(20),sample(1030)]});
+      assert.ok(bands.every(p=>p[3]===255&&p.slice(0,3).some((v,i)=>v!==[3,6,21][i])),JSON.stringify(bands));
+      await snap("fusion-start");
+      await page.waitForTimeout(Math.max(0,5000-(Date.now()-started)));
+      await snap("fusion-middle");
+    }
+    await page.waitForTimeout(Math.max(0,10000-(Date.now()-started)));
     if(await dialog.isVisible()){
       const size=await canvas.evaluate(c=>({w:c.width,h:c.height,fit:getComputedStyle(c).objectFit}));
       if(updated){assert.deepEqual(size,{w:1400,h:1050,fit:"contain"});assert.equal(await dialog.getByRole("button",{name:"閉じる"}).count(),0);}

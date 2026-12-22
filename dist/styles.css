@@ -6704,3 +6704,7 @@ html.mq-viewport-landscape-pinned body {
   background:linear-gradient(#fff49a,#ffb52b);color:#172740;font-size:19px;font-weight:900;
   line-height:1;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;
 }
+
+.collection-header .collection-item-button #collection-item-count[data-empty="true"] {
+  background:#6b7280;color:#fff;
+}

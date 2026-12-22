@@ -7,6 +7,7 @@ test("MQ-67: one live count used for visual, accessible and dialog display",()=>
     const els=new Map();const $=id=>{if(!els.has(id))els.set(id,{setAttribute(k,v){this[k]=v}});return els.get(id)};
     Function("$","refreshIncubatorButton","availableEnergyCapsuleCount","capsuleEligibleIndexes",body)($,()=>{},()=>count,()=>[0]);
     assert.equal($("collection-item-count").textContent,String(count));
+    assert.equal($("collection-item-count")["data-empty"],String(count===0));
     assert.equal($("collection-item-button")["aria-label"],"アイテム（"+count+"個）");
     assert.equal($("collection-item-owned").textContent,"× "+count);
     assert.equal($("collection-item-use").disabled,count===0);
@@ -24,6 +25,9 @@ test("MQ-69: matching canvas, uniform scale, no manual dismissal, original endin
   assert.match(hatch,/canvas.width=1400;\s*canvas.height=1050;/);
   assert.match(fusion,/canvas.width=1400; canvas.height=1050;/);
   assert.match(fusion,/c.scale\(1400\/1280,1400\/1280\)/);
+  assert.match(fusion,/c.fillRect\(0,0,1280,960\)/);
+  assert.doesNotMatch(fusion,/c\.rect\(0,0,1280,720\)|1050-720\*1400\/1280/);
+  assert.match(css,/#collection-item-count\[data-empty="true"\]\s*\{\s*background:#6b7280;color:#fff/);
   assert.match(fusion,/object-fit:contain/);
   assert.doesNotMatch(fusion,/close\.onclick|close\.textContent|dialog\.append\(canvas,message,close\)/);
   assert.match(fusion,/dialog.oncancel=e=>e.preventDefault\(\)/);
