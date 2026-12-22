@@ -35,8 +35,27 @@
     c.fillRect(0,0,layer.width,layer.height);
     return layer;
   }
+  // Double the previous logo's drawn width and height, not its source bitmap.
+  // Keep the beast unchanged where possible; reserve space only if its bounding
+  // box would overlap the larger logo. The caption has its own bottom band.
+  function completionLayout(beast,logo,height) {
+    const aspect=beast.width/beast.height;
+    const previousWidth=min(280,max(120,640-height*aspect/2-48));
+    const logoWidth=2*min(previousWidth,100*logo.width/logo.height);
+    const logoHeight=logoWidth*logo.height/logo.width;
+    const left=30,top=28, gap=16, bottom=830;
+    const overlaps=left+logoWidth+gap>640-height*aspect/2 &&
+      top+logoHeight+gap>441-height/2;
+    const newHeight=overlaps?min(height,bottom-(top+logoHeight+gap)):height;
+    const centerY=overlaps?max(441,top+logoHeight+gap+newHeight/2):441;
+    return {logoWidth,logoHeight,beastHeight:newHeight,centerY};
+  }
   function scene(c,[robot,pet,beast,logo],options={}) {
     const {heights=[468,157,559], centers=[390,908], blue="#37afff",gold="#ffaf33",lightning=true}=options;
+    // Keep sprite proportions; use the extra vertical space for larger artwork and breathing room.
+    const fitHeight=(image,target,maxWidth,maxHeight)=>min(target,maxHeight,maxWidth*image.height/image.width);
+    const fitted=[fitHeight(robot,heights[0]*1.24,690,690),fitHeight(pet,heights[1]*1.24,380,420),fitHeight(beast,heights[2]*1.29,1100,720)];
+    const completion=completionLayout(beast,logo,fitted[2]);
     const images=[robot,pet,beast];
     const white=[mask(robot,"white"),mask(pet,"white"),mask(beast,"#030818")];
     const tint=images.map(a=>mask(a,"#5dc7ff"));
@@ -69,36 +88,37 @@
       c.save();
       c.globalAlpha=smooth(t,9.04,9.49);
       c.translate(0,14*(1-c.globalAlpha));
-      const width=min(312,640-heights[2]*beast.width/beast.height/2-48);
-      c.drawImage(logo,30,28,width,width*logo.height/logo.width);
+      c.drawImage(logo,30,28,completion.logoWidth,completion.logoHeight);
       c.textAlign="center"; c.textBaseline="middle"; c.lineJoin="round";
       function label(s,x,y,size,color) {
         c.font="900 "+size+"px 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
         c.lineWidth=10; c.strokeStyle="#092257"; c.fillStyle=color;
         c.strokeText(s,x,y); c.fillText(s,x,y);
       }
-      [..."合体してビーストモードに進化！"].forEach((s,i)=>label(s,640+(i-7)*58,669,54,i>=4&&i<=10?"#ffdf58":"white"));
+      [..."合体してビーストモードに進化！"].forEach((s,i)=>label(s,640+(i-7)*58,901,54,i>=4&&i<=10?"#ffdf58":"white"));
       for(const [i,str] of [[0,"がったい"],[12,"しんか"]])
-        [...str].forEach((s,j)=>label(s,640+(i-6.5)*58+(j-(str.length-1)/2)*27,622,23,"white"));
+        [...str].forEach((s,j)=>label(s,640+(i-6.5)*58+(j-(str.length-1)/2)*27,854,23,"white"));
       c.restore();
     }
     return function frame(t) {
       c.save();
-      c.fillStyle="#030615"; c.fillRect(0,0,1280,720);
-      glow(640,360,714,"#103567",.95);
+      // Native 4:3 composition in 1280×960 design units, uniformly scaled to the shared stage.
+      c.scale(1400/1280,1400/1280);
+      c.fillStyle="#030615"; c.fillRect(0,0,1280,960);
+      glow(640,480,900,"#103567",.95);
       c.globalAlpha=.8;
-      for(let i=-14;i<=14;i++) line(640+32*i,592,640+138*i,720,"#09213e",1);
-      for(let i=0;i<7;i++) line(0,594+i*i*4,1280,594+i*i*4,"#09213e",1);
+      for(let i=-14;i<=14;i++) line(640+32*i,796,640+138*i,960,"#09213e",1);
+      for(let i=0;i<7;i++) line(0,798+i*i*4,1280,798+i*i*4,"#09213e",1);
       c.fillStyle="#a0daff";
       for(const [a,b,d] of stars) {
         c.globalAlpha=.35+.3*sin(3*t+80*d);
-        c.fillRect(a*1280,(b*720-12*d*t+720)%720,1.5,1.5);
+        c.fillRect(a*1280,(b*960-12*d*t+960)%960,1.5,1.5);
       }
       const u=smooth(t,4,5), power=smooth(t,1.65,4);
       if(t<5.45) {
         const pts=centers.map((ox,k)=>{
-          const x=ox+(640-ox)*u,h=heights[k];
-          const foot=592-(232-h/2)*u-(42+7*sin(t*5+k))*power*(1-u);
+          const x=ox+(640-ox)*u,h=fitted[k];
+          const foot=796-(316-h/2)*u-(42+7*sin(t*5+k))*power*(1-u);
           c.shadowColor=blue; c.shadowBlur=9;
           for(let j=0;j<4;j++) {
             const phase=t*5+j*1.12+k*.55;
@@ -120,7 +140,7 @@
             const q=a*tau+t*(1.68+.28*z)+2.2*u;
             if((sin(q)>0)!==front) return;
             const r=(.62+.44*b)*(1-.88*u);
-            const point=v=>[640+558*r*cos(v),359+r*(228*sin(v)+72*cos(v)+60*sin(2*v+3*d))];
+            const point=v=>[640+558*r*cos(v),479+r*(300*sin(v)+72*cos(v)+60*sin(2*v+3*d))];
             const [x,y]=point(q),color=n%7?"#9debff":gold;
             const v=strength*(.38+.62*sin(7*t+31*d)**2);
             c.globalAlpha=v*.55; line(x,y,...point(q-.104),color,1+e*2);
@@ -148,22 +168,22 @@
       if(t>=5&&t<6.65) {
         const r=12+674*((t-5)/1.55)**1.48;
         const v=smooth(t,5,5.18)*(1-smooth(t,6.08,6.49));
-        glow(640,360,r*1.45,blue,v);
+        glow(640,480,r*1.45,blue,v);
         c.globalAlpha=v; c.strokeStyle="#aceaff"; c.lineWidth=7+r*.05;
         c.shadowBlur=24; c.shadowColor=blue;
-        c.beginPath(); c.arc(640,360,r,0,tau); c.stroke(); c.shadowBlur=0;
+        c.beginPath(); c.arc(640,480,r,0,tau); c.stroke(); c.shadowBlur=0;
         const w=4+820*smooth(t,5.53,6.27)**2;
         const beam=c.createLinearGradient(640-w,0,640+w,0);
         ["#ffb84000",gold,"#fffbe4",gold,"#ffb84000"].forEach((color,i)=>beam.addColorStop(i/4,color));
         c.globalAlpha=smooth(t,5.34,5.52)*(1-smooth(t,6.23,6.55)); c.fillStyle=beam;
-        c.fillRect(640-w,0,2*w,720);
-        glow(640,360,160,"#ffffff",v);
+        c.fillRect(640-w,0,2*w,960);
+        glow(640,480,160,"#ffffff",v);
       }
       if(t>=6.25) {
         const p=smooth(t,6.48,8.52), g=smooth(t,6.25,6.65)*(.38+.62*p)*(1-smooth(t,8.52,10));
         if(g>0) {
-          glow(640,360,580,"#81eaff",g);
-          c.save(); c.translate(640,360); c.rotate(t*.13);
+          glow(640,480,580,"#81eaff",g);
+          c.save(); c.translate(640,480); c.rotate(t*.13);
           const rays=c.createRadialGradient(0,0,0,0,0,540);
           rays.addColorStop(0,"#ffffff"); rays.addColorStop(1,"#47cfff00");
           c.fillStyle=rays; c.globalAlpha=g*.84;
@@ -174,11 +194,11 @@
           for(const [a,b,d,e,z] of stars) {
             const q=a*tau,r=70+((b+.43*t)%1)*625;
             c.globalAlpha=g*d;
-            line(640+r*cos(q),360+r*sin(q),640+(r+23*e)*cos(q),360+(r+23*e)*sin(q),z<.34?gold:blue,2);
+            line(640+r*cos(q),480+r*sin(q),640+(r+23*e)*cos(q),480+(r+23*e)*sin(q),z<.34?gold:blue,2);
           }
         }
         c.globalCompositeOperation="source-over";
-        if(t>=6.43) draw(2,640,360-39*smooth(t,8.42,9.36),168+(heights[2]-168)*p,smooth(t,6.43,6.56),1-smooth(t,7.17,8.42),.27*(1-smooth(t,8.5,10)));
+        if(t>=6.43) draw(2,640,480+(completion.centerY-480)*smooth(t,8.42,9.36),168+(completion.beastHeight-168)*p,smooth(t,6.43,6.56),1-smooth(t,7.17,8.42),.27*(1-smooth(t,8.5,10)));
         if(t>9.04) caption(t);
       }
       c.restore();
@@ -189,17 +209,15 @@
     const dialog=document.createElement("dialog");
     dialog.id="beast-fusion";
     dialog.setAttribute("aria-label",name+"のビースト合体");
-    dialog.style.cssText="width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#030615;color:white";
+    dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#000;color:white;overflow:hidden";
+    dialog.oncancel=e=>e.preventDefault();
     const canvas=document.createElement("canvas");
-    canvas.width=1280; canvas.height=720;
-    canvas.style.cssText="display:block;width:100%;height:100%;object-fit:contain";
-    const close=document.createElement("button");
-    close.type="button"; close.textContent="閉じる";
-    close.style.cssText="position:absolute;right:3%;top:3%;padding:12px 18px;border-radius:24px;background:#18294f;color:white;font-size:18px";
+    canvas.width=1400; canvas.height=1050;
+    canvas.style.cssText="display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100%, calc(100dvh * 4 / 3));height:auto;aspect-ratio:4 / 3;max-width:100%;max-height:100%;object-fit:contain";
     const message=document.createElement("p");
     message.style.cssText="position:absolute;inset:40% 0 auto;text-align:center";
     message.textContent="読み込み中…";
-    dialog.append(canvas,message,close);
+    dialog.append(canvas,message);
     document.body.append(dialog);
     const controller=new AbortController();
     let frame,source,timeout,ctx,buffer,draw,started,offset=0,running=false,held=false;
@@ -245,7 +263,6 @@
     }
     function visibility() { if(document.hidden) pause(); else resume(); }
     const closed=new Promise(resolve=>{dialog.onclose=()=>resolve(null);});
-    close.onclick=()=>dialog.close();
     try {
       dialog.showModal();
       document.addEventListener("visibilitychange",visibility);

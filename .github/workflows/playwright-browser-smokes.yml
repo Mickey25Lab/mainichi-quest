@@ -63,6 +63,9 @@ jobs:
       - name: Run point ledger unit tests
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test tests/point-ledger.test.cjs tests/point-diagnostics.test.cjs tests/level-system.test.cjs tests/dolch-basic-words.test.cjs tests/vehicle-request.test.cjs tests/incubator.test.cjs
+      - name: Run garage and fusion UI regression tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: node --test tests/mq-79-15-69-67.test.cjs tests/beast-fusion.test.cjs
       - name: Test critical-PR classifier
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test .github/scripts/classify-critical-pr.test.mjs

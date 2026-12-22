@@ -6856,9 +6856,12 @@
 
   function updateCapsuleHeader() {
     refreshIncubatorButton();
-    $("collection-item-count").textContent = String(availableEnergyCapsuleCount());
-    $("collection-item-owned").textContent = "× " + availableEnergyCapsuleCount();
-    $("collection-item-use").disabled = !availableEnergyCapsuleCount() || !capsuleEligibleIndexes().length;
+    const count = availableEnergyCapsuleCount();
+    $("collection-item-count").textContent = String(count);
+    $("collection-item-count").setAttribute("data-empty", String(count === 0));
+    $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
+    $("collection-item-owned").textContent = "× " + count;
+    $("collection-item-use").disabled = !count || !capsuleEligibleIndexes().length;
   }
   function clearCapsuleChoiceTimer() {
     if (capsuleChoiceTimer !== null) window.clearInterval(capsuleChoiceTimer);

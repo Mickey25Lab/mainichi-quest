@@ -6551,12 +6551,12 @@ html.mq-viewport-landscape-pinned body {
 .incubator-target-shadow{position:absolute;left:35%;top:70%;width:30%;height:5%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,8,22,.75),rgba(0,8,22,.28) 55%,transparent 75%);z-index:1;filter:blur(2px)}
 .incubator-progress{grid-row:2;font-size:23px;font-weight:600}
 .collection-header .collection-item-button{
-  right:97px;height:65px;min-height:65px;padding:3px 9px;gap:2px;
+  right:97px;width:65px;min-width:65px;height:65px;min-height:65px;padding:3px;gap:0;justify-content:center;overflow:visible;
   border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);
   box-shadow:0 5px 0 #06152c;
 }
 .collection-header .collection-item-symbol img{width:55px;height:55px;object-fit:contain}
-#incubator-room-button{right:220px}
+#incubator-room-button{right:174px}
 
 /* Four-page incubator tutorial: keep ruby readings clear and long copy readable. */
 .incubator-unlock ruby{ruby-position:over}
@@ -6696,3 +6696,15 @@ html.mq-viewport-landscape-pinned body {
 .incubator-achievement-glints i::after{content:"";position:absolute;inset:12%;background:linear-gradient(90deg,transparent 43%,#fff5c3 49%,#fff5c3 51%,transparent 57%),linear-gradient(0deg,transparent 43%,#fff5c3 49%,#fff5c3 51%,transparent 57%);border-radius:50%}
 @keyframes incubator-achievement-twinkle{0%,100%{opacity:.12;transform:translate(-50%,-50%) scale(.45)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}}
 @media(prefers-reduced-motion:reduce){.incubator-achievement-glints i{animation:none;opacity:.8}}
+
+/* MQ-67 / MQ-79: fixed-size adjacent garage icons; badge stays inside the right-hand gap. */
+.collection-header .collection-item-button #collection-item-count {
+  position:absolute;right:-5px;bottom:-5px;min-width:30px;height:27px;padding:0 4px;
+  box-sizing:border-box;display:grid;place-items:center;border:2px solid #142e58;border-radius:9px;
+  background:linear-gradient(#fff49a,#ffb52b);color:#172740;font-size:19px;font-weight:900;
+  line-height:1;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;
+}
+
+.collection-header .collection-item-button #collection-item-count[data-empty="true"] {
+  background:#6b7280;color:#fff;
+}
