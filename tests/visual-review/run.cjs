@@ -29,14 +29,15 @@ const server=http.createServer((req,res)=>{
     const url="http://127.0.0.1:"+server.address().port+"/";
     browser=await chromium.launch();
     for(const viewport of sizes)for(const scenario of scenarios){
-      const context=await browser.newContext({viewport,locale:"ja-JP",hasTouch:viewport.width===1024,serviceWorkers:"block"});
+      const recording=scenario.video===true;
+      const context=await browser.newContext({viewport,locale:"ja-JP",hasTouch:viewport.width===1024,serviceWorkers:"block",...(recording?{recordVideo:{dir:path.join(out,".recording"),size:viewport}}:{})});
       const page=await context.newPage();
       const errors=[];page.on("pageerror",e=>errors.push(e.message));
       const snap=async(name,status="captured")=>{
         if(!/^[a-z0-9-]+$/.test(name))throw Error("invalid screen name");
         const file=scenario.id+"-"+viewport.width+"x"+viewport.height+"-"+name+".png";
         await page.evaluate(()=>document.fonts.ready);
-        await page.screenshot({path:path.join(out,file),animations:"disabled",timeout:15000});
+        await page.screenshot({path:path.join(out,file),animations:recording?"allow":"disabled",timeout:15000});
         manifest.entries.push({sha,scenario:scenario.id,screen:name,viewport,file,status});save();
       };
       try{
@@ -45,7 +46,20 @@ const server=http.createServer((req,res)=>{
       }catch(e){
         manifest.failures.push({scenario:scenario.id,viewport,error:String(e)});
         await snap("failure","failure").catch(()=>{});save();
-      }finally{await context.close();}
+      }finally{
+        const video=page.video();
+        await context.close();
+        if(recording){
+          try{
+            if(!video)throw Error("Recording unavailable");
+            const file=scenario.id+"-"+viewport.width+"x"+viewport.height+".webm";
+            await video.saveAs(path.join(out,file));
+            if(!fs.statSync(path.join(out,file)).size)throw Error("Empty recording");
+            await video.delete();
+            manifest.entries.push({sha,scenario:scenario.id,screen:"sequence",viewport,file,kind:"video",audio:"not-recorded",status:"captured"});save();
+          }catch(e){manifest.failures.push({scenario:scenario.id,viewport,error:"Video: "+String(e)});save();}
+        }
+      }
     }
   }finally{
     save();if(browser)await browser.close();if(server.listening)await new Promise(r=>server.close(r));
