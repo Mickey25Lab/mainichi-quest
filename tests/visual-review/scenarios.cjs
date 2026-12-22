@@ -28,7 +28,7 @@ module.exports = [
     await dialog.locator("nav button").nth(7).click();
     await snap("category");
   }},
-  {id:"garage-detail-fusion", async run({page,url,snap}) {
+  {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
     // Synthetic browser context only; seed real storage APIs, never a live profile.
@@ -69,18 +69,6 @@ module.exports = [
       });
       assert.ok(geometry.gap>0&&geometry.badgeClearance>0&&geometry.overlap,JSON.stringify(geometry));
     }
-    await page.locator('.collection-card[data-vehicle="0"]').click();
-    await page.locator("#collection-detail-screen.active").waitFor();
-    await page.waitForFunction(()=>document.querySelector("#detail-evolution-layout").style.visibility!=="hidden");
-    const unknown=page.locator("#detail-equipment-unknown");
-    if(updated)assert.equal(await unknown.isVisible(),true);
-    await snap("stage4");
-    await page.locator("#detail-next").click();
-    await page.waitForFunction(()=>document.querySelector("#detail-evolution-layout").style.visibility!=="hidden");
-    if(updated)assert.equal(await unknown.isVisible(),false);
-    await snap("stage5");
-    await page.locator("#detail-next").click();
-    if(updated)assert.equal(await unknown.isVisible(),false);
     // Reload before invoking the existing QA movie button; no reward mutation.
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#start-screen.active").waitFor();

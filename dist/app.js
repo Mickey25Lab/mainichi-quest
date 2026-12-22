@@ -7912,7 +7912,6 @@
     logo.hidden = !discovered;
     layout.hidden = !discovered;
     medalDisplay.hidden = !discovered || !progress.masterMedal;
-    $("detail-equipment-unknown").hidden = !threeUp || progress.stage >= 5;
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;

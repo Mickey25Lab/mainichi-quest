@@ -1,14 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs");
 const read=p=>fs.readFileSync(require.resolve("../"+p),"utf8");
-const app=read("dist/app.js"),html=read("dist/index.html"),css=read("dist/styles.css"),fusion=read("dist/scripts/beast-fusion.js"),hatch=read("dist/scripts/buddy-hatch.js");
-test("MQ-15: stage 4 only; reset before undiscovered early return",()=>{
-  const expression=app.match(/\$\("detail-equipment-unknown"\)\.hidden = ([^;]+);/)[1];
-  const hidden=Function("threeUp","progress","return "+expression);
-  for(const stage of [1,2,3,4,5]) for(const discovered of [false,true]) assert.equal(hidden(discovered&&stage>=4,{stage}),!(discovered&&stage===4));
-  const section=app.slice(app.indexOf("async function renderVehicleDetail()"));
-  assert.ok(section.indexOf('$("detail-equipment-unknown").hidden')<section.indexOf("if (!discovered) return"));
-  assert.match(html,/id="detail-equipment-unknown"[^>]* hidden>？？？/);
-});
+const app=read("dist/app.js"),css=read("dist/styles.css"),fusion=read("dist/scripts/beast-fusion.js"),hatch=read("dist/scripts/buddy-hatch.js");
 test("MQ-67: one live count used for visual, accessible and dialog display",()=>{
   const body=app.match(/function updateCapsuleHeader\(\) \{([\s\S]*?)\n  \}/)[1];
   for(const count of [0,1,9,10,99]){
