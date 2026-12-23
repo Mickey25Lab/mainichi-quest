@@ -6711,7 +6711,7 @@ html.mq-viewport-landscape-pinned body {
 
 /* MQ-87: keep grading marks visible through arithmetic answer slots.
    Keep input-state colors while answering; only remove fills while a mark is visible. */
-.play-screen .question-answer-card:is(.correct,.wrong) :is(.multiplication-answer-slot,.multiplication-2x2-slot,.long-division-slot,.long-division-remainder-slot) {
+.play-screen .question-answer-card:is(.correct,.wrong:not(.wrong-mark-hidden)) :is(.multiplication-answer-slot,.multiplication-2x2-slot,.long-division-slot,.long-division-remainder-slot) {
   background:transparent;
   box-shadow:none;
 }
