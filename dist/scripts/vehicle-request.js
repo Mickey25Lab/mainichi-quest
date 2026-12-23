@@ -35,7 +35,7 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  const selectionHeader=el("div",null,"mq-selection-heading");selectionHeader.append(el("strong",hiragana(String(playerName))+"がえらんだくるま"));
  const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong","120");clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
  function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));seconds.textContent=String(remaining);if(remaining===0)commit(selected.size!==maxSelections);}
- const rubyName=v=>{const ruby=el("ruby",v.name);ruby.append(el("rt",hiragana(v.reading)));return ruby;};
+ const rubyName=v=>{const ruby=el("ruby",v.name);if(v.name.length>=12)ruby.className="mq-long-name";ruby.append(el("rt",hiragana(v.reading)));return ruby;};
 
  const colors=["#d9f2ff","#fff0bd","#d9f3d7","#ffe1ed","#d7e9ff","#e5f5c8","#ffe1bb","#eadcff","#cff5fa","#cee7ff","#e9e0ff"];
  const image=v=>{const img=el("img",null,"mq-request-image");img.src="./assets/vehicle-request/"+v.image;img.alt="";img.loading="lazy";img.width=350;img.height=350;return img;};

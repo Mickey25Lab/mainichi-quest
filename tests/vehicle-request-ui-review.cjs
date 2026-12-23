@@ -17,6 +17,10 @@ assert.equal(await d.locator(".mq-vote-card").count(),65);
 assert.equal(await d.locator(".mq-vote-actions .mq-vote-count").innerText(),"あと5だい");
 assert.equal(await d.locator(".mq-selection-heading").innerText(),"みなとがえらんだくるま");
 const cards=d.locator(".mq-vote-card>button:first-child");
+assert.equal(await cards.locator("ruby").evaluateAll(names=>names.every(name=>{
+ const r=name.getBoundingClientRect(),card=name.closest(".mq-vote-card").getBoundingClientRect();
+ return r.left>=card.left-1&&r.right<=card.right+1&&r.bottom<=card.bottom+1;
+})),true);
 const geometry=()=>d.evaluate(e=>{const f=e.querySelector(".mq-vote-footer").getBoundingClientRect(),b=e.querySelector(".mq-vote-actions .mq-vote-primary").getBoundingClientRect();return [f.x,f.y,f.width,f.height,b.x,b.y,b.width,b.height].map(n=>Math.round(n*10)/10)});
 const before=await geometry();await snap("01-initial");
 for(let i=0;i<5;i++){await cards.nth(i).click();assert.deepEqual(await geometry(),before);assert.equal(await d.locator(".mq-vote-primary").isEnabled(),i===4);}
