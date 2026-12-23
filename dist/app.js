@@ -846,7 +846,7 @@
         const qa = profileStore.getActiveQaState();
         if (key === "garage-photo") {
           state.resultStartProgress = state.rewardProgress.map(item => ({...item}));
-          for (const slot of [1, 12]) state.resultStartProgress[collectionDisplayOrder[slot - 1]].energy -= 4;
+          for (const slot of [1, 13]) state.resultStartProgress[collectionDisplayOrder[slot - 1]].energy -= 4;
           state.collectionNewVehicleIndexes = new Set([5, 9].map(slot => collectionDisplayOrder[slot - 1]));
           $("collection-medal-count-block").style.setProperty("display", "none", "important");
           void openCollection();
@@ -1054,8 +1054,8 @@
         const slots = [
           [3,36], [4,57], [2,23], [2,7], [1,4],
           [2,26], [3,12], null, [1,1], [3,43],
-          [2,9], [3,28], null, [2,21], null,
-          null, null, [1,2]
+          [2,9], null, [3,28], [2,21], null,
+          null, [1,2], null
         ];
         const progress = vehicles.map(emptyVehicleProgress);
         slots.forEach((slot, position) => {
