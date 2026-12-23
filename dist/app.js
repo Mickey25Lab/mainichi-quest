@@ -211,7 +211,7 @@
     "super-rare": { label: "スーパーレア", stars: "★★★★", weight: 1, fivePlusWeight: 10 }
   });
   // MQ-89: only a Cloudflare preview can opt into the disposable photo profile.
-  const garagePhoto = /^[a-z0-9-]+\.mainichi-quest-63c\.pages\.dev$/.test(location.hostname)
+  const garagePhoto = typeof location !== "undefined" && /^[a-z0-9-]+\.mainichi-quest-63c\.pages\.dev$/.test(location.hostname)
     && new URLSearchParams(location.search).get("garagePhoto") === "1";
   function photoStorage() {
     const entries = new Map();
