@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),api=require
 function store(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 const selected=api.master.slice(0,5).map(x=>x.id);
 test("65 unique candidates in 11 categories, approved order and image mapping",()=>{assert.equal(api.master.length,65);assert.equal(new Set(api.master.map(x=>x.id)).size,65);assert.equal(api.groups.length,11);assert.deepEqual(api.groups.map(g=>api.master.filter(x=>x.group===g).length),[6,9,5,5,6,3,8,3,6,10,4]);assert.equal(api.groups.at(-1),"うちゅうののりもの");assert.ok(api.master.every((x,i)=>x.reading&&x.feature&&x.id==="request:"+x.name&&x.image.startsWith(String(i+1).padStart(3,"0")+"_")&&x.image.endsWith(".webp")));});
-test("exactly five distinct eligible selections, separate profiles, daily skip",()=>{const s=store(),a={profileId:"a",date:"2026-12-21",selected};for(const bad of [[],selected.slice(0,4),api.master.slice(0,6).map(x=>x.id),Array(5).fill(selected[0]),[...selected.slice(0,4),"request:新幹線"]])assert.equal(api.record(s,{...a,selected:bad}),false);assert.equal(api.record(s,a),true);assert.equal(api.record(s,a),false);assert.equal(api.record(s,{...a,profileId:"b"}),true);assert.equal(api.record(s,{...a,date:"2026-12-22",skip:true}),true);assert.equal(api.record(s,{...a,date:"2026-12-22"}),false);assert.equal(api.ranking(api.read(s))[0].votes,2);const personal=api.ranking(api.read(s).filter(x=>x.profileId==="a"));assert.equal(personal[0].votes,1);assert.ok(personal.every(x=>x.rank===1));});
+test("one to five distinct eligible selections, separate profiles, daily skip",()=>{const s=store(),a={profileId:"a",date:"2026-12-21",selected};for(const bad of [[],[selected[0],selected[0]],api.master.slice(0,6).map(x=>x.id),Array(5).fill(selected[0]),[...selected.slice(0,4),"request:新幹線"]])assert.equal(api.record(s,{...a,selected:bad}),false);assert.equal(api.record(s,a),true);assert.equal(api.record(s,a),false);assert.equal(api.record(s,{...a,profileId:"b"}),true);assert.equal(api.record(s,{...a,date:"2026-12-22",skip:true}),true);assert.equal(api.record(s,{...a,date:"2026-12-22"}),false);assert.equal(api.ranking(api.read(s))[0].votes,2);const personal=api.ranking(api.read(s).filter(x=>x.profileId==="a"));assert.equal(personal[0].votes,1);assert.ok(personal.every(x=>x.rank===1));});
 test("legacy ballots retained unchanged, excluded candidates omitted from ranking",()=>{const s=store(),legacy=[{profileId:"a",date:"2026-12-20",selected:[selected[0],"request:新幹線"],skip:false,at:"2026-12-20T00:00:00.000Z"}];s.setItem("maique:vehicle-requests-v1",JSON.stringify(legacy));assert.equal(api.record(s,{profileId:"a",date:"2026-12-21",selected}),true);assert.deepEqual(api.exportData(s).ballots[0],legacy[0]);assert.ok(!api.ranking(api.read(s)).some(x=>x.id==="request:新幹線"));assert.equal(api.ranking(api.read(s))[0].votes,2);});
 test("pending opportunity scoped to profile/date and consumed",()=>{const s=store();api.markPending(s,{profileId:"a",date:"2026-12-21"});assert.equal(api.hasPending(s,"a","2026-12-21"),true);assert.equal(api.hasPending(s,"b","2026-12-21"),false);assert.equal(api.hasPending(s,"a","2026-12-22"),false);api.record(s,{profileId:"a",date:"2026-12-21",selected});assert.equal(api.hasPending(s,"a","2026-12-21"),false);assert.equal(api.exportData(s).ballots.length,1);});
 test("hiragana and preserved timer",()=>{assert.equal(api.hiragana("コンテナせん"),"こんてなせん");assert.equal(api.maxSelections,5);assert.equal(api.durationMs,120000);});
@@ -15,4 +15,13 @@ test("top ten includes long names, handles ties at cutoff and excludes zero vote
  assert.equal(top[0].name,ordered[0].name);
  assert.deepEqual(top.map(x=>x.rank),[1,2,2,2,2,2,2,2,2,10]);
  assert.equal(top[9].votes,1);
+});
+
+test("manual confirmation saves exactly the chosen one to five vehicles",()=>{
+ for(let count=1;count<=5;count++){
+  const s=store(), choice=selected.slice(0,count);
+  assert.equal(api.record(s,{profileId:"a",date:"2026-12-21",selected:choice}),true);
+  assert.deepEqual(api.read(s)[0].selected,choice);
+  assert.equal(api.ranking(api.read(s)).length,count);
+ }
 });

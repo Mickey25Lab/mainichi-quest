@@ -4,7 +4,8 @@ const root=path.resolve(__dirname,"../dist"),out=path.resolve("ui-review");
 fs.mkdirSync(out,{recursive:true});
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".mp4":"video/mp4",".mp3":"audio/mpeg",".wav":"audio/wav",".woff2":"font/woff2"};
 const server=http.createServer((req,res)=>{const p=path.resolve(root,"."+decodeURIComponent(new URL(req.url,"http://localhost").pathname));const f=p===root?path.join(root,"index.html"):p;if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}res.setHeader("content-type",types[path.extname(f)]||"application/octet-stream");fs.createReadStream(f).pipe(res);});
-(async()=>{await new Promise(r=>server.listen(0,"127.0.0.1",r));const browser=await chromium.launch();try{for(const viewport of [{width:1024,height:665},{width:1400,height:1050}]){const label=viewport.width+"x"+viewport.height;const context=await browser.newContext({viewport,recordVideo:{dir:out,size:viewport},locale:"ja-JP",hasTouch:viewport.width===1024});const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));try{await page.goto("http://127.0.0.1:"+server.address().port);await page.locator("#profile-setup-name").fill("みなと");await page.locator("#profile-setup-form button[type=submit]").click();await page.locator("#admin-settings-button").click();for(const digit of "3710")await page.locator('[data-admin-pin-digit="'+digit+'"]').click();await page.locator("#admin-qa-toggle").click();await page.locator('[data-qa-scenario="vehicle-request"]').click();const d=page.locator("#mq-vehicle-request");await d.waitFor({timeout:45000});await page.evaluate(()=>document.fonts.ready);const snap=async name=>{await page.screenshot({path:path.join(out,label+"-"+name+".png")});};assert.equal(await d.locator(".mq-request-start p").textContent(),"こんど つくってほしい のりものを 5だい えらんでね！がんばって つくるよ！");
+(async()=>{await new Promise(r=>server.listen(0,"127.0.0.1",r));const browser=await chromium.launch();try{for(const viewport of [{width:1024,height:665},{width:1400,height:1050}]){const label=viewport.width+"x"+viewport.height;const context=await browser.newContext({viewport,recordVideo:{dir:out,size:viewport},locale:"ja-JP",hasTouch:viewport.width===1024});const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));try{await page.goto("http://127.0.0.1:"+server.address().port);await page.locator("#profile-setup-name").fill("みなと");await page.locator("#profile-setup-form button[type=submit]").click();await page.locator("#admin-settings-button").click();for(const digit of "3710")await page.locator('[data-admin-pin-digit="'+digit+'"]').click();await page.locator("#admin-qa-toggle").click();await page.locator('[data-qa-scenario="vehicle-request"]').click();const d=page.locator("#mq-vehicle-request");await d.waitFor({timeout:45000});await page.evaluate(()=>document.fonts.ready);const snap=async name=>{await page.screenshot({path:path.join(out,label+"-"+name+".png")});};assert.equal(await d.locator(".mq-request-start p").innerText(),"こんど つくってほしい のりものを\n5だい えらんでね！\nがんばって つくるよ！");
+assert.equal(await d.locator(".mq-request-start strong").textContent(),"5だい");
 assert.equal(await d.locator(".mq-vote-body,.mq-vote-list,.mq-vote-clock").count(),0);
 await snap("00-start");
 await d.locator(".mq-request-start button").click();
@@ -15,7 +16,7 @@ assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);
 assert.equal(await d.locator(".mq-vote-category").count(),11);
 assert.equal(await d.locator(".mq-vote-card").count(),65);
 assert.equal(await d.locator(".mq-vote-actions .mq-vote-count").innerText(),"あと5だい");
-assert.equal(await d.locator(".mq-selection-heading").innerText(),"みなとがえらんだくるま");
+assert.equal(await d.locator(".mq-selection-heading").innerText(),"みなとがえらんだのりもの");
 const cards=d.locator(".mq-vote-card>button:first-child");
 assert.equal(await cards.locator("ruby").evaluateAll(names=>names.every(name=>{
  const r=name.getBoundingClientRect(),card=name.closest(".mq-vote-card").getBoundingClientRect();
@@ -23,10 +24,16 @@ assert.equal(await cards.locator("ruby").evaluateAll(names=>names.every(name=>{
 })),true);
 const geometry=()=>d.evaluate(e=>{const f=e.querySelector(".mq-vote-footer").getBoundingClientRect(),b=e.querySelector(".mq-vote-actions .mq-vote-primary").getBoundingClientRect();return [f.x,f.y,f.width,f.height,b.x,b.y,b.width,b.height].map(n=>Math.round(n*10)/10)});
 const before=await geometry();await snap("01-initial");
-for(let i=0;i<5;i++){await cards.nth(i).click();assert.deepEqual(await geometry(),before);assert.equal(await d.locator(".mq-vote-primary").isEnabled(),i===4);}
+await cards.first().click();
+assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);
+assert.equal(await d.locator(".mq-card-selected").count(),1);
+await snap("01-one-selected");
+await cards.first().click();
+assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);
+for(let i=0;i<5;i++){await cards.nth(i).click();assert.deepEqual(await geometry(),before);assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);}
 assert.equal(await cards.nth(5).isDisabled(),true);
 assert.equal(await d.locator(".mq-vote-slot").count(),5);
-await d.locator(".mq-vote-slot").first().click();assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);
+await d.locator(".mq-vote-slot").first().click();assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);
 await cards.nth(5).click();assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);
 await d.locator(".mq-vote-list").evaluate(e=>e.scrollTop=e.scrollHeight);assert.deepEqual(await geometry(),before);
 const metrics=await d.evaluate(e=>({dialog:{client:e.clientHeight,scroll:e.scrollHeight},list:{client:e.querySelector(".mq-vote-list").clientHeight,scroll:e.querySelector(".mq-vote-list").scrollHeight},footer:e.querySelector(".mq-vote-footer").getBoundingClientRect().toJSON(),viewport:{width:innerWidth,height:innerHeight}}));
