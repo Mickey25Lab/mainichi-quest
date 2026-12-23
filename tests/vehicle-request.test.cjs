@@ -6,3 +6,13 @@ test("exactly five distinct eligible selections, separate profiles, daily skip",
 test("legacy ballots retained unchanged, excluded candidates omitted from ranking",()=>{const s=store(),legacy=[{profileId:"a",date:"2026-12-20",selected:[selected[0],"request:新幹線"],skip:false,at:"2026-12-20T00:00:00.000Z"}];s.setItem("maique:vehicle-requests-v1",JSON.stringify(legacy));assert.equal(api.record(s,{profileId:"a",date:"2026-12-21",selected}),true);assert.deepEqual(api.exportData(s).ballots[0],legacy[0]);assert.ok(!api.ranking(api.read(s)).some(x=>x.id==="request:新幹線"));assert.equal(api.ranking(api.read(s))[0].votes,2);});
 test("pending opportunity scoped to profile/date and consumed",()=>{const s=store();api.markPending(s,{profileId:"a",date:"2026-12-21"});assert.equal(api.hasPending(s,"a","2026-12-21"),true);assert.equal(api.hasPending(s,"b","2026-12-21"),false);assert.equal(api.hasPending(s,"a","2026-12-22"),false);api.record(s,{profileId:"a",date:"2026-12-21",selected});assert.equal(api.hasPending(s,"a","2026-12-21"),false);assert.equal(api.exportData(s).ballots.length,1);});
 test("hiragana and preserved timer",()=>{assert.equal(api.hiragana("コンテナせん"),"こんてなせん");assert.equal(api.maxSelections,5);assert.equal(api.durationMs,120000);});
+
+test("top ten includes long names, handles ties at cutoff and excludes zero votes",()=>{
+ const ordered=[...api.master].sort((a,b)=>b.name.length-a.name.length);
+ const rows=[{selected:ordered.slice(0,11).map(x=>x.id)},{selected:ordered.slice(0,9).map(x=>x.id)},{selected:[ordered[0].id]}];
+ const top=api.ranking(rows);
+ assert.equal(top.length,10);
+ assert.equal(top[0].name,ordered[0].name);
+ assert.deepEqual(top.map(x=>x.rank),[1,2,2,2,2,2,2,2,2,10]);
+ assert.equal(top[9].votes,1);
+});
