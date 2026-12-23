@@ -59,6 +59,7 @@ await d.locator(".mq-vote-list").evaluate(e=>e.scrollTop=e.scrollHeight);assert.
 const metrics=await d.evaluate(e=>({dialog:{client:e.clientHeight,scroll:e.scrollHeight},list:{client:e.querySelector(".mq-vote-list").clientHeight,scroll:e.querySelector(".mq-vote-list").scrollHeight},footer:e.querySelector(".mq-vote-footer").getBoundingClientRect().toJSON(),viewport:{width:innerWidth,height:innerHeight}}));
 assert.ok(metrics.footer.bottom<=viewport.height-8);assert.ok(metrics.dialog.scroll<=metrics.dialog.client+1);assert.ok(metrics.list.scroll>metrics.list.client);
 await snap("02-five-selected");await d.locator(".mq-vote-primary").click();await d.locator(".mq-vote-ranking").waitFor();
+assert.equal(await d.locator("h1").textContent(),"🎉 リクエスト できたよ！");
 assert.equal(await d.locator(".mq-vote-ranking li").count(),5);assert.equal(await d.locator(".mq-vote-ranking li[data-rank='1']").count(),5);
 assert.equal(await d.locator(".mq-rank-name ruby").count(),5);
 assert.equal(await d.locator(".mq-rank-tomorrow").innerText(),"またあしたも リクエストしてね！");
