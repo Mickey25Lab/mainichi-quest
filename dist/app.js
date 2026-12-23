@@ -3389,7 +3389,7 @@
       state.energyDisplayOverride = null;
       commitQuestionVisuals(prepared);
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
-      renderVehicleProgressUi(question.vehicleIndex);
+      renderVehicleProgressUi(question.vehicleIndex, { immediate: true });
       $("incorrect-next-vehicle-notice").hidden = true;
       if (state.pendingNextVehicleOverlay) {
         state.pendingNextVehicleOverlay.hidden = true;
@@ -4493,7 +4493,10 @@
     if (state.current.isReview || state.phase === "retry") revealAnswer(); else openAnswerConfirmation();
   }
 
-  function renderVehicleProgressUi(vehicleIndex = state.current?.vehicleIndex ?? state.currentVehicleIndex) {
+  let playGaugeFrame = null, playGaugeIdentity = null;
+  function renderVehicleProgressUi(vehicleIndex = state.current?.vehicleIndex ?? state.currentVehicleIndex, { immediate = false } = {}) {
+    if (playGaugeFrame !== null) cancelAnimationFrame(playGaugeFrame);
+    playGaugeFrame = null;
     const root = $("vehicle-progress-ui"), friendship = $("friendship-progress"), energy = $("energy-progress");
     const progress = vehicleProgress(vehicleIndex);
     const frozen = state.energyDisplayOverride?.vehicleIndex === vehicleIndex && state.energyDisplayOverride.freezeEvolution;
@@ -4510,6 +4513,7 @@
     if (hourglass) hourglass.hidden = root.hidden;
     friendship.hidden = !progress.discovered || progress.friendly;
     energy.hidden = !progress.discovered || !progress.friendly;
+    if (!progress.discovered || !progress.friendly) playGaugeIdentity = null;
     if (!progress.discovered) return;
     $("friendship-hearts").querySelectorAll(".friendship-heart").forEach((heart, index) => {
       heart.classList.toggle("is-filled", index >= 5 - progress.friendship);
@@ -4520,9 +4524,30 @@
     const currentEnergy = visualEnergy?.energy ?? activeEnergy(progress);
     const capsule = $("energy-capsule");
     capsule.style.setProperty("--capsule-height", `${({ 30: 194, 50: 254, 100: 314, 200: 374, 300: 374, 500: 374 })[needed] || 194}px`);
-    $("energy-fill").style.height = `${Math.max(0, Math.min(100, (currentEnergy / needed) * 100))}%`;
-    $("energy-current").textContent = String(currentEnergy);
+    const fill = $("energy-fill"), current = $("energy-current");
+    const identity = vehicleIndex + ":" + needed;
+    const previous = Number(current.textContent);
+    const target = Math.max(0, Math.min(needed, currentEnergy));
+    fill.style.transition = "none";
     $("energy-required").textContent = String(needed);
+    const paint = value => {
+      const visible = Math.round(value);
+      fill.style.height = (needed > 0 ? visible / needed * 100 : 0) + "%";
+      current.textContent = String(visible);
+    };
+    if (immediate || playGaugeIdentity !== identity || !Number.isFinite(previous) || previous >= target) {
+      paint(target);
+    } else {
+      const start = performance.now();
+      const tick = now => {
+        const ratio = Math.min(1, (now - start) / 320);
+        paint(previous + (target - previous) * ratio);
+        playGaugeFrame = ratio < 1 ? requestAnimationFrame(tick) : null;
+      };
+      paint(previous);
+      playGaugeFrame = requestAnimationFrame(tick);
+    }
+    playGaugeIdentity = identity;
   }
   function showProgressSpeechBubbleForCurrentQuestion(vehicleIndex) {
     const question = state.current;
