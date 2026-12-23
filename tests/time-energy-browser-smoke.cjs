@@ -397,3 +397,59 @@ test("daily bonus without QA: automatic egg pickup after 5s continues to quest c
   assert.equal(progress.egg,true);
   assert.equal(progress.energy,10);
 });
+
+
+test("MQ-64 shared charge panel initializes before display and keeps fill and digits synchronized", () => {
+  const vm = require("node:vm");
+  const app = fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const start = app.indexOf("  function prepareChargeProgressPanel(");
+  const end = app.indexOf("  async function animateSelectedVehicleCharge(",start);
+  assert.ok(start >= 0 && end > start);
+  const prepare = vm.runInNewContext("(" + app.slice(start,end).trim() + ")",{
+    requiredEnergyForProgress: p => p.needed,
+    activeEnergy: p => p.energy
+  });
+  const fill = {style:{height:"5%",transition:"height .32s"}}, current={textContent:"99"}, required={textContent:"999"};
+  const capsule={style:{setProperty(){}}};
+  const nodes={".energy-fill":fill,".energy-value span":current,".energy-value span:last-child":required,".energy-capsule":capsule};
+  const panel={querySelector:s=>nodes[s]};
+  for (const needed of [30,50,100,200,300,500]) {
+    const gauge=prepare(panel,{friendly:true,needed,energy:12});
+    assert.equal(current.textContent,"12"); assert.equal(required.textContent,String(needed));
+    assert.equal(fill.style.transition,"none");
+    assert.ok(Math.abs(parseFloat(fill.style.height)-12/needed*100)<1e-8);
+    for (const value of [13,18,needed,needed+50]) {
+      gauge.paint(value);
+      const expected=Math.min(needed,value);
+      assert.equal(current.textContent,String(expected));
+      assert.ok(Math.abs(parseFloat(fill.style.height)-expected/needed*100)<1e-8);
+    }
+  }
+  const hearts=Array.from({length:5},()=>({filled:false,classList:{toggle(name,value){this.owner.filled=value;}}}));
+  hearts.forEach(h=>h.classList.owner=h);
+  assert.equal(prepare({querySelectorAll:()=>hearts},{friendly:false,friendship:2}),null);
+  assert.deepEqual(hearts.map(h=>h.filled),[false,false,false,true,true]);
+});
+
+test("MQ-66 outgoing companion and medal disappear with character at every exit stage", async () => {
+  const vm = require("node:vm");
+  const app = fs.readFileSync(path.join(root,"app.js"),"utf8");
+  const start=app.indexOf("  async function playCurrentCharacterExit(");
+  const end=app.indexOf("  async function playPreparedCharacterEntry(",start);
+  assert.ok(start>=0 && end>start);
+  for (const stage of [2,3,4,5]) {
+    const character={hidden:false,dataset:{answerStage:String(stage)}},bubble={hidden:false},medal={hidden:false};
+    let removed=false, animations=0, needsExit=true;
+    const nodes={"answer-character":character,"answer-bubble":bubble,"play-master-medal":medal,
+      "play-stage":{querySelector:()=>({remove(){removed=true;}})}};
+    const exit=vm.runInNewContext("("+app.slice(start,end).trim()+")",{
+      $:id=>nodes[id],currentCharacterNeedsExit:()=>needsExit,
+      playVehicleDust(){},playRobotDissolveSparkle(){},clearRobotDissolveSparkle(){},
+      async waitForCharacterAnimation(){animations++;assert.equal(removed,false);assert.equal(medal.hidden,false);}
+    });
+    needsExit=false;await exit({});assert.equal(removed,false);assert.equal(character.hidden,false);
+    needsExit=true;await exit({});assert.equal(removed,true);assert.equal(character.hidden,true);
+    assert.equal(bubble.hidden,true);assert.equal(medal.hidden,true);
+    assert.equal(animations,stage===2||stage===3?1:0);
+  }
+});

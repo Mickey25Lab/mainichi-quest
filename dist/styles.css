@@ -6708,3 +6708,10 @@ html.mq-viewport-landscape-pinned body {
 .collection-header .collection-item-button #collection-item-count[data-empty="true"] {
   background:#6b7280;color:#fff;
 }
+
+/* MQ-87: keep grading marks visible through arithmetic answer slots.
+   Keep input-state colors while answering; only remove fills while a mark is visible. */
+.play-screen .question-answer-card:is(.correct,.wrong:not(.wrong-mark-hidden)) :is(.multiplication-answer-slot,.multiplication-2x2-slot,.long-division-slot,.long-division-remainder-slot) {
+  background:transparent;
+  box-shadow:none;
+}
