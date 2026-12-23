@@ -158,6 +158,11 @@
 #mq-vehicle-request .mq-vote-card>button:first-child{display:flex;flex-direction:column;justify-content:flex-start;gap:4px;padding:4px 5px;color:#102746;font-size:clamp(12px,1.45vw,17px);line-height:1.1;overflow-wrap:anywhere}
 #mq-vehicle-request .mq-vote-card>button:first-child:disabled{opacity:1}
 #mq-vehicle-request .mq-vote-card>button:first-child ruby{max-width:100%;text-align:center}
+/* Give Safari an explicit base text element and fill on both selection states. */
+#mq-vehicle-request .mq-vote-card button[aria-pressed=false] .mq-card-name,
+#mq-vehicle-request .mq-vote-card button[aria-pressed=false] rt{color:#102746;-webkit-text-fill-color:#102746}
+#mq-vehicle-request .mq-vote-card button[aria-pressed=true] .mq-card-name,
+#mq-vehicle-request .mq-vote-card button[aria-pressed=true] rt{color:#fff;-webkit-text-fill-color:#fff}
 #mq-vehicle-request .mq-vote-card>button:first-child ruby.mq-long-name{font-size:min(1em,6.9cqw)}
 #mq-vehicle-request .mq-vote-card>button:first-child::after{right:7px;top:6px;bottom:auto;transform:none;color:#fff;font-size:24px}
 #mq-vehicle-request .mq-vote-card>button:first-child[aria-pressed=true]{background:var(--mq-selected-bg);color:#fff}

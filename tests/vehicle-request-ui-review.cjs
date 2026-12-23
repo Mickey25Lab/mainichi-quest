@@ -25,6 +25,13 @@ assert.equal(await cards.locator("ruby").evaluateAll(names=>names.every(name=>{
 const geometry=()=>d.evaluate(e=>{const f=e.querySelector(".mq-vote-footer").getBoundingClientRect(),b=e.querySelector(".mq-vote-actions .mq-vote-primary").getBoundingClientRect();return [f.x,f.y,f.width,f.height,b.x,b.y,b.width,b.height].map(n=>Math.round(n*10)/10)});
 assert.equal(await d.locator("h1").textContent(),"5だいえらんでね");
 const images=await d.evaluateHandle(e=>[...e.querySelectorAll(".mq-vote-list img")]);
+const checkCardText=async (card,color)=>{
+ const colors=await card.evaluate(b=>[".mq-card-name","rt"].flatMap(selector=>{
+  const style=getComputedStyle(b.querySelector(selector));
+  return [style.color,style.webkitTextFillColor];
+ }));
+ assert.deepEqual(colors,Array(4).fill(color));
+};
 const before=await geometry();await snap("01-initial");
 await cards.first().click();
 assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);
@@ -36,9 +43,11 @@ assert.deepEqual(await d.evaluate(e=>{
  return [getComputedStyle(selected.querySelector("ruby")).color,getComputedStyle(selected.querySelector("rt")).color,
    getComputedStyle(selected,"::after").color,cross.color,cross.backgroundColor,cross.borderTopWidth];
 }),[...Array(4).fill("rgb(255, 255, 255)"),"rgba(0, 0, 0, 0)","0px"]);
+await checkCardText(cards.first(),"rgb(255, 255, 255)");
 await snap("01-one-selected");
 await cards.first().click();
 assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);
+await checkCardText(cards.first(),"rgb(16, 39, 70)");
 for(let i=0;i<5;i++){await cards.nth(i).click();assert.deepEqual(await geometry(),before);assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);}
 assert.equal(await cards.nth(5).isDisabled(),true);
 assert.equal(await d.locator(".mq-vote-slot").count(),5);
