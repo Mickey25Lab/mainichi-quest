@@ -2643,6 +2643,9 @@
     // begins. Stages without an exit animation disappear immediately here.
     currentCharacter.hidden = true;
     currentBubble.hidden = true;
+    // MQ-66: companion and medal belong to the outgoing character layer.
+    $("play-stage").querySelector(".play-egg")?.remove();
+    $("play-master-medal").hidden = true;
   }
   async function playPreparedCharacterEntry(prepared, shouldAnimate) {
     if (!prepared.hasCharacter || !shouldAnimate) return;
