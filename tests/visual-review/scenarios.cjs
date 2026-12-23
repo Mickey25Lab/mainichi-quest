@@ -32,7 +32,7 @@ module.exports = [
     }
     const card=page.locator("#question-answer-card");
     await page.waitForFunction(()=>document.querySelector("#question-answer-card").classList.contains("correct"),null,{timeout:10000});
-    const revised=await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText?.includes(".wrong:not(.wrong-mark-hidden)")&&rule.selectorText.includes(".multiplication-answer-slot"))));
+    const revised=await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>{try{return Array.from(sheet.cssRules).some(rule=>rule.selectorText?.includes(".wrong:not(.wrong-mark-hidden)")&&rule.selectorText.includes(".multiplication-answer-slot"));}catch(error){if(error.name==="SecurityError")return false;throw error;}}));
     const styles=await slots.evaluateAll(elements=>elements.map(e=>({background:getComputedStyle(e).backgroundColor,border:getComputedStyle(e).borderTopWidth})));
     if(revised)assert.ok(styles.every(x=>x.background==="rgba(0, 0, 0, 0)"&&parseFloat(x.border)>0),JSON.stringify(styles));
     await snap("correct");
