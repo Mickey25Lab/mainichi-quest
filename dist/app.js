@@ -431,6 +431,32 @@
   function timeEnergyAllocation() { return profileStore.getTimeEnergy().allocation; }
   // Shared post-selection presentation for time bonus and quest reward.
   // Phonics scanner keeps its existing search but uses the same charged-showcase handoff.
+  // MQ-64: clones inherit the previous question's gauge, not the selected
+  // vehicle's progress. Initialize before attaching; paint the number and
+  // fill on the same frame without a second CSS interpolation.
+  function prepareChargeProgressPanel(panel, progress) {
+    if (!progress.friendly) {
+      const hearts = [...panel.querySelectorAll(".friendship-heart")];
+      hearts.forEach((heart, i) => heart.classList.toggle("is-filled", i >= 5 - Math.min(5, progress.friendship)));
+      return null;
+    }
+    const needed = requiredEnergyForProgress(progress);
+    const initial = Math.max(0, Math.min(needed, activeEnergy(progress)));
+    const capsule = panel.querySelector(".energy-capsule");
+    const fill = panel.querySelector(".energy-fill");
+    const current = panel.querySelector(".energy-value span");
+    const required = panel.querySelector(".energy-value span:last-child");
+    if (capsule) capsule.style.setProperty("--capsule-height", `${({30:194,50:254,100:314,200:374,300:374,500:374})[needed] || 194}px`);
+    if (required) required.textContent = String(needed);
+    if (fill) fill.style.transition = "none";
+    const paint = value => {
+      const visible = Math.max(0, Math.min(needed, Math.round(value)));
+      if (fill) fill.style.height = (needed > 0 ? visible / needed * 100 : 0) + "%";
+      if (current) current.textContent = String(visible);
+    };
+    paint(initial);
+    return {needed, initial, paint};
+  }
   async function animateSelectedVehicleCharge(vehicleIndex, amounts, commit) {
     if (state.phonicsScanInProgress) return;
     const stage = $("collection-stage");
@@ -486,6 +512,7 @@
       panel.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
       const holder=document.createElement("div");
       holder.className="phonics-scan-progress";
+      const chargeGauge = prepareChargeProgressPanel(panel, progress);
       holder.append(panel);
       showcase.append(holder);
       await scanPause(400);
@@ -499,17 +526,13 @@
           if (count < final) await scanPause(230);
         }
       }else{
-        const needed=requiredEnergyForProgress(progress);
-        const initial=activeEnergy(progress),final=Math.min(needed,initial+amounts.energy);
-        const fill=panel.querySelector(".energy-fill"),current=panel.querySelector(".energy-value span");
-        const required=panel.querySelector(".energy-value span:last-child");
-        if(required)required.textContent=String(needed);
+        const {needed, initial, paint} = chargeGauge;
+        const final = Math.min(needed, initial + amounts.energy);
         const start=performance.now();
         await new Promise(resolve=>{
           const tick=now=>{
             const ratio=Math.min(1,(now-start)/1400),value=Math.round(initial+(final-initial)*ratio);
-            if(fill)fill.style.height=Math.min(100,value/needed*100)+"%";
-            if(current)current.textContent=String(value);
+            paint(value);
             if(ratio<1)requestAnimationFrame(tick);else resolve();
           };
           requestAnimationFrame(tick);
@@ -535,18 +558,13 @@
     hourglass.classList.add("time-energy-discharge");
     stage.append(hourglass);
     setTimeEnergyCount(hourglass, amount);
-    const fill = panel.querySelector(".energy-fill"), current = panel.querySelector(".energy-value span");
-    const required = panel.querySelector(".energy-value span:last-child");
-    const needed = requiredEnergyForProgress(progress);
+    const chargeGauge = prepareChargeProgressPanel(panel, progress);
     const hearts = [...panel.querySelectorAll(".friendship-heart")];
     const friendly = progress.friendly;
     let absorbed = 0;
     const update = () => {
       if (friendly) {
-        const value = Math.min(needed,activeEnergy(progress)+absorbed);
-        if (required) required.textContent = String(needed);
-        if (fill) fill.style.height = Math.min(100,value/needed*100)+"%";
-        if (current) current.textContent = String(value);
+        chargeGauge.paint(chargeGauge.initial + absorbed);
       } else hearts.forEach((heart,i)=>heart.classList.toggle("is-filled",i>=5-Math.min(5,progress.friendship+absorbed)));
     };
     update();
@@ -6133,6 +6151,7 @@
       progressPanel.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
       const progressHolder=document.createElement("div");
       progressHolder.className="phonics-scan-progress";
+      const chargeGauge = prepareChargeProgressPanel(progressPanel, progress);
       progressHolder.append(progressPanel);
       // Nest the unchanged arithmetic UI inside the card's right-hand space,
       // leaving a visible gap from the card frame.
@@ -6147,17 +6166,8 @@
         await scanPause(600);
         for(let value=initial+1;value<=final;value++){paint(value);await scanPause(220);}
       }else{
-        const needed=requiredEnergyForProgress(progress);
-        const initial=activeEnergy(progress),final=Math.min(needed,initial+amounts.energy);
-        const capsule=progressPanel.querySelector(".energy-capsule");
-        const fill=progressPanel.querySelector(".energy-fill");
-        const current=progressPanel.querySelector(".energy-value span");
-        const required=progressPanel.querySelector(".energy-value span:last-child");
-        required.textContent=String(needed);
-        const heights={30:194,50:254,100:314,200:374,300:374,500:374};
-        capsule.style.setProperty("--capsule-height",(heights[needed]||194)+"px");
-        const paint=value=>{fill.style.height=Math.min(100,value/needed*100)+"%";current.textContent=String(value);};
-        paint(initial);
+        const {needed, initial, paint} = chargeGauge;
+        const final = Math.min(needed, initial + amounts.energy);
         await scanPause(600);
         const start=performance.now(),duration=1400;
         await new Promise(resolve=>{
