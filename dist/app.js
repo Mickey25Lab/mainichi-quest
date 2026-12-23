@@ -803,6 +803,7 @@
       "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA",
+      "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
@@ -843,6 +844,14 @@
         if (key === "normal") return;
         if (!qaProgressModeEnabled()) return;
         const qa = profileStore.getActiveQaState();
+        if (key === "garage-photo") {
+          state.resultStartProgress = state.rewardProgress.map(item => ({...item}));
+          for (const slot of [1, 13]) state.resultStartProgress[collectionDisplayOrder[slot - 1]].energy -= 4;
+          state.collectionNewVehicleIndexes = new Set([5, 9].map(slot => collectionDisplayOrder[slot - 1]));
+          $("collection-medal-count-block").style.setProperty("display", "none", "important");
+          void openCollection();
+          return;
+        }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key.startsWith("incubator-")) {
           const preset = window.MQIncubator.qaScenario(key);
@@ -933,8 +942,8 @@
     if (roundTransaction) return;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
-      profileStore.setRewardProgress(state.rewardProgress);
       const qa = profileStore.getActiveQaState();
+      if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
@@ -989,13 +998,15 @@
   }
   function saveCollection() {
     if (roundTransaction) return;
+    try { if (profileStore.getActiveQaState().garagePhoto) return; } catch (_) { return; }
     try { profileStore.setCollectionStages(state.collection); } catch (_) {}
   }
   function qaProgressModeEnabled() {
     return profileStore.getActiveQaState().qaEnabled === true;
   }
   function availableEnergyCapsuleCount() {
-    return qaProgressModeEnabled() ? 10 : profileStore.getEnergyCapsuleCount();
+    if (!qaProgressModeEnabled()) return profileStore.getEnergyCapsuleCount();
+    return profileStore.getActiveQaState().garagePhoto ? 3 : 10;
   }
   function updateAdminQaToggle() {
     const toggle = $("admin-qa-toggle");
@@ -1038,6 +1049,26 @@
         profileStore.setActiveQaState(qaState);
       }
       if (qaState.presetApplied) return null;
+      if (qaState.launchScenario === "garage-photo") {
+        // Display order, not vehicle IDs. Stage 1 denotes friendship hearts.
+        const slots = [
+          [3,36], [4,57], [2,23], [2,7], [1,4],
+          [2,26], [3,12], null, [1,1], [3,43],
+          [2,9], null, [3,28], [2,21], null,
+          null, [1,2], null
+        ];
+        const progress = vehicles.map(emptyVehicleProgress);
+        slots.forEach((slot, position) => {
+          if (!slot) return;
+          const [stage, amount] = slot;
+          progress[collectionDisplayOrder[position]] = normalizeVehicleProgress({
+            discovered:true, stage:Math.max(2, stage), friendly:stage > 1,
+            friendship:stage === 1 ? amount : 5, energy:stage === 1 ? 0 : amount
+          });
+        });
+        profileStore.setActiveQaState({...qaState, garagePhoto:true, presetApplied:true, timeEnergyRewardProgress:progress});
+        return collectionDisplayOrder[0];
+      }
       const preset = Array.from({ length: vehicles.length }, emptyVehicleProgress);
       const qaVehicleIndexes = collectionDisplayOrder.slice(0, 20);
       const progressStates = [
@@ -7183,6 +7214,11 @@
     });
   }
   function prepareCollectionCategoryTabs() {
+    if (profileStore.getActiveQaState().garagePhoto && qaProgressModeEnabled()) {
+      state.collectionNewCategoryKeys = new Set();
+      renderCollectionCategoryTabs();
+      return;
+    }
     const available = availableCollectionCategoryKeys();
     let seen = null;
     try { seen = profileStore.getCollectionCategorySeen(); } catch (_) {}
