@@ -9,6 +9,59 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"arithmetic-grading", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-multiplication").click();
+    await page.locator("#play-screen.active").waitFor();
+    await page.waitForFunction(()=>document.querySelector("#keypad")?.getAttribute("aria-busy")==="false" && document.querySelector(".multiplication-answer-slot.is-active"),null,{timeout:25000});
+    const active=page.locator(".multiplication-answer-slot.is-active");
+    const initial=await active.evaluate(e=>getComputedStyle(e).backgroundColor);
+    assert.notEqual(initial,"rgba(0, 0, 0, 0)");
+    await snap("input");
+    const operands=await page.evaluate(()=>["multiplication-multiplicand","multiplication-multiplier"].map(id=>Number(document.getElementById(id).textContent.replace(/\s/g,""))));
+    assert.ok(operands.every(Number.isFinite));
+    const expected=String(operands[0]*operands[1]);
+    const slots=page.locator(".multiplication-answer-slot");
+    assert.equal(await slots.count(),expected.length);
+    // Use the actual active input position, rather than assuming left-to-right entry.
+    for(let i=0;i<expected.length;i++){
+      const index=await active.evaluate(e=>Array.from(e.parentElement.children).indexOf(e));
+      await page.locator('.number-key[data-number="'+expected[index]+'"]').click();
+    }
+    const card=page.locator("#question-answer-card");
+    await page.waitForFunction(()=>document.querySelector("#question-answer-card").classList.contains("correct"),null,{timeout:10000});
+    const revised=await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText?.includes(".wrong:not(.wrong-mark-hidden)")&&rule.selectorText.includes(".multiplication-answer-slot"))));
+    const styles=await slots.evaluateAll(elements=>elements.map(e=>({background:getComputedStyle(e).backgroundColor,border:getComputedStyle(e).borderTopWidth})));
+    if(revised)assert.ok(styles.every(x=>x.background==="rgba(0, 0, 0, 0)"&&parseFloat(x.border)>0),JSON.stringify(styles));
+    await snap("correct");
+    // Isolated CSS state probe for shared slot families; not an end-to-end answer test.
+    const probe=await page.evaluate(()=>{
+      const c=document.querySelector("#question-answer-card"), p=document.querySelector("#multiplication-answer-row");
+      const original=c.className; const results=[];
+      for(const name of ["multiplication-answer-slot","multiplication-2x2-slot","long-division-slot","long-division-remainder-slot"]){
+        const e=document.createElement("span");e.className=name+" is-active";p.append(e);
+        const states={};
+        for(const kind of ["","correct","wrong","wrong wrong-mark-hidden"]){
+          c.className="question-answer-card multiplication-mode "+kind;
+          states[kind||"input"]=getComputedStyle(e).backgroundColor;
+        }
+        results.push({name,states});e.remove();
+      }
+      c.className=original;return results;
+    });
+    for(const {name,states} of probe){
+      assert.notEqual(states.input,"rgba(0, 0, 0, 0)",name);
+      if(revised){
+        assert.equal(states.correct,"rgba(0, 0, 0, 0)",name);
+        assert.equal(states.wrong,"rgba(0, 0, 0, 0)",name);
+        assert.equal(states["wrong wrong-mark-hidden"],states.input,name);
+      }
+    }
+    console.log("MQ-87 shared slot CSS probe",JSON.stringify(probe));
+  }},
+
   {id:"collection", async run({page,url,snap}) {
     await start(page,url);
     await page.locator("#top-collection-button").click();
