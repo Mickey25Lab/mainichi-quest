@@ -210,7 +210,20 @@
     rare: { label: "レア", stars: "★★★", weight: 5, fivePlusWeight: 30 },
     "super-rare": { label: "スーパーレア", stars: "★★★★", weight: 1, fivePlusWeight: 10 }
   });
-  const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
+  // MQ-89: only a Cloudflare preview can opt into the disposable photo profile.
+  const garagePhoto = /^[a-z0-9-]+\.mainichi-quest-63c\.pages\.dev$/.test(location.hostname)
+    && new URLSearchParams(location.search).get("garagePhoto") === "1";
+  function photoStorage() {
+    const entries = new Map();
+    return {
+      get length() { return entries.size; },
+      key: i => Array.from(entries.keys())[i] ?? null,
+      getItem: key => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, String(value)),
+      removeItem: key => entries.delete(key)
+    };
+  }
+  const profileStore = window.MQProfileStorage.createProfileStorage(garagePhoto ? photoStorage() : window.localStorage);
   let capsuleSpendPending = false;
   const vehicles = [
     ["Patrol Car", "パトカー", "01_Patrol_Car.webp", "01_patrol_car.webp", "#28aaff", "normal", "blue"],
@@ -9079,7 +9092,7 @@
   updateBgmToggleButton();
   syncBackgroundMusicForActiveScreen();
   updateVersionLabelWithPreviewMetadata();
-  beginProfileExperience();
+  if (!garagePhoto) beginProfileExperience();
   window.setInterval(updateTopCollectionButton, 60000);
   window.setInterval(checkIdleBgmTimeout, 1000);
   // Shared five-minute, user-input-based timeout across every activity screen.
@@ -9391,4 +9404,42 @@
     const delta = event.changedTouches[0].clientX - touchStartX;
     if (Math.abs(delta) > 55) { detailSwipeSuppressUntil=performance.now()+500; cancelCharacterInfoTap(); moveVehicleDetail(delta > 0 ? -1 : 1); }
   }, { passive: true });
+
+  function openGaragePhoto() {
+    profileStore.createProfile("キミ");
+    // Display slots, never vehicle IDs. A stage of 1 denotes friendship hearts.
+    const slots = [
+      [3,36], [4,57], [2,23], [1,4], [2,7],
+      [2,26], [3,12], [2,15], [1,1], [3,43],
+      [2,9], [3,28], null, [2,21]
+    ];
+    const progress = vehicles.map(emptyVehicleProgress);
+    slots.forEach((slot, position) => {
+      if (!slot) return;
+      const [stage, amount] = slot;
+      progress[collectionDisplayOrder[position]] = normalizeVehicleProgress({
+        discovered:true, stage:Math.max(2, stage), friendly:stage > 1,
+        friendship:stage === 1 ? amount : 5, energy:stage === 1 ? 0 : amount
+      });
+    });
+    profileStore.setRewardProgress(progress);
+    profileStore.awardEnergyCapsulesThroughLevel(1);
+    profileStore.awardEnergyCapsulesThroughLevel(4);
+    loadRewardProgress();
+    syncCollectionFromRewardProgress();
+    state.resultStartProgress = state.rewardProgress.map(item => ({...item}));
+    for (const position of [0, 11]) state.resultStartProgress[collectionDisplayOrder[position]].energy -= 4;
+    state.collectionNewVehicleIndexes = new Set([3, 8].map(position => collectionDisplayOrder[position]));
+    state.collectionShowSessionMarkers = true;
+    setCollectionPresentationMode("browse");
+    updateCapsuleHeader();
+    $("collection-medal-count-block").style.setProperty("display", "none", "important");
+    profileStore.setCollectionCategorySeen(availableCollectionCategoryKeys());
+    prepareCollectionCategoryTabs();
+    setCollectionCategory("summary");
+    renderCollectionGrid();
+    showScreen("collection-screen");
+    scheduleCollectionStageSize();
+  }
+  if (garagePhoto) openGaragePhoto();
 })();
