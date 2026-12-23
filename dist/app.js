@@ -1053,8 +1053,9 @@
         // Display order, not vehicle IDs. Stage 1 denotes friendship hearts.
         const slots = [
           [3,36], [4,57], [2,23], [2,7], [1,4],
-          [2,26], [3,12], [2,15], [1,1], [3,43],
-          [2,9], [3,28], null, [2,21]
+          [2,26], [3,12], null, [1,1], [3,43],
+          [2,9], [3,28], null, [2,21], null,
+          null, null, [1,2]
         ];
         const progress = vehicles.map(emptyVehicleProgress);
         slots.forEach((slot, position) => {
