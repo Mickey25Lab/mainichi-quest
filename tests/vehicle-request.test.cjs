@@ -5,7 +5,7 @@ test("65 unique candidates in 11 categories, approved order and image mapping",(
 test("one to five distinct eligible selections, separate profiles, daily skip",()=>{const s=store(),a={profileId:"a",date:"2026-12-21",selected};for(const bad of [[],[selected[0],selected[0]],api.master.slice(0,6).map(x=>x.id),Array(5).fill(selected[0]),[...selected.slice(0,4),"request:新幹線"]])assert.equal(api.record(s,{...a,selected:bad}),false);assert.equal(api.record(s,a),true);assert.equal(api.record(s,a),false);assert.equal(api.record(s,{...a,profileId:"b"}),true);assert.equal(api.record(s,{...a,date:"2026-12-22",skip:true}),true);assert.equal(api.record(s,{...a,date:"2026-12-22"}),false);assert.equal(api.ranking(api.read(s))[0].votes,2);const personal=api.ranking(api.read(s).filter(x=>x.profileId==="a"));assert.equal(personal[0].votes,1);assert.ok(personal.every(x=>x.rank===1));});
 test("legacy ballots retained unchanged, excluded candidates omitted from ranking",()=>{const s=store(),legacy=[{profileId:"a",date:"2026-12-20",selected:[selected[0],"request:新幹線"],skip:false,at:"2026-12-20T00:00:00.000Z"}];s.setItem("maique:vehicle-requests-v1",JSON.stringify(legacy));assert.equal(api.record(s,{profileId:"a",date:"2026-12-21",selected}),true);assert.deepEqual(api.exportData(s).ballots[0],legacy[0]);assert.ok(!api.ranking(api.read(s)).some(x=>x.id==="request:新幹線"));assert.equal(api.ranking(api.read(s))[0].votes,2);});
 test("pending opportunity scoped to profile/date and consumed",()=>{const s=store();api.markPending(s,{profileId:"a",date:"2026-12-21"});assert.equal(api.hasPending(s,"a","2026-12-21"),true);assert.equal(api.hasPending(s,"b","2026-12-21"),false);assert.equal(api.hasPending(s,"a","2026-12-22"),false);api.record(s,{profileId:"a",date:"2026-12-21",selected});assert.equal(api.hasPending(s,"a","2026-12-21"),false);assert.equal(api.exportData(s).ballots.length,1);});
-test("hiragana and preserved timer",()=>{assert.equal(api.hiragana("コンテナせん"),"こんてなせん");assert.equal(api.maxSelections,5);assert.equal(api.durationMs,120000);});
+test("hiragana and 60-second voting limit",()=>{assert.equal(api.hiragana("コンテナせん"),"こんてなせん");assert.equal(api.maxSelections,5);assert.equal(api.durationMs,60000);});
 
 test("top ten includes long names, handles ties at cutoff and excludes zero votes",()=>{
  const ordered=[...api.master].sort((a,b)=>b.name.length-a.name.length);
@@ -24,4 +24,9 @@ test("manual confirmation saves exactly the chosen one to five vehicles",()=>{
   assert.deepEqual(api.read(s)[0].selected,choice);
   assert.equal(api.ranking(api.read(s)).length,count);
  }
+});
+
+test("vote clock rounds up in tens and counts every final second",()=>{
+ assert.deepEqual([60,59,51,50,49,40,39,30,29,20,19,11,10,9,8,7,6,5,4,3,2,1,0].map(api.displaySeconds),
+                  [60,60,60,50,50,40,40,30,30,20,20,20,10,9,8,7,6,5,4,3,2,1,0]);
 });

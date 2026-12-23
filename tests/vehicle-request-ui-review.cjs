@@ -9,7 +9,7 @@ assert.equal(await d.locator(".mq-request-start strong").textContent(),"5だい"
 assert.equal(await d.locator(".mq-vote-body,.mq-vote-list,.mq-vote-clock").count(),0);
 await snap("00-start");
 await d.locator(".mq-request-start button").click();
-assert.equal(await d.locator(".mq-vote-clock strong").textContent(),"120");
+assert.equal(await d.locator(".mq-vote-clock strong").textContent(),"60");
 assert.equal(await d.locator(".mq-vote-card button").count(),65);
 assert.equal(await d.locator(".mq-vote-speak,[aria-label$='をよむ']").count(),0);
 assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);
@@ -30,6 +30,12 @@ await cards.first().click();
 assert.equal(await d.locator(".mq-vote-primary").isEnabled(),true);
 assert.equal(await d.locator(".mq-card-selected").count(),1);
 assert.equal(await d.evaluate(e=>getComputedStyle(e.querySelector(".mq-card-selected button")).backgroundImage===getComputedStyle(e.querySelector(".mq-vote-slot")).backgroundImage),true);
+assert.deepEqual(await d.evaluate(e=>{
+ const selected=e.querySelector(".mq-card-selected button");
+ const cross=getComputedStyle(e.querySelector(".mq-slot-remove"));
+ return [getComputedStyle(selected.querySelector("ruby")).color,getComputedStyle(selected.querySelector("rt")).color,
+   getComputedStyle(selected,"::after").color,cross.color,cross.backgroundColor,cross.borderTopWidth];
+}),[...Array(4).fill("rgb(255, 255, 255)"),"rgba(0, 0, 0, 0)","0px"]);
 await snap("01-one-selected");
 await cards.first().click();
 assert.equal(await d.locator(".mq-vote-primary").isDisabled(),true);

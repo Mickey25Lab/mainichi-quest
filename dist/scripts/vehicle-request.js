@@ -2,7 +2,8 @@
 "use strict";
 const master=typeof module==="object"&&module.exports?require("./vehicle-request-master.js"):root.MQVehicleRequestMaster;
 const key="maique:vehicle-requests-v1";
-const maxSelections=5, durationMs=120000;
+const maxSelections=5, durationMs=60000;
+function displaySeconds(seconds){return seconds<=10?seconds:Math.ceil(seconds/10)*10;}
 const hiragana=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const pendingKey="maique:vehicle-request-pending-v1";
 function pending(storage){const rows=JSON.parse(storage.getItem(pendingKey)||"[]");if(!Array.isArray(rows))throw Error("Invalid pending store");return rows;}
@@ -33,8 +34,8 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  const body=el("div",null,"mq-vote-body"),nav=el("nav"),list=el("div",null,"mq-vote-list"),footer=el("div",null,"mq-vote-footer"),slots=el("div",null,"mq-vote-slots"),status=el("strong"),error=el("p",null,"mq-vote-error");error.setAttribute("role","alert");
  const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("やめる",()=>commit(true),"mq-vote-skip");
  const selectionHeader=el("div",null,"mq-selection-heading");selectionHeader.append(el("strong",hiragana(String(playerName))+"がえらんだのりもの"));
- const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong","120");clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
- function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));seconds.textContent=String(remaining);if(remaining===0)commit(selected.size!==maxSelections);}
+ const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong",String(durationMs/1000));clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
+ function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));const shown=String(displaySeconds(remaining));if(seconds.textContent!==shown)seconds.textContent=shown;if(remaining===0)commit(selected.size!==maxSelections);}
  const rubyName=v=>{const ruby=el("ruby",v.name);if(v.name.length>=12)ruby.className="mq-long-name";ruby.append(el("rt",hiragana(v.reading)));return ruby;};
 
  const colors=["#d9f2ff","#fff0bd","#d9f3d7","#ffe1ed","#d7e9ff","#e5f5c8","#ffe1bb","#eadcff","#cff5fa","#cee7ff","#e9e0ff"];
@@ -113,5 +114,5 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  dialog.showModal();
 }
 function exportData(storage){return {schemaVersion:1,ballots:read(storage),ranking:ranking(read(storage))};}
-const api={master,groups,read,record,ranking,open,markPending,hasPending,exportData,hiragana,maxSelections,durationMs};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
+const api={master,groups,read,record,ranking,open,markPending,hasPending,exportData,hiragana,maxSelections,durationMs,displaySeconds};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
