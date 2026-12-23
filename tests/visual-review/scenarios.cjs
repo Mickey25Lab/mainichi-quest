@@ -9,6 +9,52 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"vehicle-exit", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:20,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
+    });
+    await page.reload();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-normal").click();
+    await page.locator("#play-screen.active").waitFor();
+    const revised=await page.evaluate(async()=> (await (await fetch("./app.js")).text()).includes("MQ-66: companion and medal"));
+    await page.locator(".play-egg.is-buddy").waitFor();
+    await snap("buddy-initial");
+    await page.evaluate(()=>{
+      const old=document.querySelector("#answer-character").src;
+      window.exitSamples=[];
+      window.exitSampling=true;
+      const sample=()=>{
+        if(!window.exitSampling)return;
+        const c=document.querySelector("#answer-character"),e=document.querySelector(".play-egg"),m=document.querySelector("#play-master-medal");
+        window.exitSamples.push({old:c.src===old,hidden:c.hidden,buddy:!!e&&!e.hidden,medal:!m.hidden});
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const original=await page.locator("#answer-character").getAttribute("src");
+    for(let i=1;i<=5;i++){
+      await page.waitForFunction(()=>document.querySelector("#keypad")?.getAttribute("aria-busy")==="false"&&!document.querySelector("#assist-button")?.disabled,null,{timeout:25000});
+      const match=(await page.locator("#problem-card").innerText()).match(/(\d+)\s*÷\s*(\d+)/);
+      assert.ok(match);
+      const a=Number(match[1]),b=Number(match[2]);
+      for(const d of String(Math.floor(a/b)))await page.locator('.number-key[data-number="'+d+'"]').click();
+      if(a%b===0)await page.locator("#no-remainder-key").click();
+      else {await page.locator("#remainder-key").click();for(const d of String(a%b))await page.locator('.number-key[data-number="'+d+'"]').click();}
+      if(i<5)await page.waitForFunction(n=>document.querySelector("#progress-count")?.textContent?.trim()===(n+1)+" / 10",i,{timeout:25000});
+    }
+    await page.waitForFunction(src=>document.querySelector("#answer-character").getAttribute("src")!==src,original,{timeout:35000});
+    await snap("next-vehicle");
+    const samples=await page.evaluate(()=>{window.exitSampling=false;return window.exitSamples;});
+    const gap=samples.filter(s=>s.old&&s.hidden);
+    assert.ok(gap.length>0,"outgoing hidden interval not observed");
+    if(revised)assert.ok(gap.every(s=>!s.buddy&&!s.medal),JSON.stringify(gap.slice(0,5)));
+    console.log("MQ-66 outgoing hidden frames",JSON.stringify(gap.slice(0,8)),gap.length);
+  }},
+
   {id:"reward-gauge", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
