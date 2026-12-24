@@ -30,3 +30,27 @@ test("vote clock rounds up in tens and counts every final second",()=>{
  assert.deepEqual([60,59,51,50,49,40,39,30,29,20,19,11,10,9,8,7,6,5,4,3,2,1,0].map(api.displaySeconds),
                   [60,60,60,50,50,40,40,30,30,20,20,20,10,9,8,7,6,5,4,3,2,1,0]);
 });
+
+
+test("MQ-93 independent request/result durations and exact warning seconds",()=>{
+ assert.equal(api.durationMs,60000);assert.equal(api.rankingDurationMs,30000);
+ assert.equal(api.warningText(21),"");assert.equal(api.warningText(0),"");
+ for(let n=20;n>=1;n--)assert.equal(api.warningText(n),`あと${n}びょう！ いそいでね！`);
+ assert.equal(api.displaySeconds(19),20);assert.equal(api.displaySeconds(9),9);
+});
+test("MQ-93 timeout records zero to five selections without double counting or affecting other profiles",()=>{
+ for(let n=0;n<=5;n++){
+  const s=store(),date="2026-12-25",profileId="a",choice=selected.slice(0,n);
+  const previous={profileId,date:"2026-12-24",selected:[selected[0]]};
+  assert.equal(api.record(s,previous),true);
+  api.markPending(s,{profileId,date});
+  assert.equal(api.record(s,{profileId,date,selected:choice,skip:n===0}),true);
+  assert.equal(api.hasPending(s,profileId,date),false);
+  assert.equal(api.record(s,{profileId,date,selected:choice,skip:n===0}),false);
+  assert.deepEqual(api.read(s)[1].selected,choice);
+  assert.equal(api.ranking(api.read(s))[0].votes,n===0?1:2);
+  assert.equal(api.record(s,{profileId:"b",date,selected:[selected[0]]}),true);
+  assert.equal(api.ranking(api.read(s).filter(r=>r.profileId==="a"))[0].votes,n===0?1:2);
+  assert.equal(api.record(s,{profileId,date:"2026-12-26",selected:[selected[0]]}),true);
+ }
+});
