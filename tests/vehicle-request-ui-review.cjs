@@ -63,7 +63,34 @@ assert.equal(await d.locator("h1").textContent(),"🎉 リクエスト できた
 assert.equal(await d.locator(".mq-vote-ranking li").count(),5);assert.equal(await d.locator(".mq-vote-ranking li[data-rank='1']").count(),5);
 assert.equal(await d.locator(".mq-rank-name ruby").count(),5);
 assert.equal(await d.locator(".mq-rank-tomorrow").innerText(),"またあしたも リクエストしてね！");
+assert.equal(await d.locator(".mq-rank-clock strong").textContent(),"30");
+assert.equal(await d.locator(".mq-voted .mq-rank-selected-label").count(),5);
 await snap("03-ranking");await d.locator(".mq-vote-rank-footer .mq-vote-primary").click();await d.waitFor({state:"hidden"});await page.locator("#mode-select-screen.active").waitFor({timeout:30000});
 assert.equal(await page.evaluate(()=>localStorage.getItem("maique:vehicle-requests-v1")),null);
 await page.evaluate(()=>window.MQVehicleRequest.open({profileId:"qa-cancel",playerName:"みなと",date:"2026-12-21",qa:true,valid:()=>true,onClose:()=>{window.__qaCancelClosed=true;}}));
-await d.locator(".mq-request-start button").click();await d.getByRole("button",{name:"やめる",exact:true}).click();await d.waitFor({state:"hidden"});assert.equal(await page.evaluate(()=>window.__qaCancelClosed),true);assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,label+"-metrics.json"),JSON.stringify(metrics,null,2));console.log(label,JSON.stringify(metrics));}catch(e){await page.screenshot({path:path.join(out,label+"-failure.png")}).catch(()=>{});throw e;}finally{await context.close();}}}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+await d.locator(".mq-request-start button").click();await d.getByRole("button",{name:"やめる",exact:true}).click();await d.waitFor({state:"hidden"});assert.equal(await page.evaluate(()=>window.__qaCancelClosed),true);await page.clock.install();
+for(const count of [0,1,2,3,4,5]){
+ await page.evaluate(()=>window.MQVehicleRequest.open({profileId:"qa-timeout",playerName:"みなと",date:"2026-12-25",qa:true,valid:()=>true}));
+ await d.locator(".mq-request-start button").click();
+ for(let i=0;i<count;i++)await d.locator(".mq-vote-card button").nth(i).click();
+ await page.clock.fastForward(39000);
+ assert.equal(await d.locator(".mq-request-warning").isVisible(),false);
+ await page.clock.fastForward(1000);
+ assert.equal(await d.locator(".mq-request-warning").innerText(),"あと20びょう！ いそいでね！");
+ assert.equal(await d.locator(".mq-vote-clock strong").textContent(),"20");
+ await page.clock.fastForward(1000);
+ assert.equal(await d.locator(".mq-request-warning").innerText(),"あと19びょう！ いそいでね！");
+ assert.equal(await d.locator(".mq-vote-clock strong").textContent(),"20");
+ await page.clock.fastForward(19000);
+ await d.locator(".mq-vote-ranking").waitFor();
+ assert.equal(await d.locator(".mq-vote-ranking li").count(),count);
+ assert.equal(await d.locator(".mq-rank-selected-label").count(),count);
+ assert.equal(await d.locator(".mq-rank-clock strong").textContent(),"30");
+ if(!count)assert.equal(await d.locator(".mq-rank-empty").innerText(),"まだ リクエストがないよ");
+ await page.clock.fastForward(29000);
+ assert.equal(await d.locator(".mq-rank-clock strong").textContent(),"1");
+ await page.clock.fastForward(1000);
+ await d.waitFor({state:"hidden"});
+}
+await page.clock.resume();
+assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,label+"-metrics.json"),JSON.stringify(metrics,null,2));console.log(label,JSON.stringify(metrics));}catch(e){await page.screenshot({path:path.join(out,label+"-failure.png")}).catch(()=>{});throw e;}finally{await context.close();}}}finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
