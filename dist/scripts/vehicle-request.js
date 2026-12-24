@@ -2,7 +2,8 @@
 "use strict";
 const master=typeof module==="object"&&module.exports?require("./vehicle-request-master.js"):root.MQVehicleRequestMaster;
 const key="maique:vehicle-requests-v1";
-const maxSelections=5, durationMs=60000;
+const maxSelections=5, durationMs=60000, rankingDurationMs=30000;
+function warningText(remaining){return remaining>0&&remaining<=20?`あと${remaining}びょう！ いそいでね！`:'';}
 function displaySeconds(seconds){return seconds<=10?seconds:Math.ceil(seconds/10)*10;}
 const hiragana=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const pendingKey="maique:vehicle-request-pending-v1";
@@ -29,13 +30,13 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  const stopClock=()=>{if(timer!==null){root.clearInterval(timer);timer=null;}};
  const close=()=>{finished=true;stopClock();dialog.close();dialog.remove();onClose();};
  dialog.addEventListener("cancel",e=>e.preventDefault());
- function commit(skip){if(finished)return;if(!valid()){close();return;}try{if(!record(storage,{profileId,date,selected:[...selected],skip})){close();return;}if(skip){close();return;}finished=true;stopClock();rows=qa?[{selected:[...selected]}]:read(storage);showRanking();}catch(e){error.textContent="ほぞんできなかったよ。もういちどためしてね。";}}
- const title=el("h1","5だいえらんでね");title.className="mq-vote-title";const intro=el("p","こんど つくってほしい のりものを");
+ function commit(skip,expired=false){if(finished)return;if(!valid()){close();return;}try{if(!record(storage,{profileId,date,selected:[...selected],skip:skip||(expired&&selected.size===0)})){close();return;}if(skip){close();return;}finished=true;stopClock();rows=qa?[{selected:[...selected]}]:read(storage);showRanking();}catch(e){error.textContent="ほぞんできなかったよ。もういちどためしてね。";}}
+ const title=el("h1","5だいえらんでね");title.className="mq-vote-title";const titleWrap=el("div",null,"mq-request-title-wrap"),warning=el("div",null,"mq-request-warning");warning.hidden=true;titleWrap.append(title,warning);const intro=el("p","こんど つくってほしい のりものを");
  const body=el("div",null,"mq-vote-body"),nav=el("nav"),list=el("div",null,"mq-vote-list"),footer=el("div",null,"mq-vote-footer"),slots=el("div",null,"mq-vote-slots"),status=el("strong"),error=el("p",null,"mq-vote-error");error.setAttribute("role","alert");
  const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("やめる",()=>commit(true),"mq-vote-skip");
  const selectionHeader=el("div",null,"mq-selection-heading");selectionHeader.append(el("strong",hiragana(String(playerName))+"がえらんだのりもの"));
  const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong",String(durationMs/1000));clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
- function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));const shown=String(displaySeconds(remaining));if(seconds.textContent!==shown)seconds.textContent=shown;if(remaining===0)commit(selected.size!==maxSelections);}
+ function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));const shown=String(displaySeconds(remaining));if(seconds.textContent!==shown)seconds.textContent=shown;const message=warningText(remaining);warning.hidden=!message;if(warning.textContent!==message)warning.textContent=message;if(remaining===0)commit(false,true);}
  const rubyName=(v,card=false)=>{const ruby=el("ruby");ruby.append(card?el("span",v.name,"mq-card-name"):v.name);if(v.name.length>=12)ruby.className="mq-long-name";ruby.append(el("rt",hiragana(v.reading)));return ruby;};
 
  const colors=["#d9f2ff","#fff0bd","#d9f3d7","#ffe1ed","#d7e9ff","#e5f5c8","#ffe1bb","#eadcff","#cff5fa","#cee7ff","#e9e0ff"];
@@ -95,14 +96,14 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
    status.className="mq-vote-count";
    updateCount();
  }
- function showRanking(){dialog.classList.add("mq-ranking-mode");const heading=el("h2","🏆 のりもの ");const popular=el("ruby","人気");popular.append(el("rt","にんき"));heading.append(popular,document.createTextNode("ランキング"));dialog.replaceChildren(el("h1","🎉 リクエスト できたよ！","mq-vote-title"),heading);const confetti=el("div",null,"mq-vote-confetti");confetti.setAttribute("aria-hidden","true");for(let i=0;i<24;i++){const piece=el("i");piece.style.setProperty("--i",i);confetti.append(piece);}dialog.append(confetti);const ol=el("ol",null,"mq-vote-ranking");for(const v of ranking(rows.filter(row=>qa||row.profileId===profileId))){const li=el("li");li.classList.toggle("mq-voted",selected.has(v.id));li.dataset.rank=String(v.rank);const name=el("span",null,"mq-rank-name");name.append(rubyName(v));li.append(image(v),el("strong",((["","🥇","🥈","🥉"][v.rank]||"")+" "+v.rank+"位")),name,el("strong",v.votes+"回"));ol.append(li);}const footer=el("div",null,"mq-vote-rank-footer");if(!qa)footer.append(el("small","じぶんの リクエスト かいすう"));footer.append(el("span","またあしたも リクエストしてね！","mq-rank-tomorrow"),button("とじる",close,"mq-vote-primary"));const rankClock=el("div",null,"collection-time collection-time-panel mq-rank-clock"),rankSeconds=el("strong","20");rankClock.append(document.createTextNode("あと"),rankSeconds,document.createTextNode("秒"));rankClock.setAttribute("aria-label","のこりじかん");footer.append(rankClock);dialog.append(ol,footer);const rankDeadline=Date.now()+20000;timer=root.setInterval(()=>{const remaining=Math.max(0,Math.ceil((rankDeadline-Date.now())/1000));rankSeconds.textContent=String(remaining);if(remaining===0)close();},200); }
+ function showRanking(){dialog.classList.add("mq-ranking-mode");const heading=el("h2","🏆 のりもの ");const popular=el("ruby","人気");popular.append(el("rt","にんき"));heading.append(popular,document.createTextNode("ランキング"));dialog.replaceChildren(el("h1","🎉 リクエスト できたよ！","mq-vote-title"),heading);const confetti=el("div",null,"mq-vote-confetti");confetti.setAttribute("aria-hidden","true");for(let i=0;i<24;i++){const piece=el("i");piece.style.setProperty("--i",i);confetti.append(piece);}dialog.append(confetti);const ol=el("ol",null,"mq-vote-ranking");const top=ranking(rows.filter(row=>qa||row.profileId===profileId));for(const v of top){const li=el("li");li.classList.toggle("mq-voted",selected.has(v.id));li.dataset.rank=String(v.rank);const name=el("span",null,"mq-rank-name");name.append(rubyName(v));li.append(image(v),el("strong",((["","🥇","🥈","🥉"][v.rank]||"")+" "+v.rank+"位")),name,el("strong",v.votes+"回"));if(selected.has(v.id))li.append(el("span","えらんだよ！","mq-rank-selected-label"));ol.append(li);}if(!top.length)ol.append(el("p","まだ リクエストがないよ","mq-rank-empty"));const footer=el("div",null,"mq-vote-rank-footer");if(!qa)footer.append(el("small","じぶんの リクエスト かいすう"));footer.append(el("span","またあしたも リクエストしてね！","mq-rank-tomorrow"),button("とじる",close,"mq-vote-primary"));const rankClock=el("div",null,"collection-time collection-time-panel mq-rank-clock"),rankSeconds=el("strong",String(rankingDurationMs/1000));rankClock.append(document.createTextNode("あと"),rankSeconds,document.createTextNode("秒"));rankClock.setAttribute("aria-label","のこりじかん");footer.append(rankClock);dialog.append(ol,footer);const rankDeadline=Date.now()+rankingDurationMs;timer=root.setInterval(()=>{const remaining=Math.max(0,Math.ceil((rankDeadline-Date.now())/1000));rankSeconds.textContent=String(remaining);if(remaining===0)close();},200); }
  actions.append(status,submit,skip,clock);footer.append(selectionHeader,slots,error,actions);body.append(list,footer);
  const startPanel=el("div",null,"mq-request-start");
  intro.append(el("br"),el("strong","5だい"),document.createTextNode(" えらんでね！"),el("br"),el("span","がんばって つくるよ！"));
  const start=button("OK",()=>{
    if(finished||deadline!==null)return;
    if(!valid()){close();return;}
-   dialog.replaceChildren(title,body);
+   dialog.replaceChildren(titleWrap,body);
    buildGallery();
    deadline=Date.now()+durationMs;
    tick();
@@ -114,5 +115,5 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  dialog.showModal();
 }
 function exportData(storage){return {schemaVersion:1,ballots:read(storage),ranking:ranking(read(storage))};}
-const api={master,groups,read,record,ranking,open,markPending,hasPending,exportData,hiragana,maxSelections,durationMs,displaySeconds};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
+const api={master,groups,read,record,ranking,open,markPending,hasPending,exportData,hiragana,maxSelections,durationMs,rankingDurationMs,warningText,displaySeconds};if(typeof module==="object"&&module.exports)module.exports=api;else root.MQVehicleRequest=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
