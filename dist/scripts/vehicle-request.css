@@ -197,3 +197,10 @@
 #mq-vehicle-request .mq-vote-slots .mq-slot-name{container-type:inline-size}
 #mq-vehicle-request .mq-rank-name ruby.mq-long-name,
 #mq-vehicle-request .mq-vote-slots .mq-slot-name ruby.mq-long-name{font-size:min(1em,7.4cqw)}
+
+/* MQ-93: warning overlays only the request title; common clocks are unchanged. */
+#mq-vehicle-request .mq-request-title-wrap{position:relative;flex:none;min-width:0}
+#mq-vehicle-request .mq-request-warning:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#ffda65;color:#503100;border-radius:12px;font-size:clamp(16px,2.7vw,27px);font-weight:900;line-height:1.1;text-align:center;pointer-events:none;white-space:nowrap;z-index:1}
+#mq-vehicle-request .mq-vote-ranking li.mq-voted{background:#fff3c2;color:#503100;border-color:#eab83e;outline:2px solid #eab83e;outline-offset:-2px;box-shadow:none}
+#mq-vehicle-request .mq-rank-selected-label{font-size:clamp(10px,1.25vw,14px);font-weight:800;color:#503100;background:#ffd65a;border-radius:5px;padding:1px 5px;line-height:1.1;white-space:nowrap}
+#mq-vehicle-request .mq-rank-empty{grid-column:1/-1;grid-row:1/-1;align-self:center;font-weight:700;font-size:clamp(18px,2.5vw,26px)}
