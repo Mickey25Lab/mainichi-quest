@@ -35,12 +35,55 @@ test("WS2 visual flight guards stale callbacks and next question has bounded tim
   assert.match(judge, /Math\.max\(rewardSparkleDelayMs \+ progressGainTotalDurationMs, pinkFlightDelayMs \+ pinkFlightDurationMs\)/);
 });
 
-test("WS2 time bonus launch uses one sound per orb and fades at distributed impact", () => {
-  const discharge = app.slice(app.indexOf("function animateTimeEnergyDischarge("), app.indexOf("function endTimeEnergyAllocationUi("));
-  assert.match(discharge, /for \(let i=0;i<amount;i\+\+\)/);
-  assert.match(discharge, /playTimeEnergyPulseSound\(i\)/);
-  assert.match(discharge, /impactX=dx\+impactOffsets\[i\]\.x, impactY=dy\+impactOffsets\[i\]\.y/);
-  assert.match(discharge, /scale\(1\.3\)`,opacity:0/);
+test("MQ-2: the time charge schedules one sound and one gain per impact at all five rates", async () => {
+  const source = fs.readFileSync("dist/scripts/charge.js", "utf8");
+  const noop = () => {};
+  const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+    {get:(obj,key)=>obj[key] ?? noop});
+  function gradient() { return {addColorStop:noop}; }
+  const element = () => ({
+    clientWidth:1024, clientHeight:665, style:{}, dataset:{}, isConnected:true,
+    append:noop, remove:noop, getContext:()=>ctx,
+    get firstElementChild(){return element();}, get lastElementChild(){return element();}
+  });
+  const window = {addEventListener:noop,removeEventListener:noop};
+  let frame;
+  require("node:vm").runInNewContext(source,{
+    window, document:{createElement:element, getElementById:element},
+    Image:class { async decode(){} }, performance:{now:()=>0},
+    setTimeout, clearTimeout, matchMedia:()=>({matches:false}),
+    requestAnimationFrame:fn=>{frame=fn;}
+  });
+  for (const amount of [3,22,100]) {
+    const sounds=[], gains=[], count={};
+    const param={setValueAtTime:noop,linearRampToValueAtTime:noop,exponentialRampToValueAtTime:noop};
+    const audio={
+      currentTime:0,
+      createGain:()=>({connect:noop,disconnect:noop,gain:param}),
+      createOscillator:()=>({frequency:param,connect:v=>v,start:t=>sounds.push(t),stop:noop})
+    };
+    frame=null;
+    const done=window.MQCharge({kind:"time",amount,label:String(amount),artHeight:.435,
+      holder:element(),clock:{querySelector:()=>count},paint:n=>gains.push(n),
+      getAudio:()=>audio,stageScaleFor:()=>.63});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(gains[0],0);
+    assert.equal(sounds.length,amount+3); // Three additional completion tones.
+    let impact=.56;
+    for(let n=1;n<=amount;n++){
+      if(n>1) impact+=1/(n<=5?5:n<=20?10:n<=40?18:n<=70?30:50);
+      assert.ok(Math.abs(sounds[n-1]-impact)<1e-6);
+      frame(impact*1000-1);
+      assert.equal(gains.at(-1),n-1);
+      frame(impact*1000);
+      assert.equal(gains.at(-1),n);
+      assert.equal(Number(count.textContent),amount-n);
+    }
+    frame((impact+.64+1.499)*1000);
+    assert.equal(gains.at(-1),amount);
+    frame((impact+.64+1.501)*1000);
+    await done;
+  }
 });
 
 test("MQ-42 pink flight overlaps blue and uses independent faster timing", () => {
