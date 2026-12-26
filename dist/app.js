@@ -6768,7 +6768,7 @@
         const before=window.MQIncubator.previousEnergy(model,target,p);
         if(before!==null){
           const previous=document.createElement("span");previous.className="incubator-energy-previous";previous.textContent=String(before);
-          const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="↓";
+          const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="▼";arrow.setAttribute("aria-hidden","true");
           status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+activeEnergy(p)+"/"+requiredEnergyForProgress(p));
           status.append(previous,arrow);
         }
