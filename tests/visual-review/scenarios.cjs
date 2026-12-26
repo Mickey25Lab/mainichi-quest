@@ -9,6 +9,46 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"incubator-progress", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    // Seed an isolated browser profile with known before/after values.
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      const p=Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:i<10,energy:i===0?199:i===1?200:50,hatched:i===1,fusionEnergy:i===1?2:0}));
+      store.setRewardProgress(p);
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2],seen:{0:{hatched:false,energy:196},1:{hatched:false,energy:198},2:{hatched:false,energy:50}}});
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor({state:"visible"});
+    const status=page.locator("#incubator-room .incubator-energy-digital");
+    await status.nth(2).waitFor();
+    const revised=await page.evaluate(()=>typeof window.MQIncubator.previousEnergy==="function");
+    if(revised){
+      assert.deepEqual(await status.evaluateAll(es=>es.map(e=>Array.from(e.children).map(c=>c.textContent))),[["196","▼","199","200"],["0","▼","2","300"],["50","200"]]);
+      const layout=await status.evaluateAll(es=>es.map(e=>({size:e.getBoundingClientRect().width,children:[...e.children].map(c=>({width:c.scrollWidth,client:c.clientWidth,font:parseFloat(getComputedStyle(c).fontSize)}))})));
+      assert.ok(layout.every(x=>x.size>0&&x.children.every(c=>c.width<=c.client+1)),JSON.stringify(layout));
+      assert.ok(layout[0].children[0].font<layout[0].children[2].font);
+    }
+    await snap("comparison");
+    await page.locator("#incubator-room-back").click();
+    await page.locator("#incubator-room").waitFor({state:"hidden"});
+    if(revised){
+      const seen=await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getIncubator().seen);
+      assert.deepEqual(seen[0],{hatched:false,energy:199});
+      assert.deepEqual(seen[1],{hatched:true,energy:2});
+    }
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor({state:"visible"});
+    await status.nth(2).waitFor();
+    if(revised)assert.equal(await page.locator("#incubator-room .incubator-energy-previous").count(),0);
+    await snap("reopened");
+  }},
   {id:"vehicle-exit", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);

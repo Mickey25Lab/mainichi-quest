@@ -6635,8 +6635,8 @@ html.mq-viewport-landscape-pinned body {
 .incubator-target-shadow{top:auto;bottom:25.5%;left:36%;width:28%;height:4%;filter:blur(1px)}
 .incubator-mini-vehicle{position:absolute;left:20%;bottom:27%;width:19%;height:19%;object-fit:contain;object-position:center bottom;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 2px #001427aa)}
 .incubator-energy-digital{position:absolute;right:18%;top:50%;width:15%;display:flex;flex-direction:column;align-items:stretch;justify-content:center;line-height:1.05;text-align:center;z-index:3;pointer-events:none}
-.incubator-energy-digital span:first-child{border-bottom:1px solid currentColor;padding-bottom:3px;box-shadow:0 2px 3px #00bbff55}
-.incubator-energy-digital span:last-child{padding-top:3px}
+.incubator-energy-digital .incubator-energy-current{border-bottom:1px solid currentColor;padding-bottom:3px;box-shadow:0 2px 3px #00bbff55}
+.incubator-energy-digital .incubator-energy-max{padding-top:3px}
 .incubator-key-dialog button{display:block;white-space:nowrap;width:210px;line-height:1.35}
 .incubator-key-button-label{display:inline-block;white-space:nowrap}
 .incubator-unlock.incubator-tutorial{width:min(658px,70.38vw);padding-inline:20px}
@@ -6731,3 +6731,8 @@ html.mq-viewport-landscape-pinned body {
 #collection-screen.is-incubator-room #collection-exit-confirm{z-index:1020}
 /* MQ-116: keep the existing countdown above in-stage overlays. */
 .collection-stage > .collection-time-panel:not([hidden]),.collection-detail-stage .detail-header .collection-time-panel:not([hidden]){z-index:1030;pointer-events:none}
+
+/* MQ-94: retain the existing digital fraction and fit the smaller baseline above it. */
+.incubator-energy-digital.has-growth{top:50%;line-height:1}
+.incubator-energy-previous{font-size:0.72em;opacity:.9}
+.incubator-energy-arrow{font-size:.85em;line-height:.85;padding-bottom:2px}
