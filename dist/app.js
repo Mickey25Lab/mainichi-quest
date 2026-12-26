@@ -5571,6 +5571,30 @@
         });
       }, duration);
     }
+    if ((isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie) {
+      const k = stage === 1 && kind === "discovery" ? 0 : stage;
+      const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
+        superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+        masterMedalArtworkPath].map(path => path(vehicleIndex));
+      paths.push(collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
+        collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
+        "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp");
+      pauseGameTimer();
+      setBackgroundMusicDucked(true);
+      $("reward-backplate").hidden = true;
+      $("reward-image").hidden = true;
+      $("reward-complete-composition").hidden = true;
+      rewardMeta.hidden = true;
+      if (onDone) showRewardOverCollection();
+      else showRewardOverPlay();
+      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+        context:audioContext, decode:decodeAudio, current:()=>runId === state.runId})
+        .catch(error => console.warn("Acquisition animation unavailable", error))
+        .finally(() => {
+          setBackgroundMusicDucked(false);
+          if (runId === state.runId) finishAfter(0, prepareNextVisuals());
+        });
+    }
     if (stage === 5) {
       const backplate = $("reward-backplate"), artwork = $("reward-image");
       const composition = $("reward-complete-composition");

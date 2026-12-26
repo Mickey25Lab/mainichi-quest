@@ -9,6 +9,34 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"acquisition", video:true, async run({page,url,snap}) {
+    // Test-only access in the isolated local response. No progress writes.
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewReward=showReward;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    if(!await page.evaluate(()=>!!window.AcquisitionMovie)){
+      await snap("before-movies","unavailable");
+      return;
+    }
+    await page.mouse.click(2,2);
+    const canvas=page.locator("#acquisition-movie");
+    for(const [k,seconds] of [5.5,5.5,7.5,8.5,9.5,11.5].entries()){
+      await page.evaluate(k=>{
+        window.reviewDone=false;
+        window.reviewReward({stage:Math.max(k,1),vehicleIndex:0,isNew:true,
+          kind:k===0?"discovery":k===1?"friendship":"evolution"},false,()=>{window.reviewDone=true});
+      },k);
+      await canvas.waitFor({state:"visible",timeout:12000});
+      await page.waitForTimeout(seconds*1000-1200);
+      await canvas.waitFor({state:"visible",timeout:500});
+      await snap("event-"+k);
+      await page.waitForFunction(()=>window.reviewDone,null,{timeout:5000});
+      await canvas.waitFor({state:"detached"});
+    }
+  }},
   {id:"incubator-progress", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
