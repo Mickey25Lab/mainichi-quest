@@ -6719,7 +6719,7 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-68: group collection progress on the lower left. */
 .play-screen .play-master-medal{left:42px}
 .play-screen .play-egg{left:75px;top:815px;width:190px;height:190px}
-.play-screen .play-egg.is-buddy{left:55px;top:760px;width:285px;height:285px}
+.play-screen .play-egg.is-buddy{left:75px;top:776px;width:185px;height:185px}
 /* MQ-84: same fixed canvas anchors as the collection header. */
 #incubator-room #incubator-room-back{position:absolute;top:28px;right:96px;margin:0;height:65px}
 #incubator-room #incubator-room-exit{position:absolute;top:28px;right:28px;z-index:25;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #ffc0b7;border-radius:12px;background:linear-gradient(#ce4a3b,#8b221d);box-shadow:0 5px 0 #47110e;color:white}

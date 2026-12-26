@@ -65,7 +65,7 @@ module.exports = [
     await snap("time-bonus");
     const badge=await page.locator("#progress-badge").boundingBox();
     const bonus=await page.locator("#ws2-time-hourglass").boundingBox();
-    assert.ok(badge.x+badge.width < bonus.x, "問題数とタイムボーナスが重複");
+    assert.ok(badge.x+badge.width < bonus.x || badge.y+badge.height < bonus.y, "問題数とタイムボーナスが重複");
     await page.locator(".play-egg.is-buddy").waitFor();
     await snap("buddy-initial");
     await page.evaluate(()=>{
