@@ -371,7 +371,7 @@
     roundTransaction = null;
     try {
       if (!pending.incubatorApplied) {
-        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount) || [];
+        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount, pending.rewardProgress) || [];
         if (pending.incubatorTrigger) markIncubatorTrigger();
         pending.incubatorApplied = true;
       }
@@ -5574,6 +5574,30 @@
         });
       }, duration);
     }
+    if ((isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie) {
+      const k = stage === 1 && kind === "discovery" ? 0 : stage;
+      const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
+        superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+        masterMedalArtworkPath].map(path => path(vehicleIndex));
+      paths.push(collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
+        collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
+        "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp");
+      pauseGameTimer();
+      setBackgroundMusicDucked(true);
+      $("reward-backplate").hidden = true;
+      $("reward-image").hidden = true;
+      $("reward-complete-composition").hidden = true;
+      rewardMeta.hidden = true;
+      if (onDone) showRewardOverCollection();
+      else showRewardOverPlay();
+      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+        context:audioContext, decode:decodeAudio, current:()=>runId === state.runId})
+        .catch(error => console.warn("Acquisition animation unavailable", error))
+        .finally(() => {
+          setBackgroundMusicDucked(false);
+          if (runId === state.runId) finishAfter(0, prepareNextVisuals());
+        });
+    }
     if (stage === 5) {
       const backplate = $("reward-backplate"), artwork = $("reward-image");
       const composition = $("reward-complete-composition");
@@ -6716,8 +6740,8 @@
     };
     void next();
   }
-  function applyIncubatorSession(earned) {
-    const before = incubatorState();
+  function applyIncubatorSession(earned, previous) {
+    const before = window.MQIncubator.reconcile(incubatorState(), previous, state.rewardProgress);
     const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
     incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
     // Capture the pre-incubator progress for result rendering only.
@@ -7731,11 +7755,19 @@
   document.addEventListener("pointerdown",()=>{characterInfoPointerInput=true;},true);
   document.addEventListener("keydown",event=>{if(event.key==="Tab")characterInfoPointerInput=false;},true);
   function cancelCharacterInfoTap(){if(characterInfoPending)clearTimeout(characterInfoPending.timer);characterInfoPending=null;}
+  function removeCharacterDialog(){
+    if(!characterInfoDialog)return;
+    const timer=characterInfoDialog.querySelector(".collection-time-panel");
+    if(timer) characterInfoDialog.timerAnchor.replaceWith(timer);
+    characterInfoDialog.close();
+    characterInfoDialog.remove();
+    characterInfoDialog=null;
+  }
   function closeCharacterInfo(){
     ++characterInfoRequest;cancelCharacterInfoTap();
     const hadDialog=Boolean(characterInfoDialog);
     if(hadDialog)document.activeElement?.blur?.();
-    if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();characterInfoDialog=null;}
+    removeCharacterDialog();
     document.querySelectorAll(".mq-info-underlying").forEach(el=>el.classList.remove("mq-info-underlying"));
     if(hadDialog && characterInfoPointerInput)document.activeElement?.blur?.();
   }
@@ -7840,7 +7872,14 @@
     }catch(error){recordVisualError("character-info-preparation",error);return;}
     if(request!==characterInfoRequest||!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
     positionCharacterInfo(dialog,stage);
-    if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();}
+    removeCharacterDialog();
+    // A modal dialog lives in the top layer. Keep the original live timer inside it.
+    const timer=stage.querySelector(".collection-time-panel:not(.collection-capsule-time)");
+    if(timer){
+      dialog.timerAnchor=document.createComment("collection timer");
+      timer.replaceWith(dialog.timerAnchor);
+      dialog.querySelector(".mq-info-canvas").append(timer);
+    }
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
     if(characterInfoPointerInput)document.activeElement?.blur?.();

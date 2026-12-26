@@ -1,12 +1,39 @@
 name: Visual review evidence
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
 permissions:
   contents: read
+  pull-requests: read
 jobs:
+  evidence-plan:
+    name: Visual evidence plan
+    runs-on: ubuntu-latest
+    outputs:
+      capture: ${{ steps.plan.outputs.capture }}
+    steps:
+      - uses: actions/github-script@v7
+        id: plan
+        with:
+          script: |
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo, pull_number: context.payload.pull_request.number, per_page: 100
+            });
+            const labels = context.payload.pull_request.labels.map(x => x.name);
+            const uiCandidates = files.filter(f => /^dist\//.test(f.filename) && !/(^|\/)(release-meta\.json|version\.json)$/.test(f.filename));
+            const scenarios = labels.filter(x => /^visual-review:[a-z0-9-]+$/.test(x));
+            const nonUiReason = (context.payload.pull_request.body || '').match(/^Visual evidence non-UI reason:\s*(\S[^\r\n]*)$/m)?.[1];
+            const nonUi = labels.includes('visual-review-not-ui') && Boolean(nonUiReason);
+            const invalid = labels.filter(x => x.startsWith('visual-review:') && !/^visual-review:[a-z0-9-]+$/.test(x));
+            if (invalid.length) core.setFailed('Invalid visual-review labels: ' + invalid.join(', '));
+            if (uiCandidates.length && !scenarios.length && !nonUi) {
+              core.setFailed('dist changes require visual-review:<scenario-id> or documented non-UI classification. Add the target scenario before review.');
+            }
+            core.setOutput('capture', scenarios.length ? 'true' : 'false');
+            await core.summary.addHeading('Visual evidence plan').addRaw('Candidate files: ' + uiCandidates.length + '\n\nScenarios: ' + (scenarios.join(', ') || 'none') + '\n\nNon-UI classification: ' + (nonUi ? nonUiReason : 'none')).write();
   capture:
-    if: contains(join(github.event.pull_request.labels.*.name, ','), 'visual-review:')
+    needs: evidence-plan
+    if: needs.evidence-plan.outputs.capture == 'true'
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble

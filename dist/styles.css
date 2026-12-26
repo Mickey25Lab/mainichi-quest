@@ -5522,6 +5522,7 @@ html.mq-viewport-landscape-pinned body {
   content:none;
   display:none;
 }
+.mq-info-canvas > .collection-time-panel,
 .collection-stage > .collection-time-panel,
 .collection-detail-stage .detail-header .collection-time {
   width:180px;
@@ -5539,6 +5540,7 @@ html.mq-viewport-landscape-pinned body {
   font-feature-settings:"tnum" 1;
   -webkit-font-smoothing:antialiased;
 }
+.mq-info-canvas > .collection-time-panel strong,
 .collection-stage > .collection-time-panel strong,
 .collection-detail-stage .detail-header .collection-time strong {
   font-synthesis:none;
@@ -5557,6 +5559,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-detail-screen .collection-categories {
   left:calc(50% - 700px * var(--collection-nav-scale, 1) + 28px * var(--collection-nav-scale, 1));
 }
+.mq-info-canvas > .collection-time-panel,
 .collection-stage > .collection-time-panel,
 .collection-detail-stage .detail-header .collection-time,
 #collection-exit.collection-close-icon,
@@ -6719,7 +6722,7 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-68: group collection progress on the lower left. */
 .play-screen .play-master-medal{left:42px}
 .play-screen .play-egg{left:75px;top:815px;width:190px;height:190px}
-.play-screen .play-egg.is-buddy{left:75px;top:776px;width:185px;height:185px}
+.play-screen .play-egg.is-buddy{left:75px;top:820px;width:185px;height:185px}
 /* MQ-84: same fixed canvas anchors as the collection header. */
 #incubator-room #incubator-room-back{position:absolute;top:28px;right:96px;margin:0;height:65px}
 #incubator-room #incubator-room-exit{position:absolute;top:28px;right:28px;z-index:25;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #ffc0b7;border-radius:12px;background:linear-gradient(#ce4a3b,#8b221d);box-shadow:0 5px 0 #47110e;color:white}
@@ -6729,6 +6732,7 @@ html.mq-viewport-landscape-pinned body {
 #incubator-room .incubator-picker-card img{flex:0 0 125px;max-height:125px}
 #incubator-room.is-incubator-achievement #incubator-room-exit{visibility:hidden}
 #collection-screen.is-incubator-room #collection-exit-confirm{z-index:1020}
+.mq-info-canvas > .collection-time-panel{pointer-events:none;z-index:11}
 /* MQ-116: keep the existing countdown above in-stage overlays. */
 .collection-stage > .collection-time-panel:not([hidden]),.collection-detail-stage .detail-header .collection-time-panel:not([hidden]){z-index:1030;pointer-events:none}
 

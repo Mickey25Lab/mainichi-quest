@@ -230,7 +230,7 @@
   async function play(index,vehicle,eggPath,audioContext,decodeAudio) {
     const buddy=buddies[index];
     const dialog=document.createElement("dialog");
-    dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;border-radius:0;background:#080f32;overflow:hidden";
+    dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;border-radius:0;background:#000;overflow:hidden";
     dialog.setAttribute("aria-label",vehicle+"のバディ、"+buddy.animal+"の"+buddy.name+"がうまれたよ");
     dialog.oncancel=e=>e.preventDefault();
     const canvas=document.createElement("canvas");

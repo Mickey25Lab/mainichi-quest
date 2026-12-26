@@ -9,6 +9,34 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"acquisition", video:true, async run({page,url,snap}) {
+    // Test-only access in the isolated local response. No progress writes.
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewReward=showReward;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    if(!await page.evaluate(()=>!!window.AcquisitionMovie)){
+      await snap("before-movies","unavailable");
+      return;
+    }
+    await page.mouse.click(2,2);
+    const canvas=page.locator("#acquisition-movie");
+    for(const [k,seconds] of [5.5,5.5,7.5,8.5,9.5,11.5].entries()){
+      await page.evaluate(k=>{
+        window.reviewDone=false;
+        window.reviewReward({stage:Math.max(k,1),vehicleIndex:0,isNew:true,
+          kind:k===0?"discovery":k===1?"friendship":"evolution"},false,()=>{window.reviewDone=true});
+      },k);
+      await canvas.waitFor({state:"visible",timeout:12000});
+      await page.waitForTimeout(seconds*1000-1200);
+      await canvas.waitFor({state:"visible",timeout:500});
+      await snap("event-"+k);
+      await page.waitForFunction(()=>window.reviewDone,null,{timeout:5000});
+      await canvas.waitFor({state:"detached"});
+    }
+  }},
   {id:"incubator-progress", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
@@ -68,6 +96,14 @@ module.exports = [
     assert.ok(badge.x+badge.width < bonus.x || badge.y+badge.height < bonus.y, "問題数とタイムボーナスが重複");
     await page.locator(".play-egg.is-buddy").waitFor();
     await snap("buddy-initial");
+    if(await page.evaluate(()=>getComputedStyle(document.querySelector(".play-egg.is-buddy")).width==="185px")){
+      assert.ok(await page.evaluate(()=>{
+        const pet=document.querySelector(".play-egg.is-buddy"),egg=pet.cloneNode();
+        egg.classList.remove("is-buddy");pet.after(egg);
+        const aligned= Math.abs(egg.getBoundingClientRect().bottom-pet.getBoundingClientRect().bottom)<1;
+        egg.remove();return aligned;
+      }),"卵とバディの下端");
+    }
     await page.evaluate(()=>{
       const old=document.querySelector("#answer-character").src;
       window.exitSamples=[];
@@ -336,7 +372,12 @@ module.exports = [
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
       store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
-      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+      const progress=store.getRewardProgress();
+      progress[2].fusionEnergy=22;
+      const m=window.MQIncubator;
+      const result=m.distribute(m.remember({unlocked:3,announced:3,targets:[0,1,2]},progress),progress,10);
+      store.setRewardProgress(result.progress);
+      store.setIncubator(result.state);
       store.setTopCollectionLastUsedJst(null);
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -346,6 +387,8 @@ module.exports = [
     await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
     await page.locator("#incubator-room-button").click();
     await page.locator("#incubator-room").waitFor({timeout:20000});
+    await page.locator(".incubator-energy-digital").nth(2).waitFor();
+    assert.equal(await page.locator(".incubator-energy-digital").nth(2).textContent(),"22▼25300");
     await snap("room");
     await page.locator(".incubator-chamber").first().click();
     await page.locator(".incubator-picker").waitFor();
@@ -367,6 +410,19 @@ module.exports = [
       }), "残り時間が終了確認の背面にある");
       await page.locator("#collection-exit-no").click();
       await page.locator(".incubator-picker-close").click();
+      await page.locator("#incubator-room-back").click();
+      await page.locator('#collection-grid .collection-card[data-vehicle="4"]').click();
+      await page.locator(".detail-slot-super").click();
+      await page.locator(".mq-character-info .mq-info-canvas #detail-seconds").waitFor({timeout:6000});
+      await snap("sheet-timer");
+      await page.locator(".mq-info-close").click();
+      await page.locator(".detail-header #detail-seconds").waitFor();
+      await page.evaluate(()=>{void window.BuddyHatch.play(3,"宅配車","./assets/collection/10_egg/egg_green.webp",()=>null);});
+      const movie=page.locator("dialog[open] canvas");
+      await movie.waitFor();
+      assert.equal(await movie.evaluate(c=>getComputedStyle(c.parentElement).backgroundColor),"rgb(0, 0, 0)");
+      await page.waitForTimeout(9800);
+      await snap("hatch");
     }
   }}
 ];

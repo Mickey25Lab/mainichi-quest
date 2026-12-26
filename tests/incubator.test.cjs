@@ -44,3 +44,20 @@ test("simultaneous completions retain slot order for pre-movie highlights",()=>{
 
 test("MQ-94 previous view, independent targets, legacy and stage change",()=>{const p=progress(3);p[0].energy=196;p[1].energy=198;let s=m.select(m.select(m.unlock(null,progress(5),true),0,0,p),1,1,p);s=m.remember(s,p);p[0].energy=199;p[1].hatched=true;p[1].fusionEnergy=2;assert.equal(m.previousEnergy(s,0,p[0]),196);assert.equal(m.previousEnergy(s,1,p[1]),0);assert.equal(m.previousEnergy(m.normalize({unlocked:1,targets:[0]}),0,p[0]),null);assert.equal(m.previousEnergy(m.remember(s,p),0,p[0]),null);assert.equal(m.previousEnergy(s,2,p[2]),null);});
 test("MQ-94 view history persists without modifying reward data",()=>{const storage=new MemoryStorage(),store=createProfileStorage(storage);const a=store.createProfile("A");const p=progress(2);p[0].energy=196;const s=m.remember(m.select(m.unlock(null,p,true),0,0,p),p);store.commitRewardProgressWithPoints(p,{incubator:s});const fresh=createProfileStorage(storage);assert.equal(m.normalize(fresh.getIncubator()).seen[0].energy,196);fresh.createProfile("B");assert.equal(fresh.getIncubator(),null);fresh.setActiveProfile(a.profileId);assert.equal(m.normalize(fresh.getIncubator()).seen[0].energy,196);assert.equal(fresh.getRewardProgress()[0].energy,196);});
+test("MQ-94 only unseen incubator energy appears, including across rounds",()=>{
+  const p=progress(10);
+  p[0]={egg:true,hatched:true,energy:200,fusionEnergy:0};
+  const model=m.select(m.unlock(null,p,true),2,0,p);
+  const learned=p.map(x=>({...x}));
+  learned[0].fusionEnergy=22;
+  const s=m.reconcile(model,p,learned);
+  assert.equal(m.previousEnergy(s,0,learned[0]),null);
+  const r=m.distribute(s,learned,10);
+  assert.equal(r.progress[0].fusionEnergy,25);
+  assert.equal(m.previousEnergy(r.state,0,r.progress[0]),22);
+  const charged=r.progress.map(x=>({...x}));
+  charged[0].fusionEnergy+=5;
+  const next=m.reconcile(r.state,r.progress,charged);
+  assert.equal(m.previousEnergy(next,0,charged[0]),27);
+  assert.equal(m.previousEnergy(m.remember(next,charged),0,charged[0]),null);
+});
