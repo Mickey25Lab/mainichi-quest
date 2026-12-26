@@ -6723,7 +6723,10 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-84: same fixed canvas anchors as the collection header. */
 #incubator-room #incubator-room-back{position:absolute;top:28px;right:96px;margin:0;height:65px}
 #incubator-room #incubator-room-exit{position:absolute;top:28px;right:28px;z-index:25;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #ffc0b7;border-radius:12px;background:linear-gradient(#ce4a3b,#8b221d);box-shadow:0 5px 0 #47110e;color:white}
-#incubator-room .incubator-picker-close{top:12px;right:80px;font-size:25px;font-weight:500}
+#incubator-room .incubator-picker-close{top:9px;right:77px;font-size:25px;font-weight:500}
+#incubator-room .incubator-room-content:has(~ .incubator-picker) {z-index:1}
+#incubator-room .incubator-picker-grid{grid-template-rows:none;grid-auto-rows:196px;flex:1 1 0;min-height:0;align-content:start}
+#incubator-room .incubator-picker-card img{flex:0 0 125px;max-height:125px}
 #incubator-room.is-incubator-achievement #incubator-room-exit{visibility:hidden}
 #collection-screen.is-incubator-room #collection-exit-confirm{z-index:1020}
 /* MQ-116: keep the existing countdown above in-stage overlays. */
