@@ -30,7 +30,7 @@ module.exports = [
     await status.nth(2).waitFor();
     const revised=await page.evaluate(()=>typeof window.MQIncubator.previousEnergy==="function");
     if(revised){
-      assert.deepEqual(await status.evaluateAll(es=>es.map(e=>Array.from(e.children).map(c=>c.textContent))),[["196","↓","199","200"],["0","↓","2","300"],["50","200"]]);
+      assert.deepEqual(await status.evaluateAll(es=>es.map(e=>Array.from(e.children).map(c=>c.textContent))),[["196","▼","199","200"],["0","▼","2","300"],["50","200"]]);
       const layout=await status.evaluateAll(es=>es.map(e=>({size:e.getBoundingClientRect().width,children:[...e.children].map(c=>({width:c.scrollWidth,client:c.clientWidth,font:parseFloat(getComputedStyle(c).fontSize)}))})));
       assert.ok(layout.every(x=>x.size>0&&x.children.every(c=>c.width<=c.client+1)),JSON.stringify(layout));
       assert.ok(layout[0].children[0].font<layout[0].children[2].font);
