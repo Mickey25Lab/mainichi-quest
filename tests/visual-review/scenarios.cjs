@@ -285,4 +285,37 @@ module.exports = [
     assert.ok(Date.now()-started>=12000&&Date.now()-started<=20000,"fusion did not complete near 14 seconds");
     await snap("fusion-ended");
   }}
+  ,{id:"small-incubator",async run({page,url,snap}){
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor({timeout:20000});
+    await snap("room");
+    await page.locator(".incubator-chamber").first().click();
+    await page.locator(".incubator-picker").waitFor();
+    await snap("picker");
+    if(await page.locator("#incubator-room-exit").count()){
+      const geom=await page.evaluate(()=>{const r=id=>document.querySelector(id).getBoundingClientRect();const a=r("#incubator-room-back"),b=r(".incubator-picker-close"),c=r("#incubator-room-exit");return {dx:Math.abs(a.left-b.left),dy:Math.abs(a.top-b.top),dw:Math.abs(a.width-b.width),dh:Math.abs(a.height-b.height),exitTop:document.querySelector("#incubator-room-exit").contains(document.elementFromPoint(c.left+c.width/2,c.top+c.height/2))};});
+      assert.ok(geom.dx<2&&geom.dy<2&&geom.dw<2&&geom.dh<2&&geom.exitTop,JSON.stringify(geom));
+      await page.locator(".incubator-picker-close").click();
+      await page.locator(".incubator-picker").waitFor({state:"detached"});
+      await page.locator(".incubator-chamber").first().click();
+      await page.locator("#incubator-room-exit").click();
+      await page.locator("#collection-exit-confirm").waitFor();
+      await snap("exit-confirm");
+      await page.locator("#collection-exit-no").click();
+      await page.locator(".incubator-picker-close").click();
+    }
+  }}
 ];
