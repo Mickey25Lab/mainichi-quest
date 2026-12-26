@@ -115,6 +115,10 @@ async function play({k,paths,name,index,context,decode,current}) {
       A[id]=index!==0&&id>=1&&id<=4?fit(img,id):img;
     })),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("image timeout")),6000)})]);
   } finally {clearTimeout(timer)}
+  // Give a cold audio fetch time to finish without blocking offline play.
+  try {
+    await Promise.race([audio,new Promise(resolve=>{timer=setTimeout(resolve,1200)})]);
+  } finally {clearTimeout(timer)}
   if(!current())return;
   const canvas=document.createElement("canvas");
   canvas.width=960;canvas.height=720;canvas.id="acquisition-movie";
