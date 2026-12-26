@@ -4777,7 +4777,9 @@
     const stage = $("play-stage");
     const scale = stage.getBoundingClientRect().width / stageCanvasWidth || 1;
     node.hidden = panel.hidden;
-    node.style.top = (132 + panel.getBoundingClientRect().height / scale + 12) + "px";
+    node.style.top = "8px";
+    const medal = $("play-master-medal");
+    if (medal) medal.style.top = (132 + panel.getBoundingClientRect().height / scale + 12) + "px";
     return node;
   }
   function updateTimeEnergyHourglass(pendingVisual = 0, pulse = false) {
@@ -4949,7 +4951,7 @@
       const wasEgg = progress.egg;
       const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
-      if (gain.hatched || gain.fused) releaseIncubatorTarget(vehicleIndex);
+      if (gain.fused) releaseIncubatorTarget(vehicleIndex);
       if (gain.acquired || (wasEgg && gain.appliedEnergy > beforeEnergy)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
@@ -6707,7 +6709,7 @@
         await new Promise(resolve=>window.setTimeout(resolve,4000));
       }
       if(!valid())return;
-      sceneModel.targets[reward.incubatorSlot]=null;
+      if(reward.kind==="buddy"){sceneProgress[reward.vehicleIndex].hatched=true;}else{sceneModel.targets[reward.incubatorSlot]=null;}
       // The movie overlays the current room; keep it mounted through loading
       // and the following reward. Restore the original screen only once.
       showReward(reward,false,()=>{void next();});
@@ -6812,8 +6814,9 @@
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
     const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
-    const close=$("collection-exit").cloneNode(true);close.removeAttribute("id");close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");
-    const back=$("incubator-room-back");close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    const back=$("incubator-room-back");
+    const close=back.cloneNode(true);close.removeAttribute("id");close.className="incubator-picker-close";close.textContent="もどる";close.setAttribute("aria-label","インキュベータールームへもどる");
+    close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
     close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
@@ -6926,6 +6929,7 @@
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
+    if(event.target.closest("#incubator-room-exit")&&!state.collectionClosing&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
 
   function updateCapsuleHeader() {
@@ -7869,7 +7873,7 @@
   }
   function closeCollectionExit() {
     $("collection-exit-confirm").hidden = true;
-    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : "collection-exit").focus();
+    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : !$("incubator-room").hidden ? "incubator-room-exit" : "collection-exit").focus();
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
