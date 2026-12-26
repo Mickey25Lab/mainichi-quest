@@ -402,19 +402,20 @@ test("daily bonus without QA: automatic egg pickup after 5s continues to quest c
 test("MQ-64 shared charge panel initializes before display and keeps fill and digits synchronized", () => {
   const vm = require("node:vm");
   const app = fs.readFileSync(path.join(root,"app.js"),"utf8");
-  const start = app.indexOf("  function prepareChargeProgressPanel(");
-  const end = app.indexOf("  async function animateSelectedVehicleCharge(",start);
+  const start = app.indexOf("  function energyCapsuleHeight(");
+  const end = app.indexOf("  async function showChargeScene(",start);
   assert.ok(start >= 0 && end > start);
-  const prepare = vm.runInNewContext("(" + app.slice(start,end).trim() + ")",{
+  const prepare = vm.runInNewContext(app.slice(start,end) + "\nprepareChargeProgressPanel", {
     requiredEnergyForProgress: p => p.needed,
     activeEnergy: p => p.energy
   });
   const fill = {style:{height:"5%",transition:"height .32s"}}, current={textContent:"99"}, required={textContent:"999"};
-  const capsule={style:{setProperty(){}}};
+  const capsule={style:{setProperty(name,value){this[name]=value;}}};
   const nodes={".energy-fill":fill,".energy-value span":current,".energy-value span:last-child":required,".energy-capsule":capsule};
   const panel={querySelector:s=>nodes[s]};
   for (const needed of [30,50,100,200,300,500]) {
     const gauge=prepare(panel,{friendly:true,needed,energy:12});
+    assert.equal(capsule.style["--capsule-height"],({30:194,50:254,100:314,200:374,300:374,500:374})[needed]+"px");
     assert.equal(current.textContent,"12"); assert.equal(required.textContent,String(needed));
     assert.equal(fill.style.transition,"none");
     assert.ok(Math.abs(parseFloat(fill.style.height)-12/needed*100)<1e-8);
