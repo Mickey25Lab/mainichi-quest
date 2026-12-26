@@ -6740,3 +6740,19 @@ html.mq-viewport-landscape-pinned body {
 .incubator-energy-digital.has-growth{top:50%;line-height:1}
 .incubator-energy-previous{font-size:0.72em;opacity:.9}
 .incubator-energy-arrow{font-size:.85em;line-height:.85;padding-bottom:2px}
+
+/* MQ-2 / MQ-63: cover the collection only during the charge timeline. */
+#collection-screen .mq-charge {
+  position:absolute; inset:0; z-index:10000; overflow:hidden; background:#090c12; isolation:isolate;
+}
+.mq-charge-scene {position:absolute; top:50%; left:50%; width:1024px; height:665px}
+.mq-charge-scene canvas {display:block; width:100%; height:100%}
+.mq-charge-scene > img {position:absolute; top:20px; left:23px; width:303px}
+#collection-screen .mq-charge .phonics-scan-progress {
+  left:85px; right:auto; top:53%; transform-origin:center; width:166px; text-align:center;
+}
+.mq-charge .ws2-time-hourglass {
+  position:absolute; left:18%; top:19%; width:150px; height:140px;
+  display:grid; place-items:center; pointer-events:none;
+}
+.mq-charge .ws2-time-hourglass[hidden] {display:none}

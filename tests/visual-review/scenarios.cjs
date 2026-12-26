@@ -9,6 +9,37 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"charge-search", video:true, async run({page,url,snap}) {
+    const assert = require("node:assert/strict");
+    // Enter the real reward screen without depending on a YouTube session.
+    await page.route("**/app.js", async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/\}\)\(\);\s*$/, "window.enterScan=openPhonicsRewardSelection;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    await page.evaluate(() => {
+      const store = window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20}, (_,i) => i === 0
+        ? {discovered:true,friendship:5,friendly:true,stage:2,energy:7,masterMedal:false}
+        : {discovered:false,friendship:0,friendly:false,stage:1,energy:0,masterMedal:false}));
+    });
+    await page.reload();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await page.evaluate(() => window.enterScan());
+    await page.locator("#phonics-reward-intro-continue").click();
+    await page.locator("#phonics-cross-scan").waitFor();
+    await snap("cross-scan");
+    const panel = page.locator("#phonics-scan-showcase .energy-value");
+    await panel.waitFor({timeout:25000});
+    await snap("search-charge");
+    await page.waitForFunction(() => document.querySelector("#phonics-scan-showcase .energy-value span")?.textContent==="22");
+    assert.equal(await panel.locator("span").last().textContent(),"30");
+    await snap("search-full");
+    await page.waitForFunction(() => window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0].energy===22);
+    await snap("collection-handoff");
+  }},
   {id:"acquisition", video:true, async run({page,url,snap}) {
     // Test-only access in the isolated local response. No progress writes.
     await page.route("**/app.js",async route=>{
