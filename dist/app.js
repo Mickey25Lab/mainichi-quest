@@ -6724,12 +6724,21 @@
     const button = $("incubator-room-button");
     if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
   }
+  let incubatorViewed = null;
   function setIncubatorRoomVisible(visible) {
     $("incubator-room").hidden = !visible;
     $("collection-screen").classList.toggle("is-incubator-room", visible);
   }
   function closeIncubatorRoom() {
-    const room = $("incubator-room"); if (room) { room.querySelector(".incubator-picker")?.remove();room.classList.remove("is-incubator-achievement");room.querySelector(".incubator-achievement-caption")?.remove();setIncubatorRoomVisible(false); }
+    const room = $("incubator-room");
+    if(incubatorViewed){
+      const view=incubatorViewed;incubatorViewed=null;
+      if(view.profileId===profileStore.getActiveProfileId()&&view.qa===qaProgressModeEnabled()){
+        const model=incubatorState();
+        persistIncubatorState({...model,seen:{...model.seen,...view.seen}});
+      }
+    }
+    if (room) { room.querySelector(".incubator-picker")?.remove();room.classList.remove("is-incubator-achievement");room.querySelector(".incubator-achievement-caption")?.remove();setIncubatorRoomVisible(false); }
   }
   async function renderIncubatorRoom({model=incubatorState(),progress=state.rewardProgress,highlightSlot=null}={}) {
     const room = $("incubator-room");
@@ -6756,6 +6765,14 @@
         const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
         const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
         const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        const before=window.MQIncubator.previousEnergy(model,target,p);
+        if(before!==null){
+          const previous=document.createElement("span");previous.className="incubator-energy-previous";previous.textContent=String(before);
+          const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="↓";
+          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+          status.append(previous,arrow);
+        }
+        numerator.className="incubator-energy-current";denominator.className="incubator-energy-max";
         status.append(numerator,denominator);chamber.append(status);card.append(chamber);
       }else card.append(chamber);
       if(highlightSlot===index){
@@ -6774,6 +6791,10 @@
     // Reuse the exact decoded element for the visible background, not a separate CSS URL.
     room.querySelector(".incubator-room-backdrop").replaceChildren(background);
     root.replaceChildren(fragment);
+    if(highlightSlot===null&&!state.collectionClosing&&Date.now()<state.collectionDeadline){
+      const seen=window.MQIncubator.remember(model,progress).seen;
+      incubatorViewed={profileId:profileStore.getActiveProfileId(),qa:qaProgressModeEnabled(),seen};
+    }
     room.classList.toggle("is-incubator-achievement",highlightSlot!==null);
     room.querySelector(".incubator-achievement-caption")?.remove();
     if(highlightSlot!==null){
