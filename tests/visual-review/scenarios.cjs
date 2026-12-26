@@ -82,15 +82,28 @@ module.exports = [
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:20,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
     });
     await page.reload();
     await page.locator("#start-button").click();
     await page.locator("#mode-select-normal").click();
     await page.locator("#play-screen.active").waitFor();
     const revised=await page.evaluate(async()=> (await (await fetch("./app.js")).text()).includes("MQ-66: companion and medal"));
+    await page.locator("#ws2-time-hourglass").waitFor();
+    await snap("time-bonus");
+    const badge=await page.locator("#progress-badge").boundingBox();
+    const bonus=await page.locator("#ws2-time-hourglass").boundingBox();
+    assert.ok(badge.x+badge.width < bonus.x || badge.y+badge.height < bonus.y, "問題数とタイムボーナスが重複");
     await page.locator(".play-egg.is-buddy").waitFor();
     await snap("buddy-initial");
+    if(await page.evaluate(()=>getComputedStyle(document.querySelector(".play-egg.is-buddy")).width==="185px")){
+      assert.ok(await page.evaluate(()=>{
+        const pet=document.querySelector(".play-egg.is-buddy"),egg=pet.cloneNode();
+        egg.classList.remove("is-buddy");pet.after(egg);
+        const aligned= Math.abs(egg.getBoundingClientRect().bottom-pet.getBoundingClientRect().bottom)<1;
+        egg.remove();return aligned;
+      }),"卵とバディの下端");
+    }
     await page.evaluate(()=>{
       const old=document.querySelector("#answer-character").src;
       window.exitSamples=[];
@@ -352,5 +365,64 @@ module.exports = [
     await dialog.waitFor({state:"detached",timeout:30000});
     assert.ok(Date.now()-started>=12000&&Date.now()-started<=20000,"fusion did not complete near 14 seconds");
     await snap("fusion-ended");
+  }}
+  ,{id:"small-incubator",async run({page,url,snap}){
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      const progress=store.getRewardProgress();
+      progress[2].fusionEnergy=22;
+      const m=window.MQIncubator;
+      const result=m.distribute(m.remember({unlocked:3,announced:3,targets:[0,1,2]},progress),progress,10);
+      store.setRewardProgress(result.progress);
+      store.setIncubator(result.state);
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor({timeout:20000});
+    await page.locator(".incubator-energy-digital").nth(2).waitFor();
+    assert.equal(await page.locator(".incubator-energy-digital").nth(2).textContent(),"22▼25300");
+    await snap("room");
+    await page.locator(".incubator-chamber").first().click();
+    await page.locator(".incubator-picker").waitFor();
+    await snap("picker");
+    if(await page.locator("#incubator-room-exit").count()){
+      const geom=await page.evaluate(()=>{const r=id=>document.querySelector(id).getBoundingClientRect();const a=r("#incubator-room-back"),b=r(".incubator-picker-close"),c=r("#incubator-room-exit");return {dx:Math.abs(a.left-b.left),dy:Math.abs(a.top-b.top),dw:Math.abs(a.width-b.width),dh:Math.abs(a.height-b.height),exitTop:document.querySelector("#incubator-room-exit").contains(document.elementFromPoint(c.left+c.width/2,c.top+c.height/2))};});
+      assert.ok(geom.dx<2&&geom.dy<2&&geom.dw<2&&geom.dh<2&&geom.exitTop,JSON.stringify(geom));
+      await page.locator(".incubator-picker-close").click();
+      await page.locator(".incubator-picker").waitFor({state:"detached"});
+      await page.locator(".incubator-chamber").first().click();
+      await page.locator("#incubator-room-exit").click();
+      await page.locator("#collection-exit-confirm").waitFor();
+      await snap("exit-confirm");
+      const timer=page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)");
+      await timer.waitFor();
+      assert.ok(await timer.evaluate(el=>{
+        const dialog=document.querySelector("#collection-exit-confirm");
+        return el.parentElement===dialog.parentElement && +getComputedStyle(el).zIndex > +getComputedStyle(dialog).zIndex;
+      }), "残り時間が終了確認の背面にある");
+      await page.locator("#collection-exit-no").click();
+      await page.locator(".incubator-picker-close").click();
+      await page.locator("#incubator-room-back").click();
+      await page.locator('#collection-grid .collection-card[data-vehicle="4"]').click();
+      await page.locator(".detail-slot-super").click();
+      await page.locator(".mq-character-info .mq-info-canvas #detail-seconds").waitFor({timeout:6000});
+      await snap("sheet-timer");
+      await page.locator(".mq-info-close").click();
+      await page.locator(".detail-header #detail-seconds").waitFor();
+      await page.evaluate(()=>{void window.BuddyHatch.play(3,"宅配車","./assets/collection/10_egg/egg_green.webp",()=>null);});
+      const movie=page.locator("dialog[open] canvas");
+      await movie.waitFor();
+      assert.equal(await movie.evaluate(c=>getComputedStyle(c.parentElement).backgroundColor),"rgb(0, 0, 0)");
+      await page.waitForTimeout(9800);
+      await snap("hatch");
+    }
   }}
 ];

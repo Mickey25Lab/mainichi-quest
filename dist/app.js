@@ -371,7 +371,7 @@
     roundTransaction = null;
     try {
       if (!pending.incubatorApplied) {
-        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount) || [];
+        pending.incubatorRewards = applyIncubatorSession(pending.incubatorEarned + pending.timeEnergyAmount, pending.rewardProgress) || [];
         if (pending.incubatorTrigger) markIncubatorTrigger();
         pending.incubatorApplied = true;
       }
@@ -3469,6 +3469,7 @@
     // reward decisions or persisted progress.
     state.resultStartProgress = state.rewardProgress.map((progress) => ({ ...progress }));
     state.sessionResultGets = [];
+    state.resultProgressBeforeIncubator = null;
     state.collectionNewVehicleIndexes = new Set();
     state.collectionUsed = false;
     const preparedVehicleIndex = state.preparedInitialVehicleIndex;
@@ -4776,7 +4777,9 @@
     const stage = $("play-stage");
     const scale = stage.getBoundingClientRect().width / stageCanvasWidth || 1;
     node.hidden = panel.hidden;
-    node.style.top = (132 + panel.getBoundingClientRect().height / scale + 12) + "px";
+    node.style.top = "8px";
+    const medal = $("play-master-medal");
+    if (medal) medal.style.top = (132 + panel.getBoundingClientRect().height / scale + 12) + "px";
     return node;
   }
   function updateTimeEnergyHourglass(pendingVisual = 0, pulse = false) {
@@ -4948,7 +4951,7 @@
       const wasEgg = progress.egg;
       const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
-      if (gain.hatched || gain.fused) releaseIncubatorTarget(vehicleIndex);
+      if (gain.fused) releaseIncubatorTarget(vehicleIndex);
       if (gain.acquired || (wasEgg && gain.appliedEnergy > beforeEnergy)) markIncubatorTrigger();
       return { ...gain, reward: gain.acquired || gain.hatched || gain.fused ? saveEggAcquisition(vehicleIndex) : null };
     }
@@ -5820,8 +5823,8 @@
   function renderResultSummary() {
     const progressItems = vehicles.map((vehicle) => {
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
-      const after = vehicleProgress(vehicle.index);
-      const gotReward = state.sessionResultGets.some((item) => item.vehicleIndex === vehicle.index);
+      const after = state.resultProgressBeforeIncubator?.[vehicle.index] || vehicleProgress(vehicle.index);
+      const gotReward = state.sessionResultGets.some((item) => item.vehicleIndex === vehicle.index && item.incubatorSlot == null);
       if (gotReward) return null;
       if (!after.friendly && after.friendship > before.friendship) {
         return { vehicle, after, type: "friendship", from: before.friendship, to: after.friendship };
@@ -5837,7 +5840,8 @@
     const progressSection = $("result-progress-section");
     progressSection.hidden = progressItems.length === 0;
     $("result-progress-list").innerHTML = progressItems.map((item) => {
-      const image = resultArtworkPath(item.vehicle.index, item.after.stage, item.after.masterMedal);
+      const p = item.after, index = item.vehicle.index;
+      const image = isFused(p) ? beastPath(index) : p.hatched ? window.BuddyHatch.get(index).src : p.egg ? eggArtworkPath(index) : resultArtworkPath(index, p.stage, p.masterMedal);
       const imageClass = isEquippedSuperRobotArtwork(image) ? " class=\"is-equipped-super-robot\"" : "";
       const meter = item.type === "friendship"
         ? `<div class="result-new-hearts" aria-label="なかよし ${item.to} / 5">${[5,4,3,2,1].map((level) => `<span class="${level <= item.to ? "is-earned" : ""} ${level > item.from && level <= item.to ? "is-gained" : ""}">♥</span>`).join("")}</div>`
@@ -5845,8 +5849,9 @@
       return `<article class="result-new-progress-card"><div class="result-new-progress-vehicle"><img${imageClass} src="${image}" alt="${item.vehicle.nameJa}" decoding="async"><span>${item.vehicle.nameEn}</span></div><div class="result-new-meter"><b>${item.type === "friendship" ? "なかよし" : "エネルギー"}</b>${meter}</div></article>`;
     }).join("");
     const getSection = $("result-gets-section");
-    getSection.hidden = state.sessionResultGets.length === 0;
-    $("result-gets-list").innerHTML = state.sessionResultGets.map((item) => {
+    const visibleGets = state.sessionResultGets.filter(item => item.incubatorSlot == null);
+    getSection.hidden = visibleGets.length === 0;
+    $("result-gets-list").innerHTML = visibleGets.map((item) => {
       const vehicle = vehicles[item.vehicleIndex];
       const master = item.stage === 5;
       const image = item.kind === "fusion" ? beastPath(item.vehicleIndex) : item.kind === "buddy" ? window.BuddyHatch.get(item.vehicleIndex).src : item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
@@ -6728,17 +6733,19 @@
         await new Promise(resolve=>window.setTimeout(resolve,4000));
       }
       if(!valid())return;
-      sceneModel.targets[reward.incubatorSlot]=null;
+      if(reward.kind==="buddy"){sceneProgress[reward.vehicleIndex].hatched=true;}else{sceneModel.targets[reward.incubatorSlot]=null;}
       // The movie overlays the current room; keep it mounted through loading
       // and the following reward. Restore the original screen only once.
       showReward(reward,false,()=>{void next();});
     };
     void next();
   }
-  function applyIncubatorSession(earned) {
-    const before = incubatorState();
+  function applyIncubatorSession(earned, previous) {
+    const before = window.MQIncubator.reconcile(incubatorState(), previous, state.rewardProgress);
     const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
     incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
+    // Capture the pre-incubator progress for result rendering only.
+    state.resultProgressBeforeIncubator = state.rewardProgress.map(p => ({...p}));
     state.rewardProgress = result.progress;
     result.rewards.forEach(addCompletedRewardToSession);
     return result.rewards;
@@ -6852,8 +6859,9 @@
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
     const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
-    const close=$("collection-exit").cloneNode(true);close.removeAttribute("id");close.className="collection-close-icon incubator-picker-close";close.setAttribute("aria-label","閉じる");
-    const back=$("incubator-room-back");close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    const back=$("incubator-room-back");
+    const close=back.cloneNode(true);close.removeAttribute("id");close.className="incubator-picker-close";close.textContent="もどる";close.setAttribute("aria-label","インキュベータールームへもどる");
+    close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
     close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
@@ -6966,6 +6974,7 @@
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
+    if(event.target.closest("#incubator-room-exit")&&!state.collectionClosing&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
 
   function updateCapsuleHeader() {
@@ -7746,11 +7755,19 @@
   document.addEventListener("pointerdown",()=>{characterInfoPointerInput=true;},true);
   document.addEventListener("keydown",event=>{if(event.key==="Tab")characterInfoPointerInput=false;},true);
   function cancelCharacterInfoTap(){if(characterInfoPending)clearTimeout(characterInfoPending.timer);characterInfoPending=null;}
+  function removeCharacterDialog(){
+    if(!characterInfoDialog)return;
+    const timer=characterInfoDialog.querySelector(".collection-time-panel");
+    if(timer) characterInfoDialog.timerAnchor.replaceWith(timer);
+    characterInfoDialog.close();
+    characterInfoDialog.remove();
+    characterInfoDialog=null;
+  }
   function closeCharacterInfo(){
     ++characterInfoRequest;cancelCharacterInfoTap();
     const hadDialog=Boolean(characterInfoDialog);
     if(hadDialog)document.activeElement?.blur?.();
-    if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();characterInfoDialog=null;}
+    removeCharacterDialog();
     document.querySelectorAll(".mq-info-underlying").forEach(el=>el.classList.remove("mq-info-underlying"));
     if(hadDialog && characterInfoPointerInput)document.activeElement?.blur?.();
   }
@@ -7855,7 +7872,14 @@
     }catch(error){recordVisualError("character-info-preparation",error);return;}
     if(request!==characterInfoRequest||!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
     positionCharacterInfo(dialog,stage);
-    if(characterInfoDialog){characterInfoDialog.close();characterInfoDialog.remove();}
+    removeCharacterDialog();
+    // A modal dialog lives in the top layer. Keep the original live timer inside it.
+    const timer=stage.querySelector(".collection-time-panel:not(.collection-capsule-time)");
+    if(timer){
+      dialog.timerAnchor=document.createComment("collection timer");
+      timer.replaceWith(dialog.timerAnchor);
+      dialog.querySelector(".mq-info-canvas").append(timer);
+    }
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
     if(characterInfoPointerInput)document.activeElement?.blur?.();
@@ -7909,7 +7933,7 @@
   }
   function closeCollectionExit() {
     $("collection-exit-confirm").hidden = true;
-    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : "collection-exit").focus();
+    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : !$("incubator-room").hidden ? "incubator-room-exit" : "collection-exit").focus();
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
