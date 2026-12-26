@@ -54,13 +54,18 @@ module.exports = [
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:20,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
     });
     await page.reload();
     await page.locator("#start-button").click();
     await page.locator("#mode-select-normal").click();
     await page.locator("#play-screen.active").waitFor();
     const revised=await page.evaluate(async()=> (await (await fetch("./app.js")).text()).includes("MQ-66: companion and medal"));
+    await page.locator("#ws2-time-hourglass").waitFor();
+    await snap("time-bonus");
+    const badge=await page.locator("#progress-badge").boundingBox();
+    const bonus=await page.locator("#ws2-time-hourglass").boundingBox();
+    assert.ok(badge.x+badge.width < bonus.x, "問題数とタイムボーナスが重複");
     await page.locator(".play-egg.is-buddy").waitFor();
     await snap("buddy-initial");
     await page.evaluate(()=>{
@@ -354,6 +359,12 @@ module.exports = [
       await page.locator("#incubator-room-exit").click();
       await page.locator("#collection-exit-confirm").waitFor();
       await snap("exit-confirm");
+      const timer=page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)");
+      await timer.waitFor();
+      assert.ok(await timer.evaluate(el=>{
+        const dialog=document.querySelector("#collection-exit-confirm");
+        return el.parentElement===dialog.parentElement && +getComputedStyle(el).zIndex > +getComputedStyle(dialog).zIndex;
+      }), "残り時間が終了確認の背面にある");
       await page.locator("#collection-exit-no").click();
       await page.locator(".incubator-picker-close").click();
     }

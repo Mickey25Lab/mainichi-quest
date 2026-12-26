@@ -6235,7 +6235,7 @@ html.mq-viewport-landscape-pinned body {
 /* Time energy: the existing hourglass glyph is always visible, with a
    white-core pink count. Keep the original heart flight styling untouched. */
 .play-screen .ws2-time-hourglass {
-  left:42px;width:166px;height:108px;
+  left:232px;width:166px;height:108px;
 }
 .play-screen .ws2-time-hourglass[hidden] {display:none!important}
 .ws2-time-hourglass .time-energy-icon {
@@ -6537,7 +6537,7 @@ html.mq-viewport-landscape-pinned body {
 /* iPad second review: one shared clock, direct pod interaction, quiet facility chrome. */
 #collection-screen.is-incubator-room > .collection-categories,
 #collection-screen.is-incubator-room .collection-screen-nav{display:none!important;pointer-events:none!important}
-#collection-screen.is-incubator-room .collection-stage > .collection-time-panel:not(.collection-capsule-time){z-index:1010}
+#collection-screen.is-incubator-room .collection-stage > .collection-time-panel:not(.collection-capsule-time){z-index:1030}
 #incubator-room{padding:3% 4% 10%}
 #incubator-room header{justify-content:flex-end}
 #incubator-room #incubator-room-back{white-space:nowrap;font-weight:500;font-size:25px;padding:0 18px;margin-right:-16px}
