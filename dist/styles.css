@@ -6719,4 +6719,4 @@ html.mq-viewport-landscape-pinned body {
 /* MQ-94: retain the existing digital fraction and fit the smaller baseline above it. */
 .incubator-energy-digital.has-growth{top:50%;line-height:1}
 .incubator-energy-previous{font-size:0.72em;opacity:.9}
-.incubator-energy-arrow{font-size:.8em;line-height:.85;padding-bottom:2px}
+.incubator-energy-arrow{font-size:.85em;line-height:.85;padding-bottom:2px}
