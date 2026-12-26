@@ -3469,6 +3469,7 @@
     // reward decisions or persisted progress.
     state.resultStartProgress = state.rewardProgress.map((progress) => ({ ...progress }));
     state.sessionResultGets = [];
+    state.resultProgressBeforeIncubator = null;
     state.collectionNewVehicleIndexes = new Set();
     state.collectionUsed = false;
     const preparedVehicleIndex = state.preparedInitialVehicleIndex;
@@ -5796,8 +5797,8 @@
   function renderResultSummary() {
     const progressItems = vehicles.map((vehicle) => {
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
-      const after = vehicleProgress(vehicle.index);
-      const gotReward = state.sessionResultGets.some((item) => item.vehicleIndex === vehicle.index);
+      const after = state.resultProgressBeforeIncubator?.[vehicle.index] || vehicleProgress(vehicle.index);
+      const gotReward = state.sessionResultGets.some((item) => item.vehicleIndex === vehicle.index && item.incubatorSlot == null);
       if (gotReward) return null;
       if (!after.friendly && after.friendship > before.friendship) {
         return { vehicle, after, type: "friendship", from: before.friendship, to: after.friendship };
@@ -5813,7 +5814,8 @@
     const progressSection = $("result-progress-section");
     progressSection.hidden = progressItems.length === 0;
     $("result-progress-list").innerHTML = progressItems.map((item) => {
-      const image = resultArtworkPath(item.vehicle.index, item.after.stage, item.after.masterMedal);
+      const p = item.after, index = item.vehicle.index;
+      const image = isFused(p) ? beastPath(index) : p.hatched ? window.BuddyHatch.get(index).src : p.egg ? eggArtworkPath(index) : resultArtworkPath(index, p.stage, p.masterMedal);
       const imageClass = isEquippedSuperRobotArtwork(image) ? " class=\"is-equipped-super-robot\"" : "";
       const meter = item.type === "friendship"
         ? `<div class="result-new-hearts" aria-label="なかよし ${item.to} / 5">${[5,4,3,2,1].map((level) => `<span class="${level <= item.to ? "is-earned" : ""} ${level > item.from && level <= item.to ? "is-gained" : ""}">♥</span>`).join("")}</div>`
@@ -5821,8 +5823,9 @@
       return `<article class="result-new-progress-card"><div class="result-new-progress-vehicle"><img${imageClass} src="${image}" alt="${item.vehicle.nameJa}" decoding="async"><span>${item.vehicle.nameEn}</span></div><div class="result-new-meter"><b>${item.type === "friendship" ? "なかよし" : "エネルギー"}</b>${meter}</div></article>`;
     }).join("");
     const getSection = $("result-gets-section");
-    getSection.hidden = state.sessionResultGets.length === 0;
-    $("result-gets-list").innerHTML = state.sessionResultGets.map((item) => {
+    const visibleGets = state.sessionResultGets.filter(item => item.incubatorSlot == null);
+    getSection.hidden = visibleGets.length === 0;
+    $("result-gets-list").innerHTML = visibleGets.map((item) => {
       const vehicle = vehicles[item.vehicleIndex];
       const master = item.stage === 5;
       const image = item.kind === "fusion" ? beastPath(item.vehicleIndex) : item.kind === "buddy" ? window.BuddyHatch.get(item.vehicleIndex).src : item.kind === "egg" ? eggArtworkPath(item.vehicleIndex) : resultArtworkPath(item.vehicleIndex, Math.min(5, item.stage + 1), master);
@@ -6715,6 +6718,8 @@
     const before = incubatorState();
     const result = window.MQIncubator.distribute(before, state.rewardProgress, earned);
     incubatorPending = window.MQIncubator.unlock(result.state, result.progress, earned > 0 && before.targets.some((t,i)=>t!==null && Math.floor(earned*window.MQIncubator.slots[i].rate/100)>0));
+    // Capture the pre-incubator progress for result rendering only.
+    state.resultProgressBeforeIncubator = state.rewardProgress.map(p => ({...p}));
     state.rewardProgress = result.progress;
     result.rewards.forEach(addCompletedRewardToSession);
     return result.rewards;
