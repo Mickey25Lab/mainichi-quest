@@ -39,9 +39,11 @@ function newPassphrase() {
 }
 
 // 全角・小文字・区切りの有無、O と 0、I・L と 1 の打ち間違いを吸収する。
+const cleanCode = (value) =>
+  value.normalize("NFKC").toUpperCase().replace(/[\s\p{Pd}ー−]/gu, "").replaceAll("O", "0").replace(/[IL]/g, "1");
 function readCode(value) {
   if (typeof value !== "string" || value.length > 64) fail(400, "invalid_code");
-  const code = value.normalize("NFKC").toUpperCase().replace(/[\s\p{Pd}ー−]/gu, "").replaceAll("O", "0").replace(/[IL]/g, "1");
+  const code = cleanCode(value);
   if (!Object.values(CODE_LENGTH).includes(code.length) || [...code].some((c) => !CODE_ALPHABET.includes(c))) fail(400, "invalid_code");
   return code;
 }
@@ -74,8 +76,14 @@ function readLimit(value) {
   return value;
 }
 
+const formatNumber = (number) => `${number.slice(0, 3)}-${number.slice(3)}`;
+const newNumber = () => [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => CODE_ALPHABET[byte & 31]).join("");
+const USER_ROWS = `SELECT u.*, un.number AS user_number, an.number AS account_number FROM users u
+  JOIN user_numbers un ON un.user_id = u.id JOIN account_numbers an ON an.account_id = u.account_id`;
+
 const publicUser = (row) => ({
   id: row.id,
+  number: `${formatNumber(row.account_number)}-${row.user_number}`,
   nickname: row.nickname,
   gender: row.gender,
   birthYear: row.birth_year,
@@ -89,18 +97,18 @@ export function createStore(db, { now = () => Date.now() } = {}) {
       .bind(now(), actor, action, accountId, targetId, JSON.stringify(detail));
 
   async function requireAccount(accountId) {
-    const row = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(accountId).first();
+    const row = await db.prepare("SELECT a.*, n.number FROM accounts a JOIN account_numbers n ON n.account_id = a.id WHERE a.id = ?").bind(accountId).first();
     return row ?? fail(404, "account_not_found");
   }
 
   // 家庭IDとユーザーIDの両方で必ず絞り込む。他家庭のIDは「存在しない」と同じ応答になる。
   async function requireUser(accountId, userId) {
-    const row = await db.prepare("SELECT * FROM users WHERE id = ? AND account_id = ?").bind(userId, accountId).first();
+    const row = await db.prepare(`${USER_ROWS} WHERE u.id = ? AND u.account_id = ?`).bind(userId, accountId).first();
     return row ?? fail(404, "user_not_found");
   }
 
   async function listUsers(accountId) {
-    const { results } = await db.prepare("SELECT * FROM users WHERE account_id = ? ORDER BY created_at, rowid")
+    const { results } = await db.prepare(`${USER_ROWS} WHERE u.account_id = ? ORDER BY un.number`)
       .bind(accountId).all();
     return results.map(publicUser);
   }
@@ -214,7 +222,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
     async getAccount(accountId) {
       const account = await requireAccount(accountId);
       const users = await listUsers(accountId);
-      return { id: account.id, userLimit: account.user_limit, userCount: users.length, users };
+      return { id: account.id, number: formatNumber(account.number), userLimit: account.user_limit, userCount: users.length, users };
     },
 
     async addUser(accountId, input) {
@@ -228,6 +236,8 @@ export function createStore(db, { now = () => Date.now() } = {}) {
         await db.batch([
           db.prepare(`INSERT INTO users (id, account_id, nickname, gender, birth_year, birth_month, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, accountId, nickname, gender, year, month, at, at),
+          db.prepare(`INSERT INTO user_numbers (user_id, account_id, number)
+            SELECT ?, ?, COALESCE(MAX(number), 0) + 1 FROM user_numbers WHERE account_id = ?`).bind(id, accountId, accountId),
           audit("family", "user.create", accountId, id)
         ]);
       } catch (error) {
@@ -285,21 +295,34 @@ export function createStore(db, { now = () => Date.now() } = {}) {
         if (typeof label !== "string" || !label.trim() || label.length > 40) fail(400, "invalid_label");
         const limit = readLimit(userLimit);
         const id = newId("acc");
+        const number = newNumber();
         const at = now();
         await db.batch([
           db.prepare("INSERT INTO accounts (id, operator_label, user_limit, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
             .bind(id, label.trim(), limit, at, at),
+          db.prepare("INSERT INTO account_numbers (account_id, number) VALUES (?, ?)").bind(id, number),
           audit(actor, "account.create", id, id, { userLimit: limit })
         ]);
-        return { id, label: label.trim(), status: "active", userLimit: limit, userCount: 0 };
+        return { id, number: formatNumber(number), label: label.trim(), status: "active", userLimit: limit, userCount: 0 };
       },
 
       async listAccounts() {
-        const { results } = await db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM users u WHERE u.account_id = a.id) AS user_count
-          FROM accounts a ORDER BY a.created_at, a.rowid`).all();
+        const { results } = await db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM users u WHERE u.account_id = a.id) AS user_count,
+          n.number FROM accounts a JOIN account_numbers n ON n.account_id = a.id ORDER BY a.created_at, a.rowid`).all();
         return results.map((row) => ({
-          id: row.id, label: row.operator_label, status: row.status, userLimit: row.user_limit, userCount: row.user_count
+          id: row.id, number: formatNumber(row.number), label: row.operator_label, status: row.status, userLimit: row.user_limit, userCount: row.user_count
         }));
+      },
+
+      // 問い合わせで聞いた「おうち番号」または「お子さまの番号」から家庭を探す。
+      async findByNumber(input) {
+        const text = typeof input === "string" && input.length <= 40 ? cleanCode(input) : "";
+        const [, number, child] = text.match(/^([0-9A-Z]{6})(\d{0,2})$/) ?? fail(400, "invalid_number");
+        const row = await db.prepare(`SELECT n.account_id, u.user_id FROM account_numbers n
+          LEFT JOIN user_numbers u ON u.account_id = n.account_id AND u.number = ? WHERE n.number = ?`)
+          .bind(Number(child || 0), number).first();
+        if (!row || (child && !row.user_id)) fail(404, "number_not_found");
+        return { accountId: row.account_id, userId: row.user_id };
       },
 
       async listUsers(accountId) {
