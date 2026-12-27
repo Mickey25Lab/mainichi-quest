@@ -82,6 +82,36 @@ module.exports = [
       }
     }
   }},
+  // MQ-86: a tapped quest must respond at once, also after leaving a quest.
+  {id:"quest-select", video:true, async run({page,url,snap}) {
+    await start(page,url);
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
+    await page.reload();
+    const quest=page.locator("#mode-select-normal");
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    for(const round of ["first","second"]){
+      await quest.click();
+      await page.locator("#play-screen.active").waitFor();
+      await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled);
+      await snap(round+"-start");
+      await page.locator("#quit-button").click();
+      await page.locator("#quit-confirm-cancel").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+    }
+    await snap("list");
+    // Hold image decoding so the accepted state can be photographed.
+    await page.evaluate(()=>{
+      const decode=HTMLImageElement.prototype.decode,gate=new Promise(resolve=>{window.releaseDecode=resolve;});
+      HTMLImageElement.prototype.decode=function(){return gate.then(()=>decode.call(this));};
+    });
+    await quest.click();
+    await page.mouse.move(2,2);
+    await snap("tapped");
+    await page.evaluate(()=>window.releaseDecode());
+    await page.locator("#play-screen.active").waitFor();
+  }},
   // MQ-123: the previous gauge must stay until the next question replaces it.
   {id:"gauge-hold", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
