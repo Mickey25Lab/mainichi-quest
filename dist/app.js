@@ -7991,7 +7991,7 @@
   // far down the artwork (0 to 1) the name band cuts it. Tuned by eye so that the face clears the
   // band and the master medal behind stays readable. Unlisted beasts keep the shared portrait.
   const beastCardPortraits = Object.freeze({
-    2:[.97,.6], 3:[.95,.56], 5:[.94,.69], 6:[.97,.68], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
+    2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
     12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86], 18:[.92,.75]
   });
   function cardPortrait(index, progress) {
