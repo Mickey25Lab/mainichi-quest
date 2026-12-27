@@ -129,6 +129,60 @@ module.exports = [
       }
     }
   }},
+  // MQ-125: the rarity badge in every acquisition scene, longest name (four stars) included.
+  {id:"rarity-badge", video:true, async run({page,url,snap}) {
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewReward=showReward;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    await page.mouse.click(2,2);
+    // [name, stage, kind, vehicle, seconds until the shot]
+    for(const [name,stage,kind,vehicle,at] of [
+      ["discovery",1,"discovery",0,4.3],["equipment-falling",4,"evolution",15,2],["medal-falling",5,"evolution",15,2.7],
+      ["medal-get",5,"evolution",19,9],["buddy",0,"buddy",15,8],["beast",0,"fusion",15,11.5]
+    ]){
+      await page.evaluate(([stage,kind,vehicleIndex])=>{
+        window.reviewDone=false;
+        window.reviewReward({stage,vehicleIndex,isNew:true,kind},false,()=>{window.reviewDone=true});
+      },[stage,kind,vehicle]);
+      await page.locator("#acquisition-movie, #beast-fusion canvas, dialog[open] canvas").first().waitFor({state:"visible",timeout:15000});
+      await page.waitForTimeout(at*1000);
+      await snap(name);
+      await page.waitForFunction(()=>window.reviewDone,null,{timeout:20000});
+    }
+  }},
+  // MQ-86: a tapped quest must respond at once, also after leaving a quest.
+  {id:"quest-select", video:true, async run({page,url,snap}) {
+    await start(page,url);
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
+    await page.reload();
+    const quest=page.locator("#mode-select-normal");
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    for(const round of ["first","second"]){
+      await quest.click();
+      await page.locator("#play-screen.active").waitFor();
+      await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled);
+      await snap(round+"-start");
+      await page.locator("#quit-button").click();
+      await page.locator("#quit-confirm-cancel").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+    }
+    await snap("list");
+    // Hold image decoding so the accepted state can be photographed.
+    await page.evaluate(()=>{
+      const decode=HTMLImageElement.prototype.decode,gate=new Promise(resolve=>{window.releaseDecode=resolve;});
+      HTMLImageElement.prototype.decode=function(){return gate.then(()=>decode.call(this));};
+    });
+    await quest.click();
+    await page.mouse.move(2,2);
+    await snap("tapped");
+    await page.evaluate(()=>window.releaseDecode());
+    await page.locator("#play-screen.active").waitFor();
+  }},
   // MQ-123: the previous gauge must stay until the next question replaces it.
   {id:"gauge-hold", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -187,6 +241,76 @@ module.exports = [
       }
       await snap(c.name+"-next");
     }
+  }},
+  // MQ-129: a new round must show 0秒 from its first visible frame.
+  {id:"round-timer", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    // Test-only access: end a round without answering every question, and
+    // allow replaying a mode whose daily mission is already complete.
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewFinishRound=finishRound;isModeAvailableForMission=()=>true;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    // The timer waits for the character entrance (about one second), which
+    // only plays for vehicles the child has already discovered.
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
+    await page.reload();
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
+    const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes('$("elapsed-time").textContent = formatTime(0)'));
+    const elapsed=page.locator("#elapsed-time");
+    // Record every distinct time shown while the play screen is visible.
+    const watch=()=>page.evaluate(()=>{
+      const seen=window.timerSeen=[];
+      const sample=()=>{
+        if(window.timerSeen!==seen)return;
+        const text=document.querySelector("#elapsed-time").textContent;
+        if(document.querySelector("#play-screen.active")&&seen.at(-1)!==text)seen.push(text);
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    const play=async(name,open)=>{
+      await watch();
+      await open();
+      await page.locator("#play-screen.active").waitFor({timeout:30000});
+      await snap(name+"-first");
+      await page.waitForFunction(()=>window.timerSeen.includes("0秒")&&window.timerSeen.at(-1)==="3秒",null,{timeout:30000});
+      const seen=await page.evaluate(()=>window.timerSeen);
+      console.log("MQ-129",name,JSON.stringify(seen));
+      if(revised)assert.deepEqual(seen,["0秒","1秒","2秒","3秒"],name);
+    };
+    const finish=async()=>{
+      const shown=await elapsed.textContent();
+      await page.evaluate(()=>{window.timerSeen=null;window.reviewFinishRound();});
+      await page.locator("#result-screen.active").waitFor({timeout:30000});
+      const result=await page.locator("#result-time").textContent();
+      assert.equal(await elapsed.textContent(),result);
+      assert.ok(parseInt(result)>=parseInt(shown),"result time "+result+" < "+shown);
+    };
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("initial",()=>page.locator("#mode-select-normal").click());
+    // Pausing keeps the time; quitting returns to the mode list.
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm").waitFor();
+    const paused=await elapsed.textContent();
+    await page.waitForTimeout(1500);
+    assert.equal(await elapsed.textContent(),paused);
+    await page.locator("#quit-confirm-continue").click();
+    await page.waitForFunction(before=>parseInt(document.querySelector("#elapsed-time").textContent)===parseInt(before)+1,paused,{timeout:5000});
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm-cancel").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("after-quit",()=>page.locator("#mode-select-number-cards").click());
+    await finish();
+    await play("after-finish-again",()=>page.locator("#again-button").click());
+    await finish();
+    await page.locator("#finish-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("after-finish-other",()=>page.locator("#mode-select-normal").click());
   }},
   {id:"incubator-progress", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -340,6 +464,100 @@ module.exports = [
     await charge("quest",128,138);
   }},
 
+  // MQ-117: the exit sits at the same bottom-right spot on every learning screen.
+  {id:"corner-controls", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    // Speech never ends headlessly; finish each utterance so the full button row appears.
+    await page.addInitScript(()=>Object.defineProperty(window,"speechSynthesis",{value:{
+      getVoices:()=>[],cancel(){},pause(){},resume(){},addEventListener(){},speak(u){setTimeout(()=>u.onend?.(),50);}
+    }}));
+    await start(page,url);
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:120}))));
+    const revised=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--play-quit-width").trim()!=="");
+    // Stage-canvas boxes, plus the number of text lines actually rendered.
+    const boxes=(screen,ids)=>page.evaluate(({screen,ids})=>{
+      const st=document.querySelector(screen+" > div").getBoundingClientRect(),k=st.width/1400,out={};
+      for(const id of ids){
+        const e=document.getElementById(id),r=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e);
+        out[id]={l:(r.left-st.left)/k,t:(r.top-st.top)/k,r:(r.right-st.left)/k,b:(r.bottom-st.top)/k,
+          lines:new Set([...g.getClientRects()].map(x=>Math.round(x.top))).size,text:g.getBoundingClientRect().width/k,wrap:getComputedStyle(e).whiteSpace};
+      }
+      return out;
+    },{screen,ids});
+    const check=(b,quit,row)=>{
+      if(!revised)return;
+      const q=b[quit];
+      assert.ok(Math.abs(q.l-1248)<1&&Math.abs(q.r-1358)<1&&Math.abs(q.b-1033)<1,"exit position "+JSON.stringify(q));
+      for(const id of row){assert.equal(b[id].lines,1,id+" wrapped");assert.equal(b[id].wrap,"nowrap",id);assert.ok(b[id].text<b[id].r-b[id].l-6,id+" text overflow");}
+      for(let i=1;i<row.length;i++)assert.ok(b[row[i]].l-b[row[i-1]].r>=15,row[i-1]+" / "+row[i]+" "+JSON.stringify(b));
+    };
+    const open=async mode=>{
+      await page.reload();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-"+mode).click();
+    };
+    await open("normal");
+    await page.locator("#play-screen.active").waitFor({timeout:30000});
+    await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled,null,{timeout:25000});
+    check(await boxes("#play-screen",["assist-button","bgm-toggle-button","quit-button"]),"quit-button",["assist-button","bgm-toggle-button","quit-button"]);
+    await snap("arithmetic");
+    // Hold the clock so the widest countdown, あと 10 秒, stays on screen.
+    await page.evaluate(()=>{const t=performance.now();performance.now=()=>t;});
+    for(let i=0;i<2;i++)await page.locator('.number-key[data-number="9"]').click();
+    await page.locator("#no-remainder-key").click();
+    await page.locator("#wrong-answer-next").waitFor({timeout:10000});
+    assert.equal(await page.locator("#wrong-answer-countdown").textContent(),"あと 10 秒");
+    const row=["wrong-answer-countdown","assist-button","bgm-toggle-button","quit-button"];
+    check(await boxes("#play-screen",row),"quit-button",row);
+    await snap("wrong-answer-10");
+    await open("dolch-basic");
+    await page.locator("#phonics-words-screen.active").waitFor({timeout:30000});
+    await page.locator("#phonics-words-action").click();
+    await page.locator("#phonics-words-picture").waitFor({timeout:15000});
+    const words=["phonics-words-action","phonics-words-replay","phonics-words-back"];
+    check(await boxes("#phonics-words-screen",words),"phonics-words-back",words);
+    await snap("english-words");
+    if(revised){
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-confirm").waitFor();
+      await snap("english-quit-confirm");
+      await page.locator("#lesson-quit-continue").click();
+      assert.equal(await page.locator("#phonics-words-screen.active").count(),1);
+      assert.equal(await page.locator("#phonics-words-picture").isVisible(),true);
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-cancel").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+    }
+    await open("dolch-test");
+    await page.locator("#dolch-test-screen.active").waitFor({timeout:30000});
+    await page.locator("#dolch-test-replay:not([disabled])").waitFor({timeout:15000});
+    const test=["dolch-test-replay","dolch-test-quit"];
+    check(await boxes("#dolch-test-screen",test),"dolch-test-quit",test);
+    await snap("english-test");
+    // A stand-in player: the real one needs a YouTube session.
+    await page.addInitScript(()=>{window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:function(id,o){
+      const p={state:-1,getPlayerState(){return this.state;},getCurrentTime:()=>0,seekTo(){},stopVideo(){},destroy(){},
+        playVideo(){this.state=1;o.events.onStateChange({data:1});},pauseVideo(){this.state=2;o.events.onStateChange({data:2});}};
+      setTimeout(()=>o.events.onReady({target:p}),0);return p;}};});
+    await open("phonics-part-2");
+    await page.locator("#phonics-intro-start:not([disabled])").click({timeout:30000});
+    await page.locator("#phonics-youtube-screen.active").waitFor({timeout:15000});
+    check(await boxes("#phonics-youtube-screen",["phonics-youtube-end","phonics-youtube-back"]),"phonics-youtube-back",["phonics-youtube-end","phonics-youtube-back"]);
+    await snap("video");
+    if(revised){
+      for(const [button,name] of [["#phonics-youtube-end","video-finished-question"],["#phonics-youtube-back","video-quit-question"]]){
+        await page.locator(button).click();
+        await page.locator("#phonics-youtube-confirm").waitFor();
+        assert.ok(await page.evaluate(()=>document.querySelector("#phonics-youtube-confirm").getBoundingClientRect().top>=document.querySelector(".phonics-youtube-player-frame").getBoundingClientRect().bottom),"covers the player");
+        await snap(name);
+        await page.locator("#phonics-youtube-confirm-stay").click();
+      }
+      await page.locator("#phonics-youtube-end").click();
+      await page.locator("#phonics-youtube-confirm-leave").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:30000});
+    }
+  }},
   {id:"arithmetic-grading", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
@@ -400,6 +618,128 @@ module.exports = [
     await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
   }},
+  // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
+  {id:"collection-controls", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator("#collection-back").count()){
+      await snap("before-controls","unavailable");
+      return;
+    }
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+      const key="warizan-robot:profiles-v1",registry=JSON.parse(localStorage.getItem(key));
+      registry.profiles.find(p=>p.profileId===store.getActiveProfileId()).energyCapsuleCount=10;
+      localStorage.setItem(key,JSON.stringify(registry));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+    const confirm=page.locator("#collection-exit-confirm");
+    // Read the top-most controls in canvas units, then prove x opens the confirmation and cancel keeps the screen.
+    const check=async(name,exit,back)=>{
+      const read=()=>page.evaluate(([exit,back])=>{
+        const stage=document.querySelector(".screen.active .collection-stage, .screen.active .collection-detail-stage").getBoundingClientRect(),k=1400/stage.width;
+        const box=s=>{
+          const e=document.querySelector(s),r=e?.getBoundingClientRect();
+          if(!r?.width)return null;
+          return {right:Math.round((stage.right-r.right)*k),top:Math.round((r.top-stage.top)*k),w:Math.round(r.width*k),h:Math.round(r.height*k),
+            hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),bg:getComputedStyle(e).backgroundImage};
+        };
+        return {exit:box(exit),back:back?box(back):null};
+      },[exit,back]);
+      const now=await read();
+      const at=(b,right)=>assert.deepEqual([b?.right,b?.top,b?.w,b?.h,b?.hit],[right,28,65,65,true],name+JSON.stringify(now));
+      at(now.exit,28);assert.match(now.exit.bg,/206, 74, 59/,name);
+      if(back){at(now.back,105);assert.match(now.back.bg,/33, 78, 128/,name);}
+      await snap(name);
+      await page.locator(exit).click();
+      await confirm.waitFor();
+      assert.ok(await page.locator("#collection-exit-no").evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),name+": confirmation is covered");
+      if(name.startsWith("sheet"))await snap(name+"-exit-confirm");
+      await page.locator("#collection-exit-no").click();
+      await confirm.waitFor({state:"hidden"});
+      assert.deepEqual(await read(),now,name+": cancel must keep the screen");
+    };
+    const top=async()=>{await page.locator("#collection-grid").waitFor();assert.equal(await page.locator("#collection-back").isVisible(),false);};
+    const tab=c=>page.locator('.screen.active .category-button[data-category="'+c+'"]').click();
+    await top();
+    // The item icon and the return arrow share one slot; every top-right control is the same square.
+    await check("garage-top","#collection-exit","#collection-item-button");
+    const slots=await page.evaluate(()=>["#collection-exit","#collection-item-button","#incubator-room-button"].map(s=>{const r=document.querySelector(s).getBoundingClientRect(),k=1400/document.querySelector("#collection-stage").getBoundingClientRect().width;return [r.left,r.top,r.width,r.height].map(v=>v*k);}));
+    for(const [i,[left,topEdge,w,h]] of slots.entries())for(const [value,expected] of [[left,slots[0][0]-77*i],[topEdge,slots[0][1]],[w,65],[h,65]])assert.ok(Math.abs(value-expected)<.1,JSON.stringify(slots));
+    for(const c of ["vehicle","robot","super-robot","equipment","medal"]){
+      await tab(c);
+      await page.locator(".collection-scene-item").first().waitFor();
+      await check("list-"+c,"#collection-exit","#collection-back");
+    }
+    await page.locator("#collection-back").click();
+    await top();
+    // A detail opened from page 2 of a list returns to that same page.
+    await tab("super-robot");
+    await page.locator("#collection-series-next").click();
+    await page.waitForTimeout(900);
+    const onPage=()=>page.locator("#collection-page-indicator").innerHTML();
+    const page2=await onPage();
+    await page.locator(".collection-super-hit:not(.is-front)").first().click();
+    await page.locator(".mq-character-info").waitFor();
+    await check("sheet-from-list",".mq-info-exit",".mq-info-close");
+    await page.locator(".mq-info-art").dblclick();
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await check("detail","#detail-exit","#detail-back");
+    await page.locator(".detail-slot-super").click();
+    await page.locator(".mq-character-info").waitFor();
+    await check("sheet-from-detail",".mq-info-exit",".mq-info-close");
+    await page.locator(".mq-info-close").click();
+    await page.locator(".mq-character-info").waitFor({state:"detached"});
+    await page.locator("#detail-back").click();
+    await page.locator("#collection-screen.active .collection-stage.is-category-view").waitFor();
+    assert.equal(await onPage(),page2,"back must restore the source page");
+    await page.locator("#collection-back").click();
+    await top();
+    // A detail opened from the garage top returns to the garage top.
+    await page.locator('#collection-grid .collection-card[data-vehicle="4"]').click();
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await page.locator("#detail-back").click();
+    await top();
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor();
+    await check("incubator-room","#incubator-room-exit","#incubator-room-back");
+    await page.locator(".incubator-chamber").first().click();
+    await page.locator(".incubator-picker").waitFor();
+    await check("incubator-picker","#incubator-room-exit",".incubator-picker-close");
+    await page.locator(".incubator-picker-close").click();
+    await page.locator(".incubator-picker").waitFor({state:"detached"});
+    await page.locator("#incubator-room-back").click();
+    await top();
+    const capsules=()=>page.evaluate(()=>{const s=window.MQProfileStorage.createProfileStorage(localStorage);return JSON.parse(localStorage.getItem("warizan-robot:profiles-v1")).profiles.find(p=>p.profileId===s.getActiveProfileId()).energyCapsuleCount;});
+    await page.locator("#collection-item-button").click();
+    await check("items","#collection-item-exit","#collection-item-back");
+    await page.locator("#collection-item-use").click();
+    await check("items-question","#collection-item-exit");
+    await page.locator("#collection-item-select-start").click();
+    await check("items-choose-vehicle","#collection-exit","#collection-back");
+    await page.locator("#collection-back").click();
+    await page.locator("#collection-item-panel").waitFor();
+    assert.equal(await capsules(),10,"going back must not use a capsule");
+    await page.locator("#collection-item-back").click();
+    await top();
+    // Leaving from inside an information sheet ends the collection and keeps the shared dialog.
+    await tab("medal");
+    await page.locator(".collection-scene-item").first().click();
+    await page.locator(".mq-character-info").waitFor();
+    await page.locator(".mq-info-exit").click();
+    await page.locator("#collection-exit-yes").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    assert.equal(await page.locator(".mq-character-info").count(),0);
+    assert.equal(await page.locator("#collection-stage > #collection-exit-confirm").count(),1);
+  }},
   {id:"vehicle-request", async run({page,url,snap}) {
     await start(page,url);
     await page.locator("#admin-settings-button").click();
@@ -420,6 +760,41 @@ module.exports = [
       await confirm.locator(".quit-confirm-continue").click();
       await snap("continued");
     }
+  }},
+  {id:"garage-entry", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false})));
+      store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.waitForTimeout(1500);
+    // Record when the movie turns fully white, when the garage starts to show, and when it is clear.
+    await page.evaluate(()=>{
+      const t=window.garageEntryTimes={};
+      const sample=()=>{
+        const layer=document.getElementById("garage-entry-movie");
+        if(layer){
+          const video=layer.querySelector("video"), opacity=Number(getComputedStyle(layer).opacity), now=performance.now();
+          if(opacity===1)t.shown??=now;
+          if(video.currentTime>=1.73)t.white??=now;
+          if(t.shown&&opacity<1){t.fade??=now;t.fadeMovieTime??=video.currentTime;}
+          t.ended=t.ended||video.ended;
+        }else if(t.shown){t.clear=performance.now();return;}
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.locator("#top-collection-button").click();
+    await page.waitForFunction(()=>window.garageEntryTimes.clear,null,{timeout:45000});
+    const t=await page.evaluate(()=>window.garageEntryTimes);
+    console.log("garage-entry",JSON.stringify({movieToFade:Math.round(t.fade-t.shown),fade:Math.round(t.clear-t.fade),total:Math.round(t.clear-t.shown),fadeMovieTime:t.fadeMovieTime,ended:t.ended}));
+    assert.ok(t.fade&&t.ended,"the movie must play to its end and fade");
+    assert.equal(await page.locator("#collection-screen.active").count(),1);
+    await snap("garage");
   }},
   {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -584,5 +959,29 @@ module.exports = [
       await page.waitForTimeout(9800);
       await snap("hatch");
     }
+  }}
+  ,{id:"beast-energy", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300})));
+    });
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes("beastEnergy"));
+    await page.locator("#top-collection-button").click();
+    await page.locator('#collection-grid .collection-card[data-vehicle="3"]').click();
+    await page.locator("#collection-detail-screen.active #detail-progress-ui .energy-value").waitFor();
+    if(revised)assert.deepEqual(await page.locator("#detail-progress-ui .energy-value span").allTextContents().then(v=>v.filter(Boolean)),["13","1000"]);
+    await page.waitForTimeout(1500);
+    await snap("detail");
+    await page.reload();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-normal").click();
+    await page.locator("#play-screen.active").waitFor();
+    await page.locator("#energy-progress .energy-value").waitFor();
+    await page.waitForTimeout(1500);
+    await snap("play");
   }}
 ];

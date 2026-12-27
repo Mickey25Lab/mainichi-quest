@@ -234,6 +234,12 @@
         <p class="phonics-youtube-status" id="phonics-youtube-status" role="status" hidden></p>
         <button class="phonics-youtube-start" id="phonics-youtube-start" type="button" hidden>再生する</button>
         <button class="phonics-youtube-end is-pending" id="phonics-youtube-end" type="button">動画を見たよ</button>
+        <div class="phonics-youtube-confirm" id="phonics-youtube-confirm" role="dialog" aria-label="動画の確認" hidden>
+          <p id="phonics-youtube-finished-question"><ruby>動画<rt>どうが</rt></ruby>はおわった？</p>
+          <p id="phonics-youtube-quit-question" hidden>とちゅうだけど、やめていい？</p>
+          <button class="phonics-youtube-confirm-stay" id="phonics-youtube-confirm-stay" type="button">まだ<ruby>見<rt>み</rt></ruby>てるよ</button>
+          <button class="phonics-youtube-confirm-leave" id="phonics-youtube-confirm-leave" type="button">おわったよ</button>
+        </div>
       </div>
     </section>
 
@@ -371,6 +377,17 @@
       </div>
     </div>
 
+    <div class="answer-confirm quit-confirm" id="lesson-quit-confirm" role="dialog" aria-modal="true" aria-labelledby="lesson-quit-title" hidden>
+      <div class="answer-confirm-card quit-confirm-card">
+        <h2 id="lesson-quit-title">えいごをやめる？</h2>
+        <p><span>やめると、のりものを<br><ruby>育<rt>そだ</rt></ruby>てられないよ。</span><strong>やめていい？</strong></p>
+        <div class="answer-confirm-actions quit-confirm-actions">
+          <button class="quit-confirm-cancel" id="lesson-quit-cancel" type="button">やめる</button>
+          <button class="quit-confirm-continue" id="lesson-quit-continue" type="button">つづける</button>
+        </div>
+      </div>
+    </div>
+
     <section class="screen transition-screen" id="transition-screen" aria-live="polite">
       <div class="transition-stage">
         <img class="transition-background" src="./assets/ui/top/top_background.webp" width="1400" height="1050" decoding="async" alt="">
@@ -437,11 +454,13 @@
           <h2 id="collection-header-title">ロボット<ruby>秘密基地<rt>ひみつきち</rt></ruby></h2>
           <button class="collection-item-button" id="collection-item-button" type="button" aria-label="アイテム（0個）" aria-haspopup="dialog" aria-controls="collection-item-dialog"><span class="collection-item-symbol" aria-hidden="true"><img src="./assets/ui/collection/garage_icons/icon_items.webp" width="34" height="34" alt=""></span><span id="collection-item-count" data-empty="true" aria-hidden="true">0</span></button>
           <button id="incubator-room-button" type="button" aria-label="インキュベータールーム" hidden><img src="./assets/ui/collection/garage_icons/icon_incubator.webp" alt=""></button><div class="medal-count" id="collection-medal-count-block"><svg class="ui-icon master-medal-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#master-medal"></use></svg><span>マスターメダル<br><strong id="medal-count">0 / 20</strong></span></div>
-          <button class="collection-end collection-close-icon" id="collection-exit" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button>
+          <button class="collection-end collection-close-icon" id="collection-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="collection-back" type="button" aria-label="前の画面へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
         </header>
-        <section id="incubator-room" aria-label="インキュベータールーム" hidden><div class="incubator-room-backdrop" aria-hidden="true"></div><div class="incubator-room-content"><header><button type="button" id="incubator-room-back">ガレージへもどる</button></header><div class="incubator-slots"></div></div><button class="collection-end collection-close-icon" id="incubator-room-exit" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button></section><div class="collection-item-dialog" id="collection-item-dialog" role="dialog" aria-modal="true" aria-label="アイテム" hidden>
+        <section id="incubator-room" aria-label="インキュベータールーム" hidden><div class="incubator-room-backdrop" aria-hidden="true"></div><div class="incubator-room-content"><header><button class="collection-back-icon" id="incubator-room-back" type="button" aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></header><div class="incubator-slots"></div></div><button class="collection-end collection-close-icon" id="incubator-room-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button></section><div class="collection-item-dialog" id="collection-item-dialog" role="dialog" aria-modal="true" aria-label="アイテム" hidden>
+          <button class="collection-close-icon" id="collection-item-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="collection-item-back" type="button" aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
           <div class="collection-item-panel" id="collection-item-panel">
-            <button type="button" class="collection-item-close" id="collection-item-close" aria-label="アイテム一覧を閉じる">×</button>
             <h3>アイテム</h3>
             <img class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt="">
             <h4>エネルギーカプセル <span id="collection-item-owned"></span></h4>
@@ -516,7 +535,8 @@
     <section class="screen collection-detail-screen" id="collection-detail-screen" aria-label="コレクション詳細">
       <div class="collection-detail-stage">
         <header class="detail-header">
-          <button class="collection-close-icon" id="detail-back" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button>
+          <button class="collection-close-icon" id="detail-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="detail-back" type="button" aria-label="前の画面へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
           <div class="collection-time collection-time-panel">あと<strong id="detail-seconds">60</strong>秒</div>
         </header>
         <div class="detail-view">
@@ -806,6 +826,7 @@
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">
   <script src="./scripts/dolch-test.js"></script>
+  <script src="./scripts/rarity-badge.js"></script>
   <script src="./scripts/buddy-hatch.js"></script>
   <script src="./scripts/beast-fusion.js"></script>
   <script src="./scripts/incubator.js"></script>

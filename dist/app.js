@@ -289,7 +289,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -316,9 +316,19 @@
       ...(hasEgg ? { egg: true } : {}),
       ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? {
         hatched: true,
-        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {})
+        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {}),
+        ...(Number(value.fusionEnergy) >= 300 && Number.isFinite(value.beastEnergy) ? { beastEnergy: Math.max(0, Math.min(1000, Math.floor(value.beastEnergy))) } : {})
       } : {})
     };
+  }
+  // TEMPORARY: the only pre-existing Beast is a delivery truck whose player had
+  // 13 energy. Seed its new gauge once; the saved field prevents a second run.
+  // Remove after the device shows it. fusionEnergy:300 is never changed.
+  function seedLegacyBeastEnergy(progress) {
+    const truck = progress[3];
+    if (!isFused(truck) || truck.beastEnergy !== undefined) return false;
+    truck.beastEnergy = 13;
+    return true;
   }
   function loadRewardProgress() {
     incubatorPending = null;
@@ -326,7 +336,10 @@
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
       const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
+      if (Array.isArray(saved) && saved.length === vehicles.length) {
+        state.rewardProgress = saved.map(normalizeVehicleProgress);
+        if (!qaProgressModeEnabled() && seedLegacyBeastEnergy(state.rewardProgress)) profileStore.setRewardProgress(state.rewardProgress);
+      }
       else {
         const legacyCollection = profileStore.getCollectionStages();
         if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
@@ -440,7 +453,7 @@
   // vehicle's progress. Initialize before attaching; paint the number and
   // fill on the same frame without a second CSS interpolation.
   function energyCapsuleHeight(needed) {
-    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374 })[needed] || 194;
+    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374, 1000:374 })[needed] || 194;
   }
   function prepareChargeProgressPanel(panel, progress) {
     if (!progress.friendly) {
@@ -558,7 +571,7 @@
     }
     try {
       const before = state.rewardProgress[vehicleIndex];
-      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched)));
+      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && !isFused(before) && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched) || isFused(progress)));
       const model = window.MQIncubator.unlock(window.MQIncubator.reconcile(incubatorState(), state.rewardProgress, next), next, chargedEggOrBuddy);
       const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
       if (!committed) return false;
@@ -664,12 +677,16 @@
     const scenario = qaDailyBonusScenario();
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
+  function vehicleRarityBadge(index) {
+    return { label: vehicles[index].rarityLabel, stars: vehicles[index].rarityStars };
+  }
   async function playFusion(index) {
     if ($("beast-fusion")) return;
     stopBackgroundMusic({ clearDesired:false });
     try {
       await window.BeastFusion.play({
         name: vehicles[index].nameJa,
+        rarity: vehicleRarityBadge(index),
         urls: [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src,
           beastPath(index), vehicleLogoTitlePath(index)],
         options: vehicles[index].fusionOptions,
@@ -884,14 +901,16 @@
     const progress = vehicleProgress(vehicleIndex);
     return progress.discovered ? progress.stage : 1;
   }
-  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300 });
+  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300, 9: 1000 });
   function requiredEnergyForStage(stage) { return energyRequirementsByStage[stage] || 0; }
   function isFused(progress) { return Boolean(progress.hatched && progress.fusionEnergy >= 300); }
-  function activeEnergy(progress) { return progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
+  // After fusion a separate 0-1000 gauge starts; fusionEnergy stays 300 as proof of the Beast.
+  function isBeastEnergyFull(progress) { return isFused(progress) && progress.beastEnergy >= 1000; }
+  function activeEnergy(progress) { return isFused(progress) ? progress.beastEnergy || 0 : progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
   function beastPath(index) {
     return window.BuddyHatch.get(index).src.replace("/11_beast_pet/", "/12_beast_mode/").replace(".webp", "_beast_mode.webp");
   }
-  function energyStageForProgress(progress) { return progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
+  function energyStageForProgress(progress) { return isFused(progress) ? 9 : progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
   function requiredEnergyForProgress(progress) { return requiredEnergyForStage(energyStageForProgress(progress)); }
   function energyStageForRequired(required) { return ({ 30: 2, 50: 3, 100: 4, 200: 5 })[required] || 0; }
   function progressSpeechBubbleSpec(vehicleIndex) {
@@ -1051,7 +1070,24 @@
     button.disabled = true;
     openCollection({ showSessionMarkers: false, durationMs: 60000 });
   }
+  // MQ-86: show at once that a quest tap was accepted, and ignore further taps
+  // while it is being prepared. Every screen change ends this state; the time
+  // limit keeps the list usable even if a preparation never finishes.
+  let questStartTimer = null;
+  function endQuestStart() {
+    if (questStartTimer === null) return;
+    window.clearTimeout(questStartTimer);
+    questStartTimer = null;
+    document.querySelectorAll(".mode-select-choice.is-starting").forEach((button) => button.classList.remove("is-starting"));
+  }
+  function acceptQuestStart(mode) {
+    if (questStartTimer !== null) return false;
+    document.querySelector(`.mode-select-choice[data-mode="${mode}"]`)?.classList.add("is-starting");
+    questStartTimer = window.setTimeout(endQuestStart, 10000);
+    return true;
+  }
   function showScreen(id) {
+    endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
@@ -1115,6 +1151,8 @@
     $("phonics-youtube-start").hidden = true;
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.remove("is-pending");
+    // The video has really ended, so the "is it over?" question is settled.
+    if (phonicsYoutubeConfirmKind === "finished") closePhonicsYoutubeConfirm();
   }
   function runPhonicsYoutubeCheckpointPoll() {
     stopPhonicsYoutubePolling();
@@ -1344,7 +1382,8 @@
   }
   function showPhonicsIntro(lessonId, modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
-    if (!selectPhonicsYoutubeLesson(lessonId)) return;
+    if (!acceptQuestStart(modeId)) return;
+    if (!selectPhonicsYoutubeLesson(lessonId)) { endQuestStart(); return; }
     phonicsYoutube.activeModeId = modeId;
     const introRequestId = ++visualRequestId;
     beginDailyMissionAttempt(modeId);
@@ -1418,6 +1457,7 @@
     clearPhonicsCountdown();
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
+    closePhonicsYoutubeConfirm();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1440,8 +1480,56 @@
     // sees playVideo() after the user-gesture window has expired and blocks it.
     preparePhonicsYoutubePlayback();
   }
+  // MQ-117: confirm before leaving an English word lesson, like arithmetic.
+  let lessonQuit = null;
+  function openLessonQuitConfirmation(lesson) {
+    if (lessonQuit) return;
+    lessonQuit = lesson;
+    lesson.pause?.();
+    $("lesson-quit-confirm").hidden = false;
+    $("lesson-quit-continue").focus();
+  }
+  function closeLessonQuitConfirmation() {
+    const lesson = lessonQuit;
+    lessonQuit = null;
+    $("lesson-quit-confirm").hidden = true;
+    lesson?.resume?.();
+  }
+  function confirmLessonQuit() {
+    const lesson = lessonQuit;
+    closeLessonQuitConfirmation();
+    lesson?.quit();
+  }
+  // The video keeps playing: this panel sits below the player and never covers it.
+  let phonicsYoutubeConfirmKind = null;
+  function openPhonicsYoutubeConfirm(kind) {
+    phonicsYoutubeConfirmKind = kind;
+    const finished = kind === "finished";
+    $("phonics-youtube-finished-question").hidden = !finished;
+    $("phonics-youtube-quit-question").hidden = finished;
+    // The safe choice is where the tapped button was, so a double tap cannot leave.
+    $("phonics-youtube-confirm").classList.toggle("is-quit", !finished);
+    $("phonics-youtube-confirm-leave").textContent = finished ? "おわったよ" : "やめる";
+    $("phonics-youtube-confirm").hidden = false;
+    $("phonics-youtube-confirm-stay").focus();
+  }
+  function closePhonicsYoutubeConfirm() {
+    phonicsYoutubeConfirmKind = null;
+    $("phonics-youtube-confirm").hidden = true;
+  }
+  function leaveFromPhonicsYoutubeConfirm() {
+    const kind = phonicsYoutubeConfirmKind;
+    closePhonicsYoutubeConfirm();
+    if (kind === "finished") completePhonicsYoutubeAndLeave();
+    else if (kind === "quit") leavePhonicsYoutube();
+  }
+  function pressPhonicsYoutubeEnd() {
+    if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
+    else completePhonicsYoutubeAndLeave();
+  }
   function startPhonicsWordMode(modeId = "phonics-words") {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
@@ -1467,6 +1555,7 @@
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
+      onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
         cancelDailyMissionAttempt();
         renderModeSelectMission();
@@ -1477,6 +1566,7 @@
   function startDolchTestMode(modeId = "dolch-basic-test") {
     const part = modeId === "dolch-part3-test" ? "part3" : modeId === "dolch-part2-test" ? "part2" : "part1";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
@@ -1495,6 +1585,7 @@
       part,
       profileId:profileStore.getActiveProfileId(),
       onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQDolchTest),
       onQuit:() => {cancelDailyMissionAttempt();renderModeSelectMission();showFixedScreenWhenReady("mode-select-screen");}
     });
   }
@@ -2595,10 +2686,13 @@
     const currentCharacter = $("answer-character");
     const currentBubble = $("answer-bubble");
     const currentStage = Number(currentCharacter.dataset.answerStage || 0);
-    if (currentStage === 2) {
+    // MQ-86: after leaving a quest the old character stays behind the hidden
+    // play screen. Nobody can see its exit there, so never wait for it.
+    const onScreen = $("play-screen").classList.contains("active");
+    if (onScreen && currentStage === 2) {
       playVehicleDust(currentCharacter, "exiting");
       await waitForCharacterAnimation(currentCharacter, "is-vehicle-exiting", 720);
-    } else if (currentStage === 3) {
+    } else if (onScreen && currentStage === 3) {
       playRobotDissolveSparkle(currentCharacter, "exit");
       await waitForCharacterAnimation(currentCharacter, "is-robot-exiting", 780);
       clearRobotDissolveSparkle();
@@ -3395,6 +3489,9 @@
       state.preparedInitialVehicleIndex = null;
     } else chooseNextVehicle();
     state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.transitioning = true;
+    // The timer starts only after the first question appears. Clear the previous
+    // round's time now so it is never visible in the meantime.
+    $("elapsed-time").textContent = formatTime(0);
     displayQuestion(state.questions[0], () => {
       state.startedAt = performance.now();
       startTimer();
@@ -3639,6 +3736,7 @@
   $("quest-bonus-continue").addEventListener("click", beginDailyBonusFlow);
   function startGameFromGesture(mode) {
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(mode)) return;
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
     primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); preloadFanfareSounds(); beginRound(mode);
@@ -4748,7 +4846,7 @@
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
     if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
-    if (!progress.friendly || isFused(progress)) return null;
+    if (!progress.friendly || isBeastEnergyFull(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
     const inputCellCount = twoDigitMultiplicationInputCellCount(question);
     const limitMs = question.kind === "multiplication2x2"
@@ -4829,9 +4927,14 @@
   function chargeMedalOrEgg(progress, amount) {
     const required = requiredEnergyForProgress(progress);
     const appliedEnergy = Math.min(required, activeEnergy(progress) + amount);
+    if (isFused(progress)) {
+      progress.beastEnergy = appliedEnergy;
+      return { acquired:false, hatched:false, fused:false, required, appliedEnergy };
+    }
     if (progress.hatched) {
-      const fused = !isFused(progress) && amount > 0 && appliedEnergy >= required;
+      const fused = amount > 0 && appliedEnergy >= required;
       progress.fusionEnergy = appliedEnergy;
+      if (fused) progress.beastEnergy = 0;
       return { acquired:false, hatched:false, fused, required, appliedEnergy };
     }
     const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
@@ -4871,7 +4974,7 @@
         if (progress.egg && progress.energy > before) markIncubatorTrigger();
         return { required, appliedEnergy: progress.energy, reward: null };
       }
-      const wasEgg = progress.egg;
+      const wasEgg = progress.egg && !isFused(progress);
       const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
       if (gain.fused) releaseIncubatorTarget(vehicleIndex);
@@ -4940,7 +5043,7 @@
         // screen until the next question's visuals replace them.
         if (reward) state.energyDisplayOverride = { vehicleIndex, friendshipComplete: true };
       }
-    } else if (!isFused(progress)) {
+    } else if (!isBeastEnergyFull(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -5400,7 +5503,7 @@
     if (kind === "buddy" || kind === "fusion") {
       if (!onDone) pauseGameTimer();
       setBackgroundMusicDucked(true);
-      return (kind === "fusion" ? playFusion(vehicleIndex) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio))
+      return (kind === "fusion" ? playFusion(vehicleIndex) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio, vehicleRarityBadge(vehicleIndex)))
         .catch(error => console.warn("Buddy animation unavailable", error))
         .then(prepareNextVisuals)
         .finally(() => {
@@ -5503,7 +5606,7 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
           if (!outgoing?.isConnected || state.runId !== runId) return;
           canvas.removeAttribute("id");
@@ -6174,6 +6277,10 @@
     })();
     return garageEntryPending;
   }
+  // The doors are fully lost in the light at 1.7s of the 2s movie. The garage
+  // starts to appear there, while the movie and its sound play to the end.
+  const garageEntryRevealAtSeconds = 1.7;
+  const garageEntryFadeMs = 900;
   async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
@@ -6204,11 +6311,34 @@
     garageEntryBgmBlocked = true;
     if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
+    // Freeze the actual final frame, not an approximated white color.
+    // This retains its exact light gradient and color through the reveal.
+    const freezeFinalFrame = () => {
       try {
-        const completed = await new Promise(resolve => {
+        const light = document.createElement("canvas");
+        light.width = video.videoWidth;
+        light.height = video.videoHeight;
+        const ctx = light.getContext("2d");
+        if (!ctx || !light.width || !light.height) throw new Error("Final frame unavailable");
+        ctx.drawImage(video, 0, 0);
+        light.style.cssText = video.style.cssText;
+        layer.append(light);
+        video.style.visibility = "hidden";
+      } catch (_) {
+        // A paused video frame is the fallback if canvas is unavailable.
+      }
+    };
+      try {
+        await new Promise(resolve => {
           let done = false;
           let frameId = null;
           let rafId = null;
+          let lightRafId = null;
+          const watchLight = () => {
+            if (done) return;
+            if (video.currentTime >= garageEntryRevealAtSeconds) finish(true);
+            else lightRafId = window.requestAnimationFrame(watchLight);
+          };
           const reveal = () => {
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
@@ -6218,6 +6348,8 @@
             // Keep the outgoing scene mounted through the first visible paint.
             coverScrim?.remove();
             if(coverDialog?.open)coverDialog.close();
+            // The unlock notice cuts in without a fade, so it waits for the end.
+            if (!protectUnlock) watchLight();
             rafId = requestAnimationFrame(() => {
               rafId = requestAnimationFrame(() => {
                 if (!done && runId === state.runId) void prepareOnce();
@@ -6241,36 +6373,23 @@
             video.removeEventListener("playing", onPlaying);
             if (frameId !== null) video.cancelVideoFrameCallback?.(frameId);
             if (rafId !== null) window.cancelAnimationFrame(rafId);
-            video.pause();
-            resolve(success && revealed);
+            if (lightRafId !== null) window.cancelAnimationFrame(lightRafId);
+            if (!(success && revealed)) video.pause();
+            resolve();
           };
           const onVisibility = () => { if (document.hidden) finish(); };
           const timeout = window.setTimeout(finish, 3500);
           document.addEventListener("visibilitychange", onVisibility);
           video.addEventListener("playing", onPlaying, {once:true});
-          video.addEventListener("ended", () => finish(true), {once:true});
+          video.addEventListener("ended", () => {
+            if (revealed) freezeFinalFrame();
+            finish(true);
+          }, {once:true});
           video.addEventListener("error", () => finish(), {once:true});
           video.muted = document.hidden || audioMutedForBackground;
           if (document.hidden) finish();
           else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(() => finish()); } });
         });
-        // Freeze the actual final frame, not an approximated white color.
-        // This retains its exact light gradient and color through the reveal.
-        if (completed) {
-          try {
-            const light = document.createElement("canvas");
-            light.width = video.videoWidth;
-            light.height = video.videoHeight;
-            const ctx = light.getContext("2d");
-            if (!ctx || !light.width || !light.height) throw new Error("Final frame unavailable");
-            ctx.drawImage(video, 0, 0);
-            light.style.cssText = video.style.cssText;
-            layer.append(light);
-            video.style.visibility = "hidden";
-          } catch (_) {
-            // A paused video frame is the fallback if canvas is unavailable.
-          }
-        }
         // In the playback failure path, retain an opaque cover while preparing.
         if(!revealed){layer.style.background="#050c1b";layer.style.opacity="1";}
         await prepareOnce();
@@ -6285,11 +6404,11 @@
           if(runId!==state.runId)return;
           layer.remove();
         }else if (revealed) {
-          // Commit the opaque final frame before animating to transparent.
-          layer.style.transition = "opacity 500ms ease-out";
+          // Commit the opaque light before animating to transparent.
+          layer.style.transition = `opacity ${garageEntryFadeMs}ms ease-out`;
           void layer.offsetWidth;
           layer.style.opacity = "0";
-          await new Promise(resolve => window.setTimeout(resolve, 500));
+          await new Promise(resolve => window.setTimeout(resolve, garageEntryFadeMs));
         }
         if (runId !== state.runId) return;
         garageEntryBgmBlocked = false;
@@ -6606,14 +6725,14 @@
         if(!p.hatched){
           const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
         }
-        const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
-        const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
-        const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        const status=document.createElement("span");status.className="incubator-energy-digital";const incubated=p.hatched?p.fusionEnergy||0:p.energy, incubationMax=requiredEnergyForStage(p.hatched?8:7);status.setAttribute("aria-label",incubated+"/"+incubationMax);
+        const numerator=document.createElement("span");numerator.textContent=String(incubated);
+        const denominator=document.createElement("span");denominator.textContent=String(incubationMax);
         const before=window.MQIncubator.previousEnergy(model,target,p);
         if(before!==null){
           const previous=document.createElement("span");previous.className="incubator-energy-previous";previous.textContent=String(before);
           const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="▼";arrow.setAttribute("aria-hidden","true");
-          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+incubated+"/"+incubationMax);
           status.append(previous,arrow);
         }
         numerator.className="incubator-energy-current";denominator.className="incubator-energy-max";
@@ -6673,8 +6792,7 @@
     const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
     const back=$("incubator-room-back");
-    const close=back.cloneNode(true);close.removeAttribute("id");close.className="incubator-picker-close";close.textContent="もどる";close.setAttribute("aria-label","インキュベータールームへもどる");
-    close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    const close=back.cloneNode(true);close.removeAttribute("id");close.className="collection-back-icon incubator-picker-close";close.setAttribute("aria-label","インキュベータールームへもどる");
     close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
@@ -6787,7 +6905,7 @@
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
-    if(event.target.closest("#incubator-room-exit")&&!state.collectionClosing&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
+    if(event.target.closest("#incubator-room-exit")&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
 
   function updateCapsuleHeader() {
@@ -6826,7 +6944,7 @@
     $("collection-item-status").textContent = capsuleEligibleIndexes().length
       ? "" : "つかえるのりものがまだいないよ";
     updateCapsuleHeader();
-    $("collection-item-close").focus();
+    $("collection-item-back").focus();
   }
   function closeCapsuleInventory() {
     if (capsuleSelecting) return; // Selection is explicitly canceled with the back button.
@@ -6847,6 +6965,8 @@
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
     finishCapsuleSelectionUi();
+    // The vehicle choice hides the whole dialog; canceling always returns to the item panel.
+    $("collection-item-dialog").hidden = false;
     $("collection-item-panel").hidden = false;
     $("collection-item-status").textContent = "つかうのをやめたよ";
     updateCapsuleHeader();
@@ -7572,6 +7692,7 @@
     if(!characterInfoDialog)return;
     const timer=characterInfoDialog.querySelector(".collection-time-panel");
     if(timer) characterInfoDialog.timerAnchor.replaceWith(timer);
+    restoreCollectionExitDialog();
     characterInfoDialog.close();
     characterInfoDialog.remove();
     characterInfoDialog=null;
@@ -7626,7 +7747,7 @@
     if(category==="vehicle")dialog.classList.add("mq-info-vehicle");
     dialog.setAttribute("aria-label",entry.title);
     dialog.style.cssText="position:fixed;inset:auto;margin:0;max-width:none;max-height:none;border:0;padding:0;background:rgba(0,19,48,.84);color:white;overflow:hidden;touch-action:pan-y;";
-    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-close{position:absolute;top:28px;right:28px;z-index:10;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:inset 0 0 12px rgba(255,255,255,.16),0 5px 0 #06152c,0 0 13px rgba(67,196,255,.35);color:#fff;line-height:1}.mq-info-canvas .mq-info-close>span{position:relative;display:block;width:29px;height:29px;flex:0 0 29px}.mq-info-canvas .mq-info-close>span::before,.mq-info-canvas .mq-info-close>span::after{content:"";position:absolute;top:13px;left:0;width:29px;height:3px;border-radius:2px;background:currentColor;transform:rotate(45deg)}.mq-info-canvas .mq-info-close>span::after{transform:rotate(-45deg)}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-close" type="button" aria-label="閉じる"><span aria-hidden="true"></span></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
+    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button><button class="collection-back-icon mq-info-close" type="button" aria-label="前の画面へもどる"></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
     const art=dialog.querySelector(".mq-info-art"),logo=dialog.querySelector(".mq-info-logo"),frame=dialog.querySelector(".mq-info-frame");
     const title=dialog.querySelector(".mq-info-title");
     if(entry.label){const small=document.createElement("small");small.innerHTML=category==="equipment"?"スペシャル<ruby>装備<rt>そうび</rt></ruby>":"バディ（あいぼう）";title.append(small);}
@@ -7658,7 +7779,7 @@
     }
     let swipeStart=null,suppressClickUntil=0;
     dialog.addEventListener("pointerdown",event=>{
-      if(!event.isPrimary||event.button!==0||event.target.closest("button"))return;
+      if(!event.isPrimary||event.button!==0||event.target.closest("button,#collection-exit-confirm"))return;
       swipeStart={id:event.pointerId,x:event.clientX,y:event.clientY};
     });
     dialog.addEventListener("pointercancel",()=>{swipeStart=null;});
@@ -7677,9 +7798,11 @@
       if(characterInfoPointerInput&&event.target.closest("button"))event.target.closest("button").blur();
     });
     art.addEventListener("click",()=>characterInfoOverlayTap(navigate));
+    dialog.querySelector(".mq-info-close").innerHTML=$("collection-back").innerHTML;
     dialog.querySelector(".mq-info-close").addEventListener("click",closeCharacterInfo);
+    dialog.querySelector(".mq-info-exit").addEventListener("click",exitCollection);
     dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.classList.contains("mq-info-canvas"))closeCharacterInfo();});
-    dialog.addEventListener("cancel",event=>{event.preventDefault();closeCharacterInfo();});
+    dialog.addEventListener("cancel",event=>{event.preventDefault();if(dialog.contains($("collection-exit-confirm")))closeCollectionExit();else closeCharacterInfo();});
     try{
       await Promise.all([decodeImageElement(art,characterInfoArt(index,category)),decodeImageElement(logo,vehicleLogoTitlePath(index)),decodeImageElement(frame,characterInfoPanelPath),document.fonts?.ready]);
     }catch(error){recordVisualError("character-info-preparation",error);return;}
@@ -7696,7 +7819,7 @@
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
     if(characterInfoPointerInput)document.activeElement?.blur?.();
-    stage.querySelectorAll(".collection-close-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
+    stage.querySelectorAll(".collection-close-icon,.collection-back-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
   }
   function activateCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)){navigate();return;}
@@ -7736,21 +7859,48 @@
     if (progress.stage >= 3) return "robot";
     return "vehicle";
   }
+  // The exit confirmation is one shared element. It moves to the visible surface
+  // and must return to the collection stage before a temporary surface is removed.
+  function restoreCollectionExitDialog() {
+    const dialog = $("collection-exit-confirm");
+    if (!characterInfoDialog?.contains(dialog)) return;
+    dialog.hidden = true;
+    $("collection-stage").append(dialog);
+  }
   function exitCollection() {
     cancelCollectionDrag({ restore:true });
-    if (state.collectionMode === "phonics-reward-select") return;
+    if (state.collectionMode === "phonics-reward-select" || state.collectionClosing) return;
+    // A pending single tap must not open an information sheet over the confirmation.
+    ++characterInfoRequest; cancelCharacterInfoTap();
     const dialog = $("collection-exit-confirm");
-    const stage = activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage");
+    const stage = characterInfoDialog?.querySelector(".mq-info-canvas")
+      || (activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage"));
     stage.append(dialog);
     dialog.hidden = false; $("collection-exit-no").focus();
   }
   function closeCollectionExit() {
+    restoreCollectionExitDialog();
     $("collection-exit-confirm").hidden = true;
-    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : !$("incubator-room").hidden ? "incubator-room-exit" : "collection-exit").focus();
+    const exit = characterInfoDialog ? characterInfoDialog.querySelector(".mq-info-exit")
+      : $(activeScreenId() === "collection-detail-screen" ? "detail-exit" : !$("incubator-room").hidden ? "incubator-room-exit" : !$("collection-item-dialog").hidden ? "collection-item-exit" : "collection-exit");
+    exit.focus();
+  }
+  // Back always returns one step: vehicle choice -> items, detail -> its source, list -> garage top.
+  function goBackInCollection() {
+    if (state.collectionMode !== "browse" || state.collectionClosing) return;
+    if (capsuleSelecting) { cancelCapsuleSelection(); return; }
+    const origin = activeScreenId() === "collection-detail-screen" ? state.detailOrigin : null;
+    setCollectionCategory(origin?.category || "summary");
+    if (origin && state.collectionCategory === origin.category && origin.category !== "summary") {
+      state.collectionCategoryPage = origin.page;
+      renderCollectionCategoryScene(origin.category);
+    }
+    sizeCollectionStage();
+    showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
-    const terminal = isFused(progress);
+    const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
     const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
@@ -7782,7 +7932,7 @@
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
-      const energyGrew = progress.stage === before.stage && activeEnergy(progress) > activeEnergy(before);
+      const energyGrew = progress.stage === before.stage && (activeEnergy(progress) > activeEnergy(before) || (before.hatched && !isFused(before) && isFused(progress)));
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
@@ -7832,6 +7982,7 @@
   }
   let vehicleDetailRenderRequestId = 0;
   function openVehicleDetail(index) {
+    if (activeScreenId() !== "collection-detail-screen") state.detailOrigin = { category:state.collectionCategory, page:state.collectionCategoryPage };
     state.detailVehicleIndex = index;
     setCollectionCategory(null);
     renderVehicleDetail();
@@ -8911,7 +9062,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード・エネルギー" + activeEnergy(state) + "/1000" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
@@ -9047,6 +9198,7 @@
     lastModeInputAt = Date.now();
     // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
     ++visualRequestId;
+    closeLessonQuitConfirmation();
     if (activeScreenId() === "dolch-test-screen") window.MQDolchTest?.quit();
     if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
     stopAndDestroyPhonicsYoutube();
@@ -9114,7 +9266,9 @@
     scheduleViewportOrientationRecovery("visualViewport.resize");
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
-  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", leavePhonicsYoutube); $("phonics-youtube-end").addEventListener("click", completePhonicsYoutubeAndLeave); $("again-button").addEventListener("click", () => {
+  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
+  $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
+  $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();
     const mode = state.mode || "normal";
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
@@ -9124,8 +9278,10 @@
   $("top-collection-button").addEventListener("click", openTopCollection);
   $("finish-button").addEventListener("click", endToModeSelect); $("quit-button").addEventListener("click", openQuitConfirmation); $("bgm-toggle-button").addEventListener("click", toggleBackgroundMusic);
   $("collection-button").addEventListener("click", openCollection); $("collection-exit").addEventListener("click", exitCollection);
+  $("collection-back").addEventListener("click", goBackInCollection);
   $("collection-item-button").addEventListener("click", openCapsuleInventory);
-  $("collection-item-close").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-back").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-exit").addEventListener("click", exitCollection);
   $("collection-item-use").addEventListener("click", startCapsuleSelection);
   $("collection-item-select-start").addEventListener("click", beginCapsuleVehicleChoice);
   $("collection-item-cancel").addEventListener("click", cancelCapsuleSelection);
@@ -9286,7 +9442,8 @@
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
-  $("detail-back").addEventListener("click", exitCollection);
+  $("detail-exit").addEventListener("click", exitCollection);
+  $("detail-back").addEventListener("click", goBackInCollection);
   document.querySelectorAll(".number-key").forEach((button) => button.addEventListener("click", () => inputNumber(button.dataset.number)));
   document.querySelectorAll(".counting-key").forEach((button) => button.addEventListener("click", () => inputCountingAnswer(Number(button.dataset.countingNumber))));
   $("clear-key").addEventListener("click", clearInput); $("long-division-skip-key").addEventListener("click", skipLongDivisionSlot); $("remainder-key").addEventListener("click", chooseRemainder); $("no-remainder-key").addEventListener("click", chooseNoRemainder);
@@ -9295,9 +9452,13 @@
   $("answer-confirm-proceed").addEventListener("click", revealAnswer);
   $("quit-confirm-cancel").addEventListener("click", confirmQuitToModeSelect);
   $("quit-confirm-continue").addEventListener("click", closeQuitConfirmation);
+  $("lesson-quit-cancel").addEventListener("click", confirmLessonQuit);
+  $("lesson-quit-continue").addEventListener("click", closeLessonQuitConfirmation);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (state.confirmingQuit) closeQuitConfirmation();
+    else if (lessonQuit) closeLessonQuitConfirmation();
+    else if (phonicsYoutubeConfirmKind) closePhonicsYoutubeConfirm();
     else if (state.confirmingAnswer) closeAnswerConfirmation();
   });
   document.addEventListener("visibilitychange", () => {

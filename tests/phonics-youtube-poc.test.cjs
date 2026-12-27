@@ -91,6 +91,31 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   assert.equal(await completionButton.isDisabled(), false);
   assert.equal(await completionButton.evaluate((button) => button.classList.contains("is-pending")), true);
 
+  // MQ-117: tapping during the video asks first, below the player, without touching playback.
+  const confirm = page.locator("#phonics-youtube-confirm");
+  const playback = () => page.evaluate(() => { const p = window.__ytPlayers[0]; return [p.state, p.playCalls, p.pauseCalls, p.seekCalls.length]; });
+  const playing = await playback();
+  await completionButton.click();
+  await confirm.waitFor();
+  assert.equal(await page.locator("#phonics-youtube-finished-question").isVisible(), true);
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), false);
+  const boxes = await page.evaluate(() => {
+    const box = (id) => document.querySelector(id).getBoundingClientRect();
+    return { player: box(".phonics-youtube-player-frame").bottom, panel: box("#phonics-youtube-confirm").top, stay: box("#phonics-youtube-confirm-stay"), end: box("#phonics-youtube-end") };
+  });
+  assert.ok(boxes.panel >= boxes.player, "the panel must not cover the YouTube player");
+  const endCenter = (boxes.end.left + boxes.end.right) / 2;
+  assert.ok(boxes.stay.left < endCenter && endCenter < boxes.stay.right, "a double tap lands on まだ見てるよ");
+  await page.locator("#phonics-youtube-confirm-stay").click();
+  assert.equal(await confirm.isVisible(), false);
+  await page.locator("#phonics-youtube-back").click();
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), true);
+  await page.locator("#phonics-youtube-confirm-stay").click();
+  assert.equal(await page.locator("#phonics-youtube-screen.active").count(), 1);
+  assert.deepEqual(await playback(), playing);
+  await completionButton.click();
+  await confirm.waitFor();
+
   const playerOptions = await page.evaluate(() => window.__ytPlayers[0].options);
   assert.equal(playerOptions.videoId, "ChqnN3cKzXQ");
   assert.equal(playerOptions.host, "https://www.youtube-nocookie.com");
@@ -124,6 +149,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   }
 
   await page.waitForFunction(() => !document.querySelector("#phonics-youtube-end").classList.contains("is-pending"));
+  assert.equal(await confirm.isVisible(), false, "the question closes when the video ends");
   assert.equal(await completionButton.isVisible(), true);
   assert.equal(await completionButton.isDisabled(), false);
   assert.equal(await completionButton.textContent(), "動画を見たよ");
@@ -292,7 +318,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.phonics-youtube-player-frame[\s\S]*width:1218px;[\s\S]*height:685\.125px;[\s\S]*overflow:hidden/);
   assert.match(css, /\.phonics-youtube-player-scale \{[\s\S]*width:1522\.5px;[\s\S]*height:856\.40625px;[\s\S]*transform:scale\(\.8\);[\s\S]*transform-origin:top left/);
   assert.match(css, /\.phonics-youtube-player-scale > div,[\s\S]*iframe[\s\S]*width:100%;[\s\S]*height:100%;/);
-  assert.match(css, /\.play-screen \.progress-badge,[\s\S]*\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button[\s\S]*width:166px/);
+  assert.match(css, /\.play-screen \.progress-badge,\s*\.phonics-words-screen \.progress-badge \{\s*width:166px/);
+  assert.match(css, /\.phonics-youtube-screen \.quit-button \{\s*left:auto;\s*right:42px;\s*bottom:34px;\s*width:var\(--play-quit-width\);\s*white-space:nowrap;/);
   assert.match(css, /\.play-screen \.quit-button,\s*\.phonics-intro-screen \.quit-button,\s*\.phonics-youtube-screen \.quit-button,\s*\.play-screen \.assist-button \{[\s\S]*width: var\(--play-corner-control-width\);[\s\S]*height: var\(--play-corner-control-height\);/);
   assert.match(css, /\.phonics-youtube-end \{[\s\S]*width:var\(--phonics-cta-width\);[\s\S]*height:var\(--phonics-cta-height\);[\s\S]*border-radius:var\(--play-corner-radius\);[\s\S]*font-size:34px/);
   assert.match(css, /\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button/);
@@ -309,5 +336,5 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(pocSection, /activeModeId: null/);
   assert.match(pocSection, /phonicsYoutube\.activeModeId = modeId/);
   assert.match(pocSection, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*completeDailyMissionRound\(phonicsYoutube\.activeModeId\)[\s\S]*openPhonicsRewardSelection\(\)/);
-  assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", completePhonicsYoutubeAndLeave\)/);
+  assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", pressPhonicsYoutubeEnd\)/);
 });

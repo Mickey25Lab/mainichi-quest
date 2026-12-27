@@ -377,7 +377,10 @@
       const completed = medal ? 4 : stage - 2;
       for (let i = 0; i < completed; i += 1) points += thresholds[i] + bonuses[i];
       if (medal && raw.egg === true) points += 500;
-      if (medal && raw.egg === true && raw.hatched === true && Number(raw.energy) >= 200) points += Math.max(0, Math.min(300, Math.floor(Number(raw.fusionEnergy) || 0)));
+      if (medal && raw.egg === true && raw.hatched === true && Number(raw.energy) >= 200) {
+        points += Math.max(0, Math.min(300, Math.floor(Number(raw.fusionEnergy) || 0)));
+        if (Number(raw.fusionEnergy) >= 300) points += Math.max(0, Math.min(1000, Math.floor(Number(raw.beastEnergy) || 0)));
+      }
       if (friendly) points += Math.max(0, Math.min(medal ? (raw.egg === true ? 200 : 500) : thresholds[completed], Math.floor(Number(raw.energy) || 0)));
       return points;
     }

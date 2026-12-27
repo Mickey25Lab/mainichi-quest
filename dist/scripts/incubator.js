@@ -23,7 +23,7 @@ function reconcile(value,previous,progress){
   });
   return n;
 }
-function distribute(value,progress,earned){const n=normalize(value);const next=progress.map(p=>({...p}));const rewards=[];const total=Math.max(0,Math.floor(Number(earned)||0));n.targets.forEach((target,index)=>{if(target===null)return;const p=next[target];if(!eligible(p)){n.targets[index]=null;return;}const amount=Math.floor(total*slots[index].rate/100);if(!amount)return;const key=p.hatched?"fusionEnergy":"energy",max=p.hatched?300:200;p[key]=Math.min(max,(Number(p[key])||0)+amount);if(p[key]>=max){const kind=p.hatched?"fusion":"buddy";if(kind==="buddy"){p.hatched=true;}else{n.targets[index]=null;}rewards.push({vehicleIndex:target,kind,stage:kind==="buddy"?7:8,isNew:true,endsChallenge:true,incubatorSlot:index});}});return {state:n,progress:next,rewards};}
+function distribute(value,progress,earned){const n=normalize(value);const next=progress.map(p=>({...p}));const rewards=[];const total=Math.max(0,Math.floor(Number(earned)||0));n.targets.forEach((target,index)=>{if(target===null)return;const p=next[target];if(!eligible(p)){n.targets[index]=null;return;}const amount=Math.floor(total*slots[index].rate/100);if(!amount)return;const key=p.hatched?"fusionEnergy":"energy",max=p.hatched?300:200;p[key]=Math.min(max,(Number(p[key])||0)+amount);if(p[key]>=max){const kind=p.hatched?"fusion":"buddy";if(kind==="buddy"){p.hatched=true;}else{p.beastEnergy=0;n.targets[index]=null;}rewards.push({vehicleIndex:target,kind,stage:kind==="buddy"?7:8,isNew:true,endsChallenge:true,incubatorSlot:index});}});return {state:n,progress:next,rewards};}
 function qaScenario(key){
   const spec={
     "incubator-key":{eggs:1,unlocked:0,charge:8},
