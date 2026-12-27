@@ -112,3 +112,32 @@ test("all configured BGM assets exist", () => {
     assert.ok(fs.statSync(file).size > 0, `${name} is empty`);
   });
 });
+
+// Model WebKit activation: touchstart/pointerdown can be too early; release
+// must retry synchronously even when a previous resume is still pending.
+test("MQ-127: trusted touch release and click retry audio unlock; synthetic events do not", () => {
+  const vm = require("node:vm");
+  const from = app.indexOf('  window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture()');
+  const to = app.indexOf('  window.addEventListener("keydown", () => primeBackgroundMusicFromGesture()', from);
+  assert.ok(from >= 0 && to > from);
+  const listeners = new Map();
+  let attempts = 0;
+  vm.runInNewContext(app.slice(from, to), {
+    window: { addEventListener(type, callback, options) { listeners.set(type, { callback, options }); } },
+    primeBackgroundMusicFromGesture() { attempts++; }
+  });
+  for (const type of ["pointerup", "touchend", "click"]) {
+    const listener = listeners.get(type);
+    assert.ok(listener, type);
+    assert.equal(listener.options.capture, true);
+    assert.equal(listener.options.passive, true);
+    const before = attempts;
+    listener.callback({ isTrusted: false, pointerType: "touch" });
+    assert.equal(attempts, before);
+    listener.callback({ isTrusted: true, pointerType: "touch" });
+    assert.equal(attempts, before + 1);
+  }
+  const before = attempts;
+  listeners.get("pointerup").callback({ isTrusted: true, pointerType: "mouse" });
+  assert.equal(attempts, before);
+});
