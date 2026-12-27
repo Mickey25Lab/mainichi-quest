@@ -564,6 +564,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  const first=await measure();
  assert.equal(first.count,12);
  await page.locator("#dolch-test-quit").click();
+ await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
  await secondButton.click();
  await page.locator("#dolch-test-screen.active").waitFor();
@@ -572,6 +573,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  const second=await measure();
  assert.equal(second.count,16);
  await page.locator("#dolch-test-quit").click();
+ await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
  await thirdButton.click();
  await page.locator("#dolch-test-screen.active").waitFor();

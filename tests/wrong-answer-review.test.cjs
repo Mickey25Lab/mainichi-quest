@@ -21,7 +21,7 @@ test("incorrect arithmetic stays visible for 10 seconds and can be skipped", () 
 
 test("review controls preserve fixed canvas alignment and corrections are not clipped", () => {
   assert.match(css, /left:741px; \/\* same left edge as the keypad \*\//);
-  assert.match(css, /width:var\(--play-corner-control-width\)/);
+  assert.match(css, /width:173px; \/\* MQ-117: fits あと 10 秒 on one line/);
   assert.match(css, /height:var\(--play-corner-control-height\)/);
   assert.match(css, /question-answer-card\.wrong \{ z-index:20; \}/);
   assert.match(app, /addMultiplicationCorrectionOverlay\(slot, row\.value\[i\]\)/);

@@ -299,6 +299,12 @@
     stopAudio();
     callback();
   }
+  // The app asks "やめていい？" first; without a handler the button quits directly.
+  function requestQuit() {
+    if (!session) return;
+    if (session.onQuitRequest) session.onQuitRequest();
+    else quit();
+  }
   function replay() {
     if (!session || session.playing || !session.wholeWord || !session.heard) return;
     const current = session.words[session.index];
@@ -319,13 +325,13 @@
       await document.fonts.ready;
     } catch (error) { console.warn("Reading alphabet font preparation failed", error); }
   }
-  function start({onComplete,onQuit,mode="phonics-words"}) {
+  function start({onComplete,onQuit,onQuitRequest,mode="phonics-words"}) {
     clearPictureTimer();
     stopAudio();
     const wordPool = mode === "dolch-basic" ? basicVocabulary : mode === "dolch-part2" ? part2Vocabulary : mode === "dolch-part3" ? part3Vocabulary : null;
     const wholeWord = wordPool !== null;
     const words = wholeWord ? shuffle(wordPool).slice(0,10) : vocabulary.flatMap(shuffle);
-    session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit };
+    session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit,onQuitRequest };
     render();
     return wholeWord ? prepareReadingFonts(words) : Promise.resolve();
   }
@@ -350,7 +356,7 @@
     /* Match the approved intro CTA for 5-word and 13-word primary actions. */
     #phonics-words-action{bottom:44px;z-index:7;width:var(--phonics-cta-width);height:var(--phonics-cta-height)}
     #phonics-words-screen .phonics-words-stage:has(.is-whole-word) #phonics-words-action{bottom:44px}
-    #phonics-words-replay{position:absolute;right:110px;bottom:44px;z-index:7;box-sizing:border-box;width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);font:900 28px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
+    #phonics-words-replay{position:absolute;right:calc(58px + var(--play-quit-width));bottom:44px;z-index:7;box-sizing:border-box;width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);font:900 28px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
     #phonics-words-replay:active:not(:disabled){transform:translateY(3px);box-shadow:0 3px 0 #8baec5,0 7px 14px rgba(3,52,109,.12)}
     #phonics-words-screen #phonics-words-action:active:disabled{transform:translateX(-50%);box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18)}
     #phonics-words-screen #phonics-words-replay:active:disabled{transform:none;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12)}
@@ -394,7 +400,7 @@
   </div>`;
   get("app").append(screen);
   get("phonics-words-action").addEventListener("click", next);
-  get("phonics-words-back").addEventListener("click",quit);
+  get("phonics-words-back").addEventListener("click",requestQuit);
   get("phonics-words-replay").addEventListener("click",replay);
   window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();

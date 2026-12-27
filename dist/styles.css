@@ -13,6 +13,7 @@
   --keypad-remainder-label-size: clamp(24px, 2.65vw, 38px);
   --play-corner-radius: 24px;
   --play-corner-control-width: 210px;
+  --play-quit-width: 110px; /* MQ-117: fixed right-edge exit, one line at 21.7px */
   --play-corner-control-height: 76px;
   --content-stage-width: min(100vw, calc(100dvh * 4 / 3));
   --content-stage-height: min(100dvh, calc(100vw * 3 / 4));
@@ -1122,6 +1123,67 @@ html.mq-viewport-landscape-pinned body {
   background:#8e959d;
   box-shadow:0 6px 0 #737a82,0 12px 22px rgba(3,52,109,.14);
 }
+/* MQ-117: asked in the strip below the player (its frame ends at y=868).
+   YouTube does not allow anything in front of the embedded player. */
+.phonics-youtube-confirm {
+  position:absolute;
+  z-index:8;
+  left:42px;
+  right:42px;
+  top:880px;
+  height:158px;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding:0 24px;
+  gap:24px;
+  border:5px solid #79cdf7;
+  border-radius:34px;
+  background:linear-gradient(180deg,#ffffff 0%,#eef8ff 100%);
+  box-shadow:0 12px 30px rgba(2,25,58,.36);
+  font-family:"Noto Sans JP",sans-serif;
+}
+.phonics-youtube-confirm[hidden], .phonics-youtube-confirm p[hidden] { display:none; }
+.phonics-youtube-confirm p {
+  flex:1;
+  margin:0;
+  text-align:center;
+  color:#0a428e;
+  font-size:44px;
+  font-weight:900;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.phonics-youtube-confirm.is-quit p { font-size:36px; }
+.phonics-youtube-confirm button {
+  flex:none;
+  width:350px;
+  height:96px;
+  padding:0;
+  border-radius:var(--play-corner-radius);
+  font-family:inherit;
+  font-size:36px;
+  font-weight:900;
+  line-height:1.15;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.phonics-youtube-confirm-stay {
+  border:3px solid #7aa8d6;
+  color:#fff;
+  background:#2f79c7;
+  box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18);
+}
+.phonics-youtube-confirm-leave {
+  border:3px solid #9ebddd;
+  color:#0a428e;
+  background:#fff;
+  box-shadow:0 6px 0 #8ca6bf,0 12px 22px rgba(3,52,109,.18);
+}
+/* やめる is tapped at the right edge: keep まだ見てるよ there. */
+.phonics-youtube-confirm.is-quit .phonics-youtube-confirm-stay { order:2; }
+.phonics-youtube-confirm button:active { transform:translateY(3px); }
 .phonics-youtube-end:active { transform:translate(-50%,3px); box-shadow:0 3px 0 #4f79a2,0 7px 14px rgba(3,52,109,.16); }
 .phonics-youtube-end.is-pending:active { box-shadow:0 3px 0 #737a82,0 7px 14px rgba(3,52,109,.12); }
 
@@ -2597,7 +2659,8 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left: 42px;
+  left: auto;
+  right: 42px;
   bottom: 34px;
   min-width: 0;
   border: 3px solid #9ebddd;
@@ -2606,14 +2669,14 @@ html.mq-viewport-landscape-pinned body {
 }
 .play-screen .quit-button.bgm-toggle-button {
   left:auto;
-  right:calc(58px + var(--play-corner-control-width));
+  right:calc(42px + var(--play-quit-width) + 16px); /* MQ-117: やめる | BGM | ヒント */
   width: 76px;
   min-width: 76px;
   padding: 0;
   font-size: 38px;
 }
 .play-screen .assist-button {
-  right: 42px;
+  right: calc(42px + var(--play-quit-width) + 16px + 76px + 16px);
   bottom: 34px;
   min-width: 0;
   min-height: 0;
@@ -3787,10 +3850,7 @@ html.mq-viewport-landscape-pinned body {
 }
 
 .play-screen .progress-badge,
-.phonics-words-screen .progress-badge,
-.play-screen .quit-button,
-.phonics-intro-screen .quit-button,
-.phonics-youtube-screen .quit-button {
+.phonics-words-screen .progress-badge {
   width:166px;
   white-space:nowrap;
 }
@@ -4289,9 +4349,11 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left:42px;
+  left:auto;
+  right:42px;
   bottom:34px;
-  width:166px;
+  width:var(--play-quit-width);
+  white-space:nowrap;
   height:var(--play-corner-control-height);
   font-size:31px;
   min-width:0;
@@ -6033,7 +6095,7 @@ html.mq-viewport-landscape-pinned body {
   z-index:8;
   left:741px; /* same left edge as the keypad */
   bottom:17px; /* same baseline as Hint / BGM */
-  width:var(--play-corner-control-width);
+  width:173px; /* MQ-117: fits あと 10 秒 on one line, 16px before Hint */
   height:var(--play-corner-control-height);
   display:flex;
   align-items:center;

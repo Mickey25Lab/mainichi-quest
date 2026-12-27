@@ -393,6 +393,100 @@ module.exports = [
     await charge("quest",128,138);
   }},
 
+  // MQ-117: the exit sits at the same bottom-right spot on every learning screen.
+  {id:"corner-controls", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    // Speech never ends headlessly; finish each utterance so the full button row appears.
+    await page.addInitScript(()=>Object.defineProperty(window,"speechSynthesis",{value:{
+      getVoices:()=>[],cancel(){},pause(){},resume(){},addEventListener(){},speak(u){setTimeout(()=>u.onend?.(),50);}
+    }}));
+    await start(page,url);
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:120}))));
+    const revised=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--play-quit-width").trim()!=="");
+    // Stage-canvas boxes, plus the number of text lines actually rendered.
+    const boxes=(screen,ids)=>page.evaluate(({screen,ids})=>{
+      const st=document.querySelector(screen+" > div").getBoundingClientRect(),k=st.width/1400,out={};
+      for(const id of ids){
+        const e=document.getElementById(id),r=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e);
+        out[id]={l:(r.left-st.left)/k,t:(r.top-st.top)/k,r:(r.right-st.left)/k,b:(r.bottom-st.top)/k,
+          lines:new Set([...g.getClientRects()].map(x=>Math.round(x.top))).size,text:g.getBoundingClientRect().width/k,wrap:getComputedStyle(e).whiteSpace};
+      }
+      return out;
+    },{screen,ids});
+    const check=(b,quit,row)=>{
+      if(!revised)return;
+      const q=b[quit];
+      assert.ok(Math.abs(q.l-1248)<1&&Math.abs(q.r-1358)<1&&Math.abs(q.b-1033)<1,"exit position "+JSON.stringify(q));
+      for(const id of row){assert.equal(b[id].lines,1,id+" wrapped");assert.equal(b[id].wrap,"nowrap",id);assert.ok(b[id].text<b[id].r-b[id].l-6,id+" text overflow");}
+      for(let i=1;i<row.length;i++)assert.ok(b[row[i]].l-b[row[i-1]].r>=15,row[i-1]+" / "+row[i]+" "+JSON.stringify(b));
+    };
+    const open=async mode=>{
+      await page.reload();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-"+mode).click();
+    };
+    await open("normal");
+    await page.locator("#play-screen.active").waitFor({timeout:30000});
+    await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled,null,{timeout:25000});
+    check(await boxes("#play-screen",["assist-button","bgm-toggle-button","quit-button"]),"quit-button",["assist-button","bgm-toggle-button","quit-button"]);
+    await snap("arithmetic");
+    // Hold the clock so the widest countdown, あと 10 秒, stays on screen.
+    await page.evaluate(()=>{const t=performance.now();performance.now=()=>t;});
+    for(let i=0;i<2;i++)await page.locator('.number-key[data-number="9"]').click();
+    await page.locator("#no-remainder-key").click();
+    await page.locator("#wrong-answer-next").waitFor({timeout:10000});
+    assert.equal(await page.locator("#wrong-answer-countdown").textContent(),"あと 10 秒");
+    const row=["wrong-answer-countdown","assist-button","bgm-toggle-button","quit-button"];
+    check(await boxes("#play-screen",row),"quit-button",row);
+    await snap("wrong-answer-10");
+    await open("dolch-basic");
+    await page.locator("#phonics-words-screen.active").waitFor({timeout:30000});
+    await page.locator("#phonics-words-action").click();
+    await page.locator("#phonics-words-picture").waitFor({timeout:15000});
+    const words=["phonics-words-action","phonics-words-replay","phonics-words-back"];
+    check(await boxes("#phonics-words-screen",words),"phonics-words-back",words);
+    await snap("english-words");
+    if(revised){
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-confirm").waitFor();
+      await snap("english-quit-confirm");
+      await page.locator("#lesson-quit-continue").click();
+      assert.equal(await page.locator("#phonics-words-screen.active").count(),1);
+      assert.equal(await page.locator("#phonics-words-picture").isVisible(),true);
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-cancel").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+    }
+    await open("dolch-test");
+    await page.locator("#dolch-test-screen.active").waitFor({timeout:30000});
+    await page.locator("#dolch-test-replay:not([disabled])").waitFor({timeout:15000});
+    const test=["dolch-test-replay","dolch-test-quit"];
+    check(await boxes("#dolch-test-screen",test),"dolch-test-quit",test);
+    await snap("english-test");
+    // A stand-in player: the real one needs a YouTube session.
+    await page.addInitScript(()=>{window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:function(id,o){
+      const p={state:-1,getPlayerState(){return this.state;},getCurrentTime:()=>0,seekTo(){},stopVideo(){},destroy(){},
+        playVideo(){this.state=1;o.events.onStateChange({data:1});},pauseVideo(){this.state=2;o.events.onStateChange({data:2});}};
+      setTimeout(()=>o.events.onReady({target:p}),0);return p;}};});
+    await open("phonics-part-2");
+    await page.locator("#phonics-intro-start:not([disabled])").click({timeout:30000});
+    await page.locator("#phonics-youtube-screen.active").waitFor({timeout:15000});
+    check(await boxes("#phonics-youtube-screen",["phonics-youtube-end","phonics-youtube-back"]),"phonics-youtube-back",["phonics-youtube-end","phonics-youtube-back"]);
+    await snap("video");
+    if(revised){
+      for(const [button,name] of [["#phonics-youtube-end","video-finished-question"],["#phonics-youtube-back","video-quit-question"]]){
+        await page.locator(button).click();
+        await page.locator("#phonics-youtube-confirm").waitFor();
+        assert.ok(await page.evaluate(()=>document.querySelector("#phonics-youtube-confirm").getBoundingClientRect().top>=document.querySelector(".phonics-youtube-player-frame").getBoundingClientRect().bottom),"covers the player");
+        await snap(name);
+        await page.locator("#phonics-youtube-confirm-stay").click();
+      }
+      await page.locator("#phonics-youtube-end").click();
+      await page.locator("#phonics-youtube-confirm-leave").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:30000});
+    }
+  }},
   {id:"arithmetic-grading", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
