@@ -444,6 +444,41 @@ module.exports = [
       await snap("continued");
     }
   }},
+  {id:"garage-entry", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false})));
+      store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.waitForTimeout(1500);
+    // Record when the movie turns fully white, when the garage starts to show, and when it is clear.
+    await page.evaluate(()=>{
+      const t=window.garageEntryTimes={};
+      const sample=()=>{
+        const layer=document.getElementById("garage-entry-movie");
+        if(layer){
+          const video=layer.querySelector("video"), opacity=Number(getComputedStyle(layer).opacity), now=performance.now();
+          if(opacity===1)t.shown??=now;
+          if(video.currentTime>=1.73)t.white??=now;
+          if(t.shown&&opacity<1){t.fade??=now;t.fadeMovieTime??=video.currentTime;}
+          t.ended=t.ended||video.ended;
+        }else if(t.shown){t.clear=performance.now();return;}
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.locator("#top-collection-button").click();
+    await page.waitForFunction(()=>window.garageEntryTimes.clear,null,{timeout:45000});
+    const t=await page.evaluate(()=>window.garageEntryTimes);
+    console.log("garage-entry",JSON.stringify({movieToFade:Math.round(t.fade-t.shown),fade:Math.round(t.clear-t.fade),total:Math.round(t.clear-t.shown),fadeMovieTime:t.fadeMovieTime,ended:t.ended}));
+    assert.ok(t.fade&&t.ended,"the movie must play to its end and fade");
+    assert.equal(await page.locator("#collection-screen.active").count(),1);
+    await snap("garage");
+  }},
   {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
