@@ -11,7 +11,7 @@ const app=read("dist/app.js");
 const html=read("dist/index.html");
 const expected=["CRAB","SAND","PRINT","HAM","NUT","PLANT","MAP","DESK","LAMP","FAN","PAN","GIFT","STAMP","FLAG","KID","MAT","TOP","BUG","WEB","MEN"];
 
-test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustration per word",()=>{
+test("Part 3 has precisely the 20 approved, unique nouns and a scalable illustration per word",()=>{
  const part=words.split("const part3Vocabulary = [")[1].split("];")[0];
  const actual=[...part.matchAll(/word:"([A-Z]+)"/g)].map(x=>x[1]);
  actual.splice(16,0,"TOP"); // The existing TOP word definition is reused, but TOP is excluded from Part 1.
@@ -22,9 +22,12 @@ test("Part 3 has precisely the 20 approved, unique nouns and a 256x256 illustrat
  assert.match(words,/getPart3Vocabulary: \(\) => part3Vocabulary.map/);
  expected.forEach(word=>{
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
-  assert.match(svg,/viewBox="0 0 256 256"/,word);
+  // PLANT reuses the unedited 36x36 Twemoji; every other word is drawn at 256x256.
+  const size=word==="PLANT"?36:256;
+  assert.ok(svg.includes(`viewBox="0 0 ${size} ${size}"`),word);
   assert.match(svg,/<svg\b/,word);
  });
+ assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-card img\{[^}]*object-fit:contain/);
 });
 test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry changes to the card grid",()=>{
  assert.match(app,/id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words"/);

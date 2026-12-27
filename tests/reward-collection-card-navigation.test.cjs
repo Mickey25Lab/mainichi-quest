@@ -5,8 +5,8 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-const start = app.indexOf("function openNormalCollectionAfterPhonicsReward()");
-const end = app.indexOf("function showPhonicsCollectionHandoff()", start);
+const start = app.indexOf("function openNormalCollectionAfterPhonicsReward(");
+const end = app.indexOf("function finishDailyQuestBonusToCollection(", start);
 assert.ok(start >= 0 && end > start, "reward handoff function exists");
 const code = app.slice(start, end);
 
@@ -34,6 +34,12 @@ test("reward handoff re-enables all 20 collection cards for normal browsing", ()
     collectionTimerId: null
   };
   const context = {
+    normalCollectionDurationMs: 60000,
+    garageEntryPending: null,
+    playGarageEntryMovie: prepare => prepare(),
+    updateCapsuleHeader() {},
+    requiredEnergyForProgress: () => 30,
+    activeEnergy: () => 0,
     state,
     $: id => { assert.ok(elements[id], id); return elements[id]; },
     document: { getElementById: () => null },
@@ -84,18 +90,22 @@ test("reward input lock persists beyond animation until presentation changes", (
   assert.equal(locked(),false,"browsing restores interaction");
 });
 
-test("all three reward animation entries lock existing cards and render respects lock", () => {
+test("both reward animation entries lock existing cards and render respects lock", () => {
   for (const [start,end] of [
     ["async function animateSelectedVehicleCharge(", "function endTimeEnergyAllocationUi("],
-    ["async function runTimeEnergyCrossScan(", "function updateTimeEnergyClock("],
     ["async function runPhonicsCrossScan(", "function phonicsGrowthAmounts("]
   ]) {
+    assert.ok(app.includes(start) && app.indexOf(end) > app.indexOf(start), start);
     const flow = app.slice(app.indexOf(start),app.indexOf(end));
     assert.match(flow,/lockRewardCards\(\)/);
   }
+  // Time and quest bonuses both charge through the first entry.
+  const select = app.slice(app.indexOf("function selectDailyBonusVehicle("),app.indexOf("function selectTimeEnergyVehicleOnTimeout("));
+  assert.equal((select.match(/animateSelectedVehicleCharge\(/g) || []).length,2);
   assert.match(app,/const selectionDisabled = rewardCardsLocked\(\)/);
   assert.match(app,/if \(rewardCardsLocked\(\)\) return;\s*const vehicleIndex = Number\(card.dataset.vehicle\)/);
-  assert.match(app,/state.collectionMode = mode;\s*state.rewardCardInputLocked = false;/);
+  const presentation = app.slice(app.indexOf("function setCollectionPresentationMode("),app.indexOf("function seedPatrolCarForPhonicsRewardIfNeeded("));
+  assert.match(presentation,/state\.collectionMode = mode;[^}]*?state\.rewardCardInputLocked = false;\s*setRewardScreenInputLock\(false\);/);
 });
 
 test("full-screen input shield blocks gestures only during locked reward presentation", () => {

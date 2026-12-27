@@ -58,13 +58,12 @@ test("parent can set every mode to zero without persisting before Save", () => {
 });
 
 test("quest reward quantity and timer fallback remain separate from phonics", () => {
-  assert.match(app, /if \(questBonusSelecting\) return \{ friendship:5, energy:8 \+ \(/);
+  assert.match(app, /if \(questBonusSelecting\) return \{ friendship:5, energy:9 \+ \(/);
   assert.match(app, /function startQuestBonusTimer\(\) \{[^]*?questBonusDeadline = Date\.now\(\) \+ 30000/);
   assert.match(app, /const displayed = remaining <= 10 \? remaining : Math\.ceil\(remaining \/ 10\) \* 10/);
   assert.match(app, /const candidates = collectionDisplayOrder\.filter\(index => vehicleProgress\(index\)\.discovered\)/);
   assert.match(app, /Math\.floor\(Math\.random\(\) \* candidates\.length\)/);
-  assert.match(app, /runPhonicsCrossScan\(\{selectedVehicleIndex:choice,skipSearch:true\}\)/);
-  assert.match(app, /const amounts=phonicsGrowthAmounts\(\)/);
+  assert.match(app, /const amounts ?= ?phonicsGrowthAmounts\(\)/);
 });
 
 test("tablet-only ruby and highest-priority quest action styles remain scoped", () => {
@@ -75,13 +74,18 @@ test("tablet-only ruby and highest-priority quest action styles remain scoped", 
 });
 
 test("quest chosen vehicle reuses shared spotlight zoom and charging", () => {
-  assert.match(app, /animateSelectedVehicleCharge\(index, amounts, \(\) => applyPhonicsRewardGrowth\(index,showPhonicsCollectionHandoff\)\)/);
-  assert.match(app, /runPhonicsCrossScan\(\{selectedVehicleIndex:choice,skipSearch:true\}\)/);
+  const select = app.slice(app.indexOf("function selectDailyBonusVehicle("), app.indexOf("function selectTimeEnergyVehicleOnTimeout("));
+  assert.match(select, /if \(questBonusSelecting\) \{[^]*?const amounts = phonicsGrowthAmounts\(\);\s*void animateSelectedVehicleCharge\(vehicleIndex, amounts, \(\) => applyPhonicsRewardGrowth\(vehicleIndex,/);
+  // A timed-out choice enters the same charge flow, without a searchlight.
+  const timer = app.slice(app.indexOf("function updateQuestBonusTimer("), app.indexOf("function startQuestBonusTimer("));
+  assert.match(timer, /selectDailyBonusVehicle\(/);
+  assert.doesNotMatch(timer, /runPhonicsCrossScan/);
 });
 
 test("quest button visibility is based on daily completion and active profile claim, not animations", () => {
   assert.match(app, /const questAvailable = overview\.allComplete && !questClaimedToday && !questQaEnabled/);
-  assert.match(app, /questButton\.hidden = !questAvailable/);
+  assert.match(app, /const bonusAvailable = overview\.allComplete && !questQaEnabled\s*&& \(questAvailable \|\| timeState\.balance > 0 \|\| Boolean\(timeState\.allocation\)\)/);
+  assert.match(app, /questButton\.hidden = !bonusAvailable/);
   assert.match(app, /questButton\.dataset\.questReason =/);
   assert.match(app, /questButton\.dataset\.questProfile = profileStore\.getActiveProfileId\(\)/);
 });

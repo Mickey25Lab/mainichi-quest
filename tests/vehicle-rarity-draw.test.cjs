@@ -79,11 +79,11 @@ test("only the last 3 selected vehicles are excluded; never backfill excluded ve
   assert.ok(candidates.some(v => v.index === 0));
   assert.equal(candidates.length, 17);
   const underFive = Array.from(ctx.candidatesForDraw(4));
-  assert.equal(underFive.length, 15); // 18 eligible - three recent
-  assert.ok(!underFive.some(v => v.rarity === "super-rare"));
+  assert.equal(underFive.length, 17); // all 20 are eligible - three recent
+  assert.equal(underFive.filter(v => v.rarity === "super-rare").length, 2);
 });
 
-test("weighted draw can select super-rare at 5 but cannot select it at 4", () => {
+test("weighted draw can select super-rare in both bands, with a smaller share below 5", () => {
   const ctx = setup([], 5);
   const originalRandom = ctx.Math.random;
   // Deterministic random at final ticket: last eligible is airplane.
@@ -92,11 +92,17 @@ test("weighted draw can select super-rare at 5 but cannot select it at 4", () =>
   ctx.chooseNextVehicle();
   assert.equal(ctx.state.currentStage, 1);
   assert.equal(ctx.state.currentVehicleIndex, 19);
-  ctx.state.correctStreak = 4;
-  ctx.state.recentVehicleHistory = [];
-  ctx.chooseNextVehicle();
-  assert.notEqual(ctx.state.currentVehicleIndex, 19);
-  assert.ok(ctx.state.currentVehicleIndex < 15);
+  const drawAt = (streak, random) => {
+    ctx.state.correctStreak = streak;
+    ctx.state.recentVehicleHistory = [];
+    ctx.Math.random = () => random;
+    ctx.chooseNextVehicle();
+    return ctx.state.currentVehicleIndex;
+  };
+  assert.equal(drawAt(4, 0.999999), 19);
+  // Airplane owns the last 10/1110 of tickets at 5, but only 1/1167 at 4.
+  assert.equal(drawAt(5, 0.9985), 19);
+  assert.equal(drawAt(4, 0.9985), 18);
   ctx.Math.random = originalRandom;
 });
 

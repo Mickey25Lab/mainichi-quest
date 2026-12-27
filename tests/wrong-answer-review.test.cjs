@@ -25,7 +25,7 @@ test("review controls preserve fixed canvas alignment and corrections are not cl
   assert.match(css, /height:var\(--play-corner-control-height\)/);
   assert.match(css, /question-answer-card\.wrong \{ z-index:20; \}/);
   assert.match(app, /addMultiplicationCorrectionOverlay\(slot, row\.value\[i\]\)/);
-  assert.match(app, /if \(state\.multiplication2x2\.specialZero && rowIndex > 0\) return;/);
+  assert.match(app, /if \(multiplicationModel\.specialZero && rowIndex > 0\) return;/);
   assert.match(app, /inlineCorrection\.getBoundingClientRect\(\)/);
   assert.match(app, /inlineCorrection\.remove\(\)/);
   assert.match(css, /keypad\[aria-busy="true"\] \.wrong-answer-next:not\(\[hidden\]\)/);
