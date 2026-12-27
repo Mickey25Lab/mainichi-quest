@@ -1,0 +1,355 @@
+/* 家庭アカウントの登録画面と「おうちのアカウント」画面。
+   本番では動かない。PreviewかローカルのURLに ?family=1 を付けたときだけ動く。
+   今ある保存キーは変更しない。子どもと端末内プロフィールの対応だけを専用キーに保存する。 */
+(() => {
+  "use strict";
+  const { hostname, search } = window.location;
+  const isTestHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".mainichi-quest-63c.pages.dev");
+  if (!isTestHost || new URLSearchParams(search).get("family") !== "1") return;
+
+  const LINKS_KEY = "mq-family:links-v1";
+  const GENDERS = [["boy", "男の子"], ["girl", "女の子"], ["no_answer", "回答しない"]];
+  const MESSAGES = {
+    invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
+    account_suspended: "このアカウントは、いま利用できません。お問い合わせください。",
+    invalid_nickname: "ニックネームを1〜24文字で入力してください。",
+    invalid_birth: "生まれた年と月を選んでください。",
+    user_limit_reached: "登録できる人数がいっぱいです。",
+    user_suspended: "このお子さまは、いま利用できません。お問い合わせください。",
+    not_configured: "この環境では、まだ使えません。"
+  };
+  const OFFLINE = "通信できませんでした。\nインターネットの接続を確かめて、もう一度お試しください。";
+  const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
+  let account = null;
+  let needsReload = false; // 名前や人数が変わったら、閉じるときにアプリを読み直す。
+
+  function h(tag, props = {}, ...children) {
+    const element = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "class") element.className = value;
+      else if (key === "onclick") element.addEventListener("click", value);
+      else if (key in element) element[key] = value;
+      else element.setAttribute(key, value);
+    }
+    element.append(...children.filter((child) => child !== null));
+    return element;
+  }
+
+  const overlay = h("div", { class: "profile-overlay", id: "family-overlay", role: "dialog", "aria-modal": "true", "aria-labelledby": "family-title" });
+  overlay.hidden = true;
+
+  async function api(method, path, body) {
+    let response;
+    let data;
+    try {
+      response = await fetch(`/api/v1/${path}`, {
+        method, cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(15_000),
+        ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {})
+      });
+      data = await response.json();
+    } catch {
+      throw Object.assign(new Error("offline"), { code: "offline" });
+    }
+    if (!response.ok) throw Object.assign(new Error(data.error), { code: data.error });
+    return data;
+  }
+
+  // 画面を1枚出す。ボタンの処理中は二重に押せないようにし、失敗は同じ画面に表示する。
+  function show(title, build) {
+    const error = h("p", { class: "family-error", role: "alert" });
+    const card = h("form", { class: "profile-card family-card", noValidate: true });
+    let busy = false;
+    const run = (action) => async () => {
+      if (busy) return;
+      busy = true;
+      error.textContent = "";
+      const buttons = [...card.querySelectorAll("button")].filter((button) => !button.disabled);
+      buttons.forEach((button) => { button.disabled = true; });
+      try {
+        await action();
+      } catch (cause) {
+        if (cause.code === "unauthenticated") { account = null; welcome("ログインの期限が切れました。もう一度コードを入力してください。"); return; }
+        error.textContent = MESSAGES[cause.code] ?? OFFLINE;
+        error.scrollIntoView({ block: "nearest" });
+      } finally {
+        busy = false;
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    };
+    const button = (kind, text, action) => h("button", { type: "button", class: `family-${kind}`, onclick: run(action) }, text);
+    const submit = (text, action) => {
+      const start = run(action);
+      card.addEventListener("submit", (event) => { event.preventDefault(); start(); });
+      return h("button", { type: "submit", class: "family-main" }, text);
+    };
+    card.append(h("h2", { id: "family-title", tabIndex: -1 }, title));
+    card.append(...build({ button, submit, error }).filter((node) => node !== null));
+    overlay.replaceChildren(card);
+    overlay.hidden = false;
+    overlay.scrollTop = 0;
+    card.querySelector("h2").focus({ preventScroll: true });
+  }
+
+  const lead = (text) => h("p", { class: "family-lead" }, text);
+  const hint = (text) => h("p", { class: "family-hint" }, text);
+  const field = (id, label, input) => { input.id = id; return [h("label", { htmlFor: id }, label), input]; };
+  const codeInput = (props) => h("input", { class: "family-code-input", autocomplete: "off", spellcheck: false, maxLength: 40, ...props });
+
+  // --- 端末内プロフィールとの対応 ---
+  function readLinks() {
+    const raw = window.localStorage.getItem(LINKS_KEY);
+    if (raw === null) return {};
+    const data = JSON.parse(raw); // 壊れていたら止める。空とみなすと、同じ子を二重に作ってしまう。
+    if (data?.schemaVersion !== 1 || !data.links || typeof data.links !== "object") throw new Error("family links are broken");
+    return data.links;
+  }
+  const saveLinks = (links) => window.localStorage.setItem(LINKS_KEY, JSON.stringify({ schemaVersion: 1, links }));
+  const linkedProfile = (userId) => {
+    const profileId = Object.hasOwn(readLinks(), userId) ? readLinks()[userId] : null;
+    return profileStore.listProfiles().find((profile) => profile.profileId === profileId) ?? null;
+  };
+  // この家庭の子どもと対応していない記録があるか。あれば混ざらないように、新しい登録を進めない。
+  function hasOtherRecords() {
+    const links = readLinks();
+    const known = new Set((account?.users ?? []).map((user) => links[user.id]));
+    return profileStore.hasLegacyChildData() || profileStore.listProfiles().some((profile) => !known.has(profile.profileId));
+  }
+
+  async function loadAccount() {
+    ({ account } = await api("GET", "account"));
+  }
+
+  // --- 画面 ---
+  function welcome(message = "") {
+    if (profileStore.listProfiles().length && Object.keys(readLinks()).length === 0 || profileStore.hasLegacyChildData()) { otherRecords(); return; }
+    show("マイクエへ ようこそ", ({ button, submit, error }) => {
+      const code = codeInput({ autocapitalize: "characters" });
+      const passphrase = codeInput({ inputMode: "numeric" });
+      error.textContent = message;
+      return [
+        lead("おうちの方が入力してください。\nお渡しした「招待コード」と「合言葉」を使います。"),
+        ...field("family-code", "招待コード", code),
+        hint("大文字・小文字の区別や、ハイフンは気にしなくて大丈夫です。"),
+        ...field("family-passphrase", "合言葉（数字6けた）", passphrase),
+        error,
+        submit("次へ", () => redeem({ code: code.value, passphrase: passphrase.value })),
+        button("sub", "ほかのコードを使う（復旧・別の端末）", () => otherCode()),
+        closable() ? button("sub family-back", "もどる", close) : null
+      ];
+    });
+  }
+
+  function otherCode() {
+    show("ほかのコードを使う", ({ button, submit, error }) => {
+      const code = codeInput({ autocapitalize: "characters" });
+      return [
+        lead("保管していた「復旧コード」か、\n別の端末で出したコードを入力してください。"),
+        ...field("family-code", "コード", code),
+        hint("復旧コードを使うと、ほかの端末はログアウトします。"),
+        error,
+        submit("次へ", () => redeem({ code: code.value })),
+        button("sub", "もどる", () => welcome())
+      ];
+    });
+  }
+
+  async function redeem(input) {
+    const { recoveryCode } = await api("POST", "session", input);
+    const next = async () => { await loadAccount(); afterLogin(); };
+    if (recoveryCode) recovery(recoveryCode, next);
+    else await next();
+  }
+
+  const splitCode = (code) => code.replace(/^(.{9})-/, "$1\n");
+  function recovery(code, next) {
+    show("復旧コードを残してください", ({ submit, error }) => [
+      lead("端末の故障や紛失のときに、\n学習の記録を取り戻すためのコードです。"),
+      h("div", { class: "family-code", id: "family-recovery-code" }, splitCode(code)),
+      hint("写真を撮るか、紙に書いて保管してください。ほかの人には見せないでください。"),
+      error,
+      submit("次へ", next)
+    ]);
+  }
+
+  function afterLogin() {
+    if (hasOtherRecords()) otherRecords();
+    else if (account.users.length) registered();
+    else childForm(null, registered);
+  }
+
+  function otherRecords() {
+    show("この端末には学習の記録があります", ({ button, error }) => [
+      lead("前からの記録と混ざらないように、ここでは登録を進めません。\n記録はそのまま残っています。お問い合わせください。"),
+      error,
+      account ? button("sub", "この端末をログアウト", async () => { await api("DELETE", "session"); account = null; close(); }) : null,
+      closable() ? button("sub family-back", "もどる", close) : null
+    ]);
+  }
+
+  function childForm(user, done) {
+    show(user ? "お子さまの情報をなおす" : "お子さまの登録", ({ button, submit, error }) => {
+      const nickname = h("input", { autocomplete: "off", maxLength: 24, value: user?.nickname ?? "" });
+      let gender = user?.gender ?? "no_answer";
+      const choices = GENDERS.map(([value, text]) => h("button", {
+        type: "button", "aria-pressed": String(value === gender),
+        onclick: () => {
+          gender = value;
+          choices.forEach((choice, index) => choice.setAttribute("aria-pressed", String(GENDERS[index][0] === gender)));
+        }
+      }, text));
+      const thisYear = new Date().getFullYear();
+      const options = (values, unit, selected) => ["", ...values].map((value) =>
+        h("option", { value: String(value), selected: value === selected }, value === "" ? "選ぶ" : `${value}${unit}`));
+      const year = h("select", { "aria-label": "生まれた年" }, ...options(Array.from({ length: 21 }, (_, index) => thisYear - index), "年", user?.birthYear ?? ""));
+      const month = h("select", { "aria-label": "生まれた月" }, ...options(Array.from({ length: 12 }, (_, index) => index + 1), "月", user?.birthMonth ?? ""));
+      return [
+        ...field("family-nickname", "ニックネーム", nickname),
+        hint("本名のフルネームは入れないでください。"),
+        h("div", { class: "family-label" }, "性別"),
+        h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
+        h("div", { class: "family-label" }, "生まれた年と月"),
+        h("div", { class: "family-pair" }, year, month),
+        hint("日にち・住所・電話番号・学校名・写真は集めません。"),
+        error,
+        submit(user ? "保存する" : "登録する", async () => {
+          const input = { nickname: nickname.value, gender, birthYear: Number(year.value), birthMonth: Number(month.value) };
+          await api(user ? "PATCH" : "POST", user ? `users/${user.id}` : "users", input);
+          await loadAccount();
+          const profile = user && linkedProfile(user.id);
+          if (profile) { profileStore.setDisplayName(profile.profileId, input.nickname); needsReload = true; }
+          done();
+        }),
+        user || account.users.length ? button("sub", "もどる", done) : null
+      ];
+    });
+  }
+
+  function childList(button, detail, edit) {
+    const left = Math.max(0, account.userLimit - account.userCount);
+    return [
+      h("div", { class: "family-label" }, "お子さま", h("span", { class: "family-count" }, `${account.userLimit}人まで登録できます（あと${left}人）`)),
+      ...account.users.map((user) => h("div", { class: "family-row" },
+        h("span", {}, user.nickname, h("small", {}, user.status === "active" ? detail(user) : "利用停止中")),
+        edit && user.status === "active" ? button("edit", "なおす", () => childForm(user, manage)) : null)),
+      left > 0 ? button("sub", account.users.length ? "＋ もう1人登録する" : "＋ お子さまを登録する", () => childForm(null, edit ? manage : registered)) : null
+    ];
+  }
+
+  function registered() {
+    show("登録できました", ({ button, submit, error }) => [
+      ...childList(button, (user) => `${user.birthYear}年${user.birthMonth}月生まれ`, false),
+      error,
+      account.users.some((user) => user.status === "active") ? submit("マイクエをはじめる", startPlaying) : null
+    ]);
+  }
+
+  // 子どもごとに端末内プロフィールを1つだけ用意し、作るたびに対応を保存する。
+  function preparePlayers() {
+    if (hasOtherRecords()) { otherRecords(); return null; }
+    const users = account.users.filter((user) => user.status === "active");
+    const activeBefore = profileStore.getActiveProfileId();
+    let changed = false;
+    for (const user of users) {
+      if (linkedProfile(user.id)) continue;
+      const links = readLinks();
+      const profile = window.MQCreatePlayer(user.nickname);
+      saveLinks({ ...links, [user.id]: profile.profileId });
+      changed = true;
+    }
+    const first = users.length ? linkedProfile(users[0].id) : null;
+    if (changed) profileStore.setActiveProfile(activeBefore ?? first.profileId);
+    return changed;
+  }
+
+  function startPlaying() {
+    if (preparePlayers() !== null) window.location.reload();
+  }
+
+  async function openManager() {
+    show("おうちのアカウント", () => [lead("読み込んでいます…")]);
+    try {
+      await loadAccount();
+    } catch (cause) {
+      if (cause.code === "unauthenticated") welcome();
+      else failed(cause, openManager);
+      return;
+    }
+    if (hasOtherRecords()) otherRecords(); else manage();
+  }
+
+  function manage() {
+    show("おうちのアカウント", ({ button, error }) => {
+      const row = (title, note, text, action) => h("div", { class: "family-row family-row-wide" }, h("span", {}, title, h("small", {}, note)), button("action", text, action));
+      const copy = button("copy", "コピー", async () => {
+        try { await navigator.clipboard.writeText(account.number); copy.textContent = "コピーしました"; }
+        catch { copy.textContent = "できませんでした"; }
+      });
+      return [
+        h("div", { class: "family-row family-number" },
+          h("span", {}, "おうち番号　", h("b", {}, account.number), h("small", {}, "お問い合わせのときに、この番号をお知らせください")), copy),
+        ...childList(button, (user) => `番号 ${user.number}`, true),
+        h("div", { class: "family-label" }, "端末と復旧"),
+        row("別の端末でも使う", "10分だけ使えるコードを出します", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
+        row("復旧コードを作り直す", "なくしたとき、人に知られたときに使います", "作り直す", () => confirm(
+          "復旧コードを作り直しますか？", "作り直すと、前の復旧コードは使えなくなります。", "作り直す",
+          async () => recovery((await api("POST", "recovery-codes")).code, manage))),
+        row("ほかの端末をログアウト", "なくした端末があるときに使います", "ログアウト", () => confirm(
+          "ほかの端末をログアウトしますか？", "この端末だけ、ログインしたままになります。", "ログアウトする",
+          async () => { await api("DELETE", "sessions/others"); notice("ログアウトしました", "ほかの端末をログアウトしました。"); })),
+        error,
+        button("main family-back", "もどる", () => { if (preparePlayers() || needsReload) window.location.reload(); else if (overlay.querySelector(".family-number")) close(); })
+      ];
+    });
+  }
+
+  function confirm(title, text, action, run) {
+    show(title, ({ button, submit, error }) => [lead(text), error, submit(action, run), button("sub", "やめる", manage)]);
+  }
+
+  function notice(title, text) {
+    show(title, ({ submit }) => [lead(text), submit("もどる", manage)]);
+  }
+
+  function deviceCode({ code, expiresAt }) {
+    const until = new Date(expiresAt).toLocaleTimeString("ja-JP", { hour: "numeric", minute: "2-digit" });
+    show("別の端末で使うコード", ({ submit }) => [
+      lead("新しい端末でマイクエを開き、\n「ほかのコードを使う」でこのコードを入力してください。"),
+      h("div", { class: "family-code", id: "family-device-code" }, code),
+      hint(`${until}まで、1回だけ使えます。`),
+      submit("もどる", manage)
+    ]);
+  }
+
+  function failed(cause, retry) {
+    show("つながりませんでした", ({ button, submit }) => [
+      lead(MESSAGES[cause.code] ?? OFFLINE),
+      submit("もう一度ためす", retry),
+      closable() ? button("sub family-back", "もどる", close) : null
+    ]);
+  }
+
+  const closable = () => profileStore.listProfiles().length > 0;
+  function close() {
+    if (!closable()) { welcome(); return; }
+    overlay.hidden = true;
+    overlay.replaceChildren();
+  }
+
+  async function start() {
+    document.head.append(h("link", { rel: "stylesheet", href: "./scripts/family-account.css" }));
+    document.body.append(overlay);
+    document.querySelector("#parent-settings-overlay .parent-settings-actions")
+      .before(h("button", { type: "button", id: "family-account-button", class: "parent-all-modes-off", onclick: openManager }, "おうちのアカウント"));
+    if (Object.keys(readLinks()).length) document.getElementById("profile-add-form").hidden = true;
+    if (closable()) return; // 記録のある端末では、登録画面を自動で出さない。
+    document.getElementById("profile-setup-overlay").hidden = true;
+    show("マイクエ", () => [lead("読み込んでいます…")]);
+    try {
+      await loadAccount();
+      afterLogin();
+    } catch (cause) {
+      if (cause.code === "unauthenticated") welcome(); else failed(cause, () => window.location.reload());
+    }
+  }
+  start();
+})();

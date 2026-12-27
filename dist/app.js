@@ -9204,12 +9204,14 @@
       $("profile-manager-overlay").hidden = true;
     });
   });
+  const createNewPlayer = (name) => profileStore.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+  window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const name = $("profile-setup-name").value;
     try {
       if (profileStore.hasLegacyChildData()) profileStore.migrateLegacyProfile(name);
-      else profileStore.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+      else createNewPlayer(name);
       setProfileError($("profile-setup-error"), "");
       $("profile-setup-overlay").hidden = true;
       initializeGameForActiveProfile();
@@ -9221,7 +9223,7 @@
   $("profile-add-form").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
-      profileStore.createProfile($("profile-add-name").value, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+      createNewPlayer($("profile-add-name").value);
       window.location.reload();
     } catch (error) {
       console.error("Profile creation failed", error);

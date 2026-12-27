@@ -263,6 +263,12 @@
       return clone(registry.profiles[index]);
     }
 
+    function setDisplayName(profileId, displayName) {
+      const name = normalizeDisplayName(displayName);
+      if (!name) throw new Error("display name is required");
+      return mutateProfile(profileId, (profile) => { profile.displayName = name; });
+    }
+
     function mutateActiveProfile(mutator) {
       const id = ensureActiveProfile();
       if (!id) throw new Error("active profile is missing");
@@ -720,7 +726,7 @@
 
     return {
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile,
+      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,

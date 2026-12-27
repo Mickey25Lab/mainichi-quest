@@ -1,0 +1,35 @@
+/* 家庭アカウントの画面。機能が有効なときだけ family-account.js が読み込む。 */
+#family-overlay { z-index:10010; overflow:auto; align-items:flex-start; }
+#family-overlay .family-card { width:min(600px,100%); margin:auto; box-sizing:border-box; }
+#family-overlay .family-card h2 { font-size:28px; }
+.family-card .family-lead { font-size:17px; line-height:1.6; margin-bottom:18px; white-space:pre-line; }
+.family-card label, .family-card .family-label { display:flex; justify-content:space-between; align-items:baseline; margin:14px 0 7px; font-size:17px; font-weight:800; }
+.family-card .family-count { font-size:15px; font-weight:700; color:#4b6b85; }
+.family-card input, .family-card select { box-sizing:border-box; width:100%; min-height:54px; padding:8px 14px; border:2px solid #8eb8d5; border-radius:12px; background:#e8f4fe; color:#0c3357; font-family:inherit; font-size:22px; font-weight:700; }
+.family-card .family-code-input { letter-spacing:.1em; text-align:center; }
+.family-card .family-hint { margin:6px 0 0; font-size:14px; color:#4b6b85; text-align:left; }
+.family-card .family-error { margin:14px 0 0; color:#b3261e; font-weight:800; white-space:pre-line; }
+.family-card .family-error:empty { display:none; }
+.family-card .family-main, .family-card .family-sub { display:block; width:100%; margin-top:14px; min-height:56px; font-size:20px; }
+.family-card .family-sub { margin-top:10px; background:#fff; color:#167bd6; border:2px solid #add9f5; }
+.family-card .family-back { background:#60768a; color:#fff; border:0; }
+.family-card button { font-family:inherit; font-weight:800; }
+.family-card button:disabled { opacity:.55; }
+.family-card .family-code { margin:4px 0 16px; padding:18px 8px; border:3px solid #f2c230; border-radius:14px; background:#fff7d6; color:#173e5e; font:800 34px/1.35 ui-monospace,monospace; letter-spacing:.06em; text-align:center; white-space:pre-line; user-select:all; -webkit-user-select:all; }
+.family-card .family-choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.family-card .family-choices button { padding-inline:4px; background:#fff; color:#173e5e; border:2px solid #add9f5; }
+.family-card .family-choices button[aria-pressed="true"] { background:#d1ecff; border-color:#167bd6; }
+.family-card .family-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.family-card .family-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:9px; padding:10px 14px; border:2px solid #add9f5; border-radius:12px; background:#e8f5ff; font-size:19px; font-weight:800; overflow-wrap:anywhere; }
+.family-card .family-row small { display:block; font-size:14px; font-weight:600; color:#4b6b85; }
+.family-card .family-row button { flex:none; min-height:44px; padding:8px 16px; background:#fff; color:#167bd6; border:2px solid #add9f5; font-size:16px; }
+.family-card .family-row-wide button { width:150px; padding-inline:0; }
+.family-card .family-number { background:#fff7d6; border-color:#f2c230; }
+.family-card .family-number b { font-family:ui-monospace,monospace; letter-spacing:.06em; white-space:nowrap; }
+@media (max-width:480px) {
+  #family-overlay { padding:12px; }
+  #family-overlay .family-card { padding:20px 16px; }
+  .family-card .family-code { font-size:26px; }
+  .family-card .family-row-wide button { width:112px; }
+}
+#family-title:focus { outline:none; }
