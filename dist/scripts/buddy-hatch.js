@@ -201,7 +201,7 @@
     c.restore();
   }
 
-  function draw(c,t,egg,pet,vehicle,buddy) {
+  function draw(c,t,egg,pet,vehicle,buddy,rarity) {
     const b=t-4.36;
     c.save();
     c.scale(1400/960,1400/960);
@@ -224,10 +224,14 @@
     c.fillRect(0,0,960,720);
     c.restore();
     title(c,[[vehicle+"のバディ",64],["（あいぼう）",47]],89,smooth((t-6)/.28));
+    c.save();
+    c.globalAlpha=smooth((t-6)/.28);
+    window.RarityBadge?.draw(c,rarity,33,135,106);
+    c.restore();
     title(c,[[buddy.animal+"の",73],[buddy.name,104,true],["がうまれたよ",73]],948,smooth((t-6.24)/.28));
   }
 
-  async function play(index,vehicle,eggPath,audioContext,decodeAudio) {
+  async function play(index,vehicle,eggPath,audioContext,decodeAudio,rarity) {
     const buddy=buddies[index];
     const dialog=document.createElement("dialog");
     dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;border-radius:0;background:#000;overflow:hidden";
@@ -265,7 +269,7 @@
         function tick() {
           try {
             const t=(performance.now()-start)/1000;
-            draw(c,Math.min(t,11.6),egg,pet,vehicle,buddy);
+            draw(c,Math.min(t,11.6),egg,pet,vehicle,buddy,rarity);
             if(t<11.6) requestAnimationFrame(tick);
             else resolve();
           } catch(error) { reject(error); }
