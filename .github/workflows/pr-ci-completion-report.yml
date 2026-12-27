@@ -8,7 +8,8 @@ on:
       - Browser smoke tests (Playwright)
     types: [completed]
   schedule:
-    - cron: '*/10 * * * *'
+    # 補助の定期実行。10分ごとでは最大で月4,000分を超えるため、6時間ごとにする。
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
