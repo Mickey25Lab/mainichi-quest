@@ -438,10 +438,12 @@ test("MQ-66 outgoing companion and medal disappear with character at every exit 
   const start=app.indexOf("  async function playCurrentCharacterExit(");
   const end=app.indexOf("  async function playPreparedCharacterEntry(",start);
   assert.ok(start>=0 && end>start);
-  for (const stage of [2,3,4,5]) {
+  // MQ-86: a hidden play screen must finish the exit without any animation wait.
+  for (const onScreen of [true,false]) for (const stage of [2,3,4,5]) {
     const character={hidden:false,dataset:{answerStage:String(stage)}},bubble={hidden:false},medal={hidden:false};
     let removed=false, animations=0, needsExit=true;
     const nodes={"answer-character":character,"answer-bubble":bubble,"play-master-medal":medal,
+      "play-screen":{classList:{contains:()=>onScreen}},
       "play-stage":{querySelector:()=>({remove(){removed=true;}})}};
     const exit=vm.runInNewContext("("+app.slice(start,end).trim()+")",{
       $:id=>nodes[id],currentCharacterNeedsExit:()=>needsExit,
@@ -451,8 +453,67 @@ test("MQ-66 outgoing companion and medal disappear with character at every exit 
     needsExit=false;await exit({});assert.equal(removed,false);assert.equal(character.hidden,false);
     needsExit=true;await exit({});assert.equal(removed,true);assert.equal(character.hidden,true);
     assert.equal(bubble.hidden,true);assert.equal(medal.hidden,true);
-    assert.equal(animations,stage===2||stage===3?1:0);
+    assert.equal(animations,onScreen&&(stage===2||stage===3)?1:0);
   }
+});
+
+test("MQ-86 one tap starts the next quest without waiting and repeated taps start it once", {timeout:90000}, async t => {
+  const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("タップQA");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+    Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
+  await page.reload();
+  await page.evaluate(()=>{
+    window.exits=0;
+    new MutationObserver(records=>records.forEach(r=>{
+      if(r.target.classList?.contains("is-vehicle-exiting"))window.exits+=1;
+    })).observe(document.querySelector("#play-stage"),{subtree:true,attributes:true,attributeFilter:["class"]});
+  });
+  const quest=page.locator("#mode-select-normal");
+  await page.locator("#start-button").click();
+  await quest.click();
+  await page.locator("#play-screen.active").waitFor();
+  // The quit button only responds after the character entry has finished.
+  const leave=async()=>{
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm").waitFor({state:"visible",timeout:1000});
+    await page.locator("#quit-confirm-cancel").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+  };
+  await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled);
+  await leave();
+  assert.equal(await page.locator("#answer-character").evaluate(e=>e.hidden),false,"the old character is left behind");
+  await quest.click();
+  await page.locator("#play-screen.active").waitFor();
+  assert.equal(await page.evaluate(()=>window.exits),0,"no invisible exit animation may delay the start");
+  await page.waitForFunction(()=>!document.querySelector("#assist-button").disabled);
+  await leave();
+  assert.equal(await page.locator(".mode-select-choice.is-starting").count(),0);
+
+  // Slow preparation: the tap is visible at once and a second tap is ignored.
+  await page.evaluate(()=>{
+    window.starts=0;
+    const play=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(){if(this.src.includes("warizan-start"))window.starts+=1;return play.call(this);};
+    const decode=HTMLImageElement.prototype.decode;
+    window.gate=new Promise(resolve=>{window.release=resolve;});
+    HTMLImageElement.prototype.decode=function(){return window.gate.then(()=>decode.call(this));};
+  });
+  await quest.click();
+  assert.equal(await quest.evaluate(e=>e.classList.contains("is-starting")),true);
+  await quest.click();
+  await page.locator("#mode-select-number-cards").click();
+  assert.equal(await page.evaluate(()=>window.starts),1);
+  assert.equal(await page.locator(".mode-select-choice.is-starting").count(),1);
+  await page.evaluate(()=>window.release());
+  await page.locator("#play-screen.active").waitFor();
+  assert.match(await page.locator("#problem-card").textContent(),/÷/);
+  assert.equal(await page.locator(".mode-select-choice.is-starting").count(),0);
 });
 
 test("a new round never shows the previous round's elapsed time", {timeout:90000}, async (t) => {
