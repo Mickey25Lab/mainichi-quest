@@ -16,10 +16,10 @@ test("WS2 PR7 allocates time energy before quest, then opens final 120-second co
   assert.match(flow, /openTimeEnergyAllocation\(\)/);
   assert.match(flow, /questBonusAvailable\(\) && promptQuestBonusIfAvailable\(\)/);
   assert.match(flow, /endToModeSelect\(\)/);
-  assert.match(app, /dailyBonusFlow \? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff/);
+  assert.match(app, /dailyBonusFlow \? finishDailyTimeBonusFlow : openNormalCollectionAfterPhonicsReward/);
   assert.match(app, /if \(completedQuestBonus\) onFinished = finishDailyQuestBonusToCollection/);
   assert.match(app, /function finishDailyQuestBonusToCollection\(\) \{[\s\S]*?openNormalCollectionAfterPhonicsReward\(missionCollectionDurationMs\)/);
-  assert.match(app, /openNormalCollectionAfterPhonicsReward\(durationMs\)/);
+  assert.match(app, /applyPhonicsRewardGrowth\(vehicleIndex, openNormalCollectionAfterPhonicsReward\)/);
   assert.match(app, /const missionCollectionDurationMs = 120000;/);
   assert.match(app, /const normalCollectionDurationMs = 60000;/);
 });
@@ -66,7 +66,7 @@ test("WS2 PR7 removes stale dark scan overlay before opening the next bonus card
   const selection = app.slice(app.indexOf("async function openPhonicsRewardSelection("), app.indexOf("// Inventory opens within the 60-second collection session."));
   assert.match(selection, /document\.getElementById\("phonics-reward-scrim"\)\?\.remove\(\)/);
   assert.match(selection, /document\.getElementById\("phonics-scan-showcase"\)\?\.remove\(\)/);
-  assert.match(selection, /state\.phonicsChargedShowcase\?\.remove\(\)/);
+  assert.doesNotMatch(app, /さあコレクションを見てみよう|showPhonicsCollectionHandoff/);
   assert.match(selection, /classList\.remove\("is-phonics-reward-handoff-pending"/);
   assert.ok(selection.indexOf('"phonics-reward-scrim"') < selection.indexOf('renderCollectionGrid({ showSessionMarkers: false })'));
 });

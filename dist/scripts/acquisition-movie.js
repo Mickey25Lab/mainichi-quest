@@ -100,7 +100,7 @@ function fit(img,id) {
   c.drawImage(img,384-(l+r+1)*scale/2,bounds[2]*768-(b+1)*scale,768*scale,768*scale);
   return out;
 }
-async function play({k,paths,name,index,context,decode,current}) {
+async function play({k,paths,name,index,context,decode,current,retainFrame}) {
   const A=[];
   const audio=Promise.resolve().then(async()=>{
     const ctx=context();
@@ -147,7 +147,9 @@ async function play({k,paths,name,index,context,decode,current}) {
       frame=requestAnimationFrame(tick);
     });
   } finally {
-    finished=true;clearTimeout(timeout);cancelAnimationFrame(frame);canvas.remove();
+    finished=true;clearTimeout(timeout);cancelAnimationFrame(frame);
+    canvas.remove();
+    if(current())retainFrame?.(canvas);
     if(source){source.stop();source.disconnect()}
   }
 }
