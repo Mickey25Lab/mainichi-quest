@@ -149,8 +149,8 @@ module.exports = [
       await page.waitForFunction(()=>window.flow.at(-1).full,null,{timeout:10000});
       await page.waitForTimeout(700);
       await snap(name+"-full");
-      // Before this change buddy and beast had no guide at all.
-      if(!last&&(revised||!["buddy","beast"].includes(name))){
+      // Before this change egg, buddy and beast did not reach the guide in this flow.
+      if(!last&&(revised||!["egg","buddy","beast"].includes(name))){
         await page.waitForFunction(()=>window.flow.at(-1).overlay,null,{timeout:45000});
         await page.waitForTimeout(600);
         await snap(name+"-overlay");
