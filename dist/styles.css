@@ -2118,7 +2118,15 @@ html.mq-viewport-landscape-pinned body {
 .energy-fill { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(90deg,#087de0,#24c8ff 52%,#b8f8ff); box-shadow:inset 0 4px 8px rgba(255,255,255,.55),0 0 14px rgba(41,196,255,.8); transition:height .32s cubic-bezier(.22,.78,.3,1); }
 .energy-value { width:78px; margin-top:11px; display:flex; flex-direction:column; align-items:center; color:#075795; font-size:27px; font-weight:1000; line-height:.95; }
 .energy-fraction-bar { width:66px; height:3px; margin:5px 0 4px; border-radius:999px; background:#075795; box-shadow:0 1px 0 rgba(255,255,255,.9); }
-.energy-capsule.is-complete { animation:energy-capsule-flash .48s ease-out; }
+/* MQ-130: a gauge that just became full sparkles before its acquisition. */
+.is-gauge-full { position:relative; animation:full-gauge-panel .5s ease-in-out 6; }
+.is-gauge-full :is(.energy-capsule,.friendship-hearts) { animation:full-gauge-light .5s ease-in-out 6; }
+.is-gauge-full::before, .is-gauge-full::after {
+  content:"✦"; position:absolute; z-index:2; color:#ffd21f; font-size:92px; line-height:1; pointer-events:none;
+  -webkit-text-stroke:5px #fff; paint-order:stroke fill; text-shadow:0 0 18px #ffb300; animation:full-gauge-star .5s ease-in-out 6;
+}
+.is-gauge-full::before { left:-46px; top:-60px; }
+.is-gauge-full::after { right:-40px; bottom:52px; animation-delay:.25s; }
 .progress-gain-fly {
   position:absolute; z-index:20; left:995px; top:405px;
   color:#54eaff; font-family:"Noto Sans JP",sans-serif; font-size:112px; font-weight:1000; line-height:1;
@@ -2182,7 +2190,16 @@ html.mq-viewport-landscape-pinned body {
   paint-order:stroke fill;
   text-shadow:0 3px 0 #075795,0 0 7px #ffc928,0 0 17px rgba(255,219,58,.98),0 0 12px rgba(65,228,255,.95);
 }
-@keyframes energy-capsule-flash { 0%,100% { filter:brightness(1); } 45% { filter:brightness(1.75) drop-shadow(0 0 14px #bff9ff); } }
+@keyframes full-gauge-panel {
+  0%,100% { box-shadow:0 0 0 3px rgba(255,214,51,.55),0 0 16px rgba(255,205,41,.55); transform:scale(1); }
+  50% { box-shadow:0 0 0 9px #ffd633,0 0 52px 16px rgba(255,205,41,.95); transform:scale(1.06); }
+}
+@keyframes full-gauge-light { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.55) drop-shadow(0 0 14px #fff7c2); } }
+@keyframes full-gauge-star { 0%,100% { opacity:0; transform:scale(.3) rotate(0deg); } 50% { opacity:1; transform:scale(1.15) rotate(45deg); } }
+@media (prefers-reduced-motion:reduce) {
+  .is-gauge-full, .is-gauge-full :is(.energy-capsule,.friendship-hearts), .is-gauge-full::before, .is-gauge-full::after { animation:none; }
+  .is-gauge-full { box-shadow:0 0 0 7px #ffd633,0 0 36px 10px rgba(255,205,41,.9) !important; }
+}
 .play-screen .topbar,
 .phonics-words-screen .topbar { position: absolute; z-index: 7; top: 28px; left: 42px; right: 42px; height: 78px; }
 .play-screen .incorrect-next-vehicle-notice {
@@ -2859,8 +2876,14 @@ html.mq-viewport-landscape-pinned body {
 }
 .reward-stage[data-stage="5"] #reward-backplate { object-fit:contain; }
 .reward-stage[data-stage="5"] #reward-image { left:calc(12.43% + 7.142857%); top:14.27%; width:68%; height:68%; object-fit:fill; transform:scale(.85); transform-origin:center center; }
-.reward-stage #reward-next-vehicle-overlay { position:absolute; display:block; z-index:4; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; transform:none; transform-origin:center; animation:none; filter:none; pointer-events:none; }
-.reward-stage #reward-next-vehicle-overlay[hidden] { display:none; }
+/* MQ-130: last acquisition picture, kept until the next screen is revealed. */
+#reward-curtain { position:fixed; inset:0; z-index:2147483100; overflow:hidden; touch-action:none; }
+#reward-curtain:has(> canvas) { background:#030615; }
+#reward-curtain > .reward-next-vehicle-overlay, #egg-discovery.picked > .reward-next-vehicle-overlay {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:none;
+  animation:reward-next-vehicle-in .2s ease-out;
+}
+@keyframes reward-next-vehicle-in { from { opacity:0; } }
 @keyframes reward-spin { to { transform: rotate(360deg); } }
 @keyframes reward-zoom { from { scale:.92; filter:brightness(1.7); } to { scale:1; filter:brightness(1); } }
 
@@ -3891,6 +3914,8 @@ html.mq-viewport-landscape-pinned body {
 }
 .reward-stage { z-index:1; }
 .reward-screen:not(.reward-overlay) .reward-dimmer { display:none; }
+/* Keep the sparkling gauge clear while an acquisition movie is still loading. */
+.reward-screen.reward-overlay.is-movie-over-play .reward-dimmer { display:none; }
 
 .result-heading h2 {
   color:#073f9b;
@@ -6355,7 +6380,6 @@ html.mq-viewport-landscape-pinned body {
 }
 #egg-discovery img { width:50px; transition:width .65s cubic-bezier(.2,.8,.3,1); }
 #egg-discovery.picked img { width:min(335px,52vh,72vw); }
-#egg-discovery.picked .egg-next { width:100%; height:100%; object-fit:cover; transition:none; }
 #egg-discovery button {
   position:absolute; top:64%; padding:.5em 1.4em; border:3px solid white;
   border-radius:2em; background:linear-gradient(#20bffe,#0866ce); color:white;

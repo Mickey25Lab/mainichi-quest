@@ -140,7 +140,7 @@ test("QA and rewards use the same Canvas animation and four existing images for 
     }
   }
   assert.match(source,/playFusion\(Number\(picker.value\)\)/);
-  assert.match(source,/playFusion\(vehicleIndex\)/);
+  assert.match(source,/playFusion\(vehicleIndex, keepLastPicture\)/);
 });
 
 test("MQ-125: every acquisition movie receives the rarity, drawn as two centred rows", () => {

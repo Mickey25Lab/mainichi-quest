@@ -231,7 +231,7 @@
     title(c,[[buddy.animal+"の",73],[buddy.name,104,true],["がうまれたよ",73]],948,smooth((t-6.24)/.28));
   }
 
-  async function play(index,vehicle,eggPath,audioContext,decodeAudio,rarity) {
+  async function play(index,vehicle,eggPath,audioContext,decodeAudio,rarity,retainFrame) {
     const buddy=buddies[index];
     const dialog=document.createElement("dialog");
     dialog.style.cssText="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;border-radius:0;background:#000;overflow:hidden";
@@ -276,6 +276,8 @@
         }
         tick();
       });
+      // MQ-130: hand the last picture over in the same task that closes the dialog.
+      retainFrame?.(canvas);
     } finally {
       clearTimeout(timeout);
       dialog.remove();

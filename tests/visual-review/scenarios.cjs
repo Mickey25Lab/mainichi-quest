@@ -82,6 +82,98 @@ module.exports = [
       }
     }
   }},
+  // MQ-130: a full gauge sparkles first, then the acquisition leads straight to the next vehicle.
+  ...["acquisition-flow","acquisition-flow-evolution","acquisition-flow-egg"].map(id=>({id, video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewState=state;})();")});
+    });
+    await start(page,url);
+    const revised=await page.evaluate(()=>"rewardCurtain" in window.reviewState);
+    const grown={discovered:true,friendship:5,friendly:true,masterMedal:false};
+    const medal={...grown,stage:5,masterMedal:true};
+    const all=[
+      ["friendship",{discovered:true,friendship:4,friendly:false,stage:2,energy:0,masterMedal:false}],
+      ["medal",{...grown,stage:5,energy:199}],
+      ["medal-last-question",{...grown,stage:5,energy:199}],
+      ["robot",{...grown,stage:2,energy:29}],
+      ["super-robot",{...grown,stage:3,energy:49}],
+      ["equipment",{...grown,stage:4,energy:99}],
+      ["egg",{...medal,energy:499}],
+      ["buddy",{...medal,egg:true,energy:199}],
+      ["beast",{...medal,egg:true,hatched:true,energy:200,fusionEnergy:299}]
+    ];
+    // Three independent parts. One size covers every kind; the others only check the layout.
+    const part={"acquisition-flow":all.slice(0,3),"acquisition-flow-evolution":all.slice(3,6),"acquisition-flow-egg":all.slice(6)}[id];
+    const cases=page.viewportSize().width===1024?part:part.slice(0,1);
+    for(const [name,seed] of cases){
+      await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
+        .setRewardProgress(Array.from({length:20},()=>({...seed}))),seed);
+      await page.reload();
+      await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
+      if(await page.locator("#level-up-overlay").isVisible())await page.locator("#level-up-close").click();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-normal").click();
+      await page.locator("#play-screen.active").waitFor({timeout:30000});
+      await page.waitForFunction(()=>window.reviewState.current&&!window.reviewState.transitioning,null,{timeout:30000});
+      const last=name.endsWith("last-question");
+      await page.evaluate(last=>{
+        const state=window.reviewState,shown=e=>!!e&&!e.hidden&&e.getClientRects().length>0;
+        if(last)state.initialIndex=state.questions.length-1;
+        window.flow=[];
+        const first=state.current,vehicle=first.vehicleIndex,art=document.querySelector("#answer-character").src;
+        const sample=()=>{
+          const cover=document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest("#acquisition-movie,#reward-curtain,dialog,#collection-screen,#transition-screen,#result-screen");
+          const gauge=document.querySelector("#friendship-progress:not([hidden]),#energy-progress:not([hidden])");
+          const character=document.querySelector("#answer-character");
+          window.flow.push({t:performance.now(),movie:!!document.querySelector("#acquisition-movie,dialog[open]"),
+            covered:!!cover,flash:!!gauge?.classList.contains("is-gauge-full"),
+            full:gauge?.id==="friendship-progress"?gauge.querySelectorAll(".is-filled").length===5
+              :document.querySelector("#energy-current").textContent===document.querySelector("#energy-required").textContent,
+            // The guide must be on top, not only present behind the last picture.
+            overlay:document.elementFromPoint(innerWidth/2,innerHeight/2)?.matches(".reward-next-vehicle-overlay,#reward-next-vehicle-overlay")
+              ||shown(document.querySelector("#reward-next-vehicle-overlay")),
+            old:!character.hidden&&character.src===art});
+          const next=last?!document.querySelector("#play-screen").classList.contains("active")&&!document.querySelector("#reward-curtain")
+            :state.current!==first&&!state.transitioning;
+          if(next){window.flowDone={vehicle,next:state.current?.vehicleIndex};return;}
+          requestAnimationFrame(sample);
+        };
+        sample();
+      },last);
+      const [,a,b]=(await page.locator("#problem-card").innerText()).match(/(\d+)\s*÷\s*(\d+)/).map(Number);
+      for(const d of String(Math.floor(a/b)))await page.locator('.number-key[data-number="'+d+'"]').click();
+      if(a%b===0)await page.locator("#no-remainder-key").click();
+      else {await page.locator("#remainder-key").click();for(const d of String(a%b))await page.locator('.number-key[data-number="'+d+'"]').click();}
+      await page.waitForFunction(()=>window.flow.at(-1).full,null,{timeout:10000});
+      await page.waitForTimeout(700);
+      await snap(name+"-full");
+      // Before this change egg, buddy and beast did not reach the guide in this flow.
+      if(!last&&(revised||!["egg","buddy","beast"].includes(name))){
+        await page.waitForFunction(()=>window.flow.at(-1).overlay,null,{timeout:45000});
+        await page.waitForTimeout(600);
+        await snap(name+"-overlay");
+      }
+      await page.waitForFunction(()=>window.flowDone,null,{timeout:45000});
+      await snap(name+"-next");
+      const {flow,done}=await page.evaluate(()=>({flow:window.flow,done:window.flowDone}));
+      const movieAt=flow.findIndex(f=>f.movie),fullAt=flow.findIndex(f=>f.full),flashAt=flow.findIndex(f=>f.flash);
+      const after=flow.slice(movieAt),leaked=after.filter(f=>!f.covered&&f.old).length;
+      const overlays=after.filter(f=>f.overlay);
+      const report={name,fullMs:Math.round(flow[movieAt].t-flow[fullAt].t),
+        flashMs:flashAt<0?0:Math.round(flow[movieAt].t-flow[flashAt].t),oldVehicleFrames:leaked,
+        overlayMs:overlays.length?Math.round(overlays.at(-1).t-overlays[0].t):0,...done};
+      console.log("MQ-130",JSON.stringify(report));
+      if(revised){
+        assert.ok(report.flashMs>=1200,"gauge must sparkle about 1.5s: "+JSON.stringify(report));
+        assert.equal(leaked,0,"finished vehicle came back: "+JSON.stringify(report));
+        assert.equal(await page.locator("#reward-curtain,dialog[open]").count(),0);
+        if(last)assert.equal(report.overlayMs,0);
+        else {assert.ok(report.overlayMs>=1800,JSON.stringify(report));assert.notEqual(done.vehicle,done.next);}
+      }
+    }
+  }})),
   // MQ-125: the rarity badge in every acquisition scene, longest name (four stars) included.
   {id:"rarity-badge", video:true, async run({page,url,snap}) {
     await page.route("**/app.js",async route=>{
