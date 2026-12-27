@@ -3418,6 +3418,9 @@
       state.preparedInitialVehicleIndex = null;
     } else chooseNextVehicle();
     state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.transitioning = true;
+    // The timer starts only after the first question appears. Clear the previous
+    // round's time now so it is never visible in the meantime.
+    $("elapsed-time").textContent = formatTime(0);
     displayQuestion(state.questions[0], () => {
       state.startedAt = performance.now();
       startTimer();
@@ -6198,6 +6201,10 @@
     })();
     return garageEntryPending;
   }
+  // The doors are fully lost in the light at 1.7s of the 2s movie. The garage
+  // starts to appear there, while the movie and its sound play to the end.
+  const garageEntryRevealAtSeconds = 1.7;
+  const garageEntryFadeMs = 900;
   async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
@@ -6228,11 +6235,34 @@
     garageEntryBgmBlocked = true;
     if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
+    // Freeze the actual final frame, not an approximated white color.
+    // This retains its exact light gradient and color through the reveal.
+    const freezeFinalFrame = () => {
       try {
-        const completed = await new Promise(resolve => {
+        const light = document.createElement("canvas");
+        light.width = video.videoWidth;
+        light.height = video.videoHeight;
+        const ctx = light.getContext("2d");
+        if (!ctx || !light.width || !light.height) throw new Error("Final frame unavailable");
+        ctx.drawImage(video, 0, 0);
+        light.style.cssText = video.style.cssText;
+        layer.append(light);
+        video.style.visibility = "hidden";
+      } catch (_) {
+        // A paused video frame is the fallback if canvas is unavailable.
+      }
+    };
+      try {
+        await new Promise(resolve => {
           let done = false;
           let frameId = null;
           let rafId = null;
+          let lightRafId = null;
+          const watchLight = () => {
+            if (done) return;
+            if (video.currentTime >= garageEntryRevealAtSeconds) finish(true);
+            else lightRafId = window.requestAnimationFrame(watchLight);
+          };
           const reveal = () => {
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
@@ -6242,6 +6272,8 @@
             // Keep the outgoing scene mounted through the first visible paint.
             coverScrim?.remove();
             if(coverDialog?.open)coverDialog.close();
+            // The unlock notice cuts in without a fade, so it waits for the end.
+            if (!protectUnlock) watchLight();
             rafId = requestAnimationFrame(() => {
               rafId = requestAnimationFrame(() => {
                 if (!done && runId === state.runId) void prepareOnce();
@@ -6265,36 +6297,23 @@
             video.removeEventListener("playing", onPlaying);
             if (frameId !== null) video.cancelVideoFrameCallback?.(frameId);
             if (rafId !== null) window.cancelAnimationFrame(rafId);
-            video.pause();
-            resolve(success && revealed);
+            if (lightRafId !== null) window.cancelAnimationFrame(lightRafId);
+            if (!(success && revealed)) video.pause();
+            resolve();
           };
           const onVisibility = () => { if (document.hidden) finish(); };
           const timeout = window.setTimeout(finish, 3500);
           document.addEventListener("visibilitychange", onVisibility);
           video.addEventListener("playing", onPlaying, {once:true});
-          video.addEventListener("ended", () => finish(true), {once:true});
+          video.addEventListener("ended", () => {
+            if (revealed) freezeFinalFrame();
+            finish(true);
+          }, {once:true});
           video.addEventListener("error", () => finish(), {once:true});
           video.muted = document.hidden || audioMutedForBackground;
           if (document.hidden) finish();
           else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(() => finish()); } });
         });
-        // Freeze the actual final frame, not an approximated white color.
-        // This retains its exact light gradient and color through the reveal.
-        if (completed) {
-          try {
-            const light = document.createElement("canvas");
-            light.width = video.videoWidth;
-            light.height = video.videoHeight;
-            const ctx = light.getContext("2d");
-            if (!ctx || !light.width || !light.height) throw new Error("Final frame unavailable");
-            ctx.drawImage(video, 0, 0);
-            light.style.cssText = video.style.cssText;
-            layer.append(light);
-            video.style.visibility = "hidden";
-          } catch (_) {
-            // A paused video frame is the fallback if canvas is unavailable.
-          }
-        }
         // In the playback failure path, retain an opaque cover while preparing.
         if(!revealed){layer.style.background="#050c1b";layer.style.opacity="1";}
         await prepareOnce();
@@ -6309,11 +6328,11 @@
           if(runId!==state.runId)return;
           layer.remove();
         }else if (revealed) {
-          // Commit the opaque final frame before animating to transparent.
-          layer.style.transition = "opacity 500ms ease-out";
+          // Commit the opaque light before animating to transparent.
+          layer.style.transition = `opacity ${garageEntryFadeMs}ms ease-out`;
           void layer.offsetWidth;
           layer.style.opacity = "0";
-          await new Promise(resolve => window.setTimeout(resolve, 500));
+          await new Promise(resolve => window.setTimeout(resolve, garageEntryFadeMs));
         }
         if (runId !== state.runId) return;
         garageEntryBgmBlocked = false;

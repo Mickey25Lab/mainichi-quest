@@ -515,3 +515,36 @@ test("MQ-86 one tap starts the next quest without waiting and repeated taps star
   assert.match(await page.locator("#problem-card").textContent(),/÷/);
   assert.equal(await page.locator(".mode-select-choice.is-starting").count(),0);
 });
+
+test("a new round never shows the previous round's elapsed time", {timeout:90000}, async (t) => {
+  const browser = await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1400,height:1050}});
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("時間表示QA");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
+  // Discovered vehicles play an entrance before the timer starts.
+  await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+    Array.from({length:20}, () => ({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({state:"hidden"});
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-normal").click();
+  await page.waitForFunction(() => document.querySelector("#play-screen.active") && document.querySelector("#elapsed-time").textContent === "2秒");
+  await page.locator("#quit-button").click();
+  await page.locator("#quit-confirm-cancel").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  await page.evaluate(() => {
+    window.timerSeen = [];
+    const sample = () => {
+      const text = document.querySelector("#elapsed-time").textContent;
+      if (document.querySelector("#play-screen.active") && window.timerSeen.at(-1) !== text) window.timerSeen.push(text);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await page.locator("#mode-select-number-cards").click();
+  await page.waitForFunction(() => window.timerSeen.includes("0秒") && window.timerSeen.at(-1) === "1秒");
+  assert.deepEqual(await page.evaluate(() => window.timerSeen), ["0秒","1秒"]);
+});

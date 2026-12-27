@@ -48,12 +48,17 @@ test("garage entry keeps outgoing screen visible until a decoded video frame",()
   assert.match(body,/video\.readyState < 2/);
   assert.match(body,/revealed = true;\s*video\.style\.visibility\s*=\s*"visible";\s*layer\.style\.opacity = "1";[^}]*void prepareOnce\(\)/);
 });
-test("garage entry fades the actual final video frame for 500ms before timing",()=>{
+test("MQ-24: garage appears over 900ms from the full light before timing",()=>{
   const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
+  assert.match(app,/const garageEntryRevealAtSeconds = 1\.7;\s*const garageEntryFadeMs = 900;/);
+  assert.match(body,/video\.currentTime >= garageEntryRevealAtSeconds\) finish\(true\)/);
+  assert.match(body,/if \(!protectUnlock\) watchLight\(\)/);
+  // The sound keeps playing under the fade; only a failed movie is paused early.
+  assert.match(body,/if \(!\(success && revealed\)\) video\.pause\(\)/);
   assert.match(body,/ctx\.drawImage\(video, 0, 0\)/);
   assert.match(body,/layer\.append\(light\)/);
-  assert.match(body,/layer\.style\.transition = "opacity 500ms ease-out"/);
-  assert.match(body,/layer\.style\.opacity = "0";\s*await new Promise\(resolve => window\.setTimeout\(resolve, 500\)\)/);
+  assert.match(body,/layer\.style\.transition = `opacity \$\{garageEntryFadeMs\}ms ease-out`/);
+  assert.match(body,/layer\.style\.opacity = "0";\s*await new Promise\(resolve => window\.setTimeout\(resolve, garageEntryFadeMs\)\)/);
   assertTimerStartsAfterTransition();
 });
 

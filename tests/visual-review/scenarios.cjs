@@ -171,6 +171,76 @@ module.exports = [
       await snap(c.name+"-next");
     }
   }},
+  // MQ-129: a new round must show 0秒 from its first visible frame.
+  {id:"round-timer", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    // Test-only access: end a round without answering every question, and
+    // allow replaying a mode whose daily mission is already complete.
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewFinishRound=finishRound;isModeAvailableForMission=()=>true;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    // The timer waits for the character entrance (about one second), which
+    // only plays for vehicles the child has already discovered.
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
+      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
+    await page.reload();
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
+    const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes('$("elapsed-time").textContent = formatTime(0)'));
+    const elapsed=page.locator("#elapsed-time");
+    // Record every distinct time shown while the play screen is visible.
+    const watch=()=>page.evaluate(()=>{
+      const seen=window.timerSeen=[];
+      const sample=()=>{
+        if(window.timerSeen!==seen)return;
+        const text=document.querySelector("#elapsed-time").textContent;
+        if(document.querySelector("#play-screen.active")&&seen.at(-1)!==text)seen.push(text);
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    const play=async(name,open)=>{
+      await watch();
+      await open();
+      await page.locator("#play-screen.active").waitFor({timeout:30000});
+      await snap(name+"-first");
+      await page.waitForFunction(()=>window.timerSeen.includes("0秒")&&window.timerSeen.at(-1)==="3秒",null,{timeout:30000});
+      const seen=await page.evaluate(()=>window.timerSeen);
+      console.log("MQ-129",name,JSON.stringify(seen));
+      if(revised)assert.deepEqual(seen,["0秒","1秒","2秒","3秒"],name);
+    };
+    const finish=async()=>{
+      const shown=await elapsed.textContent();
+      await page.evaluate(()=>{window.timerSeen=null;window.reviewFinishRound();});
+      await page.locator("#result-screen.active").waitFor({timeout:30000});
+      const result=await page.locator("#result-time").textContent();
+      assert.equal(await elapsed.textContent(),result);
+      assert.ok(parseInt(result)>=parseInt(shown),"result time "+result+" < "+shown);
+    };
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("initial",()=>page.locator("#mode-select-normal").click());
+    // Pausing keeps the time; quitting returns to the mode list.
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm").waitFor();
+    const paused=await elapsed.textContent();
+    await page.waitForTimeout(1500);
+    assert.equal(await elapsed.textContent(),paused);
+    await page.locator("#quit-confirm-continue").click();
+    await page.waitForFunction(before=>parseInt(document.querySelector("#elapsed-time").textContent)===parseInt(before)+1,paused,{timeout:5000});
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm-cancel").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("after-quit",()=>page.locator("#mode-select-number-cards").click());
+    await finish();
+    await play("after-finish-again",()=>page.locator("#again-button").click());
+    await finish();
+    await page.locator("#finish-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await play("after-finish-other",()=>page.locator("#mode-select-normal").click());
+  }},
   {id:"incubator-progress", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
@@ -403,6 +473,41 @@ module.exports = [
       await confirm.locator(".quit-confirm-continue").click();
       await snap("continued");
     }
+  }},
+  {id:"garage-entry", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false})));
+      store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.waitForTimeout(1500);
+    // Record when the movie turns fully white, when the garage starts to show, and when it is clear.
+    await page.evaluate(()=>{
+      const t=window.garageEntryTimes={};
+      const sample=()=>{
+        const layer=document.getElementById("garage-entry-movie");
+        if(layer){
+          const video=layer.querySelector("video"), opacity=Number(getComputedStyle(layer).opacity), now=performance.now();
+          if(opacity===1)t.shown??=now;
+          if(video.currentTime>=1.73)t.white??=now;
+          if(t.shown&&opacity<1){t.fade??=now;t.fadeMovieTime??=video.currentTime;}
+          t.ended=t.ended||video.ended;
+        }else if(t.shown){t.clear=performance.now();return;}
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.locator("#top-collection-button").click();
+    await page.waitForFunction(()=>window.garageEntryTimes.clear,null,{timeout:45000});
+    const t=await page.evaluate(()=>window.garageEntryTimes);
+    console.log("garage-entry",JSON.stringify({movieToFade:Math.round(t.fade-t.shown),fade:Math.round(t.clear-t.fade),total:Math.round(t.clear-t.shown),fadeMovieTime:t.fadeMovieTime,ended:t.ended}));
+    assert.ok(t.fade&&t.ended,"the movie must play to its end and fade");
+    assert.equal(await page.locator("#collection-screen.active").count(),1);
+    await snap("garage");
   }},
   {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
