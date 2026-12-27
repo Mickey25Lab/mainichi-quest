@@ -190,6 +190,13 @@
     const path = collectionCategoryBackgroundPaths[category];
     return Array.isArray(path) ? path[page % path.length] : path;
   }
+  // Paged categories load only the backgrounds of the pages this child has reached.
+  function collectionCategoryBackgroundsInUse(category) {
+    const path = collectionCategoryBackgroundPaths[category];
+    if (!Array.isArray(path)) return [path];
+    const owned = vehicles.filter((_, index) => collectionSceneQualifies(index, category)).length;
+    return path.slice(0, Math.ceil(owned / collectionCategoryPageSize(category)));
+  }
   const vehicleCollectionRows = Object.freeze([
     Object.freeze({ ids:[16,17,18,19,20], size:160, contactY:360, centers:[354.4,527.2,700,872.8,1045.6] }),
     Object.freeze({ ids:[11,12,13,14,15], size:190, contactY:508, centers:[289.6,494.8,700,905.2,1110.4] }),
@@ -2023,7 +2030,7 @@
     });
   }
   function preloadCollectionVehicleArtwork() {
-    const categoryBackgrounds = Object.values(collectionCategoryBackgroundPaths);
+    const categoryBackgrounds = Object.keys(collectionCategoryBackgroundPaths).flatMap(collectionCategoryBackgroundsInUse);
     categoryBackgrounds.forEach((path) => preloadDecodedImage(path, "low").catch(() => null));
     const artwork = vehicles.flatMap((vehicle) => {
       const progress = vehicleProgress(vehicle.index);
@@ -7216,8 +7223,7 @@
     $("collection-grid").hidden = categoryView;
     $("collection-category-scene").hidden = !categoryView;
     if (categoryView) {
-      const backgroundPages = Array.isArray(collectionCategoryBackgroundPaths[normalizedCategory]) ? collectionCategoryPageCount(normalizedCategory) : 1;
-      for (let page = 0; page < backgroundPages; page += 1) preloadDecodedImage(collectionCategoryBackgroundPath(normalizedCategory, page)).catch(() => null);
+      collectionCategoryBackgroundsInUse(normalizedCategory).forEach((path) => preloadDecodedImage(path).catch(() => null));
       renderCollectionCategoryScene(normalizedCategory);
     }
   }
