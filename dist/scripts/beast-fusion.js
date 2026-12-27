@@ -50,12 +50,38 @@
     const centerY=overlaps?max(441,top+logoHeight+gap+newHeight/2):441;
     return {logoWidth,logoHeight,beastHeight:newHeight,centerY};
   }
-  function scene(c,[robot,pet,beast,logo],options={}) {
+  // The rarity badge sits under the logo. Shrink the beast only when its opaque
+  // pixels would really touch the badge, keeping its feet where they were.
+  function clearOfBadge(beast,badge,height,centerY) {
+    const size=128,probe=document.createElement("canvas");
+    probe.width=probe.height=size;
+    const p=probe.getContext("2d");
+    p.drawImage(beast,0,0,size,size);
+    const alpha=p.getImageData(0,0,size,size).data;
+    const bottom=centerY+height/2,aspect=beast.width/beast.height,gap=12;
+    const touches=h=>{
+      const w=h*aspect,left=640-w/2,top=bottom-h;
+      for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(alpha[(y*size+x)*4+3]>40 &&
+        left+x/size*w<badge.right+gap && left+(x+1)/size*w>badge.left-gap &&
+        top+y/size*h<badge.bottom+gap && top+(y+1)/size*h>badge.top-gap) return true;
+      return false;
+    };
+    let fitted=height;
+    while(fitted>height*.7 && touches(fitted)) fitted-=4;
+    return {beastHeight:fitted,centerY:bottom-fitted/2};
+  }
+  function scene(c,[robot,pet,beast,logo],options={},rarity=null) {
     const {heights=[468,157,559], centers=[390,908], blue="#37afff",gold="#ffaf33",lightning=true}=options;
     // Keep sprite proportions; use the extra vertical space for larger artwork and breathing room.
     const fitHeight=(image,target,maxWidth,maxHeight)=>min(target,maxHeight,maxWidth*image.height/image.width);
     const fitted=[fitHeight(robot,heights[0]*1.24,690,690),fitHeight(pet,heights[1]*1.24,380,420),fitHeight(beast,heights[2]*1.29,1100,720)];
     const completion=completionLayout(beast,logo,fitted[2]);
+    const badge=window.RarityBadge&&rarity ? {left:30,top:28+completion.logoHeight+10,height:100} : null;
+    if(badge) {
+      badge.right=badge.left+window.RarityBadge.layout(c,rarity,badge.height).width;
+      badge.bottom=badge.top+badge.height;
+      Object.assign(completion,clearOfBadge(beast,badge,completion.beastHeight,completion.centerY));
+    }
     const images=[robot,pet,beast];
     const white=[mask(robot,"white"),mask(pet,"white"),mask(beast,"#030818")];
     const tint=images.map(a=>mask(a,"#5dc7ff"));
@@ -89,6 +115,7 @@
       c.globalAlpha=smooth(t,9.04,9.49);
       c.translate(0,14*(1-c.globalAlpha));
       c.drawImage(logo,30,28,completion.logoWidth,completion.logoHeight);
+      if(badge) window.RarityBadge.draw(c,rarity,badge.left,badge.top,badge.height);
       c.textAlign="center"; c.textBaseline="middle"; c.lineJoin="round";
       function label(s,x,y,size,color) {
         c.font="900 "+size+"px 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif";
@@ -205,7 +232,7 @@
     };
   }
 
-  async function play({name,urls,options,audioContext,decodeAudio,retainFrame}) {
+  async function play({name,rarity,urls,options,audioContext,decodeAudio,retainFrame}) {
     const dialog=document.createElement("dialog");
     dialog.id="beast-fusion";
     dialog.setAttribute("aria-label",name+"のビースト合体");
@@ -281,7 +308,7 @@
       if(!result||!dialog.open) return;
       clearTimeout(timeout);
       buffer=result[1];
-      draw=scene(canvas.getContext("2d"),result[0],options);
+      draw=scene(canvas.getContext("2d"),result[0],options,rarity);
       resume();
       await closed;
     } catch(error) {

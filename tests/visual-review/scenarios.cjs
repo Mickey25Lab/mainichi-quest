@@ -173,6 +173,30 @@ module.exports = [
       }
     }
   }})),
+  // MQ-125: the rarity badge in every acquisition scene, longest name (four stars) included.
+  {id:"rarity-badge", video:true, async run({page,url,snap}) {
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewReward=showReward;})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    await page.mouse.click(2,2);
+    // [name, stage, kind, vehicle, seconds until the shot]
+    for(const [name,stage,kind,vehicle,at] of [
+      ["discovery",1,"discovery",0,4.3],["equipment-falling",4,"evolution",15,2],["medal-falling",5,"evolution",15,2.7],
+      ["medal-get",5,"evolution",19,9],["buddy",0,"buddy",15,8],["beast",0,"fusion",15,11.5]
+    ]){
+      await page.evaluate(([stage,kind,vehicleIndex])=>{
+        window.reviewDone=false;
+        window.reviewReward({stage,vehicleIndex,isNew:true,kind},false,()=>{window.reviewDone=true});
+      },[stage,kind,vehicle]);
+      await page.locator("#acquisition-movie, #beast-fusion canvas, dialog[open] canvas").first().waitFor({state:"visible",timeout:15000});
+      await page.waitForTimeout(at*1000);
+      await snap(name);
+      await page.waitForFunction(()=>window.reviewDone,null,{timeout:20000});
+    }
+  }},
   // MQ-86: a tapped quest must respond at once, also after leaving a quest.
   {id:"quest-select", video:true, async run({page,url,snap}) {
     await start(page,url);

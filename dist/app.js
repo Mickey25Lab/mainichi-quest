@@ -668,12 +668,16 @@
     const scenario = qaDailyBonusScenario();
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
+  function vehicleRarityBadge(index) {
+    return { label: vehicles[index].rarityLabel, stars: vehicles[index].rarityStars };
+  }
   async function playFusion(index, retainFrame = null) {
     if ($("beast-fusion")) return;
     stopBackgroundMusic({ clearDesired:false });
     try {
       await window.BeastFusion.play({
         name: vehicles[index].nameJa,
+        rarity: vehicleRarityBadge(index),
         urls: [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src,
           beastPath(index), vehicleLogoTitlePath(index)],
         options: vehicles[index].fusionOptions,
@@ -5539,7 +5543,7 @@
     if (kind === "buddy" || kind === "fusion") {
       if (!onDone) pauseGameTimer();
       setBackgroundMusicDucked(true);
-      return (kind === "fusion" ? playFusion(vehicleIndex, keepLastPicture) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio, keepLastPicture))
+      return (kind === "fusion" ? playFusion(vehicleIndex, keepLastPicture) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio, vehicleRarityBadge(vehicleIndex), keepLastPicture))
         .catch(error => console.warn("Buddy animation unavailable", error))
         .finally(() => {
           setBackgroundMusicDucked(false);
@@ -5619,7 +5623,7 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
           if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;

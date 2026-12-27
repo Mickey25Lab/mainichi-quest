@@ -2,7 +2,7 @@
 "use strict";
 const durations=[5.5,5.5,7.5,8.5,9.5,11.5],titles=['乗り物の発見','乗り物となかよし','ロボットへの変身','スーパーロボットへの進化','スペシャル装備の獲得','マスターメダルの獲得'],labels=['パトカーを はっけん！','パトカーと なかよしになったよ！','ロボットに へんしん！','スーパーロボットに しんか！','スペシャルそうび ゲット！','マスターメダル ゲット！']
 const {sin,cos,PI,abs,max,min,pow}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),rand=i=>abs(sin(i*783.42+2)*3827)%1
-function scene(c,A,k,t,name){const live=t;t=Math.min(t,durations[k]-1.5-1/30);
+function scene(c,A,k,t,name,rarity){const live=t;t=Math.min(t,durations[k]-1.5-1/30);
 const s=(a,b)=>smooth((t-a)/(b-a)),pulse=(a,b,d)=>s(a,b)*(1-s(b,d)),tau=2*PI
 function group(alpha,fn){if(alpha<=0)return;c.save();c.globalAlpha*=cl(alpha);fn();c.restore()}
 function oval(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill()}
@@ -74,6 +74,7 @@ if(live>=6)for(let i=0;i<115;i++){let z=live-6-rand(i)*1.46;if(z<0)continue;cons
 let p=s([2,3,4.16,4.29,5.56,6][k],[2.26,3.22,4.43,4.65,5.9,6.29][k])
 if(k===5){group(p,()=>{c.drawImage(A[11],186.85943,-38.536,554.88,416.16)})}else group(p,()=>{c.translate(0,(1-p)*20+(k===4?51:0));let g=c.createLinearGradient(0,0,960,0);for(let [x,col] of [[0,'#04143588'],[.23,'#071c42f5'],[.77,'#071c42f5'],[1,'#04143588']])g.addColorStop(x,col);c.fillStyle=g;c.fillRect(0,613,960,k===4?56:85);c.fillStyle=k==5?'#ffd65a':'#76e8ff';c.fillRect(0,613,960,2);c.fillStyle='#fff';c.textAlign='center';c.font='bold 46px "Noto Sans CJK JP","Hiragino Sans",sans-serif';if(k===4)c.font=c.font.replace("46px","39px");c.fillText(labels[k].replace('パトカー',name),480,k===4?657:672,908)})
 c.drawImage(A[10],22.5,21,348,88.63)
+window.RarityBadge?.draw(c,rarity,22,112,76)
 }
 
 const offsets=[0,6,12,20,29,39];
@@ -104,7 +105,7 @@ function fit(img,id) {
   c.drawImage(img,384-(l+r+1)*scale/2,bounds[2]*768-(b+1)*scale,768*scale,768*scale);
   return out;
 }
-async function play({k,paths,name,index,context,decode,current,retainFrame}) {
+async function play({k,paths,name,rarity,index,context,decode,current,retainFrame}) {
   const A=[];
   const audio=Promise.resolve().then(async()=>{
     const ctx=context();
@@ -129,7 +130,7 @@ async function play({k,paths,name,index,context,decode,current,retainFrame}) {
   canvas.setAttribute("aria-label",name+" "+titles[k]);
   canvas.style.cssText="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#030615;z-index:2147483100;touch-action:none";
   const c=canvas.getContext("2d");
-  scene(c,A,k,0,name);
+  scene(c,A,k,0,name,rarity);
   document.body.append(canvas);
   const started=performance.now(),elapsed=()=>(performance.now()-started)/1000;
   let source,frame,finished=false,timeout;
@@ -144,7 +145,7 @@ async function play({k,paths,name,index,context,decode,current,retainFrame}) {
       function tick(){
         const t=elapsed();
         if(!current()||t>=durations[k])return resolve();
-        try { scene(c,A,k,t,name) }catch(e){reject(e);return}
+        try { scene(c,A,k,t,name,rarity) }catch(e){reject(e);return}
         if(k===5||t<durations[k]-1.5)frame=requestAnimationFrame(tick);
       }
       timeout=setTimeout(resolve,durations[k]*1000);
