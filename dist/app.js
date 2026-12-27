@@ -3396,6 +3396,9 @@
       state.preparedInitialVehicleIndex = null;
     } else chooseNextVehicle();
     state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.transitioning = true;
+    // The timer starts only after the first question appears. Clear the previous
+    // round's time now so it is never visible in the meantime.
+    $("elapsed-time").textContent = formatTime(0);
     displayQuestion(state.questions[0], () => {
       state.startedAt = performance.now();
       startTimer();
