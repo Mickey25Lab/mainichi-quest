@@ -460,9 +460,9 @@ module.exports = [
         return {exit:box(exit),back:back?box(back):null};
       },[exit,back]);
       const now=await read();
-      const at=(b,right)=>assert.deepEqual([b?.right,b?.top,b?.w,b?.h,b?.hit],[right,28,56,65,true],name+JSON.stringify(now));
+      const at=(b,right)=>assert.deepEqual([b?.right,b?.top,b?.w,b?.h,b?.hit],[right,28,65,65,true],name+JSON.stringify(now));
       at(now.exit,28);assert.match(now.exit.bg,/206, 74, 59/,name);
-      if(back){at(now.back,96);assert.match(now.back.bg,/33, 78, 128/,name);}
+      if(back){at(now.back,105);assert.match(now.back.bg,/33, 78, 128/,name);}
       await snap(name);
       await page.locator(exit).click();
       await confirm.waitFor();
@@ -475,7 +475,10 @@ module.exports = [
     const top=async()=>{await page.locator("#collection-grid").waitFor();assert.equal(await page.locator("#collection-back").isVisible(),false);};
     const tab=c=>page.locator('.screen.active .category-button[data-category="'+c+'"]').click();
     await top();
-    await check("garage-top","#collection-exit");
+    // The item icon and the return arrow share one slot; every top-right control is the same square.
+    await check("garage-top","#collection-exit","#collection-item-button");
+    const slots=await page.evaluate(()=>["#collection-exit","#collection-item-button","#incubator-room-button"].map(s=>{const r=document.querySelector(s).getBoundingClientRect(),k=1400/document.querySelector("#collection-stage").getBoundingClientRect().width;return [r.left,r.top,r.width,r.height].map(v=>v*k);}));
+    for(const [i,[left,topEdge,w,h]] of slots.entries())for(const [value,expected] of [[left,slots[0][0]-77*i],[topEdge,slots[0][1]],[w,65],[h,65]])assert.ok(Math.abs(value-expected)<.1,JSON.stringify(slots));
     for(const c of ["vehicle","robot","super-robot","equipment","medal"]){
       await tab(c);
       await page.locator(".collection-scene-item").first().waitFor();
