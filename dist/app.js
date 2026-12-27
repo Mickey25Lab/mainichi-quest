@@ -9197,6 +9197,7 @@
   setupViewportDiagnostics();
   // Set before the first AudioContext or media element starts playing.
   allowAudioInSilentMode();
+  window.MQEnglishVoice.connect(audioContext);
   setupBgmDiagnostics();
   state.bgmEnabled = loadBgmEnabledPreference();
   updateBgmToggleButton();
