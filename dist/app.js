@@ -1051,7 +1051,24 @@
     button.disabled = true;
     openCollection({ showSessionMarkers: false, durationMs: 60000 });
   }
+  // MQ-86: show at once that a quest tap was accepted, and ignore further taps
+  // while it is being prepared. Every screen change ends this state; the time
+  // limit keeps the list usable even if a preparation never finishes.
+  let questStartTimer = null;
+  function endQuestStart() {
+    if (questStartTimer === null) return;
+    window.clearTimeout(questStartTimer);
+    questStartTimer = null;
+    document.querySelectorAll(".mode-select-choice.is-starting").forEach((button) => button.classList.remove("is-starting"));
+  }
+  function acceptQuestStart(mode) {
+    if (questStartTimer !== null) return false;
+    document.querySelector(`.mode-select-choice[data-mode="${mode}"]`)?.classList.add("is-starting");
+    questStartTimer = window.setTimeout(endQuestStart, 10000);
+    return true;
+  }
   function showScreen(id) {
+    endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
@@ -1346,7 +1363,8 @@
   }
   function showPhonicsIntro(lessonId, modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
-    if (!selectPhonicsYoutubeLesson(lessonId)) return;
+    if (!acceptQuestStart(modeId)) return;
+    if (!selectPhonicsYoutubeLesson(lessonId)) { endQuestStart(); return; }
     phonicsYoutube.activeModeId = modeId;
     const introRequestId = ++visualRequestId;
     beginDailyMissionAttempt(modeId);
@@ -1492,6 +1510,7 @@
   }
   function startPhonicsWordMode(modeId = "phonics-words") {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
@@ -1528,6 +1547,7 @@
   function startDolchTestMode(modeId = "dolch-basic-test") {
     const part = modeId === "dolch-part3-test" ? "part3" : modeId === "dolch-part2-test" ? "part2" : "part1";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
@@ -2647,10 +2667,13 @@
     const currentCharacter = $("answer-character");
     const currentBubble = $("answer-bubble");
     const currentStage = Number(currentCharacter.dataset.answerStage || 0);
-    if (currentStage === 2) {
+    // MQ-86: after leaving a quest the old character stays behind the hidden
+    // play screen. Nobody can see its exit there, so never wait for it.
+    const onScreen = $("play-screen").classList.contains("active");
+    if (onScreen && currentStage === 2) {
       playVehicleDust(currentCharacter, "exiting");
       await waitForCharacterAnimation(currentCharacter, "is-vehicle-exiting", 720);
-    } else if (currentStage === 3) {
+    } else if (onScreen && currentStage === 3) {
       playRobotDissolveSparkle(currentCharacter, "exit");
       await waitForCharacterAnimation(currentCharacter, "is-robot-exiting", 780);
       clearRobotDissolveSparkle();
@@ -3694,6 +3717,7 @@
   $("quest-bonus-continue").addEventListener("click", beginDailyBonusFlow);
   function startGameFromGesture(mode) {
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(mode)) return;
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
     primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); preloadFanfareSounds(); beginRound(mode);
