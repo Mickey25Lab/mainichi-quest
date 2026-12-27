@@ -227,7 +227,8 @@
       offset+=now()-started;
       running=false;
       cancelAnimationFrame(frame);
-      if(source) { source.stop(); source.disconnect(); source=null; }
+      // Let the shared fade finish first: an abrupt stop can click.
+      if(source) { source.stop(ctx.currentTime+.03); source=null; }
     }
     function tick() {
       if(!running) return;
@@ -256,7 +257,7 @@
       message.hidden=true;
       if(buffer && offset<buffer.duration) {
         source=ctx.createBufferSource();
-        source.buffer=buffer; source.connect(ctx.destination);
+        source.buffer=buffer; source.connect(ctx.mqOutput||ctx.destination);
         source.start(0,offset);
       }
       started=now(); running=true; tick();

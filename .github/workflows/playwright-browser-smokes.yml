@@ -80,6 +80,7 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: |
           node --test \
+            tests/bgm-lifecycle-refactor.test.cjs \
             tests/bgm-loss-diagnostics.test.cjs \
             tests/daily-final-mission.test.cjs \
             tests/dolch-part3.test.cjs \

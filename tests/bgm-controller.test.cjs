@@ -50,8 +50,8 @@ test("startup audio unlock retries on user gestures instead of reusing a blocked
   const context = app.slice(app.indexOf("function audioContext"), app.indexOf("function loadBgmEnabledPreference"));
   assert.doesNotMatch(resume, /if \(audioResumePromise\) return/);
   assert.doesNotMatch(context, /resumeAudioContext\(\)/);
-  assert.match(app, /window\.addEventListener\("pointerdown", \(\) => primeBackgroundMusicFromGesture\(\), \{ capture: true, passive: true \}\)/);
-  assert.match(app, /window\.addEventListener\("touchstart", \(\) => primeBackgroundMusicFromGesture\(\), \{ capture: true, passive: true \}\)/);
+  assert.match(app, /window\.addEventListener\("pointerdown", \(\) => \{ endAudioHandoff\(\); primeBackgroundMusicFromGesture\(\); \}, \{ capture: true, passive: true \}\)/);
+  assert.match(app, /window\.addEventListener\("touchstart", \(\) => \{ endAudioHandoff\(\); primeBackgroundMusicFromGesture\(\); \}, \{ capture: true, passive: true \}\)/);
   assert.doesNotMatch(app, /primeBackgroundMusicFromGesture\(\).*once: true/);
 });
 
@@ -85,7 +85,7 @@ test("foreground resume re-syncs BGM for the active screen", () => {
 test("pagehide fades and suspends audio instead of abruptly stopping the BGM source", () => {
   const lifecycle = app.slice(app.indexOf('window.addEventListener("pageshow"'), app.indexOf('window.addEventListener("pointerdown"'));
   assert.match(lifecycle, /window\.addEventListener\("pagehide", \((?:event)?\) => \{/);
-  assert.match(lifecycle, /suspendAudioForBackground\("pagehide", \{ requireHidden: false, fadeMs: 24, suspendDelayMs: 40 \}\)/);
+  assert.match(lifecycle, /suspendAudioForBackground\("pagehide"\)/);
   assert.doesNotMatch(lifecycle, /pagehide[^\n]*stopBackgroundMusic/);
 });
 
@@ -117,8 +117,8 @@ test("all configured BGM assets exist", () => {
 // must retry synchronously even when a previous resume is still pending.
 test("MQ-127: trusted touch release and click retry audio unlock; synthetic events do not", () => {
   const vm = require("node:vm");
-  const from = app.indexOf('  window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture()');
-  const to = app.indexOf('  window.addEventListener("keydown", () => primeBackgroundMusicFromGesture()', from);
+  const from = app.indexOf('  window.addEventListener("pointerdown", () => { endAudioHandoff()');
+  const to = app.indexOf('  window.addEventListener("keydown", () => { endAudioHandoff()', from);
   assert.ok(from >= 0 && to > from);
   const listeners = new Map();
   let attempts = 0;

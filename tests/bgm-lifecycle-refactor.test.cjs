@@ -5,40 +5,40 @@ const path = require("node:path");
 const app = fs.readFileSync(path.join(__dirname, "../dist/app.js"), "utf8");
 const section = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
 
-test("background suspension owns a single cancellable timer", () => {
-  const clear = section("function clearAudioVisibilitySuspendTimer", "function scheduleAudioVisibilitySuspend");
-  const schedule = section("function scheduleAudioVisibilitySuspend", "function suspendAudioForBackground");
-  const hide = section("function suspendAudioForBackground", "function resumeAudioAfterVisible");
-  const show = section("function resumeAudioAfterVisible", "function audioContext");
-  assert.match(clear, /window\.clearTimeout\(audioVisibilitySuspendTimer\)/);
-  assert.match(clear, /audioVisibilitySuspendTimer = null/);
-  assert.match(schedule, /audioVisibilitySuspendTimer = window\.setTimeout/);
-  assert.match(schedule, /requireHidden && !document\.hidden/);
-  assert.match(schedule, /state\.audio\.suspend\(\)/);
-  assert.match(hide, /clearAudioVisibilitySuspendTimer\(\)/);
-  assert.match(hide, /scheduleAudioVisibilitySuspend\(requireHidden, suspendDelayMs\)/);
-  assert.match(show, /clearAudioVisibilitySuspendTimer\(\)/);
-  assert.match(show, /restoreForegroundBackgroundMusic/);
+test("MQ-92: leaving the app fades every sound once and suspends without waiting for page timers", () => {
+  const hide = section("function suspendAudioNow", "// Keep foreground restoration in one place.");
+  assert.match(app, /const audioHandoffFadeSeconds = 0\.024;/);
+  assert.match(hide, /marker\.onended = /);
+  assert.match(hide, /ctx\.suspend\(\)/);
+  assert.match(hide, /cancelBgmTransitionForLifecycle\(\)/);
+  assert.match(hide, /rampAudioParam\(ctx, ctx\.mqOutput\.gain, 0, audioHandoffFadeSeconds\)/);
+  assert.ok(hide.indexOf("if (audioHandoffActive) {") < hide.indexOf("rampAudioParam("), "a repeated event must not restart the fade");
+  for (const reason of ["pagehide", "blur", "visibilitychange:hidden"]) assert.ok(app.includes(`suspendAudioForBackground("${reason}")`), reason);
 });
 
-test("iOS handoff preserves existing fade timings and transition cancellation", () => {
-  const hide = section("function suspendAudioForBackground", "function resumeAudioAfterVisible");
-  assert.match(hide, /fadeMs = 80, suspendDelayMs = 100/);
-  assert.match(hide, /cancelBgmTransitionForLifecycle\(\)/);
-  assert.match(hide, /gain\.linearRampToValueAtTime\(0\.0001, ctx\.currentTime \+ fadeMs \/ 1000\)/);
-  assert.match(app, /suspendAudioForBackground\("pagehide", \{ requireHidden: false, fadeMs: 24, suspendDelayMs: 40 \}\)/);
-  assert.match(app, /suspendAudioForBackground\("blur", \{ requireHidden: false, fadeMs: 24, suspendDelayMs: 40 \}\)/);
-  assert.doesNotMatch(hide, /if \(audioMutedForBackground\) return/);
+test("MQ-92: every Web Audio sound goes through the output that is faded on leaving", () => {
+  const files = ["app.js", ...fs.readdirSync(path.join(__dirname, "../dist/scripts")).filter((f) => f.endsWith(".js")).map((f) => "scripts/" + f)];
+  const direct = [];
+  let contexts = 0;
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(__dirname, "../dist", file), "utf8");
+    contexts += (source.match(/new \(?(window\.)?(webkit)?AudioContext|=window\.AudioContext/g) || []).length;
+    for (const line of source.split("\n")) {
+      if (/connect\([^)]*\.destination\)/.test(line) && !/mqOutput/.test(line)) direct.push(file + ": " + line.trim());
+    }
+  }
+  assert.deepEqual(direct, ["app.js: marker.connect(silence).connect(ctx.destination);"]);
+  assert.equal(contexts, 1, "a second AudioContext would keep running after leaving");
 });
 
 test("foreground restoration is shared by resume and AudioContext running events", () => {
   const restore = section("function restoreForegroundBackgroundMusic", "function resumeAudioAfterVisible");
   const resume = section("function resumeAudioAfterVisible", "function audioContext");
-  const context = section("function audioContext", "function loadBgmEnabledPreference");
+  const context = section("function handleAudioStateChange", "function loadBgmEnabledPreference");
   assert.match(restore, /restoreAudioGainAfterVisibility\(\)/);
   assert.match(restore, /if \(!document\.hidden\) syncBackgroundMusicForActiveScreen\(\)/);
   assert.match(resume, /Promise\.resolve\(resumed\)\.finally\(restoreForegroundBackgroundMusic\)/);
-  assert.match(context, /state\.audio\?\.state === "running" && !document\.hidden\) restoreForegroundBackgroundMusic\(\)/);
+  assert.match(context, /if \(!document\.hidden\) restoreForegroundBackgroundMusic\(\)/);
   assert.doesNotMatch(resume, /stopBackgroundMusic\(/);
   assert.doesNotMatch(resume, /disconnectBackgroundMusicSource\(/);
 });
@@ -47,8 +47,8 @@ test("user gestures remain able to retry suspended AudioContext resume", () => {
   const resumeContext = section("function resumeAudioContext", "function clearAudioVisibilitySuspendTimer");
   assert.match(resumeContext, /Promise\.resolve\(ctx\.resume\(\)\)/);
   assert.doesNotMatch(resumeContext, /if \(audioResumePromise\) return/);
-  assert.match(app, /window\.addEventListener\("pointerdown", \(\) => primeBackgroundMusicFromGesture\(\)/);
-  assert.match(app, /window\.addEventListener\("touchstart", \(\) => primeBackgroundMusicFromGesture\(\)/);
+  assert.match(app, /window\.addEventListener\("pointerdown", \(\) => \{ endAudioHandoff\(\); primeBackgroundMusicFromGesture\(\); \}/);
+  assert.match(app, /window\.addEventListener\("touchstart", \(\) => \{ endAudioHandoff\(\); primeBackgroundMusicFromGesture\(\); \}/);
 });
 
 test("screen transitions share invalidation without changing fade time", () => {

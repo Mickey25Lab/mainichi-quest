@@ -80,7 +80,7 @@ window.MQCharge = async function playCharge({
     try {
       ac = getAudio();
       bus = ac.createGain();
-      bus.connect(ac.destination);
+      bus.connect(ac.mqOutput || ac.destination);
       if (!m) for (let j = 0; j < 5; j++) {
         beep(.16 + j * .38, 245 + j * 20, 1180 + j * 50, .34, .072);
         beep(.45 + j * .38, 165, 62, .28, .105);

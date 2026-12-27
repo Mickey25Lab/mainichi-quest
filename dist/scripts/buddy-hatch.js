@@ -251,7 +251,7 @@
         const buffer=await decodeAudio(ctx,await response.arrayBuffer());
         const node=ctx.createBufferSource();
         node.buffer=buffer;
-        node.connect(ctx.destination);
+        node.connect(ctx.mqOutput||ctx.destination);
         return node;
       }).catch(()=>null);
       const limit=new Promise(resolve=>{ timeout=setTimeout(resolve,3000); });

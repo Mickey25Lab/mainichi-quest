@@ -1493,6 +1493,7 @@
     });
     const fontReady = window.MQDolchTest.start({
       part,
+      getAudio:audioContext,
       profileId:profileStore.getActiveProfileId(),
       onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
       onQuit:() => {cancelDailyMissionAttempt();renderModeSelectMission();showFixedScreenWhenReady("mode-select-screen");}
@@ -8057,17 +8058,27 @@
   let audioVisibilitySuspendTimer = null;
   let audioResumePromise = null;
   let audioMutedForBackground = false;
+  // True from the first leave event until the player is really back. Late
+  // resumes and touch releases in between must not make the app audible again.
+  let audioHandoffActive = false;
+  let audioHandoffFadeEndsAt = 0;
+  const audioHandoffFadeSeconds = 0.024;
   function restoreAudioGainAfterVisibility() {
     const ctx = state.audio, gain = state.bgmGain;
-    if (!audioMutedForBackground || !ctx || ctx.state !== "running" || document.hidden || !gain) return;
-    gain.gain.cancelScheduledValues(ctx.currentTime);
-    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(backgroundMusicVolume(), ctx.currentTime + 0.06);
+    if (audioHandoffActive || !audioMutedForBackground || !ctx || ctx.state !== "running" || document.hidden) return;
+    rampAudioParam(ctx, ctx.mqOutput.gain, 1, 0.06);
+    if (gain) rampAudioParam(ctx, gain.gain, backgroundMusicVolume(), 0.06);
     audioMutedForBackground = false;
+  }
+  function rampAudioParam(ctx, parameter, value, seconds) {
+    const current = parameter.value;
+    parameter.cancelScheduledValues(ctx.currentTime);
+    parameter.setValueAtTime(current, ctx.currentTime);
+    parameter.linearRampToValueAtTime(value, ctx.currentTime + seconds);
   }
   function resumeAudioContext() {
     const ctx = state.audio;
-    if (!ctx || ctx.state === "running" || ctx.state === "closed" || document.hidden) return;
+    if (!ctx || ctx.state === "running" || ctx.state === "closed" || document.hidden || audioHandoffActive) return;
     try {
       const attempt = Promise.resolve(ctx.resume()).catch(() => null);
       audioResumePromise = attempt;
@@ -8085,17 +8096,39 @@
     window.clearTimeout(audioVisibilitySuspendTimer);
     audioVisibilitySuspendTimer = null;
   }
-  function scheduleAudioVisibilitySuspend(requireHidden, suspendDelayMs) {
-    audioVisibilitySuspendTimer = window.setTimeout(() => {
-      audioVisibilitySuspendTimer = null;
-      if ((requireHidden && !document.hidden) || !state.audio || state.audio.state === "closed" || state.audio.state === "suspended") return;
-      try { state.audio.suspend(); } catch (_) {}
-    }, suspendDelayMs);
+  function suspendAudioNow() {
+    clearAudioVisibilitySuspendTimer();
+    const ctx = state.audio;
+    if (!audioHandoffActive || !ctx || ctx.state === "closed" || ctx.state === "suspended") return;
+    try { Promise.resolve(ctx.suspend()).catch(() => {}); } catch (_) {}
   }
-  function suspendAudioForBackground(reason, { requireHidden = true, fadeMs = 80, suspendDelayMs = 100 } = {}) {
+  // Browsers slow down timers as soon as a page is hidden, and iOS may freeze
+  // it before they fire. Let the audio clock report the end of the fade; the
+  // timer is only a fallback.
+  function scheduleAudioSuspendAfterFade(ctx) {
+    audioVisibilitySuspendTimer = window.setTimeout(suspendAudioNow, 40);
+    try {
+      const marker = ctx.createOscillator(), silence = ctx.createGain();
+      silence.gain.value = 0;
+      marker.connect(silence).connect(ctx.destination);
+      marker.onended = () => {
+        marker.disconnect(); silence.disconnect();
+        if (audioHandoffActive && ctx.currentTime >= audioHandoffFadeEndsAt) suspendAudioNow();
+      };
+      marker.start(); marker.stop(audioHandoffFadeEndsAt);
+    } catch (_) {}
+  }
+  // blur, visibilitychange and pagehide often arrive together. The first one
+  // silences everything (BGM and effects); later ones never restart the fade.
+  function suspendAudioForBackground(reason) {
     const ctx = state.audio;
     recordBgmDiagnostic("background-suspend", { reason });
     if (!ctx || ctx.state === "closed") return;
+    if (audioHandoffActive) {
+      if (ctx.currentTime >= audioHandoffFadeEndsAt) suspendAudioNow();
+      return;
+    }
+    audioHandoffActive = true;
     clearAudioVisibilitySuspendTimer();
 
     // Background handoff owns the audio lifecycle. Cancel every pending
@@ -8103,24 +8136,30 @@
     // or late async start can fire while iOS is suspending Web Audio.
     cancelBgmTransitionForLifecycle();
 
-    if (state.bgmGain && ctx.state === "running") {
-      const gain = state.bgmGain.gain;
-      cancelBgmGainAutomation(ctx, state.bgmGain);
-      gain.setValueAtTime(Math.max(0.0001, gain.value), ctx.currentTime);
-      gain.linearRampToValueAtTime(0.0001, ctx.currentTime + fadeMs / 1000);
-      audioMutedForBackground = true;
-    }
-    scheduleAudioVisibilitySuspend(requireHidden, suspendDelayMs);
+    audioHandoffFadeEndsAt = ctx.currentTime + audioHandoffFadeSeconds;
+    if (state.bgmGain) cancelBgmGainAutomation(ctx, state.bgmGain);
+    rampAudioParam(ctx, ctx.mqOutput.gain, 0, audioHandoffFadeSeconds);
+    audioMutedForBackground = true;
+    if (ctx.state === "running") scheduleAudioSuspendAfterFade(ctx);
+    else suspendAudioNow();
   }
   // Keep foreground restoration in one place. The AudioContext may still be
   // suspended when focus/pageshow fires; its statechange listener also retries
   // gain restoration as soon as Web Audio actually becomes running.
   function restoreForegroundBackgroundMusic() {
+    if (audioHandoffActive) return;
     restoreAudioGainAfterVisibility();
     if (!document.hidden) syncBackgroundMusicForActiveScreen();
   }
+  // A new touch or key press proves the player is back even without a focus
+  // event. A touch release does not: it can trail the swipe that left the app.
+  function endAudioHandoff() {
+    if (!document.hidden) audioHandoffActive = false;
+  }
   function resumeAudioAfterVisible(reason) {
     recordBgmDiagnostic("foreground-resume", { reason });
+    if (document.hidden) return;
+    endAudioHandoff();
     clearAudioVisibilitySuspendTimer();
     const resumed = resumeAudioContext(reason);
     Promise.resolve(resumed).finally(restoreForegroundBackgroundMusic);
@@ -8134,13 +8173,24 @@
       if (session && session.type !== "playback") session.type = "playback";
     } catch (_) { /* Audio setup must never block the app. */ }
   }
+  function handleAudioStateChange() {
+    recordBgmDiagnostic("audio-context-statechange");
+    // Back before an earlier suspend finished: undo it.
+    if (state.audio?.state === "suspended" && audioMutedForBackground && !audioHandoffActive) resumeAudioContext();
+    if (state.audio?.state !== "running") return;
+    // A resume requested before leaving can complete afterwards.
+    if (audioHandoffActive && (document.hidden || !document.hasFocus())) { suspendAudioNow(); return; }
+    audioHandoffActive = false;
+    if (!document.hidden) restoreForegroundBackgroundMusic();
+  }
   function audioContext() {
     if (!state.audio) {
       state.audio = new (window.AudioContext || window.webkitAudioContext)();
-      state.audio.addEventListener?.("statechange", () => {
-        recordBgmDiagnostic("audio-context-statechange");
-        if (state.audio?.state === "running" && !document.hidden) restoreForegroundBackgroundMusic();
-      });
+      // Every sound goes through this one output, so leaving the app can fade
+      // all of them. Effect modules reach it as ctx.mqOutput.
+      state.audio.mqOutput = state.audio.createGain();
+      state.audio.mqOutput.connect(state.audio.destination);
+      state.audio.addEventListener?.("statechange", handleAudioStateChange);
     }
     return state.audio;
   }
@@ -8242,7 +8292,7 @@
     const ctx = audioContext();
     const gain = ctx.createGain();
     gain.gain.value = backgroundMusicVolume();
-    gain.connect(ctx.destination);
+    gain.connect(ctx.mqOutput);
     state.bgmGain = gain;
     return gain;
   }
@@ -8415,7 +8465,7 @@
     oscillator.type = type; oscillator.frequency.value = frequency;
     gain.gain.setValueAtTime(volume, ctx.currentTime + start);
     gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + start + duration);
-    oscillator.connect(gain).connect(ctx.destination); oscillator.start(ctx.currentTime + start); oscillator.stop(ctx.currentTime + start + duration);
+    oscillator.connect(gain).connect(ctx.mqOutput); oscillator.start(ctx.currentTime + start); oscillator.stop(ctx.currentTime + start + duration);
   }
   function decodeAudio(ctx, arrayBuffer) { return new Promise((resolve, reject) => ctx.decodeAudioData(arrayBuffer, resolve, reject)); }
   function preloadFanfareSounds() {
@@ -8448,7 +8498,7 @@
     state.lastFanfareSoundIndex = index;
     const ctx = audioContext(), source = ctx.createBufferSource(), gain = ctx.createGain(), compressor = ctx.createDynamicsCompressor();
     source.buffer = buffers[index]; gain.gain.value = 0.20; compressor.threshold.value = -10; compressor.ratio.value = 4;
-    source.connect(gain).connect(compressor).connect(ctx.destination); source.start();
+    source.connect(gain).connect(compressor).connect(ctx.mqOutput); source.start();
   }
   // Original C-style hybrid pulse: a falling fundamental, a softer
   // second harmonic and a short high-frequency accent. One pulse per orb.
@@ -8472,7 +8522,7 @@
         gain.gain.linearRampToValueAtTime(layer.volume,now+.004);
         gain.gain.exponentialRampToValueAtTime(.001,now+layer.decay);
         gain.gain.linearRampToValueAtTime(0,now+.12);
-        osc.connect(gain).connect(ctx.destination);
+        osc.connect(gain).connect(ctx.mqOutput);
         osc.onended=()=>{osc.disconnect();gain.disconnect();};
         osc.start(now); osc.stop(now+.12);
       }
@@ -9098,15 +9148,15 @@
     // Do not stop/disconnect the BufferSource during iOS app handoff.
     // An abrupt source.stop() here can create a short click/beep before the OS
     // suspends Web Audio. Reuse the same short fade+suspend path as blur.
-    suspendAudioForBackground("pagehide", { requireHidden: false, fadeMs: 24, suspendDelayMs: 40 });
+    suspendAudioForBackground("pagehide");
     pausePhonicsYoutubeForLifecycle();
   });
   // Capture before global gesture/BGM listeners and before any card hit handlers.
   for (const type of ["pointerdown","pointermove","pointerup","pointercancel","touchstart","touchmove","touchend","touchcancel","mousedown","mousemove","mouseup","click","dblclick","contextmenu","wheel","gesturestart","gesturechange","gestureend","keydown","keyup"]) {
     window.addEventListener(type, blockRewardScreenInput, { capture:true, passive:false });
   }
-  window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
-  window.addEventListener("touchstart", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
+  window.addEventListener("pointerdown", () => { endAudioHandoff(); primeBackgroundMusicFromGesture(); }, { capture: true, passive: true });
+  window.addEventListener("touchstart", () => { endAudioHandoff(); primeBackgroundMusicFromGesture(); }, { capture: true, passive: true });
   // Touch activation on WebKit can arrive at release, not at touchstart.
   // Retry synchronously within the trusted gesture, without requiring a game sound.
   window.addEventListener("pointerup", event => {
@@ -9118,7 +9168,7 @@
   window.addEventListener("click", event => {
     if (event.isTrusted) primeBackgroundMusicFromGesture();
   }, { capture: true, passive: true });
-  window.addEventListener("keydown", () => primeBackgroundMusicFromGesture(), { capture: true });
+  window.addEventListener("keydown", () => { endAudioHandoff(); primeBackgroundMusicFromGesture(); }, { capture: true });
   window.addEventListener("orientationchange", () => {
     recordViewportDiagnostic("orientationchange");
     schedulePlayStageSize("orientationchange");
@@ -9330,7 +9380,7 @@
   window.addEventListener("blur", () => {
     // iOS can interrupt Web Audio before visibilitychange fires when switching
     // to another app. Fade and suspend on blur first so the OS handoff is silent.
-    suspendAudioForBackground("blur", { requireHidden: false, fadeMs: 24, suspendDelayMs: 40 });
+    suspendAudioForBackground("blur");
   });
   window.addEventListener("focus", () => {
     recordViewportDiagnostic("focus");

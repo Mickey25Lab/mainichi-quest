@@ -129,5 +129,5 @@ test("full-screen input shield blocks gestures only during locked reward present
   vm.runInContext("setRewardScreenInputLock(false); blockRewardScreenInput(event);",context);
   assert.equal(shield,null);
   assert.equal(event.stopped,1);
-  assert.ok(app.indexOf("window.addEventListener(type, blockRewardScreenInput") < app.indexOf('window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture()'));
+  assert.ok(app.indexOf("window.addEventListener(type, blockRewardScreenInput") < app.indexOf('window.addEventListener("pointerdown", () => { endAudioHandoff()'));
 });

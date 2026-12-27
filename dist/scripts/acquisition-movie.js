@@ -137,7 +137,7 @@ async function play({k,paths,name,index,context,decode,current,retainFrame}) {
     audio.then(([ctx,buffer])=>{
       const t=elapsed();
       if(finished||!buffer||t>=durations[k]||ctx.state!=="running")return;
-      source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
+      source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.mqOutput||ctx.destination);
       source.start(0,offsets[k]+t,durations[k]-t);
     }).catch(e=>console.warn("MQ-4 sound",e));
     await new Promise((resolve,reject)=>{
