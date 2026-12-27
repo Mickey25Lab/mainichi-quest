@@ -9,7 +9,6 @@ review/english-voice/index.html に作る。1つでも不合格があれば終�
 """
 import base64
 import html
-import json
 import re
 import subprocess
 import tempfile
@@ -20,15 +19,15 @@ import parselmouth
 import soundfile as sf
 from faster_whisper import WhisperModel
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "dist/assets/audio/english"
-WORK = ROOT / "review/english-voice"
+from recordings import OUT, WORK, recordings, settings
+
 RATE = 24000
 FRAME = 120  # 5ミリ秒
 CLEAR_END_DB = -23  # 語尾の破裂音の強さ。「2 はっきり」（Kimi決定、2026-12-28）
-# 声の高さ。220Hzを0とした半音の数。Kimiが低すぎる（man: -3.4）、高すぎる（cup: 15.7）、
+# 声の高さ。220Hzを0とした半音の数で、声ごとの標準（voice.json の pitch）からの差で見る。
+# 声Aの標準は4。Kimiが低すぎる（man: -3.4）、高すぎる（cup: 15.7）、
 # 語尾が上がって変（pen: +6.9）と感じた語を不合格にし、ほかの語を通す範囲（2026-12-28）。
-PITCH_LOW, PITCH_CENTER, PITCH_HIGH, PITCH_RISE = -3, 4, 13, 5
+PITCH_LOW, PITCH_HIGH, PITCH_RISE = -7, 9, 5
 # 文では、最後の0.06秒が、その直前の0.25秒からどれだけ動いたかで語尾を見る。
 # 「はい・いいえ」で答える質問（一覧の rise）は2以上の上がり、ほかの文は2未満を合格にする。
 SENTENCE_RISE = 2
@@ -149,8 +148,9 @@ def pitch_problem(path, item):
     if found is None:
         return 0, "高さを測れない"
     center, rise = found
+    offset = center - settings["voices"][item["voice"]]["pitch"]
     rising = rise >= SENTENCE_RISE if sentence else rise > PITCH_RISE
-    notes = [note for bad, note in ((center < PITCH_LOW, "低すぎる"), (center > PITCH_HIGH, "高すぎる"),
+    notes = [note for bad, note in ((offset < PITCH_LOW, "低すぎる"), (offset > PITCH_HIGH, "高すぎる"),
                                     (rising and not item.get("rise"), "語尾が上がる"),
                                     (item.get("rise") and not rising, "質問なのに語尾が上がらない")) if bad]
     return center, f"{'・'.join(notes)}（高さ{center:+.1f}、語尾{rise:+.1f}）" if notes else ""
@@ -172,7 +172,7 @@ def listen(model, path):
 
 
 def main():
-    items = json.loads((ROOT / "config/english-voice/list.json").read_text())
+    items = recordings()
     OUT.mkdir(parents=True, exist_ok=True)
     model = WhisperModel("small.en", compute_type="int8")
     rows, failed = [], []
@@ -203,7 +203,7 @@ def main():
                 continue
             # 声の高さが標準に近い録音を優先する。語尾をはっきりさせる言葉では、
             # もともと語尾がよく出ていることも合わせて比べる。
-            rank = (amount if item.get("clearEnd") else score * 10) - abs(center - PITCH_CENTER)
+            rank = (amount if item.get("clearEnd") else score * 10) - abs(center - settings["voices"][item["voice"]]["pitch"])
             if best is None or rank > best[0]:
                 best = (rank, candidate, heard, source.parent.name)
         if best is None:
@@ -223,13 +223,14 @@ def write_page(rows):
     # 今回作った音声を先頭に並べ、聞く人がそこだけ確かめられるようにする。
     rows = sorted(rows, key=lambda row: row[1] == "置いてある音声")
     cells = "".join(
-        f'<button data-a="{base64.b64encode(path.read_bytes()).decode()}">{html.escape(item["text"].rstrip("."))}'
+        f'<button data-a="{base64.b64encode(path.read_bytes()).decode()}">{html.escape(item["text"].rstrip("."))}{MARK[item["voice"]]}'
         f'{"" if ok else "<small>要確認</small>"}{"" if made == "置いてある音声" else "<small>今回作成</small>"}</button>'
         for item, made, _, ok, path in rows)
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "index.html").write_text(PAGE.replace("{{cells}}", cells).replace("{{count}}", str(len(rows))))
 
 
+MARK = {"a": "", "boy": "<small>男の子</small>", "girl": "<small>女の子</small>"}
 PAGE = (Path(__file__).parent / "review-template.html").read_text()
 if __name__ == "__main__":
     main()

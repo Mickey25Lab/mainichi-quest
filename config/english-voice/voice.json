@@ -1,8 +1,28 @@
 {
   "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
   "revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
-  "reference": "asset-source/english-voice/voice-a.wav",
   "referenceText": "Good morning! Let's play together. I like apples, and I like dogs. Are you ready?",
-  "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 7）で文章から設計した架空の声。実在の人の声は使っていない。",
-  "referenceDesign": "A cheerful American woman in her late twenties, native General American accent. Bright, clear, warm voice like a friendly kindergarten English teacher. Crisp articulation, slightly slow pace."
+  "voices": {
+    "a": {
+      "use": "単語と問いかけ",
+      "reference": "asset-source/english-voice/voice-a.wav",
+      "pitch": 4,
+      "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 7）で文章から設計した架空の声。実在の人の声は使っていない。",
+      "referenceDesign": "A cheerful American woman in her late twenties, native General American accent. Bright, clear, warm voice like a friendly kindergarten English teacher. Crisp articulation, slightly slow pace."
+    },
+    "boy": {
+      "use": "回答（男の子）",
+      "reference": "asset-source/english-voice/voice-boy.wav",
+      "pitch": 9,
+      "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 11）で文章から設計した架空の声。実在の人の声は使っていない。",
+      "referenceDesign": "A six-year-old American boy, native General American accent. A small child's light, high, bright voice, cheerful and friendly. Clear pronunciation, natural pace, close microphone studio sound."
+    },
+    "girl": {
+      "use": "回答（女の子）",
+      "reference": "asset-source/english-voice/voice-girl.wav",
+      "pitch": 10,
+      "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 23）で文章から設計した架空の声。実在の人の声は使っていない。",
+      "referenceDesign": "A six-year-old American girl, native General American accent. A small child's high, sweet, bright voice, cheerful and friendly. Clear pronunciation, natural pace, close microphone studio sound."
+    }
+  }
 }

@@ -41,12 +41,18 @@ function harness({ ok = true, state = "running", resumes = true, hangs = false }
   return { voice: window.MQEnglishVoice, played, spoken, fetched, ctx, net, fire };
 }
 
+// 声Aのファイル名は「言葉」、ほかの声は「言葉-声」。scripts/english-voice/recordings.py と同じ決まり。
+const recordings = () => JSON.parse(read("config/english-voice/list.json"))
+  .flatMap(({ id, voices = ["a"] }) => voices.map(voice => voice === "a" ? id : id + "-" + voice));
+
 test("every lesson word has a recorded MP3, and the list matches the lessons", () => {
   const words = new Set([...read("dist/scripts/phonics-words.js").matchAll(/\{word:"([A-Z]+)"/g)].map(m => m[1].toLowerCase()));
   const list = JSON.parse(read("config/english-voice/list.json")).map(item => item.id);
   assert.equal(new Set(list).size, list.length, "ids are unique");
   for (const word of words) assert.ok(list.includes(word), word + " is in the recording list");
-  for (const id of list) {
+  const recorded = fs.readdirSync(path.join(root, "dist/assets/audio/english")).map(f => f.replace(/\.mp3$/, ""));
+  assert.deepEqual(recorded.sort(), recordings().sort(), "no recording is missing or unused");
+  for (const id of recorded) {
     const file = fs.readFileSync(path.join(root, "dist/assets/audio/english", id + ".mp3"));
     assert.ok(file.length > 3000 && file.length < 200000, id + " has a plausible size");
   }
@@ -55,6 +61,16 @@ test("every lesson word has a recorded MP3, and the list matches the lessons", (
 test("every recording ending in a stop is marked for a clear final sound", () => {
   for (const { text, clearEnd } of JSON.parse(read("config/english-voice/list.json"))) {
     assert.equal(Boolean(clearEnd), /(?<!n)g[.!?]$|[ptkbd][.!?]$/.test(text), text);
+  }
+});
+
+test("lesson words use voice A, answers have both a boy and a girl, and every voice has its reference", () => {
+  const { voices } = JSON.parse(read("config/english-voice/voice.json"));
+  for (const { reference } of Object.values(voices)) assert.ok(fs.existsSync(path.join(root, reference)), reference);
+  for (const { text, voices: used = ["a"] } of JSON.parse(read("config/english-voice/list.json"))) {
+    for (const voice of used) assert.ok(voices[voice], text + " uses a known voice");
+    assert.equal(used.includes("boy"), used.includes("girl"), text);
+    if (!text.includes(" ") && text.endsWith(".")) assert.deepEqual(used, ["a"], text);
   }
 });
 
