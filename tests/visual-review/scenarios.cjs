@@ -445,12 +445,13 @@ module.exports = [
     check(await boxes("#phonics-youtube-screen",["phonics-youtube-end","phonics-youtube-back"]),"phonics-youtube-back",["phonics-youtube-end","phonics-youtube-back"]);
     await snap("video");
     if(revised){
-      await page.locator("#phonics-youtube-end").click();
-      await page.locator("#phonics-youtube-confirm").waitFor();
-      assert.ok(await page.evaluate(()=>document.querySelector("#phonics-youtube-confirm").getBoundingClientRect().top>=document.querySelector(".phonics-youtube-player-frame").getBoundingClientRect().bottom),"covers the player");
-      await snap("video-finished-question");
-      await page.locator("#phonics-youtube-confirm-stay").click();
-      assert.equal(await page.locator("#phonics-youtube-confirm").isVisible(),false);
+      for(const [button,name] of [["#phonics-youtube-end","video-finished-question"],["#phonics-youtube-back","video-quit-question"]]){
+        await page.locator(button).click();
+        await page.locator("#phonics-youtube-confirm").waitFor();
+        assert.ok(await page.evaluate(()=>document.querySelector("#phonics-youtube-confirm").getBoundingClientRect().top>=document.querySelector(".phonics-youtube-player-frame").getBoundingClientRect().bottom),"covers the player");
+        await snap(name);
+        await page.locator("#phonics-youtube-confirm-stay").click();
+      }
       await page.locator("#phonics-youtube-end").click();
       await page.locator("#phonics-youtube-confirm-leave").click();
       await page.locator("#collection-screen.active").waitFor({timeout:30000});

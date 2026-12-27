@@ -98,6 +98,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   await completionButton.click();
   await confirm.waitFor();
   assert.equal(await page.locator("#phonics-youtube-finished-question").isVisible(), true);
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), false);
   const boxes = await page.evaluate(() => {
     const box = (id) => document.querySelector(id).getBoundingClientRect();
     return { player: box(".phonics-youtube-player-frame").bottom, panel: box("#phonics-youtube-confirm").top, stay: box("#phonics-youtube-confirm-stay"), end: box("#phonics-youtube-end") };
@@ -107,6 +108,9 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   assert.ok(boxes.stay.left < endCenter && endCenter < boxes.stay.right, "a double tap lands on まだ見てるよ");
   await page.locator("#phonics-youtube-confirm-stay").click();
   assert.equal(await confirm.isVisible(), false);
+  await page.locator("#phonics-youtube-back").click();
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), true);
+  await page.locator("#phonics-youtube-confirm-stay").click();
   assert.equal(await page.locator("#phonics-youtube-screen.active").count(), 1);
   assert.deepEqual(await playback(), playing);
   await completionButton.click();
@@ -333,5 +337,4 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(pocSection, /phonicsYoutube\.activeModeId = modeId/);
   assert.match(pocSection, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*completeDailyMissionRound\(phonicsYoutube\.activeModeId\)[\s\S]*openPhonicsRewardSelection\(\)/);
   assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", pressPhonicsYoutubeEnd\)/);
-  assert.match(app, /phonics-youtube-back"\)\.addEventListener\("click", leavePhonicsYoutube\)/);
 });
