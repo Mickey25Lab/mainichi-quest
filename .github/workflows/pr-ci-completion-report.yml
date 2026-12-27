@@ -3,13 +3,13 @@ name: Report PR CI completion
 # Run trusted code on the default branch, not pull request code.
 on:
   workflow_run:
+    # 最も時間のかかる確認の完了時に1回だけ集計する。順序が前後した場合は定期実行が補う。
     workflows:
-      - Check unchanged PR version
       - Browser smoke tests (Playwright)
-      - UI geometry audit
     types: [completed]
   schedule:
-    - cron: '*/10 * * * *'
+    # 補助の定期実行。10分ごとでは最大で月4,000分を超えるため、6時間ごとにする。
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -45,6 +45,7 @@ jobs:
               owner, repo, state: 'open', per_page: 100,
             });
             for (const pr of prs) {
+              if (pr.draft) continue; // 下書きでは必須チェックの一部を実行しない
               if (pr.head.repo?.full_name !== context.repo.owner + '/' + repo) continue;
               const sha = pr.head.sha;
               const result = await github.rest.checks.listForRef({

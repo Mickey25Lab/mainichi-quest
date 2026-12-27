@@ -8,9 +8,16 @@ on:
 permissions:
   contents: read
 
+# 同じPRに新しい変更が来たら、古いコミットの実行を止める。
+concurrency:
+  group: browser-smokes-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   browser-smokes:
     name: Playwright browser smoke tests
+    # 下書き（draft）の間は実行しない。レビュー可能にした時点で必ず実行される。
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
