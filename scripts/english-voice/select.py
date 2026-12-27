@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dist/assets/audio/english"
 WORK = ROOT / "review/english-voice"
 RATE = 24000
+FRAME = 120  # 5ミリ秒
+CLEAR_END_DB = -23  # 語尾の p・t・k の強さ。「2 はっきり」（Kimi決定、2026-12-28）
 
 
 def master(sound):
@@ -36,19 +38,57 @@ def master(sound):
     sound[-tail:] *= np.linspace(1, 0, tail)
     loud = sound[np.abs(sound) > .02 * np.abs(sound).max()]
     sound *= 10 ** (-17 / 20) / np.sqrt((loud ** 2).mean())
+    return limit(sound)
+
+
+def limit(sound):
     peak = np.abs(sound) > .6
     sound[peak] = np.sign(sound[peak]) * (.6 + .29 * np.tanh((np.abs(sound[peak]) - .6) / .29))
     return sound
 
 
-def encode(source, target):
+def find_end(sound):
+    """語尾の破裂音を探し、(直前で最も静かな位置, 最大の強さ, 音の量) を返す。なければNone。"""
+    level = np.array([20 * np.log10(np.sqrt((sound[i:i + FRAME] ** 2).mean()) + 1e-6)
+                      for i in range(0, len(sound) - FRAME, FRAME)])
+    end = np.where(level > -58)[0][-1]
+    quiet = [i for i in range(max(1, end - 50), end)
+             if level[i + 1:end + 1].max() - level[i] >= 10 and level[max(0, i - 60):i].max() - level[i] >= 15]
+    if not quiet:
+        return None
+    start = min(quiet, key=lambda i: level[i])
+    burst = level[start:end + 1]
+    return start * FRAME, burst.max(), 10 * np.log10((10 ** (burst / 10)).sum())
+
+
+def clear_end(sound):
+    """日本の子どもが聞き落としやすい語尾の p・t・k だけを大きくする。(音, 元の音の量) を返す。"""
+    found = find_end(sound)
+    if found is None:
+        return None, None
+    start, peak, amount = found
+    gain = np.zeros(len(sound))
+    gain[start:] = max(0, CLEAR_END_DB - peak)
+    ramp = min(FRAME * 2, len(sound) - start)
+    gain[start:start + ramp] *= np.linspace(0, 1, ramp)
+    return limit(sound * 10 ** (gain / 20)), amount
+
+
+def encode(source, target, clear):
+    """MP3を作り、語尾の音の量を返す。語尾をはっきりさせる言葉で破裂音がなければNone。"""
     sound, rate = sf.read(source)
     if rate != RATE:
         raise SystemExit(f"{source}: {rate}Hz は想定外です")
+    sound, amount = master(sound), 0
+    if clear:
+        sound, amount = clear_end(sound)
+        if sound is None:
+            return None
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
-        sf.write(wav.name, master(sound), RATE)
+        sf.write(wav.name, sound, RATE)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav.name, "-map_metadata", "-1",
                         "-b:a", "80k", str(target)], check=True)
+    return amount
 
 
 def words(text):
@@ -83,19 +123,25 @@ def main():
         best, misses = None, []
         for source in sorted((WORK / "takes").glob(f"*/{name}.wav")):
             candidate = source.with_suffix(".mp3")
-            encode(source, candidate)
+            amount = encode(source, candidate, item.get("clearEnd"))
+            if amount is None:
+                misses.append("語尾の破裂音なし")
+                continue
             heard, score = listen(model, candidate)
             if words(heard) not in accepted:
                 misses.append(heard)
-            elif best is None or score > best[0]:
-                best = (score, candidate, heard, source.parent.name)
+                continue
+            # 語尾をはっきりさせる言葉は、もともと語尾がよく出ている録音を優先する。
+            rank = amount if item.get("clearEnd") else score
+            if best is None or rank > best[0]:
+                best = (rank, candidate, heard, source.parent.name)
         if best is None:
             failed.append(f"{name}: {misses or '候補なし'}")
             print("×", failed[-1], flush=True)
             continue
         target.write_bytes(best[1].read_bytes())
         rows.append((item, f"候補{best[3]}", best[2], True, target))
-        print("○", name, f"候補{best[3]} 確信度{best[0]:.2f} 不合格{misses}", flush=True)
+        print("○", name, f"候補{best[3]} 評価{best[0]:.2f} 不合格{misses}", flush=True)
     write_page(rows)
     print(f"合格 {len(items) - len(failed)} / {len(items)}")
     if failed:
@@ -105,7 +151,7 @@ def main():
 def write_page(rows):
     cells = "".join(
         f'<button data-a="{base64.b64encode(path.read_bytes()).decode()}">{html.escape(item["text"].rstrip("."))}'
-        f'{"" if ok else "<small>要確認</small>"}</button>' for item, _, _, ok, path in rows)
+        f'{"" if ok else "<small>要確認</small>"}{"<small>語尾はっきり</small>" if item.get("clearEnd") else ""}</button>' for item, _, _, ok, path in rows)
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "index.html").write_text(PAGE.replace("{{cells}}", cells).replace("{{count}}", str(len(rows))))
 

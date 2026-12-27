@@ -21,6 +21,7 @@ iPad・iPhoneの消音モード中も、BGMと効果音を鳴らす（Kimi決定
 
 - 再生は `dist/scripts/english-voice.js` に集約する。回数・間隔・ボタンの動きは従来どおりとする。
 - モードを始めるときに、使う単語の音声をまとめて読み込む。読み込めないときや2.5秒待っても始められないときだけ、従来の端末の読み上げ（en-US、rate 0.85、pitch 1.2）に切り替える。
+- p・t・k で終わる19語は、語尾の音だけを大きくして、最後まで聞き取りやすくする（強さはKimi決定、2026-12-28）。
 - 音声の追加は [`scripts/english-voice/README.md`](../../../scripts/english-voice/README.md) の手順で行う。
 
 ## 既知課題
