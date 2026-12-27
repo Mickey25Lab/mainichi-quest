@@ -1,7 +1,7 @@
 name: Cloudflare release metadata test
 
+# PRでは Check unchanged PR version が同じ確認を行う。
 on:
-  pull_request:
   push:
     branches:
       - main
