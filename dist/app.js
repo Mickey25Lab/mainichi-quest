@@ -6199,10 +6199,15 @@
             revealed = true;
             video.style.visibility="visible";
             layer.style.opacity = "1";
-            // The decoded movie covers the previous scene before it is removed.
+            // Safari can composite the transparent video layer one frame late.
+            // Keep the outgoing scene mounted through the first visible paint.
             coverScrim?.remove();
             if(coverDialog?.open)coverDialog.close();
-            void prepareOnce();
+            rafId = requestAnimationFrame(() => {
+              rafId = requestAnimationFrame(() => {
+                if (!done && runId === state.runId) void prepareOnce();
+              });
+            });
           };
           const onPlaying = () => {
             if (typeof video.requestVideoFrameCallback === "function") {
