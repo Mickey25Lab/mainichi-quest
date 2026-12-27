@@ -571,6 +571,91 @@ module.exports = [
     await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
   }},
+  // MQ-35/36: buddy and beast lists, one background per page, only as many pages as are filled.
+  {id:"collection-companions", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator('.category-button[data-category="beast"]').count()){
+      await snap("before-companions","unavailable");
+      return;
+    }
+    const nav=".collection-screen-nav:not(.collection-categories-detail) ";
+    const open=async(buddies,beasts)=>{
+      await page.evaluate(([buddies,beasts])=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage);
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,
+          ...(i<buddies?{egg:true,hatched:true,energy:200,fusionEnergy:i<beasts?300:10}:{energy:0})})));
+        store.setTopCollectionLastUsedJst(null);
+      },[buddies,beasts]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    };
+    const settled=async()=>{
+      await page.locator("#collection-category-items:not(.is-art-loading)").waitFor();
+      await page.waitForFunction(()=>!document.querySelector(".is-page-sliding"));
+    };
+    const read=()=>page.evaluate(()=>({
+      pages:document.querySelectorAll("#collection-page-indicator button").length,
+      background:document.querySelector("#collection-category-items").style.backgroundImage.match(/1[12]_\w+?_\d\d_[a-z]+/)[0],
+      ids:[...document.querySelectorAll("#collection-category-items .collection-scene-item")].map(e=>Number(e.dataset.vehicle)),
+      at:[...document.querySelectorAll("#collection-category-items .collection-scene-item")].map(e=>e.style.getPropertyValue("--item-x")+e.style.getPropertyValue("--item-y"))
+    }));
+    const category=async name=>{await page.locator(nav+'[data-category="'+name+'"]').click();await settled();};
+
+    await open(0,0);
+    assert.equal(await page.locator(nav+'[data-category="buddy"]').isVisible(),false);
+    assert.equal(await page.locator(nav+'[data-category="beast"]').isVisible(),false);
+    await open(8,1);
+    await category("buddy");
+    let now=await read();
+    assert.deepEqual([now.pages,now.background,now.ids.length],[0,"11_buddy_01_meadow",8]);
+    await snap("buddy-8");
+    await category("beast");
+    now=await read();
+    assert.deepEqual([now.pages,now.background,now.ids.length],[0,"12_beast_01_canyon",1]);
+    await snap("beast-1");
+    await open(11,5);
+    await category("beast");
+    assert.equal((await read()).pages,2);
+    await page.locator("#collection-series-next").click();await settled();
+    now=await read();
+    assert.deepEqual([now.background,now.ids.length],["12_beast_02_jungle",1]);
+
+    await open(20,20);
+    for(const [name,backgrounds] of [["buddy",["11_buddy_01_meadow","11_buddy_02_forest"]],["beast",["12_beast_01_canyon","12_beast_02_jungle","12_beast_03_ocean","12_beast_04_snow","12_beast_05_sky"]]]){
+      await category(name);
+      let slots=null;const seen=[];
+      for(const [index,background] of backgrounds.entries()){
+        now=await read();
+        assert.deepEqual([now.pages,now.background],[backgrounds.length,background]);
+        slots??=now.at;assert.deepEqual(now.at,slots,"slots never move between backgrounds");
+        seen.push(...now.ids);
+        await snap(name+"-page-"+(index+1));
+        await page.locator("#collection-series-next").click();await settled();
+      }
+      assert.equal(new Set(seen).size,20);
+    }
+    // Back on beast page 1: the centre of every beast opens that beast, front and rear alike.
+    const ids=(await read()).ids;
+    const centre=id=>page.evaluate(id=>{const r=document.querySelector('#collection-category-items .collection-scene-item[data-vehicle="'+id+'"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.6};},id);
+    for(const id of ids){
+      const p=await centre(id);
+      assert.equal(await page.evaluate(p=>Number(document.elementFromPoint(p.x,p.y).dataset.vehicle),p),id);
+    }
+    const from=await centre(ids[0]),to=await centre(ids[3]);
+    await page.mouse.move(from.x,from.y);await page.mouse.down();await page.waitForTimeout(500);
+    await page.mouse.move(to.x,to.y,{steps:5});await page.mouse.up();await settled();
+    assert.deepEqual((await read()).ids,[ids[3],ids[1],ids[2],ids[0]]);
+    const tap=await centre(ids[2]);
+    await page.waitForTimeout(100);
+    await page.mouse.click(tap.x,tap.y);
+    await page.locator("dialog.mq-info-dialog[open], dialog[open]").first().waitFor({timeout:5000});
+    await page.waitForTimeout(700);
+    await snap("beast-sheet");
+  }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");

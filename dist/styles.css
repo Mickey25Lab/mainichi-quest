@@ -3611,12 +3611,14 @@ html.mq-viewport-landscape-pinned body {
 .category-button[hidden] { display:none; }
 .category-button + .category-button { margin-left:-12px; }
 .category-button-summary + .category-button { margin-left:14px; }
-.category-button:nth-child(1) { z-index:6; }
-.category-button:nth-child(2) { z-index:5; }
-.category-button:nth-child(3) { z-index:4; }
-.category-button:nth-child(4) { z-index:3; }
-.category-button:nth-child(5) { z-index:2; }
-.category-button:nth-child(6) { z-index:1; }
+.category-button:nth-child(1) { z-index:8; }
+.category-button:nth-child(2) { z-index:7; }
+.category-button:nth-child(3) { z-index:6; }
+.category-button:nth-child(4) { z-index:5; }
+.category-button:nth-child(5) { z-index:4; }
+.category-button:nth-child(6) { z-index:3; }
+.category-button:nth-child(7) { z-index:2; }
+.category-button:nth-child(8) { z-index:1; }
 .category-button.selected {
   z-index:20;
   transform:translateY(-5px);
@@ -4016,6 +4018,9 @@ html.mq-viewport-landscape-pinned body {
   background:rgba(0,20,70,.314);
   filter:blur(24px);
 }
+/* MQ-35/36: buddies and beasts stand on the platforms painted into each background. */
+.collection-scene-item-buddy .collection-scene-shadow { background:rgba(12,18,30,.42); filter:blur(7px); }
+.collection-scene-item-beast .collection-scene-shadow { background:rgba(2,6,14,.6); filter:blur(12px); }
 .collection-scene-new-orb {
   position:absolute;
   z-index:3;
@@ -6423,24 +6428,33 @@ html.mq-viewport-landscape-pinned body {
 #collection-detail-screen .detail-evolution-slot { touch-action:manipulation; }
 /* MQ-27: independent hit regions; artwork, shadow and stacking stay unchanged. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot { pointer-events:none; }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit {
+.collection-category-scene .collection-super-hit {
   position:absolute; display:block; pointer-events:auto; touch-action:none; cursor:pointer;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
 /* Separate siblings above all visual robot layers; rear hit regions win overlaps. */
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-front {
+.collection-category-scene .collection-super-hit.is-front {
   left:calc(var(--item-x) - var(--item-size) * .38);
   top:calc(var(--item-y) + var(--item-size) * .32);
   width:calc(var(--item-size) * .76); height:calc(var(--item-size) * .63);
   z-index:1000;
 }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-rear {
+.collection-category-scene .collection-super-hit.is-rear {
   left:calc(var(--item-x) - var(--item-size) * .55);
   top:calc(var(--item-y) - var(--item-size) * .05);
   width:calc(var(--item-size) * 1.10); height:calc(var(--item-size) * 1.05);
   z-index:1001;
 }
-.collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+.collection-category-scene.is-page-sliding .collection-super-hit { pointer-events:none; }
+/* Beasts stand almost directly behind each other, so the two rows must not share a tap area. */
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-front {
+  left:calc(var(--item-x) - var(--item-size) * .46); width:calc(var(--item-size) * .92);
+  top:calc(var(--item-y) + var(--item-size) * .1); height:calc(var(--item-size) * .86);
+}
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-rear {
+  left:calc(var(--item-x) - var(--item-size) * .47); width:calc(var(--item-size) * .94);
+  top:var(--item-y); height:calc(var(--item-size) * .86);
+}
 
 /* MQ-53: grading circle below arithmetic content, above the card surface. */
 .play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }

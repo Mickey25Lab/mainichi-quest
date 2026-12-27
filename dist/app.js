@@ -178,8 +178,16 @@
     robot: "./assets/collection/category_backgrounds/02_robot_collection_background.webp",
     "super-robot": "./assets/collection/category_backgrounds/03_super_robot_collection_background.webp",
     equipment: "./assets/collection/category_backgrounds/05_special_equipment_collection_background.webp",
-    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp"
+    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp",
+    // One background per page. Every page of a category shares the same platform coordinates.
+    buddy: Object.freeze(["11_buddy_01_meadow", "11_buddy_02_forest"].map(collectionPageBackgroundPath)),
+    beast: Object.freeze(["12_beast_01_canyon", "12_beast_02_jungle", "12_beast_03_ocean", "12_beast_04_snow", "12_beast_05_sky"].map(collectionPageBackgroundPath))
   });
+  function collectionPageBackgroundPath(name) { return `./assets/collection/category_backgrounds/${name}_collection_background.webp`; }
+  function collectionCategoryBackgroundPath(category, page = 0) {
+    const path = collectionCategoryBackgroundPaths[category];
+    return Array.isArray(path) ? path[page % path.length] : path;
+  }
   const vehicleCollectionRows = Object.freeze([
     Object.freeze({ ids:[16,17,18,19,20], size:160, contactY:360, centers:[354.4,527.2,700,872.8,1045.6] }),
     Object.freeze({ ids:[11,12,13,14,15], size:190, contactY:508, centers:[289.6,494.8,700,905.2,1110.4] }),
@@ -191,6 +199,19 @@
     Object.freeze({ localIds:[6,7,8], size:250, contactY:499, centers:[325,700,1075] }),
     Object.freeze({ localIds:[4,5], size:295, contactY:676, centers:[460,940] }),
     Object.freeze({ localIds:[1,2,3], size:340, contactY:908, centers:[250,700,1150] })
+  ]);
+  // The feet of every buddy and beast sit at 93.8% of its square canvas.
+  const buddyCollectionRows = Object.freeze([
+    Object.freeze({ localIds:[9,10], size:190, contactY:381, anchorY:.938, shadowWidth:112, centers:[520,880] }),
+    Object.freeze({ localIds:[6,7,8], size:220, contactY:487, anchorY:.938, shadowWidth:130, centers:[342,700,1058] }),
+    Object.freeze({ localIds:[4,5], size:255, contactY:626, anchorY:.938, shadowWidth:152, centers:[491,909] }),
+    Object.freeze({ localIds:[1,2,3], size:315, contactY:822, anchorY:.938, shadowWidth:190, centers:[288,700,1112] })
+  ]);
+  const beastCollectionSlots = Object.freeze([
+    Object.freeze({ x:357, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:1047, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:386, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" }),
+    Object.freeze({ x:1016, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" })
   ]);
   const superRobotCollectionSlots = Object.freeze([
     Object.freeze({ x:250, contactY:690, size:595, anchorY:.9338, shadowWidth:387, shadowHeight:54, shadowOffsetY:-7, shadowVariant:"front" }),
@@ -7163,7 +7184,8 @@
     $("collection-grid").hidden = categoryView;
     $("collection-category-scene").hidden = !categoryView;
     if (categoryView) {
-      preloadDecodedImage(collectionCategoryBackgroundPaths[normalizedCategory]).catch(() => null);
+      const backgroundPages = Array.isArray(collectionCategoryBackgroundPaths[normalizedCategory]) ? collectionCategoryPageCount(normalizedCategory) : 1;
+      for (let page = 0; page < backgroundPages; page += 1) preloadDecodedImage(collectionCategoryBackgroundPath(normalizedCategory, page)).catch(() => null);
       renderCollectionCategoryScene(normalizedCategory);
     }
   }
@@ -7174,7 +7196,8 @@
   }
   const vehicleCollectionSlots = Object.freeze(collectionSceneSlots(vehicleCollectionRows, "ids"));
   const robotCollectionSlots = Object.freeze(collectionSceneSlots(robotCollectionRows, "localIds"));
-  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal"]);
+  const buddyCollectionSlots = Object.freeze(collectionSceneSlots(buddyCollectionRows, "localIds"));
+  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"]);
 
   function collectionSceneQualifies(vehicleIndex, kind) {
     const progress = vehicleProgress(vehicleIndex);
@@ -7183,6 +7206,8 @@
     if (kind === "super-robot") return progress.discovered && progress.stage >= 4;
     if (kind === "equipment") return progress.discovered && progress.stage >= 5;
     if (kind === "medal") return progress.discovered && progress.masterMedal;
+    if (kind === "buddy") return Boolean(progress.discovered && progress.hatched);
+    if (kind === "beast") return progress.discovered && isFused(progress);
     return false;
   }
   function collectionCategoryAvailable(category) {
@@ -7231,10 +7256,10 @@
     renderCollectionCategoryTabs();
   }
   function collectionSceneAcquisitionType(kind) {
-    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal" })[kind];
+    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal", buddy:"buddy", beast:"beast" })[kind];
   }
   function emptyCollectionSceneOrder() {
-    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] };
+    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] };
   }
   function automaticCollectionSceneOrder(kind) {
     const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
@@ -7499,7 +7524,7 @@
     }
   }
   function collectionCategoryPageSize(category) {
-    return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
+    return ({ robot:10, "super-robot":4, equipment:4, buddy:10, beast:4 })[category] || 20;
   }
   function collectionCategoryPageCount(category) {
     return Math.max(1, Math.ceil(collectionSceneOrder(category).length / collectionCategoryPageSize(category)));
@@ -7512,7 +7537,9 @@
       robot:robotArtworkPath,
       "super-robot":(index) => vehicleProgress(index).stage >= 5 ? equippedSuperRobotArtworkPath(index) : superRobotArtworkPath(index),
       equipment:equipmentArtworkPath,
-      medal:masterMedalArtworkPath
+      medal:masterMedalArtworkPath,
+      buddy:(index) => window.BuddyHatch.get(index).src,
+      beast:beastPath
     })[kind](vehicleIndex);
     const anchorY = layout.anchorY ?? (kind === "vehicle" ? .925 : .955);
     const shadowWidth = layout.shadowWidth ?? (kind === "vehicle" ? layout.size * .70 : layout.size * .88);
@@ -7521,7 +7548,8 @@
     const top = layout.contactY - layout.size * anchorY;
     const rowDepth = Math.round(layout.contactY);
     const newKinds = { vehicle: ["vehicle_discovered", "friendship_complete"], robot: ["robot"], "super-robot": ["super_robot", "super_robot_equipped"], equipment: ["super_robot_equipped"], medal: ["master_medal"] };
-    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage])));
+    const sessionKind = ({ buddy:"buddy", beast:"fusion" })[kind];
+    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && (sessionKind ? item.kind === sessionKind : newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage]))));
     const shadow = kind === "medal" ? "" : '<span class="collection-scene-shadow"></span>';
     const artClasses = `collection-scene-art${grayscale ? " is-pre-friendship" : ""}${layout.flip ? " is-flipped" : ""}`;
     const shadowClass = layout.shadowVariant ? ` is-${layout.shadowVariant}` : "";
@@ -7538,6 +7566,11 @@
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
     return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "robot", robotCollectionSlots[position])).join("");
   }
+  function renderBuddyCollectionScene() {
+    const first = state.collectionCategoryPage * buddyCollectionSlots.length;
+    return collectionSceneOrder("buddy").slice(first, first + buddyCollectionSlots.length)
+      .map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "buddy", buddyCollectionSlots[position])).join("");
+  }
   function renderFourUpCollectionScene(category, slots) {
     const order = collectionSceneOrder(category), pageSize = 4;
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
@@ -7549,7 +7582,7 @@
   }
   function renderCollectionPageIndicator(category, pageCount) {
     const indicator = $("collection-page-indicator");
-    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備" };
+    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備", buddy:"バディ", beast:"ビースト" };
     indicator.setAttribute("dir", "ltr");
     indicator.setAttribute("aria-label", `${labels[category] || "一覧"}のページ`);
     indicator.innerHTML = Array.from({ length:pageCount }, (_, page) =>
@@ -7582,26 +7615,28 @@
     const items = $("collection-category-items");
     const indicator = $("collection-page-indicator");
     scene.dataset.category = category;
-    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPaths[category]}")`;
-    items.style.backgroundImage = scene.style.backgroundImage;
     const pageCount = collectionCategoryPageCount(category);
     if (state.collectionCategoryPage >= pageCount) state.collectionCategoryPage = 0;
+    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPath(category, state.collectionCategoryPage)}")`;
+    items.style.backgroundImage = scene.style.backgroundImage;
     items.classList.add("is-art-loading");
     items.innerHTML = category === "vehicle" ? renderVehicleCollectionScene()
       : category === "robot" ? renderRobotCollectionScene()
       : category === "super-robot" ? renderFourUpCollectionScene(category, superRobotCollectionSlots)
       : category === "equipment" ? renderFourUpCollectionScene(category, equipmentCollectionSlots)
       : category === "medal" ? renderMedalCollectionScene()
+      : category === "buddy" ? renderBuddyCollectionScene()
+      : category === "beast" ? renderFourUpCollectionScene(category, beastCollectionSlots)
       : "";
-    const paged = ["robot", "super-robot", "equipment"].includes(category) && pageCount > 1;
+    const paged = ["robot", "super-robot", "equipment", "buddy", "beast"].includes(category) && pageCount > 1;
     indicator.hidden = !paged;
     if (paged) renderCollectionPageIndicator(category, pageCount);
     else indicator.innerHTML = "";
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
     items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => { const index=Number(item.dataset.vehicle); activateCharacterInfo(index,category,() => openVehicleDetail(index),"collection-screen"); }));
-    if (category === "super-robot") {
-      for (const item of items.querySelectorAll(".collection-scene-item-super-robot")) {
+    if (category === "super-robot" || category === "beast") {
+      for (const item of items.querySelectorAll(".collection-scene-item")) {
         const hit = document.createElement("span");
         hit.className = "collection-super-hit " + (item.classList.contains("is-rear") ? "is-rear" : "is-front");
         hit.dataset.vehicle = item.dataset.vehicle;
@@ -7843,7 +7878,7 @@
       const companion=event.target.closest(".detail-egg");
       const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;
       if(companion){if(characterInfoEligible(i,kind))activateCharacterInfo(i,kind,()=>characterInfoNavigate(i,kind,"collection-detail-screen"),"collection-detail-screen");return;}
-      activateCharacterInfo(i,kind,activate,"collection-detail-screen");
+      activateCharacterInfo(i,kind,kind==="beast"?()=>openCollectionCategoryFromDetail(kind):activate,"collection-detail-screen");
     });
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
