@@ -39,6 +39,14 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
   await context.addInitScript(() => {
     window.__bgmStarts = 0;
+    // Chromium has no Audio Session API: model it to check the order of setup.
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+    window.__audioSessionTypesAtContextCreation = [];
+    const NativeAudioContext = window.AudioContext;
+    window.AudioContext = class extends NativeAudioContext {
+      constructor(...args) { window.__audioSessionTypesAtContextCreation.push(session.type); super(...args); }
+    };
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor || AudioCtor.prototype.__mqBgmInstrumented) return;
     const create = AudioCtor.prototype.createBufferSource;
@@ -64,6 +72,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
 
   await waitForBgmGroup(page, "heroic");
   await page.waitForFunction(() => window.__bgmAudioContext?.state === "running");
+  assert.deepEqual(await page.evaluate(() => window.__audioSessionTypesAtContextCreation), ["playback"]);
   const heroicStartCount = await bgmStarts(page);
   assert.ok(heroicStartCount >= 1);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow")));

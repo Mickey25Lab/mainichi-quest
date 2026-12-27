@@ -7957,6 +7957,7 @@
       suspendTimerPending: audioVisibilitySuspendTimer !== null,
       transitionTimerPending: state.bgmFadeTimer !== null,
       requestId: state.bgmRequestId, transitionId: state.bgmTransitionId,
+      audioSessionType: navigator.audioSession?.type ?? null,
       pendingResume: Boolean(audioResumePromise)
     };
   }
@@ -8092,6 +8093,15 @@
     clearAudioVisibilitySuspendTimer();
     const resumed = resumeAudioContext(reason);
     Promise.resolve(resumed).finally(restoreForegroundBackgroundMusic);
+  }
+  // iPad silent mode mutes Web Audio (BGM and sound effects) but not <audio>
+  // or <video>. Declare this page as media playback so silent mode treats them
+  // alike. Browsers without the Audio Session API keep their default behavior.
+  function allowAudioInSilentMode() {
+    try {
+      const session = navigator.audioSession;
+      if (session && session.type !== "playback") session.type = "playback";
+    } catch (_) { /* Audio setup must never block the app. */ }
   }
   function audioContext() {
     if (!state.audio) {
@@ -8977,6 +8987,8 @@
 
   setupVisualDiagnostics();
   setupViewportDiagnostics();
+  // Set before the first AudioContext or media element starts playing.
+  allowAudioInSilentMode();
   setupBgmDiagnostics();
   state.bgmEnabled = loadBgmEnabledPreference();
   updateBgmToggleButton();
