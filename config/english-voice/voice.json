@@ -11,14 +11,14 @@
       "referenceDesign": "A cheerful American woman in her late twenties, native General American accent. Bright, clear, warm voice like a friendly kindergarten English teacher. Crisp articulation, slightly slow pace."
     },
     "boy": {
-      "use": "回答（男の子）",
+      "use": "回答",
       "reference": "asset-source/english-voice/voice-boy.wav",
       "pitch": 9,
       "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 11）で文章から設計した架空の声。実在の人の声は使っていない。",
       "referenceDesign": "A six-year-old American boy, native General American accent. A small child's light, high, bright voice, cheerful and friendly. Clear pronunciation, natural pace, close microphone studio sound."
     },
     "girl": {
-      "use": "回答（女の子）",
+      "use": "今は使わない。女の子の声を足すときと、同じ人の声かのチェックで比べる相手に使う",
       "reference": "asset-source/english-voice/voice-girl.wav",
       "pitch": 10,
       "referenceOrigin": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign（revision 5ecdb67327fd37bb2e042aab12ff7391903235d3、seed 23）で文章から設計した架空の声。実在の人の声は使っていない。",

@@ -64,12 +64,11 @@ test("every recording ending in a stop is marked for a clear final sound", () =>
   }
 });
 
-test("lesson words use voice A, answers have both a boy and a girl, and every voice has its reference", () => {
+test("lesson words use voice A, every other voice is known, and every voice has its reference", () => {
   const { voices } = JSON.parse(read("config/english-voice/voice.json"));
   for (const { reference } of Object.values(voices)) assert.ok(fs.existsSync(path.join(root, reference)), reference);
   for (const { text, voices: used = ["a"] } of JSON.parse(read("config/english-voice/list.json"))) {
     for (const voice of used) assert.ok(voices[voice], text + " uses a known voice");
-    assert.equal(used.includes("boy"), used.includes("girl"), text);
     if (!text.includes(" ") && text.endsWith(".")) assert.deepEqual(used, ["a"], text);
   }
 });
