@@ -362,8 +362,17 @@ module.exports = [
     const dialog=page.locator("#mq-vehicle-request");
     await dialog.waitFor({timeout:45000});
     await snap("initial");
-    await dialog.locator("nav button").nth(7).click();
-    await snap("category");
+    await dialog.locator(".mq-request-start button").click();
+    for(const i of [0,2,4])await dialog.locator(".mq-vote-card button").nth(i).click();
+    await snap("selected");
+    await dialog.locator(".mq-vote-skip").click();
+    const confirm=page.locator(".mq-request-quit-confirm");
+    if(await page.evaluate(async()=>(await (await fetch("./scripts/vehicle-request.js")).text()).includes("mq-request-quit-confirm"))){
+      await confirm.waitFor();
+      await snap("quit-confirm");
+      await confirm.locator(".quit-confirm-continue").click();
+      await snap("continued");
+    }
   }},
   {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");

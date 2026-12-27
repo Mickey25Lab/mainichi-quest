@@ -32,11 +32,14 @@ for(let i=0;i<8;i++){let v=cl((t-i*.145)/1.04);group(sin(PI*v)**.62,()=>{c.trans
 ;[[306,251,1.02,-.28],[679,346,.76,.27],[365,327,.56,-.12],[534,196,.93,.18],[740,286,.54,-.16]].forEach(([x,y,h,r],i)=>{
 let u=s(2.78+.085*i,3.25+.085*i);group(u,()=>{c.translate(x,y+65*(1-u));c.rotate(r);let z=h*(u+.17*sin(PI*u));c.scale(z,z);c.beginPath();c.moveTo(0,35);c.bezierCurveTo(-85,-17,-25,-62,0,-26);c.bezierCurveTo(25,-62,85,-17,0,35);c.fillStyle=i%2?'#ff4884':'#ff739b';c.strokeStyle='white';c.lineWidth=5;c.stroke();c.fill();oval(-20,-19,7,4,'#fff9')})})}
 if(k==2){
-let a=pulse(.45,1.5,4.6),u=cl((t-2.09)/1.97)
+// The car jumps and starts spinning; it becomes the robot edge-on, 1.25 of 3 turns in.
+const from=1.2,to=4.06,turns=3,swap=from+(to-from)*(1-(1-1.25/turns)**(1/1.55));
+let u=cl((t-from)/(to-from)),angle=tau*turns*(1-(1-u)**1.55),a=pulse(.45,1.5,4.6),air=s(1,1.5)*(1-s(3.79,4.15))
+let lift=-16*s(.3,.89)+16*s(.95,1.1)+72*air+9*pulse(4.15,4.23,4.36)
 glow(480,408,395,'#3acfff',a);rays(480,405,'#8dfaff',a*.78)
-if(t<1.41)car(480,-16*s(.3,.89)+96*s(1,1.46),338-31*s(.45,.92))
-else{let y=440-67*s(1.45,2)+67*s(3.79,4.15)-9*pulse(4.15,4.23,4.36);group(1-.75*s(1.45,2)+.75*s(3.79,4.15),()=>ground(2,480,440,380));group(1,()=>{c.beginPath();c.rect(0,600-600*s(1.25,2.1),960,720);c.clip();pic(2,480,y,380,1,tau*3*(1-(1-u)**1.55))})}
-sparks(480,390,400,a);glow(480,406,510,'#adfaff',pulse(.94,1.4,1.95));flash(.87*pulse(1.18,1.4,1.68));glow(480,586,169,'#71faff',pulse(4.06,4.15,4.47))
+if(t<swap){let h=338-31*s(.45,.92)*(1-s(1,1.4)),y=586-h*.428;group(1-.75*air,()=>ground(1,480,y,h,-1));pic(1,480,y-lift,h,-1,angle)}
+else{group(1-.75*air,()=>ground(2,480,440,380));pic(2,480,440-lift,380,1,angle)}
+sparks(480,390,400,a);glow(480,406,430,'#adfaff',.75*pulse(swap-.28,swap,swap+.34));glow(480,586,169,'#71faff',pulse(4.06,4.15,4.47))
 }
 if(k==3){
 let a=s(.4,1.4)*(1-s(3.48,4.95)),b=s(1.06,2.24)*(1-s(2.83,3.99)),r=110+200*a
