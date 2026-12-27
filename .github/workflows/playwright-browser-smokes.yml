@@ -66,6 +66,19 @@ jobs:
       - name: Run garage and fusion UI regression tests
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test tests/mq-79-15-69-67.test.cjs tests/beast-fusion.test.cjs
+      - name: Run specification regression tests
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          node --test \
+            tests/bgm-loss-diagnostics.test.cjs \
+            tests/daily-final-mission.test.cjs \
+            tests/dolch-part3.test.cjs \
+            tests/energy-stage-requirements.test.cjs \
+            tests/garage-entry-movie.test.cjs \
+            tests/phonics-youtube-poc.test.cjs \
+            tests/reward-collection-card-navigation.test.cjs \
+            tests/vehicle-rarity-draw.test.cjs \
+            tests/wrong-answer-review.test.cjs
       - name: Test critical-PR classifier
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test .github/scripts/classify-critical-pr.test.mjs

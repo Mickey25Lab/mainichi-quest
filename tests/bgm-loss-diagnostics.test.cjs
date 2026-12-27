@@ -28,6 +28,9 @@ test("admin UI switches and daily actions have legible labels", () => {
   assert.match(html, /id="admin-bgm-diagnostics-toggle"/);
   assert.match(app, /"click", toggleBgmDiagnostics/);
   assert.match(css, /\.profile-card \.admin-action-button \{[^}]*text-align:center/);
-  assert.match(html, /id="admin-reenable-collection"/);
+  // The collection control moved from admin tools to parent settings (2026-12-16).
+  assert.doesNotMatch(html, /id="admin-reenable-collection"/);
+  assert.match(html, /id="parent-reenable-collection"/);
+  assert.match(app, /\$\("parent-reenable-collection"\)\.addEventListener\("click"/);
   assert.match(html, /id="admin-reenable-opening-movie"/);
 });

@@ -4,6 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const app = fs.readFileSync(path.join(__dirname,"../dist/app.js"),"utf8");
 const section = (a,b) => app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+a.length));
+// The transition resolves only after its fade; the wrapper then starts the browsing timer.
+const assertTimerStartsAfterTransition=()=>{
+  const wrapper=section("function playGarageEntryMovie(","async function playGarageEntryTransition(");
+  const transition=wrapper.indexOf("await playGarageEntryTransition(");
+  const deadline=wrapper.search(/state\.collectionDeadline\s*=\s*Date\.now\(\)\s*\+\s*durationMs/);
+  assert.ok(transition>=0 && deadline>transition);
+};
 test("garage movie only wraps browse entry paths",()=>{
   assert.match(section("function openCollection(","function updateCollectionClock"),/playGarageEntryMovie/);
   assert.match(section("function openNormalCollectionAfterPhonicsReward(","function finishDailyQuestBonusToCollection"),/playGarageEntryMovie/);
@@ -14,7 +21,8 @@ test("movie failure releases overlay and browsing timer starts after fade",()=>{
   const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
   assert.match(body,/video\.addEventListener\("error", \(\) => finish\(\)/);
   assert.match(body,/setTimeout\(finish, 3500\)/);
-  assert.ok(body.lastIndexOf('layer.style.opacity = "0"') < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
+  assert.match(body,/layer\.style\.opacity = "0"/);
+  assertTimerStartsAfterTransition();
   assert.match(body,/finally\s*\{[\s\S]*layer\.remove\(\)/);
 });
 test("approved video is deployed byte-for-byte",()=>{
@@ -38,14 +46,15 @@ test("garage entry keeps outgoing screen visible until a decoded video frame",()
   assert.match(body,/background:"transparent",opacity:"0"/);
   assert.match(body,/video\.requestVideoFrameCallback\(reveal\)/);
   assert.match(body,/video\.readyState < 2/);
-  assert.match(body,/revealed = true;\s*layer\.style\.opacity = "1";\s*void prepareOnce\(\)/);
+  assert.match(body,/revealed = true;\s*video\.style\.visibility\s*=\s*"visible";\s*layer\.style\.opacity = "1";[^}]*void prepareOnce\(\)/);
 });
 test("garage entry fades the actual final video frame for 500ms before timing",()=>{
   const body=section("function playGarageEntryMovie(","function openNormalCollectionAfterPhonicsReward(");
   assert.match(body,/ctx\.drawImage\(video, 0, 0\)/);
   assert.match(body,/layer\.append\(light\)/);
   assert.match(body,/layer\.style\.transition = "opacity 500ms ease-out"/);
-  assert.ok(body.indexOf("window.setTimeout(resolve, 500)") < body.indexOf("state.collectionDeadline = Date.now() + durationMs"));
+  assert.match(body,/layer\.style\.opacity = "0";\s*await new Promise\(resolve => window\.setTimeout\(resolve, 500\)\)/);
+  assertTimerStartsAfterTransition();
 });
 
 test("MQ-56: result collection handoff keeps the outgoing button unchanged and guards repeat calls",()=>{

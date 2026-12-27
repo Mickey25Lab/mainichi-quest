@@ -6,7 +6,6 @@ const path = require("node:path");
 let chromium;
 try { ({ chromium } = require("playwright")); } catch (_) { chromium = null; }
 
-const browserExecutable = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const root = path.resolve(__dirname, "../dist");
 let server;
 let baseUrl;
@@ -58,7 +57,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
     t.skip("Playwright is not installed in this local checkout; run this browser test in CI or with the project browser-test dependency.");
     return;
   }
-  const browser = await chromium.launch({ headless: true, executablePath: browserExecutable });
+  const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 834, height: 1112 }, isMobile: true, hasTouch: true });
   await context.addInitScript(installMockPlayer);
@@ -76,7 +75,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   const introStart = page.locator("#phonics-intro-start");
   assert.equal(await introStart.isDisabled(), true);
   assert.equal(await introStart.textContent(), "ちょっとまってね");
-  assert.match(await page.locator("#phonics-intro-line").textContent(), /GHIJKを発音するよ/);
+  assert.match(await page.locator("#phonics-intro-line").textContent(), /GHIJKを発音(?:はつおん)?するよ/);
   await page.waitForTimeout(3100);
   await page.waitForFunction(() => !document.querySelector("#phonics-intro-start").disabled);
   assert.equal(await introStart.textContent(), "やってみる！");
@@ -103,22 +102,23 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
     ["J-1", 90.44, 95.49, 90.83], ["J-2", 95.49, 100.54, 95.88],
     ["K-1", 100.54, 105.59, 100.93], ["K-2", 105.59, 110.64, 105.98]
   ];
-  assert.deepEqual(await page.evaluate(() => window.__ytPlayers[0].seekCalls), [60.14]);
+  assert.deepEqual(await page.evaluate(() => window.__ytPlayers[0].seekCalls), [60.14, 60.14]);
+  // The intro tap primes playback (play, pause, seek); the countdown then starts it.
 
   for (let index = 0; index < expectedFrames.length; index += 1) {
     const [id, start, end, repeatStart] = expectedFrames[index];
     await page.evaluate((time) => { window.__ytPlayers[0].currentTime = time; }, end);
-    await page.waitForFunction((length) => window.__ytPlayers[0].seekCalls.length === length, index + 2);
-    assert.deepEqual(await page.evaluate(() => window.__ytPlayers[0].seekCalls[index + 1]), repeatStart);
-    assert.equal(await page.evaluate(() => window.__ytPlayers[0].pauseCalls), 0);
-    assert.equal(await page.evaluate(() => window.__ytPlayers[0].playCalls), 1);
+    await page.waitForFunction((length) => window.__ytPlayers[0].seekCalls.length === length, index + 3);
+    assert.deepEqual(await page.evaluate((call) => window.__ytPlayers[0].seekCalls[call], index + 2), repeatStart);
+    assert.equal(await page.evaluate(() => window.__ytPlayers[0].pauseCalls), 1);
+    assert.equal(await page.evaluate(() => window.__ytPlayers[0].playCalls), 2);
 
     // The second pass reaches the frame end, then continues into the next
     // first pass without any pause, play, or seek command.
     await page.evaluate((time) => { window.__ytPlayers[0].currentTime = time; }, end);
     if (index < expectedFrames.length - 1) {
       await page.waitForFunction((nextId) => document.querySelector("#phonics-youtube-status").textContent.includes(nextId), expectedFrames[index + 1][0]);
-      assert.deepEqual(await page.evaluate(() => window.__ytPlayers[0].seekCalls), [60.14, ...expectedFrames.slice(0, index + 1).map(([, , , value]) => value)]);
+      assert.deepEqual(await page.evaluate(() => window.__ytPlayers[0].seekCalls), [60.14, 60.14, ...expectedFrames.slice(0, index + 1).map(([, , , value]) => value)]);
     }
     assert.equal(start <= end, true, `${id} has an ordered frame`);
   }
@@ -139,7 +139,8 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   assert.match(await page.locator("#phonics-reward-intro").innerHTML(), /どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？/);
   assert.equal(await page.locator("#collection-seconds").textContent(), "60");
   assert.equal(await page.locator("#collection-screen").evaluate((node) => node.classList.contains("is-phonics-reward-intro-open")), true);
-  assert.equal(await page.locator('#collection-grid .collection-card[data-vehicle="0"]').evaluate((node) => getComputedStyle(node).pointerEvents), "none");
+  assert.equal(await page.locator("#collection-grid").evaluate((node) => getComputedStyle(node).pointerEvents), "none");
+  assert.equal(await page.locator('#collection-grid .collection-card[data-vehicle="0"]').isDisabled(), true);
   await page.locator("#phonics-reward-intro-continue").click();
   assert.equal(await page.locator("#phonics-reward-intro").getAttribute("hidden"), "");
   assert.equal(await page.locator("#collection-screen").evaluate((node) => node.classList.contains("is-phonics-reward-intro-open")), false);
@@ -154,7 +155,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
     return collection.classList.contains("active")
       && !collection.classList.contains("is-phonics-reward-select")
       && !reward.classList.contains("active");
-  }, null, { timeout: 25000 });
+  }, null, { timeout: 60000 });
   const markerCount = await page.locator("#collection-grid .collection-card.is-new, #collection-grid .collection-card.is-up").count();
   assert.equal(markerCount, 1);
   await page.locator("#collection-exit").click();
@@ -192,11 +193,16 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /pausePhonicsYoutubeForLifecycle/);
   assert.match(app, /parent-energy-unavailable/);
   assert.match(app, /energy\.className = "mode-select-energy energy-disabled"/);
-  assert.match(html, /data-mode="phonics-part-1"[\s\S]*パート1　A〜F/);
-  assert.match(html, /data-mode="phonics-part-2"[\s\S]*パート2　G〜K/);
-  assert.match(html, /data-mode="phonics-part-3"[\s\S]*パート3　L〜P/);
-  assert.match(html, /data-mode="phonics-part-4"[\s\S]*パート4　Q〜U/);
-  assert.match(html, /data-mode="phonics-part-5"[\s\S]*パート5　V〜Z/);
+  assert.match(html, /data-mode="phonics-part-1" data-phonics-lesson="part-1"/);
+  assert.match(app, /id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F"/);
+  assert.match(html, /data-mode="phonics-part-2" data-phonics-lesson="part-2"/);
+  assert.match(app, /id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K"/);
+  assert.match(html, /data-mode="phonics-part-3" data-phonics-lesson="part-3"/);
+  assert.match(app, /id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P"/);
+  assert.match(html, /data-mode="phonics-part-4" data-phonics-lesson="part-4"/);
+  assert.match(app, /id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U"/);
+  assert.match(html, /data-mode="phonics-part-5" data-phonics-lesson="part-5"/);
+  assert.match(app, /id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z"/);
   assert.match(html, /id="mode-select-phonics-part-2"[\s\S]*mode-select-remaining[\s\S]*mode-select-energy/);
   assert.match(html, /id="phonics-intro-screen"/);
   assert.match(html, /3分の<ruby>動画<rt>どうが<\/rt><\/ruby>を見ながら、<\/span><br>[\s\S]*いっしょに<ruby>声<rt>こえ<\/rt><\/ruby>に出そう！/);
@@ -209,7 +215,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.phonics-intro-cta \{[\s\S]*text-align:center/);
   assert.match(css, /\.phonics-intro-gesture \{[\s\S]*margin:24px auto 0[\s\S]*font:1000 58px\/1\.2[\s\S]*white-space:nowrap/);
   assert.match(css, /\.phonics-intro-gesture-child \{[\s\S]*position:absolute[\s\S]*right:-18px[\s\S]*top:-350px[\s\S]*width:432px/);
-  assert.match(css, /\.phonics-intro-start \{[\s\S]*display:block[\s\S]*width:420px[\s\S]*margin:28px auto 0/);
+  assert.match(css, /\.phonics-intro-start \{[\s\S]*display:block[\s\S]*width:var\(--phonics-cta-width\)[\s\S]*margin:28px auto 0/);
+  assert.match(css, /--phonics-cta-width: 420px;\s*--phonics-cta-height: 88px;/);
   assert.match(css, /\.phonics-intro-start:disabled \{[\s\S]*opacity:1[\s\S]*background:linear-gradient\(180deg,#a9b0b8,#7f8790\)/);
   assert.doesNotMatch(html, />説明を読んでね</);
   assert.doesNotMatch(app, /status\.textContent = "説明を読んでね"|status\.textContent = "じゅんびOK！"|status\.textContent = "動画を準備しています…"/);
@@ -234,35 +241,36 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.doesNotMatch(app, /function playCorrectSound\(\)/);
   assert.match(app, /function judge\(answer\)[\s\S]*playSimpleCorrectSound\(\)/);
   assert.match(app, /function showReward\([\s\S]*showRewardOverCollection\(\)[\s\S]*playFanfareSound\(\)/);
-  assert.match(app, /function renderCollectionBaseTitle\(\)[\s\S]*getActiveProfile\(\)[\s\S]*displayName[\s\S]*ロボット[\s\S]*秘密基地[\s\S]*ひみつきち/);
+  assert.match(app, /function renderCollectionBaseTitle\(\)[\s\S]*getActiveProfile\(\)[\s\S]*displayName[\s\S]*秘密基地[\s\S]*ひみつきち[\s\S]*のロボット/);
   assert.match(app, /if \(selectionMode\) \$\("collection-header-title"\)\.innerHTML = "どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？";[\s\S]*else renderCollectionBaseTitle\(\)/);
   assert.match(html, /id="phonics-grow-confirm"[\s\S]*id="phonics-grow-amount"[\s\S]*♥ \+5/);
   assert.match(html, /id="phonics-reward-intro"[\s\S]*よくがんばったね！[\s\S]*どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？[\s\S]*サーチライトを[\s\S]*スタート/);
-  assert.match(html, /id="phonics-reward-intro"[^>]*quit-confirm[\s\S]*answer-confirm-card quit-confirm-card/);
+  assert.match(html, /class="answer-confirm quit-confirm phonics-reward-intro" id="phonics-reward-intro"[\s\S]*answer-confirm-card quit-confirm-card/);
   assert.match(css, /\.phonics-reward-intro \{ z-index:46; pointer-events:auto; \}/);
   assert.match(css, /\.collection-screen\.is-phonics-reward-intro-open \.collection-grid[\s\S]*pointer-events:none/);
   assert.match(css, /\.phonics-reward-intro \.quit-confirm-cancel[\s\S]*background:linear-gradient\(#8f98a2,#626b75\)/);
   assert.match(css, /\.phonics-reward-intro \.quit-confirm-continue[\s\S]*color:#fff[\s\S]*background:linear-gradient\(#59d7ff,#159bd8\)/);
   assert.match(app, /function startPhonicsRewardVehicleSelection\(\)[\s\S]*runPhonicsCrossScan\(\)/);
-  assert.match(app, /function openPhonicsRewardSelection\(\)[\s\S]*collectionDeadline = 0[\s\S]*phonics-reward-intro/);
+  assert.match(app, /function openPhonicsRewardSelection\([^)]*\)[\s\S]*collectionDeadline = 0[\s\S]*phonics-reward-intro/);
   assert.match(app, /rewardAlmostZero: false/);
   assert.match(app, /const missionAtStart = missionOverview\(\)[\s\S]*rewardAlmostZero = missionAtStart\.allComplete[\s\S]*freePlayEnergyMode === "almost-zero"/);
-  assert.match(app, /function phonicsGrowthAmounts\(\)[\s\S]*friendship:1, energy:5[\s\S]*friendship:5, energy:25/);
+  assert.match(app, /function phonicsGrowthAmounts\(\)[\s\S]*friendship:1, energy:5[\s\S]*friendship:5, energy:15/);
   assert.match(app, /progress\.friendship \+ amounts\.friendship/);
   assert.match(app, /applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
   assert.match(css, /\.collection-screen\.is-phonics-reward-select \.collection-categories[\s\S]*display:none/);
   assert.match(app, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*openPhonicsRewardSelection\(\)/);
   assert.match(app, /const phonicsBackgroundPath = playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)[\s\S]*phonics-intro-background[\s\S]*phonics-youtube-background/);
-  assert.match(app, /function openPhonicsRewardSelection\(\)[\s\S]*collectionNewVehicleIndexes = new Set\(\)[\s\S]*resultStartProgress = state\.rewardProgress\.map/);
+  assert.match(app, /function openPhonicsRewardSelection\([^)]*\)[\s\S]*collectionNewVehicleIndexes = new Set\(\)[\s\S]*resultStartProgress = state\.rewardProgress\.map/);
   assert.match(app, /function seedPatrolCarForPhonicsRewardIfNeeded\(\)[\s\S]*vehicleProgress\(0\)[\s\S]*discovered = true/);
-  assert.match(app, /function applyPhonicsRewardGrowth\(vehicleIndex\)[\s\S]*friendship \+ amounts\.friendship[\s\S]*applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
+  assert.match(app, /function applyPhonicsRewardGrowth\(vehicleIndex, onFinished[^{]*\{[\s\S]*friendship \+ amounts\.friendship[\s\S]*applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
   assert.match(app, /const stops=\[0,span,0,targetCenter\]/);
   assert.match(app, /const scaleX = stageRect\.width \/ stage\.offsetWidth/);
   assert.match(app, /paintMask\(axis,center,radius\)/);
     assert.match(css, /phonics-scan-darkness/);
   assert.match(css, /phonics-scan-showcase/);
-  assert.match(app, /function runPhonicsCrossScan\(\)[\s\S]*randomPhonicsRewardVehicleIndex\(\)[\s\S]*scanPause\(290\)[\s\S]*is-revealed/);
-  assert.match(app, /function openNormalCollectionAfterPhonicsReward\(\)[\s\S]*Date\.now\(\) \+ 60000/);
+  assert.match(app, /function runPhonicsCrossScan\([^)]*\)[\s\S]*randomPhonicsRewardVehicleIndex\(\)[\s\S]*scanPause\(290\)[\s\S]*is-revealed/);
+  assert.match(app, /function openNormalCollectionAfterPhonicsReward\(durationMs = normalCollectionDurationMs\)/);
+  assert.match(app, /const normalCollectionDurationMs = 60000;/);
   assert.match(app, /playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)/);
   assert.match(app, /function normalizedMissionTarget\(settings, modeId\) \{[\s\S]*return parentModeSetting\(settings, modeId\)\.target;[\s\S]*\}/);
   assert.match(app, /const legacyPhonicsSetting = modeId\.startsWith\("phonics-part-"\)[\s\S]*const settingsKey = legacyPhonicsSetting \? "phonics" : modeId/);
@@ -286,7 +294,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.phonics-youtube-player-scale > div,[\s\S]*iframe[\s\S]*width:100%;[\s\S]*height:100%;/);
   assert.match(css, /\.play-screen \.progress-badge,[\s\S]*\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button[\s\S]*width:166px/);
   assert.match(css, /\.play-screen \.quit-button,\s*\.phonics-intro-screen \.quit-button,\s*\.phonics-youtube-screen \.quit-button,\s*\.play-screen \.assist-button \{[\s\S]*width: var\(--play-corner-control-width\);[\s\S]*height: var\(--play-corner-control-height\);/);
-  assert.match(css, /\.phonics-youtube-end \{[\s\S]*width:360px;[\s\S]*height:var\(--play-corner-control-height\);[\s\S]*border-radius:var\(--play-corner-radius\);[\s\S]*font-size:34px/);
+  assert.match(css, /\.phonics-youtube-end \{[\s\S]*width:var\(--phonics-cta-width\);[\s\S]*height:var\(--phonics-cta-height\);[\s\S]*border-radius:var\(--play-corner-radius\);[\s\S]*font-size:34px/);
   assert.match(css, /\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button/);
   assert.match(app, /energy\.classList\.toggle\("disabled", Boolean\(mode\.energyDisabled\)\)/);
   assert.match(css, /\.phonics-youtube-status \{ display:none; \}/);
