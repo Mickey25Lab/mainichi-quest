@@ -6890,3 +6890,12 @@ html.mq-viewport-landscape-pinned body {
 .detail-mode-switch button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
 /* Focus returning from a sheet must not scroll the picture sideways under the fixed header. */
 .collection-detail-stage .detail-picture { overflow:clip; }
+
+/* MQ-37: small mode medals on the garage cards. Four fit above the name band. */
+.card-mode-medals { position:absolute; z-index:6; left:6px; top:4px; display:flex; flex-direction:column; gap:0; pointer-events:none; }
+.card-mode-medals > i {
+  width:37px; height:37px; display:grid; place-items:center; filter:drop-shadow(0 2px 2px rgba(0,10,40,.7));
+  background:url("./assets/ui/collection_detail/mode_button_on.svg") center/100% 100% no-repeat;
+}
+.card-mode-medals img { width:26px; height:26px; filter:drop-shadow(0 1px 1px rgba(90,35,0,.9)); }
+.phonics-scan-showcase .is-phonics-art-only .card-mode-medals { display:none; }

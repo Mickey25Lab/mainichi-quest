@@ -779,6 +779,10 @@ module.exports = [
       await page.locator(".mq-character-info").waitFor({state:"detached"});
       assert.equal(await page.locator("#detail-picture").evaluate(node=>node.scrollLeft),0);
     };
+    // MQ-37: exactly the fused vehicles wear the small beast medal, clear of the name band.
+    assert.equal(await page.locator("#collection-grid .card-mode-medals > i").count(),19);
+    assert.equal(await page.locator('#collection-grid [data-vehicle="2"] .card-mode-medals').count(),0);
+    await snap("garage-medals");
     await page.locator('#collection-grid [data-vehicle="1"]').click();
     await shows("02_lion_beast_mode",false,"beast");
     await snap("fire-beast");

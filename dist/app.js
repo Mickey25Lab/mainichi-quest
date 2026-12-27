@@ -6534,6 +6534,7 @@
             card.append(energy);
           }
           updateEgg(card, "card-egg", idx, progress.egg);
+          updateCardModeMedals(card, progress);
           const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
           if (Number(card.dataset.stage) !== correctStage) {
             card.dataset.stage = String(correctStage);
@@ -7094,6 +7095,7 @@
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
         if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+        updateCardModeMedals(chargedCard, current);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -7981,6 +7983,14 @@
     const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
   }
+  // One small medal per mode reached after the master medal, stacked from the top left.
+  function cardModeMedals(progress) {
+    return isFused(progress) ? '<span class="card-mode-medals"><i role="img" aria-label="ビースト"><img src="./assets/ui/collection_tabs/collection_tab_beast.png" alt=""></i></span>' : "";
+  }
+  function updateCardModeMedals(card, progress) {
+    card.querySelector(".card-mode-medals")?.remove();
+    card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -8015,7 +8025,7 @@
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
-        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
+        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
     document.querySelectorAll(".collection-card").forEach((card) => card.addEventListener("click", () => {
