@@ -40,6 +40,7 @@ function harness(){
   speechSynthesis:{getVoices:()=>[],speak:u=>spoken.push(u),cancel:()=>{canceled.count++;}},
   AudioContext:undefined
  };
+ const clock={now:Date.now()};
  class SpeechSynthesisUtterance{constructor(text){this.text=text;}}
  const sandbox={
   document,window,localStorage,SpeechSynthesisUtterance,
@@ -47,7 +48,7 @@ function harness(){
   setTimeout(fn,ms){const id=++timerId;pending.set(id,{fn,ms});return id;},
   clearTimeout(id){pending.delete(id);},
   setInterval(){return ++timerId;},clearInterval(){},
-  Date,console
+  Date:class extends Date{static now(){return clock.now;}},console
  };
  vm.runInNewContext(source,sandbox);
  const get=id=>document.getElementById(id);
@@ -70,7 +71,8 @@ function harness(){
       }
     }
   },
-  quitTest(){window.MQDolchTest.quit();}
+  quitTest(){window.MQDolchTest.quit();},
+  api:window.MQDolchTest,clock
  };
 }
 
@@ -210,4 +212,15 @@ test("Part 2 runs the same spelling/meaning sequence and stores scores separatel
  assert.equal(Object.keys(record.words).length,16);
  assert.equal(h.storage.has("mq.dolch-test.v1.part2-check"),false);
  assert.equal(h.storage.has("mq.dolch-test.v1.part2-check.part3"),false);
+});
+
+test("MQ-117: quit asks first, and the elapsed time stands still while asking",()=>{
+ const h=harness();let asked=0,quit=0;
+ h.api.start({profileId:"ask",onComplete(){},onQuit(){quit++;},onQuitRequest(){asked++;h.api.pause();}});
+ h.clock.now+=5000;
+ h.get("dolch-test-quit").click();
+ assert.equal(asked,1);assert.equal(quit,0,"the lesson stays open until the child confirms");
+ h.clock.now+=60000;h.api.resume();
+ assert.equal(h.get("dolch-test-time").textContent,"5秒");
+ h.api.quit();assert.equal(quit,1);
 });

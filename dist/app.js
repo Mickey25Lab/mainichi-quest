@@ -1115,6 +1115,8 @@
     $("phonics-youtube-start").hidden = true;
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.remove("is-pending");
+    // The video has really ended, so the "is it over?" question is settled.
+    if (phonicsYoutubeConfirmKind === "finished") closePhonicsYoutubeConfirm();
   }
   function runPhonicsYoutubeCheckpointPoll() {
     stopPhonicsYoutubePolling();
@@ -1418,6 +1420,7 @@
     clearPhonicsCountdown();
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
+    closePhonicsYoutubeConfirm();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1439,6 +1442,53 @@
     // the second visit has to create the iframe after the mode tap, so Safari
     // sees playVideo() after the user-gesture window has expired and blocks it.
     preparePhonicsYoutubePlayback();
+  }
+  // MQ-117: confirm before leaving an English word lesson, like arithmetic.
+  let lessonQuit = null;
+  function openLessonQuitConfirmation(lesson) {
+    if (lessonQuit) return;
+    lessonQuit = lesson;
+    lesson.pause?.();
+    $("lesson-quit-confirm").hidden = false;
+    $("lesson-quit-continue").focus();
+  }
+  function closeLessonQuitConfirmation() {
+    const lesson = lessonQuit;
+    lessonQuit = null;
+    $("lesson-quit-confirm").hidden = true;
+    lesson?.resume?.();
+  }
+  function confirmLessonQuit() {
+    const lesson = lessonQuit;
+    closeLessonQuitConfirmation();
+    lesson?.quit();
+  }
+  // The video keeps playing: this panel sits below the player and never covers it.
+  let phonicsYoutubeConfirmKind = null;
+  function openPhonicsYoutubeConfirm(kind) {
+    phonicsYoutubeConfirmKind = kind;
+    const finished = kind === "finished";
+    $("phonics-youtube-finished-question").hidden = !finished;
+    $("phonics-youtube-quit-question").hidden = finished;
+    // The safe choice is where the tapped button was, so a double tap cannot leave.
+    $("phonics-youtube-confirm").classList.toggle("is-quit", !finished);
+    $("phonics-youtube-confirm-leave").textContent = finished ? "おわったよ" : "やめる";
+    $("phonics-youtube-confirm").hidden = false;
+    $("phonics-youtube-confirm-stay").focus();
+  }
+  function closePhonicsYoutubeConfirm() {
+    phonicsYoutubeConfirmKind = null;
+    $("phonics-youtube-confirm").hidden = true;
+  }
+  function leaveFromPhonicsYoutubeConfirm() {
+    const kind = phonicsYoutubeConfirmKind;
+    closePhonicsYoutubeConfirm();
+    if (kind === "finished") completePhonicsYoutubeAndLeave();
+    else if (kind === "quit") leavePhonicsYoutube();
+  }
+  function pressPhonicsYoutubeEnd() {
+    if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
+    else completePhonicsYoutubeAndLeave();
   }
   function startPhonicsWordMode(modeId = "phonics-words") {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
@@ -1467,6 +1517,7 @@
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
+      onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
         cancelDailyMissionAttempt();
         renderModeSelectMission();
@@ -1495,6 +1546,7 @@
       part,
       profileId:profileStore.getActiveProfileId(),
       onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQDolchTest),
       onQuit:() => {cancelDailyMissionAttempt();renderModeSelectMission();showFixedScreenWhenReady("mode-select-screen");}
     });
   }
@@ -9047,6 +9099,7 @@
     lastModeInputAt = Date.now();
     // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
     ++visualRequestId;
+    closeLessonQuitConfirmation();
     if (activeScreenId() === "dolch-test-screen") window.MQDolchTest?.quit();
     if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
     stopAndDestroyPhonicsYoutube();
@@ -9114,7 +9167,9 @@
     scheduleViewportOrientationRecovery("visualViewport.resize");
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
-  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", leavePhonicsYoutube); $("phonics-youtube-end").addEventListener("click", completePhonicsYoutubeAndLeave); $("again-button").addEventListener("click", () => {
+  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
+  $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
+  $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();
     const mode = state.mode || "normal";
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
@@ -9293,9 +9348,13 @@
   $("answer-confirm-proceed").addEventListener("click", revealAnswer);
   $("quit-confirm-cancel").addEventListener("click", confirmQuitToModeSelect);
   $("quit-confirm-continue").addEventListener("click", closeQuitConfirmation);
+  $("lesson-quit-cancel").addEventListener("click", confirmLessonQuit);
+  $("lesson-quit-continue").addEventListener("click", closeLessonQuitConfirmation);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (state.confirmingQuit) closeQuitConfirmation();
+    else if (lessonQuit) closeLessonQuitConfirmation();
+    else if (phonicsYoutubeConfirmKind) closePhonicsYoutubeConfirm();
     else if (state.confirmingAnswer) closeAnswerConfirmation();
   });
   document.addEventListener("visibilitychange", () => {

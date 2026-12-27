@@ -91,6 +91,31 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   assert.equal(await completionButton.isDisabled(), false);
   assert.equal(await completionButton.evaluate((button) => button.classList.contains("is-pending")), true);
 
+  // MQ-117: tapping during the video asks first, below the player, without touching playback.
+  const confirm = page.locator("#phonics-youtube-confirm");
+  const playback = () => page.evaluate(() => { const p = window.__ytPlayers[0]; return [p.state, p.playCalls, p.pauseCalls, p.seekCalls.length]; });
+  const playing = await playback();
+  await completionButton.click();
+  await confirm.waitFor();
+  assert.equal(await page.locator("#phonics-youtube-finished-question").isVisible(), true);
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), false);
+  const boxes = await page.evaluate(() => {
+    const box = (id) => document.querySelector(id).getBoundingClientRect();
+    return { player: box(".phonics-youtube-player-frame").bottom, panel: box("#phonics-youtube-confirm").top, stay: box("#phonics-youtube-confirm-stay"), end: box("#phonics-youtube-end") };
+  });
+  assert.ok(boxes.panel >= boxes.player, "the panel must not cover the YouTube player");
+  const endCenter = (boxes.end.left + boxes.end.right) / 2;
+  assert.ok(boxes.stay.left < endCenter && endCenter < boxes.stay.right, "a double tap lands on まだ見てるよ");
+  await page.locator("#phonics-youtube-confirm-stay").click();
+  assert.equal(await confirm.isVisible(), false);
+  await page.locator("#phonics-youtube-back").click();
+  assert.equal(await page.locator("#phonics-youtube-quit-question").isVisible(), true);
+  await page.locator("#phonics-youtube-confirm-stay").click();
+  assert.equal(await page.locator("#phonics-youtube-screen.active").count(), 1);
+  assert.deepEqual(await playback(), playing);
+  await completionButton.click();
+  await confirm.waitFor();
+
   const playerOptions = await page.evaluate(() => window.__ytPlayers[0].options);
   assert.equal(playerOptions.videoId, "ChqnN3cKzXQ");
   assert.equal(playerOptions.host, "https://www.youtube-nocookie.com");
@@ -124,6 +149,7 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   }
 
   await page.waitForFunction(() => !document.querySelector("#phonics-youtube-end").classList.contains("is-pending"));
+  assert.equal(await confirm.isVisible(), false, "the question closes when the video ends");
   assert.equal(await completionButton.isVisible(), true);
   assert.equal(await completionButton.isDisabled(), false);
   assert.equal(await completionButton.textContent(), "動画を見たよ");
@@ -310,5 +336,5 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(pocSection, /activeModeId: null/);
   assert.match(pocSection, /phonicsYoutube\.activeModeId = modeId/);
   assert.match(pocSection, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*completeDailyMissionRound\(phonicsYoutube\.activeModeId\)[\s\S]*openPhonicsRewardSelection\(\)/);
-  assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", completePhonicsYoutubeAndLeave\)/);
+  assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", pressPhonicsYoutubeEnd\)/);
 });

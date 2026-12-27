@@ -347,12 +347,45 @@ module.exports = [
     const words=["phonics-words-action","phonics-words-replay","phonics-words-back"];
     check(await boxes("#phonics-words-screen",words),"phonics-words-back",words);
     await snap("english-words");
+    if(revised){
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-confirm").waitFor();
+      await snap("english-quit-confirm");
+      await page.locator("#lesson-quit-continue").click();
+      assert.equal(await page.locator("#phonics-words-screen.active").count(),1);
+      assert.equal(await page.locator("#phonics-words-picture").isVisible(),true);
+      await page.locator("#phonics-words-back").click();
+      await page.locator("#lesson-quit-cancel").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+    }
     await open("dolch-test");
     await page.locator("#dolch-test-screen.active").waitFor({timeout:30000});
     await page.locator("#dolch-test-replay:not([disabled])").waitFor({timeout:15000});
     const test=["dolch-test-replay","dolch-test-quit"];
     check(await boxes("#dolch-test-screen",test),"dolch-test-quit",test);
     await snap("english-test");
+    // A stand-in player: the real one needs a YouTube session.
+    await page.addInitScript(()=>{window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:function(id,o){
+      const p={state:-1,getPlayerState(){return this.state;},getCurrentTime:()=>0,seekTo(){},stopVideo(){},destroy(){},
+        playVideo(){this.state=1;o.events.onStateChange({data:1});},pauseVideo(){this.state=2;o.events.onStateChange({data:2});}};
+      setTimeout(()=>o.events.onReady({target:p}),0);return p;}};});
+    await open("phonics-part-2");
+    await page.locator("#phonics-intro-start:not([disabled])").click({timeout:30000});
+    await page.locator("#phonics-youtube-screen.active").waitFor({timeout:15000});
+    check(await boxes("#phonics-youtube-screen",["phonics-youtube-end","phonics-youtube-back"]),"phonics-youtube-back",["phonics-youtube-end","phonics-youtube-back"]);
+    await snap("video");
+    if(revised){
+      for(const [button,name] of [["#phonics-youtube-end","video-finished-question"],["#phonics-youtube-back","video-quit-question"]]){
+        await page.locator(button).click();
+        await page.locator("#phonics-youtube-confirm").waitFor();
+        assert.ok(await page.evaluate(()=>document.querySelector("#phonics-youtube-confirm").getBoundingClientRect().top>=document.querySelector(".phonics-youtube-player-frame").getBoundingClientRect().bottom),"covers the player");
+        await snap(name);
+        await page.locator("#phonics-youtube-confirm-stay").click();
+      }
+      await page.locator("#phonics-youtube-end").click();
+      await page.locator("#phonics-youtube-confirm-leave").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:30000});
+    }
   }},
   {id:"arithmetic-grading", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
