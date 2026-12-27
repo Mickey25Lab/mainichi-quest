@@ -460,10 +460,8 @@
     paint(initial);
     return {needed, initial, paint};
   }
-  // Both entry points use the current progress snapshot. Keep the collection
-  // card detached until the existing post-acquisition handoff needs it.
+  // Retain the completed frame until the garage movie covers the selection.
   async function showChargeScene(target, vehicleIndex, amounts, kind) {
-    const stage = $("collection-stage");
     const progress = vehicleProgress(vehicleIndex);
     const panel = $(progress.friendly ? "energy-progress" : "friendship-progress").cloneNode(true);
     panel.hidden = false;
@@ -497,29 +495,6 @@
     } catch (error) {
       console.error("Charge animation failed", error);
     }
-    paint(amount);
-    const w = target.offsetWidth, h = target.offsetHeight;
-    if (!w || !h) return;
-    const width = Math.min(stage.offsetWidth * .525, 630), height = width * h / w;
-    const left = (stage.offsetWidth - width) / 2, top = (stage.offsetHeight - height) / 2 - 35;
-    const showcase = document.createElement("div");
-    showcase.id = "phonics-scan-showcase";
-    showcase.className = "phonics-scan-showcase is-settled";
-    Object.assign(showcase.style, {left:left+"px", top:top+"px", width:width+"px", height:height+"px"});
-    const featured = target.cloneNode(true);
-    featured.disabled = true;
-    featured.classList.remove("is-phonics-scan-winner");
-    featured.classList.add("is-phonics-art-only");
-    Object.assign(featured.style, {width:w+"px", height:h+"px", transformOrigin:"top left", transform:"scale("+width/w+")"});
-    const caption = document.createElement("div");
-    const radius = 14 * w / width;
-    featured.style.setProperty("border-radius", radius + "px", "important");
-    featured.style.setProperty("clip-path", "inset(0 round " + radius + "px)", "important");
-    caption.className = "phonics-scan-showcase-caption";
-    holder.style.removeProperty("transform");
-    showcase.append(featured, caption, holder);
-    state.phonicsChargedShowcase = showcase;
-    state.phonicsShowcaseGeometry = {left, top, width, height};
   }
   async function animateSelectedVehicleCharge(vehicleIndex, amounts, commit) {
     if (state.phonicsScanInProgress) return;
@@ -604,14 +579,14 @@
       }
       endTimeEnergyAllocationUi();
       if ((!before.egg && progress.egg) || (!before.hatched && progress.hatched) || (!isFused(before) && isFused(progress))) {
-        showReward(eggReward(vehicleIndex, progress.hatched), false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
+        showReward(eggReward(vehicleIndex, progress.hatched), false, dailyBonusFlow ? finishDailyTimeBonusFlow : openNormalCollectionAfterPhonicsReward);
       } else if (acquisitionType) {
         const definition = acquisitionDefinitions[acquisitionType];
         if (definition) showReward({
           stage, vehicleIndex, isNew:true, kind:definition.rewardKind
-        }, false, dailyBonusFlow ? finishDailyTimeBonusFlow : showPhonicsCollectionHandoff);
+        }, false, dailyBonusFlow ? finishDailyTimeBonusFlow : openNormalCollectionAfterPhonicsReward);
       } else if (dailyBonusFlow) finishDailyTimeBonusFlow();
-      else showPhonicsCollectionHandoff();
+      else openNormalCollectionAfterPhonicsReward();
       return true;
     } catch (error) {
       console.error("Time energy allocation was not committed", error);
@@ -637,7 +612,7 @@
       stopQuestBonusTimer();
       state.phonicsRewardSelectedVehicleIndex = vehicleIndex;
       const amounts = phonicsGrowthAmounts();
-      void animateSelectedVehicleCharge(vehicleIndex, amounts, () => applyPhonicsRewardGrowth(vehicleIndex,showPhonicsCollectionHandoff));
+      void animateSelectedVehicleCharge(vehicleIndex, amounts, () => applyPhonicsRewardGrowth(vehicleIndex,openNormalCollectionAfterPhonicsReward));
     }
   }
   function selectTimeEnergyVehicleOnTimeout() {
@@ -3651,6 +3626,7 @@
   }
   function finishDailyTimeBonusFlow() {
     if (!dailyBonusFlow) return;
+    document.getElementById("phonics-scan-showcase")?.remove();
     if (questBonusAvailable() && promptQuestBonusIfAvailable()) return;
     dailyBonusFlow = false;
     endToModeSelect();
@@ -5395,12 +5371,6 @@
           await scanPause(rewardNextVehicleOverlayDurationMs);
         } catch (_) { /* Continue even if transition artwork is unavailable. */ }
       }
-      if (onDone && state.phonicsChargedShowcase) {
-        const card = state.phonicsChargedShowcase.querySelector(".collection-card");
-        if (card) updateEgg(card, "card-egg", vehicleIndex, true);
-        const panel = state.phonicsChargedShowcase.querySelector(".phonics-scan-progress");
-        if (panel) panel.hidden = true;
-      }
       dialog.close();
       dialog.remove();
       setBackgroundMusicDucked(false);
@@ -5421,17 +5391,6 @@
         .finally(() => {
           setBackgroundMusicDucked(false);
           if (runId !== state.runId) return;
-          const showcase = state.phonicsChargedShowcase;
-          if (onDone && showcase && incubatorSlot===null) {
-            const card = showcase.querySelector(".collection-card");
-            if (card) {
-              updateEgg(card, "card-egg", vehicleIndex, true);
-              const art = card.querySelector(".card-vehicle");
-              if (art && kind === "fusion") art.src = beastPath(vehicleIndex);
-            }
-            const panel = showcase.querySelector(".phonics-scan-progress");
-            if (panel) panel.hidden = true;
-          }
           if (onDone) onDone();
           else runAnswerTransition(advance);
         });
@@ -5445,8 +5404,8 @@
     const nextVehicleOverlayAlt = "さあ、新しいのりものをさがしに行こう!!";
     nextVehicleOverlay.hidden = true;
     nextVehicleOverlay.alt = nextVehicleOverlayAlt;
-    // Stage 5 uses the medal artwork, not the redundant vehicle/rarity caption.
-    rewardMeta.hidden = stage === 5;
+    const useMovie = (isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie;
+    rewardMeta.hidden = Boolean(useMovie) || stage === 5;
     if (!onDone && !replay && isNew && stage >= 2) {
       // The committed progress is already advanced; keep the previous play gauge full
       // until the next question visual is committed. Do not change persisted rewards.
@@ -5454,7 +5413,10 @@
       state.energyDisplayOverride = { vehicleIndex, energy: required, required, freezeEvolution:true };
       renderVehicleProgressUi(vehicleIndex);
     }
-    if (stage !== 5) {
+    if (rewardMeta.hidden) {
+      $("reward-vehicle-name").textContent = "";
+      $("reward-vehicle-rarity").textContent = "";
+    } else {
       $("reward-vehicle-name").textContent = vehicle.nameJa;
       $("reward-vehicle-rarity").textContent = `${vehicle.rarityLabel} ${vehicle.rarityStars}`;
     }
@@ -5509,7 +5471,7 @@
         });
       }, duration);
     }
-    if ((isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie) {
+    if (useMovie) {
       const k = stage === 1 && kind === "discovery" ? 0 : stage;
       const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
         superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
@@ -5525,7 +5487,15 @@
       rewardMeta.hidden = true;
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
+      const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
       return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+        retainFrame(canvas) {
+          if (!outgoing?.isConnected || state.runId !== runId) return;
+          canvas.removeAttribute("id");
+          canvas.style.position = "absolute";
+          outgoing.replaceChildren(canvas);
+          $("reward-screen").classList.remove("active");
+        },
         context:audioContext, decode:decodeAudio, current:()=>runId === state.runId})
         .catch(error => console.warn("Acquisition animation unavailable", error))
         .finally(() => {
@@ -6131,15 +6101,13 @@
       console.error("Scan presentation failed", error);
     } finally {
       overlay.remove();
-      if (state.phonicsChargedShowcase !== document.getElementById("phonics-scan-showcase"))
-        document.getElementById("phonics-scan-showcase")?.remove();
       $("collection-screen").classList.remove("is-phonics-scanning");
       target.classList.remove("is-phonics-scan-winner");
       state.phonicsScanInProgress = false;
     }
     if (state.collectionMode === "phonics-reward-select") {
       $("collection-screen").classList.add("is-phonics-reward-handoff-pending");
-      applyPhonicsRewardGrowth(vehicleIndex, showPhonicsCollectionHandoff);
+      applyPhonicsRewardGrowth(vehicleIndex, openNormalCollectionAfterPhonicsReward);
     }
   }
   function phonicsGrowthAmounts() {
@@ -6322,10 +6290,6 @@
       state.collectionClosing = false;
       setBackgroundMusicDucked(false);
       setCollectionPresentationMode("browse");
-      // Keep the handoff caption and scrim intact until the movie covers them.
-      state.phonicsChargedShowcase?.remove();
-      state.phonicsChargedShowcase=null;
-      state.phonicsShowcaseGeometry=null;
       document.getElementById("phonics-reward-scrim")?.remove();
       $("collection-screen").classList.remove("is-phonics-reward-handoff-pending","is-phonics-winner-selected");
       $("reward-screen").classList.remove("phonics-reward-overlay");
@@ -6389,33 +6353,9 @@
       try { window.MQVehicleRequest.markPending(localStorage, vehicleRequestHandoff); } catch (error) { console.error("Vehicle request pending save failed", error); }
     }
     dailyBonusFlow = false;
-    state.phonicsChargedShowcase?.remove();
-    state.phonicsChargedShowcase = null;
-    state.phonicsShowcaseGeometry = null;
     openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs);
   }
-  function showPhonicsCollectionHandoff(durationMs = normalCollectionDurationMs) {
-    const stage=$("collection-stage"), geometry=state.phonicsShowcaseGeometry;
-    const showcase=state.phonicsChargedShowcase;
-    $("reward-screen").classList.remove("active");
-    screens.forEach(id=>$(id).classList.toggle("active",id==="collection-screen"));
-    // Restore the exact completed showcase; reuse its existing caption rather
-    // than layering a differently sized notification box over the reward text.
-    if (showcase) {
-      const caption=showcase.querySelector(".phonics-scan-showcase-caption");
-      if (caption) {
-        caption.replaceChildren(Object.assign(document.createElement("strong"),{
-          textContent:"さあコレクションを見てみよう！"
-        }));
-        caption.classList.add("is-collection-handoff");
-      }
-      stage.append(showcase);
-    }
-    window.setTimeout(()=>{
-      openNormalCollectionAfterPhonicsReward(durationMs);
-    },2500);
-  }
-  function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => showPhonicsCollectionHandoff()) {
+  function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => openNormalCollectionAfterPhonicsReward()) {
     if (!Number.isInteger(vehicleIndex)) return;
     const progress = vehicleProgress(vehicleIndex);
     if (!progress.discovered) return;
@@ -6484,9 +6424,6 @@
     // dark scrim/showcase. These are not part of the selection screen.
     document.getElementById("phonics-reward-scrim")?.remove();
     document.getElementById("phonics-scan-showcase")?.remove();
-    state.phonicsChargedShowcase?.remove();
-    state.phonicsChargedShowcase = null;
-    state.phonicsShowcaseGeometry = null;
     $("collection-screen").classList.remove("is-phonics-reward-handoff-pending", "is-phonics-winner-selected", "is-phonics-scanning");
     $("reward-screen").classList.remove("phonics-reward-overlay");
     stopQuestBonusTimer();
@@ -9248,7 +9185,7 @@
       selectDailyBonusVehicle(index);
       return;
     }
-    applyPhonicsRewardGrowth(index,showPhonicsCollectionHandoff);
+    applyPhonicsRewardGrowth(index,openNormalCollectionAfterPhonicsReward);
   });
   $("collection-exit-no").addEventListener("click", closeCollectionExit);
   $("collection-exit-yes").addEventListener("click", () => { $("collection-exit-confirm").hidden = true; acknowledgeCollectionCategoryTabs(); endToModeSelect(); });

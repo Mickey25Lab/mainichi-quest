@@ -373,7 +373,7 @@ window.MQCharge = async function playCharge({
     });
   } finally {
     window.removeEventListener('resize', layout);
-    root.remove();
+    if (!root.dataset.done) root.remove();
     bus?.disconnect();
   }
 };

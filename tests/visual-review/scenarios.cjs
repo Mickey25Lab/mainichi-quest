@@ -28,6 +28,13 @@ module.exports = [
     await page.locator("#start-button").click();
     await page.locator("#mode-select-screen.active").waitFor();
     await page.evaluate(() => window.enterScan());
+    await page.evaluate(()=>{
+      window.legacyHandoffSeen=false;
+      const observer=new MutationObserver(()=>{
+        if(document.querySelector(".is-collection-handoff"))window.legacyHandoffSeen=true;
+      });
+      observer.observe(document.body,{childList:true,subtree:true});
+    });
     await page.locator("#phonics-reward-intro-continue").click();
     await page.locator("#phonics-cross-scan").waitFor();
     await snap("cross-scan");
@@ -38,6 +45,8 @@ module.exports = [
     assert.equal(await panel.locator("span").last().textContent(),"30");
     await snap("search-full");
     await page.waitForFunction(() => window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()[0].energy===22);
+    await page.locator("#collection-screen:not(.is-phonics-reward-select)").waitFor({timeout:12000});
+    if(await page.evaluate(()=>!!window.MQCharge))assert.equal(await page.evaluate(()=>window.legacyHandoffSeen),false);
     await snap("collection-handoff");
   }},
   {id:"acquisition", video:true, async run({page,url,snap}) {
@@ -66,6 +75,11 @@ module.exports = [
       await snap("event-"+k);
       await page.waitForFunction(()=>window.reviewDone,null,{timeout:5000});
       await canvas.waitFor({state:"detached"});
+      if(await page.evaluate(()=>!!window.MQCharge)){
+        await page.locator("#reward-vehicle-meta").waitFor({state:"hidden",timeout:500});
+        if(await page.locator("#reward-vehicle-meta").textContent().then(t=>t.trim()))throw Error("Legacy reward caption retained");
+        await snap("after-event-"+k);
+      }
     }
   }},
   {id:"incubator-progress", async run({page,url,snap}) {
