@@ -301,7 +301,9 @@
     }),
     collectionDetail: Object.freeze({
       superRobot: Object.freeze({ scale:2, x:"10.5%", y:"8%" }),
-      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" })
+      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" }),
+      // Small enough to keep the whole beast, tail included, inside the picture.
+      beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
   const listedTwoDigitQuotientProblems = [
@@ -319,7 +321,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -1931,9 +1933,9 @@
   function eggArtworkPath(index) {
     return `./assets/collection/10_egg/egg_${vehicles[index].eggColor}.webp`;
   }
-  function updateEgg(parent, className, index, visible) {
+  function updateEgg(parent, className, index, visible, showAfterFusion = false) {
     const existing = parent.querySelector("." + className);
-    if (!visible || isFused(vehicleProgress(index))) { existing?.remove(); return; }
+    if (!visible || (isFused(vehicleProgress(index)) && !showAfterFusion)) { existing?.remove(); return; }
     const egg = existing || document.createElement("img");
     // Progress refresh runs on impact. Preserve the active absorption animation.
     if (!existing) {
@@ -7914,7 +7916,7 @@
       if(performance.now()<detailSwipeSuppressUntil)return;
       const i=state.detailVehicleIndex,p=vehicleProgress(i);
       const companion=event.target.closest(".detail-egg");
-      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;
+      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&detailShowsBeast(i)?"beast":category;
       if(companion){if(characterInfoEligible(i,kind))activateCharacterInfo(i,kind,()=>characterInfoNavigate(i,kind,"collection-detail-screen"),"collection-detail-screen");return;}
       activateCharacterInfo(i,kind,kind==="beast"?()=>openCollectionCategoryFromDetail(kind):activate,"collection-detail-screen");
     });
@@ -8057,11 +8059,30 @@
   function openVehicleDetail(index) {
     if (activeScreenId() !== "collection-detail-screen") state.detailOrigin = { category:state.collectionCategory, page:state.collectionCategoryPage };
     state.detailVehicleIndex = index;
+    state.detailMode = "beast";
     setCollectionCategory(null);
     renderVehicleDetail();
     showScreen("collection-detail-screen");
   }
-  async function renderVehicleDetail() {
+  function detailShowsBeast(index) { return isFused(vehicleProgress(index)) && state.detailMode === "beast"; }
+  // Only the last stage changes. Decode its artwork first so nothing blinks.
+  async function setDetailMode(mode) {
+    const index = state.detailVehicleIndex;
+    if (state.collectionClosing || mode === state.detailMode || !isFused(vehicleProgress(index))) return;
+    cancelCharacterInfoTap();
+    state.detailMode = mode;
+    renderDetailModeSwitch(index);
+    const paths = mode === "beast" ? [beastPath(index)] : [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src];
+    await Promise.all(paths.map((path) => preloadDecodedImage(path).catch(() => null)));
+    if (index !== state.detailVehicleIndex || mode !== state.detailMode || activeScreenId() !== "collection-detail-screen") return;
+    renderVehicleDetail({ keepVisible:true });
+  }
+  function renderDetailModeSwitch(index) {
+    const group = $("detail-mode-switch");
+    group.hidden = !isFused(vehicleProgress(index));
+    group.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.detailMode === state.detailMode)));
+  }
+  async function renderVehicleDetail({ keepVisible = false } = {}) {
     const requestId = ++vehicleDetailRenderRequestId;
     const vehicleIndex = state.detailVehicleIndex;
     const vehicle = vehicles[vehicleIndex];
@@ -8072,8 +8093,10 @@
     const layout = $("detail-evolution-layout");
     const logo = $("detail-vehicle-logo");
     const medalDisplay = $("detail-master-medal-display");
-    medalDisplay.classList.remove("is-animated");
+    if (!keepVisible) medalDisplay.classList.remove("is-animated");
     renderDetailProgressUi(progress);
+    renderDetailModeSwitch(vehicleIndex);
+    const showsBeast = detailShowsBeast(vehicleIndex);
     const medalHologram = medalDisplay.querySelector(".detail-master-medal-hologram");
     const medalArt = $("detail-master-medal-art");
     const vehicleArt = $("detail-vehicle-art");
@@ -8087,9 +8110,7 @@
     background.src = playBackgroundPath(vehicleIndex);
     background.alt = `${vehicle.nameJa}の背景`;
     picture.className = `detail-picture ${threeUp ? "is-three-up" : "is-two-up"}${discovered ? "" : " is-undiscovered"}`;
-    logo.style.visibility = "hidden";
-    layout.style.visibility = "hidden";
-    medalDisplay.style.visibility = "hidden";
+    if (!keepVisible) [logo, layout, medalDisplay].forEach((element) => { element.style.visibility = "hidden"; });
     logo.hidden = !discovered;
     layout.hidden = !discovered;
     medalDisplay.hidden = !discovered || !progress.masterMedal;
@@ -8102,8 +8123,9 @@
     robotArt.alt = `${vehicle.nameJa}のロボット`;
     robotArt.className = `detail-character${progress.stage >= 3 ? "" : " is-silhouette"}`;
     superArt.className = `detail-character${equippedSuperRobotVisible ? " is-equipped-super-robot" : ""}`;
-    superArt.classList.toggle("is-beast-mode", isFused(progress));
-    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg);
+    superArt.classList.toggle("is-beast-mode", showsBeast);
+    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg && !showsBeast, true);
+    layout.querySelector(".detail-slot-super .detail-evolution-label span").textContent = showsBeast ? "ビーストモード" : "スーパーロボット";
     layout.querySelector(".detail-slot-super").hidden = !threeUp;
     layout.querySelector(".detail-chevron-two").hidden = !threeUp;
 
@@ -8111,7 +8133,7 @@
     const vehiclePath = vehicleArtworkPath(vehicleIndex);
     const robotPath = robotArtworkPath(vehicleIndex);
     const superPath = threeUp
-      ? (isFused(progress) ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
+      ? (showsBeast ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
       : null;
     const medalPath = progress.masterMedal ? masterMedalArtworkPath(vehicleIndex) : null;
     const medalHologramPath = progress.masterMedal
@@ -8123,11 +8145,11 @@
       medalArt.removeAttribute("src");
       medalArt.alt = "";
     }
-    if (threeUp) superArt.alt = progress.stage >= 5
+    if (threeUp) superArt.alt = showsBeast ? `${vehicle.nameJa}のビースト` : progress.stage >= 5
       ? `${vehicle.nameJa}のスペシャル装備付きスーパーロボット`
       : `${vehicle.nameJa}のスーパーロボット`;
     if (threeUp) {
-      const superRobotSeries = progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
+      const superRobotSeries = showsBeast ? "beast" : progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
       superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale));
@@ -8157,7 +8179,7 @@
         if (requestId !== vehicleDetailRenderRequestId || vehicleIndex !== state.detailVehicleIndex) return;
         logo.style.visibility = "";
         layout.style.visibility = "";
-        if (progress.masterMedal) {
+        if (progress.masterMedal && !keepVisible) {
           medalDisplay.style.visibility = "";
           // Reset the shared 20-second medal animation on every detail open.
           void medalDisplay.offsetWidth;
@@ -9511,6 +9533,7 @@
   attachDetailCategoryLink(document.querySelector(".detail-slot-robot"), "robot");
   attachDetailCategoryLink(document.querySelector(".detail-slot-super"), "super-robot");
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
+  document.querySelectorAll("[data-detail-mode]").forEach((button) => button.addEventListener("click", () => { void setDetailMode(button.dataset.detailMode); }));
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
   $("detail-exit").addEventListener("click", exitCollection);

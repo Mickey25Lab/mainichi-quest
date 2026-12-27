@@ -6872,3 +6872,21 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage > #collection-exit-confirm { z-index:1020; }
 .mq-info-canvas > #collection-exit-confirm { z-index:10002; }
 .mq-info-canvas > .collection-time-panel { z-index:10003; }
+
+/* MQ-31: metal octagon switch between the super robot with its buddy and the beast. */
+.detail-mode-switch { position:absolute; z-index:7; top:22px; right:212px; display:flex; gap:14px; }
+.detail-mode-switch[hidden] { display:none; }
+.detail-mode-switch button {
+  box-sizing:border-box; width:104px; height:104px; margin:0; padding:0; border:0; display:grid; place-items:center; cursor:pointer;
+  background:url("./assets/ui/collection_detail/mode_button_off.svg") center/100% 100% no-repeat;
+  filter:drop-shadow(0 5px 4px rgba(0,8,28,.6)); transform:scale(.84); transition:transform .18s ease-out;
+}
+.detail-mode-switch button > img { width:66px; height:66px; opacity:.62; filter:drop-shadow(0 2px 0 rgba(0,0,0,.7)); pointer-events:none; }
+.detail-mode-switch button[aria-pressed="true"] {
+  background-image:url("./assets/ui/collection_detail/mode_button_on.svg"); transform:none;
+  filter:drop-shadow(0 0 3px #fff6c8) drop-shadow(0 0 11px rgba(255,190,40,.95)) drop-shadow(0 5px 4px rgba(0,8,28,.5));
+}
+.detail-mode-switch button[aria-pressed="true"] > img { opacity:1; filter:drop-shadow(0 2px 1px rgba(90,35,0,.9)); }
+.detail-mode-switch button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+/* Focus returning from a sheet must not scroll the picture sideways under the fixed header. */
+.collection-detail-stage .detail-picture { overflow:clip; }

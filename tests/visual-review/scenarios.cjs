@@ -748,6 +748,57 @@ module.exports = [
     await page.waitForTimeout(700);
     await snap("beast-sheet");
   }},
+  // MQ-31: the octagon switch shows either the beast or the super robot with its buddy.
+  {id:"collection-detail-mode", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator("#detail-mode-switch").count()){await snap("before-mode","unavailable");return;}
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:i===2?120:300})));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    const shows=(art,companion,mode)=>page.waitForFunction(([art,companion,mode])=>{
+      const image=document.getElementById("detail-super-art");
+      return image.src.includes(art)&&image.complete&&document.getElementById("detail-evolution-layout").style.visibility!=="hidden"
+        &&Boolean(document.querySelector("#collection-detail-screen .detail-egg"))===companion
+        &&document.querySelector('[data-detail-mode][aria-pressed="true"]').dataset.detailMode===mode;
+    },[art,companion,mode]);
+    const choose=mode=>page.locator('[data-detail-mode="'+mode+'"]').click();
+    const sheet=async(selector,title)=>{
+      await page.waitForTimeout(400);
+      await page.locator(selector).dispatchEvent("click");
+      await page.locator(".mq-character-info").waitFor();
+      assert.match(await page.locator(".mq-info-title").textContent(),title);
+      await page.locator(".mq-info-close").click();
+      await page.locator(".mq-character-info").waitFor({state:"detached"});
+      assert.equal(await page.locator("#detail-picture").evaluate(node=>node.scrollLeft),0);
+    };
+    await page.locator('#collection-grid [data-vehicle="1"]').click();
+    await shows("02_lion_beast_mode",false,"beast");
+    await snap("fire-beast");
+    await sheet("#detail-super-art",/ビースト/);
+    await choose("super-robot");
+    await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
+    await snap("fire-super-robot");
+    await sheet("#detail-super-art",/スーパーロボット/);
+    await sheet("#collection-detail-screen .detail-egg",/バディ/);
+    // The last of several quick taps wins.
+    await choose("beast");await choose("super-robot");await choose("beast");
+    await shows("02_lion_beast_mode",false,"beast");
+    // A vehicle that has not fused yet has nothing to switch.
+    await choose("super-robot");await page.locator("#detail-next").click();
+    await shows("03_ambulance_super_robot_equipped",true,"super-robot");
+    assert.equal(await page.locator("#detail-mode-switch").isVisible(),false);
+    await page.locator("#detail-prev").click();
+    await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
+    assert.equal(await page.locator("#detail-mode-switch").isVisible(),true);
+  }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
