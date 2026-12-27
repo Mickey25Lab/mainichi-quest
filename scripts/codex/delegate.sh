@@ -2,6 +2,7 @@
 # Fail-closed wrapper around `codex exec`: usage gate, sandbox check, then one run in /root/codex-work.
 # Usage: [MODE=implement] [CHECK_ONLY=1] delegate.sh [-o ANSWER_FILE] "PROMPT"
 set -u
+export CODEX_HOME=/root/.codex  # the settings checked below must be the ones the CLI loads
 PROFILE=locked; [ "${MODE:-}" = implement ] && PROFILE=implement  # implement: writes only to /root/codex-work
 D=/root/codex-cli; C=$D/node_modules/.bin/codex; MAX=80
 W=/root/codex-work
