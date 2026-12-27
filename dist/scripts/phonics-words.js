@@ -350,7 +350,7 @@
     /* Match the approved intro CTA for 5-word and 13-word primary actions. */
     #phonics-words-action{bottom:44px;z-index:7;width:var(--phonics-cta-width);height:var(--phonics-cta-height)}
     #phonics-words-screen .phonics-words-stage:has(.is-whole-word) #phonics-words-action{bottom:44px}
-    #phonics-words-replay{position:absolute;right:110px;bottom:44px;z-index:7;box-sizing:border-box;width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);font:900 28px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
+    #phonics-words-replay{position:absolute;right:calc(58px + var(--play-quit-width));bottom:44px;z-index:7;box-sizing:border-box;width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);font:900 28px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
     #phonics-words-replay:active:not(:disabled){transform:translateY(3px);box-shadow:0 3px 0 #8baec5,0 7px 14px rgba(3,52,109,.12)}
     #phonics-words-screen #phonics-words-action:active:disabled{transform:translateX(-50%);box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18)}
     #phonics-words-screen #phonics-words-replay:active:disabled{transform:none;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12)}

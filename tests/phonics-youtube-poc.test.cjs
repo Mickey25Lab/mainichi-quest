@@ -292,7 +292,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.phonics-youtube-player-frame[\s\S]*width:1218px;[\s\S]*height:685\.125px;[\s\S]*overflow:hidden/);
   assert.match(css, /\.phonics-youtube-player-scale \{[\s\S]*width:1522\.5px;[\s\S]*height:856\.40625px;[\s\S]*transform:scale\(\.8\);[\s\S]*transform-origin:top left/);
   assert.match(css, /\.phonics-youtube-player-scale > div,[\s\S]*iframe[\s\S]*width:100%;[\s\S]*height:100%;/);
-  assert.match(css, /\.play-screen \.progress-badge,[\s\S]*\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button[\s\S]*width:166px/);
+  assert.match(css, /\.play-screen \.progress-badge,\s*\.phonics-words-screen \.progress-badge \{\s*width:166px/);
+  assert.match(css, /\.phonics-youtube-screen \.quit-button \{\s*left:auto;\s*right:42px;\s*bottom:34px;\s*width:var\(--play-quit-width\);\s*white-space:nowrap;/);
   assert.match(css, /\.play-screen \.quit-button,\s*\.phonics-intro-screen \.quit-button,\s*\.phonics-youtube-screen \.quit-button,\s*\.play-screen \.assist-button \{[\s\S]*width: var\(--play-corner-control-width\);[\s\S]*height: var\(--play-corner-control-height\);/);
   assert.match(css, /\.phonics-youtube-end \{[\s\S]*width:var\(--phonics-cta-width\);[\s\S]*height:var\(--phonics-cta-height\);[\s\S]*border-radius:var\(--play-corner-radius\);[\s\S]*font-size:34px/);
   assert.match(css, /\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button/);

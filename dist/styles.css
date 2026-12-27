@@ -13,6 +13,7 @@
   --keypad-remainder-label-size: clamp(24px, 2.65vw, 38px);
   --play-corner-radius: 24px;
   --play-corner-control-width: 210px;
+  --play-quit-width: 110px; /* MQ-117: fixed right-edge exit, one line at 21.7px */
   --play-corner-control-height: 76px;
   --content-stage-width: min(100vw, calc(100dvh * 4 / 3));
   --content-stage-height: min(100dvh, calc(100vw * 3 / 4));
@@ -2590,7 +2591,8 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left: 42px;
+  left: auto;
+  right: 42px;
   bottom: 34px;
   min-width: 0;
   border: 3px solid #9ebddd;
@@ -2599,14 +2601,14 @@ html.mq-viewport-landscape-pinned body {
 }
 .play-screen .quit-button.bgm-toggle-button {
   left:auto;
-  right:calc(58px + var(--play-corner-control-width));
+  right:calc(42px + var(--play-quit-width) + 16px); /* MQ-117: やめる | BGM | ヒント */
   width: 76px;
   min-width: 76px;
   padding: 0;
   font-size: 38px;
 }
 .play-screen .assist-button {
-  right: 42px;
+  right: calc(42px + var(--play-quit-width) + 16px + 76px + 16px);
   bottom: 34px;
   min-width: 0;
   min-height: 0;
@@ -3798,10 +3800,7 @@ html.mq-viewport-landscape-pinned body {
 }
 
 .play-screen .progress-badge,
-.phonics-words-screen .progress-badge,
-.play-screen .quit-button,
-.phonics-intro-screen .quit-button,
-.phonics-youtube-screen .quit-button {
+.phonics-words-screen .progress-badge {
   width:166px;
   white-space:nowrap;
 }
@@ -4300,9 +4299,11 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left:42px;
+  left:auto;
+  right:42px;
   bottom:34px;
-  width:166px;
+  width:var(--play-quit-width);
+  white-space:nowrap;
   height:var(--play-corner-control-height);
   font-size:31px;
   min-width:0;
@@ -6076,7 +6077,7 @@ html.mq-viewport-landscape-pinned body {
   z-index:8;
   left:741px; /* same left edge as the keypad */
   bottom:17px; /* same baseline as Hint / BGM */
-  width:var(--play-corner-control-width);
+  width:173px; /* MQ-117: fits あと 10 秒 on one line, 16px before Hint */
   height:var(--play-corner-control-height);
   display:flex;
   align-items:center;
