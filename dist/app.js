@@ -124,7 +124,9 @@
   const progressGainTotalDurationMs = progressGainHoldDurationMs + progressGainAnimationDurationMs;
   const progressGainCleanupDurationMs = 40;
   const vehicleDustCleanupMs = 980;
-  const energyFullDisplayDurationMs = 240;
+  const gaugeFillDurationMs = 320;
+  // MQ-130: a full gauge sparkles this long before its acquisition starts.
+  const fullGaugeFlashDurationMs = 1500;
   // Temporary, Minato-only rule.  Keep the thresholds, amount, modes, and
   // copy together so the whole feature can be removed or tuned in one place.
   const timeBonusConfig = Object.freeze({
@@ -289,7 +291,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -471,6 +473,7 @@
     const panel = $(progress.friendly ? "energy-progress" : "friendship-progress").cloneNode(true);
     panel.hidden = false;
     panel.removeAttribute("id");
+    panel.classList.remove("is-gauge-full");
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     const holder = document.createElement("div");
     holder.className = "phonics-scan-progress";
@@ -483,6 +486,7 @@
       if (gauge) gauge.paint(gauge.initial + delta);
       else hearts.forEach((heart, i) => heart.classList.toggle("is-filled",
         i >= 5 - Math.min(5, progress.friendship + delta)));
+      if (gauge ? gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
     };
     const clock = makeTimeEnergyHourglass();
     clock.classList.add("time-energy-discharge");
@@ -664,7 +668,7 @@
     const scenario = qaDailyBonusScenario();
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
-  async function playFusion(index) {
+  async function playFusion(index, retainFrame = null) {
     if ($("beast-fusion")) return;
     stopBackgroundMusic({ clearDesired:false });
     try {
@@ -673,7 +677,7 @@
         urls: [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src,
           beastPath(index), vehicleLogoTitlePath(index)],
         options: vehicles[index].fusionOptions,
-        audioContext, decodeAudio
+        audioContext, decodeAudio, retainFrame
       });
     } finally {
       startBackgroundMusic();
@@ -1075,6 +1079,7 @@
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
+    clearRewardCurtain();
     if (id === "start-screen" && gameInitialized) {
       prepareLevelCelebration();
       // The next TOP visit, including navigation back from another screen,
@@ -1085,6 +1090,27 @@
     setDesiredBgmGroup(bgmConfig.screenGroups[id] || null);
     checkIdleBgmTimeout();
     recordVisualDiagnostic("show-screen", { screenId: id });
+  }
+  // MQ-130: the last acquisition picture covers the finished vehicle's play
+  // screen until showScreen reveals whatever comes next.
+  function holdRewardCurtain(node = null) {
+    clearRewardCurtain();
+    let curtain = node;
+    if (!node || node.tagName !== "DIALOG") {
+      curtain = document.createElement("div");
+      curtain.id = "reward-curtain";
+      if (node) curtain.append(node);
+      document.body.append(curtain);
+    }
+    state.rewardCurtain = curtain;
+    return curtain;
+  }
+  function clearRewardCurtain() {
+    const curtain = state.rewardCurtain;
+    state.rewardCurtain = null;
+    if (!curtain) return;
+    if (curtain.open) curtain.close();
+    curtain.remove();
   }
   function showRewardOverPlay() {
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === "play-screen" || screenId === "reward-screen"));
@@ -2669,7 +2695,8 @@
     const currentStage = Number(currentCharacter.dataset.answerStage || 0);
     // MQ-86: after leaving a quest the old character stays behind the hidden
     // play screen. Nobody can see its exit there, so never wait for it.
-    const onScreen = $("play-screen").classList.contains("active");
+    // MQ-130: the same applies behind an acquisition's last picture.
+    const onScreen = $("play-screen").classList.contains("active") && !state.rewardCurtain;
     if (onScreen && currentStage === 2) {
       playVehicleDust(currentCharacter, "exiting");
       await waitForCharacterAnimation(currentCharacter, "is-vehicle-exiting", 720);
@@ -2827,7 +2854,7 @@
       prepared.backgroundCommitted = true;
       return;
     }
-    const hasOutgoingBackground = !background.hidden && Boolean(background.src);
+    const hasOutgoingBackground = !state.rewardCurtain && !background.hidden && Boolean(background.src);
     stagedBackground.style.visibility = "";
     stagedBackground.hidden = false;
     stagedBackground.style.zIndex = "1";
@@ -3412,10 +3439,6 @@
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
       renderVehicleProgressUi(question.vehicleIndex, { immediate: true });
       $("incorrect-next-vehicle-notice").hidden = true;
-      if (state.pendingNextVehicleOverlay) {
-        state.pendingNextVehicleOverlay.hidden = true;
-        state.pendingNextVehicleOverlay = null;
-      }
       showScreen("play-screen");
       updateTimeEnergyHourglass();
       recordVisualDiagnostic("display-question-play-screen-visible", { vehicleIndex: question.vehicleIndex, durationMs: Math.round(performance.now() - displayStartedAt) });
@@ -3448,8 +3471,6 @@
     beginRoundTransaction();
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : ["addition1","addition2","subtraction1","subtraction2"].includes(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
@@ -3922,7 +3943,7 @@
     state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
-    let reward = null;
+    let reward = null, progression = null;
     state.current.resultType = assistedCorrect ? "hint_correct" : "self_correct";
     if (state.phase === "initial") {
       if (!assistedCorrect) {
@@ -3930,26 +3951,29 @@
         if (state.current.hadWrong) state.correctStreak = 0;
         else state.correctStreak += 1;
       }
-      const progression = progressCollectionForCorrect(state.current);
+      progression = progressCollectionForCorrect(state.current);
       reward = progression.reward;
-      if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
+      if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship", onArrive: () => {
+        renderVehicleProgressUi(state.current?.vehicleIndex);
+        if (reward) flashFullGauge("friendship");
+      } });
       else if (progression.energyGain) playEnergyOrbFlight("blue", () => {
         // Same hold as calculation modes: never show the next stage's empty gauge first.
         if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
         renderVehicleProgressUi();
-        if (reward) flashEnergyCapsule();
+        if (reward) flashFullGauge();
       });
     }
     if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
     playSimpleCorrectSound();
     const runId = state.runId;
-    window.setTimeout(() => {
+    window.setTimeout(() => afterFullGaugeFlash(() => {
       if (runId !== state.runId) return;
       runAnswerTransition(() => {
         if (state.phase === "initial") finishInitialQuestion({ reward, challengeEnds: challengeMustEndAfterCorrect(state.current, reward) });
         else advance();
       });
-    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160 + (reward?.stage >= 2 ? energyFullDisplayDurationMs : 0)));
+    }), Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160, fullGaugeWaitMs(progression, reward)));
   }
 
   function makeMultiplicationDigits(holder, value) {
@@ -4528,6 +4552,7 @@
   let playGaugeFrame = null, playGaugeIdentity = null;
   function renderVehicleProgressUi(vehicleIndex = state.current?.vehicleIndex ?? state.currentVehicleIndex, { immediate = false } = {}) {
     if (playGaugeFrame !== null) cancelAnimationFrame(playGaugeFrame);
+    if (immediate) [$("friendship-progress"), $("energy-progress")].forEach((panel) => panel.classList.remove("is-gauge-full"));
     playGaugeFrame = null;
     const root = $("vehicle-progress-ui"), friendship = $("friendship-progress"), energy = $("energy-progress");
     const progress = vehicleProgress(vehicleIndex);
@@ -4574,7 +4599,7 @@
     } else {
       const start = performance.now();
       const tick = now => {
-        const ratio = Math.min(1, (now - start) / 320);
+        const ratio = Math.min(1, (now - start) / gaugeFillDurationMs);
         paint(previous + (target - previous) * ratio);
         playGaugeFrame = ratio < 1 ? requestAnimationFrame(tick) : null;
       };
@@ -4605,11 +4630,28 @@
       .catch(() => {});
   }
 
-  function flashEnergyCapsule() {
-    const capsule = $("energy-capsule");
-    capsule.classList.remove("is-complete");
-    void capsule.offsetWidth;
-    capsule.classList.add("is-complete");
+  // Sparkle the gauge that just became full, once its last units are painted.
+  function flashFullGauge(kind = "energy") {
+    const runId = state.runId, question = state.current;
+    window.setTimeout(() => {
+      if (runId !== state.runId || question !== state.current) return;
+      const panel = $(kind === "friendship" ? "friendship-progress" : "energy-progress");
+      panel.classList.remove("is-gauge-full");
+      void panel.offsetWidth;
+      panel.classList.add("is-gauge-full");
+      state.gaugeFlashUntil = performance.now() + fullGaugeFlashDurationMs;
+    }, kind === "friendship" ? 0 : gaugeFillDurationMs);
+  }
+  // A slow device may start the sparkle late; never cut it short.
+  function afterFullGaugeFlash(step) {
+    const remaining = state.gaugeFlashUntil - performance.now();
+    if (remaining > 0) window.setTimeout(step, remaining);
+    else step();
+  }
+  // From the correct answer until a full gauge has sparkled for its whole hold.
+  function fullGaugeWaitMs(progression, reward) {
+    if (!reward || !(progression?.friendshipGain || progression?.energyGain)) return 0;
+    return progressGainTotalDurationMs + (progression.friendshipGain ? 0 : rewardSparkleDelayMs + gaugeFillDurationMs) + fullGaugeFlashDurationMs;
   }
   function playProgressGainAnimation({ kind, amount = null, completed = false, holdDurationMs = progressGainHoldDurationMs, onArrive = null, onComplete = null, sparkleOnly = false, flightDurationMs = progressGainAnimationDurationMs }) {
     const visualRun = state.runId;
@@ -4716,7 +4758,7 @@
       }
       if (onArrive) onArrive();
       else renderVehicleProgressUi();
-      if (completed) flashEnergyCapsule();
+      if (completed) flashFullGauge();
       window.setTimeout(() => { gain.remove(); if (onComplete) onComplete(); }, progressGainCleanupDurationMs);
     };
     const startFlight = () => {
@@ -4992,13 +5034,13 @@
         state.energyDisplayOverride = resolved.energyVisual;
         renderVehicleProgressUi(deferred.vehicleIndex);
         showProgressSpeechBubbleForCurrentQuestion(deferred.vehicleIndex);
-        if (timeBonusReward) flashEnergyCapsule();
+        if (timeBonusReward) flashFullGauge();
       },
       onComplete: () => {
         if (runId !== state.runId) return;
         window.setTimeout(() => {
           if (runId === state.runId) onResolved(timeBonusReward);
-        }, timeBonusReward ? energyFullDisplayDurationMs : 0);
+        }, timeBonusReward ? gaugeFillDurationMs + fullGaugeFlashDurationMs : 0);
       }
     }), 600);
   }
@@ -5355,7 +5397,10 @@
         }
         progression = progressCollectionForCorrect(state.current);
         reward = progression.reward;
-        if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
+        if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship", onArrive: () => {
+          renderVehicleProgressUi(state.current?.vehicleIndex);
+          if (reward) flashFullGauge("friendship");
+        } });
         else if (progression.energyGain && !progression.deferredTimeBonus) {
           const visualRun = state.runId;
           if (progression.pinkGain) {
@@ -5369,7 +5414,7 @@
             if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
             renderVehicleProgressUi(state.current.vehicleIndex);
             showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
-            if (reward) flashEnergyCapsule();
+            if (reward) flashFullGauge();
           });
           if (progression.pinkGain) {
             const visualQuestion = state.current;
@@ -5405,25 +5450,34 @@
       return;
     }
     const runId = state.runId;
-    const next = () => {
+    const next = () => afterFullGaugeFlash(() => {
       if (runId !== state.runId) return;
       runAnswerTransition(() => {
         if (state.phase === "initial") {
           finishInitialQuestion({ reward, challengeEnds: correct ? challengeMustEndAfterCorrect(state.current, reward) : true });
         } else advance();
       });
-    };
+    });
     if (!correct && !["numbercards", "counting1", "counting2"].includes(state.mode)) {
       startWrongAnswerReview(next);
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? Math.max(rewardSparkleDelayMs + progressGainTotalDurationMs, pinkFlightDelayMs + pinkFlightDurationMs) + 240 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? Math.max(rewardSparkleDelayMs + progressGainTotalDurationMs, pinkFlightDelayMs + pinkFlightDurationMs) + 240 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)),
+        fullGaugeWaitMs(progression, reward)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
   }
-  function showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone) {
+  function loadNextVehicleOverlay() {
+    const overlay = new Image();
+    overlay.className = "reward-next-vehicle-overlay";
+    overlay.alt = "さあ、新しいのりものをさがしに行こう!!";
+    overlay.src = rewardNextVehicleOverlayPath;
+    return overlay.decode().then(() => overlay)
+      .catch((error) => { console.error("Next vehicle overlay failed to load", error); return null; });
+  }
+  function showEggDiscovery(vehicleIndex, prepareNextVisuals, finishAfter, onDone) {
     const dialog = document.createElement("dialog");
     dialog.id = "egg-discovery";
     dialog.className = "time-up";
@@ -5453,51 +5507,47 @@
         dialog.querySelector("p").hidden = false;
         await scanPause(1500);
       }
-      await Promise.all([showGrowingTip(), prepareNextVisuals()]);
-      if (drawAfterReward && run === state.runId) {
-        const next = new Image();
-        next.src = rewardNextVehicleOverlayPath;
-        next.alt = "さあ、新しいのりものをさがしに行こう!!";
-        try {
-          await next.decode();
-          dialog.replaceChildren(next);
-          next.className = "egg-next";
-          await scanPause(rewardNextVehicleOverlayDurationMs);
-        } catch (_) { /* Continue even if transition artwork is unavailable. */ }
+      const nextVisualsReady = prepareNextVisuals();
+      await Promise.all([showGrowingTip(), nextVisualsReady]);
+      setBackgroundMusicDucked(false);
+      if (!onDone && dialog.open && run === state.runId) {
+        // Leave the egg on screen; the next question replaces it directly.
+        holdRewardCurtain(dialog);
+        finishAfter(0, nextVisualsReady);
+        return;
       }
       dialog.close();
       dialog.remove();
-      setBackgroundMusicDucked(false);
-      if (run !== state.runId) return;
-      if (onDone) onDone();
-      else runAnswerTransition(advance);
+      if (run === state.runId && onDone) onDone();
     }
   }
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
+    const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
+    const nextVehicleOverlayReady = (isNew || replay) && drawAfterReward && hasNextInitialQuestion
+      ? loadNextVehicleOverlay() : Promise.resolve(null);
+    // Every acquisition over the play screen leaves its last picture in place.
+    const keepLastPicture = (canvas) => {
+      if (onDone || runId !== state.runId) return false;
+      canvas.removeAttribute("id");
+      canvas.style.position = "absolute";
+      canvas.style.zIndex = "auto";
+      holdRewardCurtain(canvas);
+      return true;
+    };
     if (kind === "buddy" || kind === "fusion") {
       if (!onDone) pauseGameTimer();
       setBackgroundMusicDucked(true);
-      return (kind === "fusion" ? playFusion(vehicleIndex) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio))
+      return (kind === "fusion" ? playFusion(vehicleIndex, keepLastPicture) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio, keepLastPicture))
         .catch(error => console.warn("Buddy animation unavailable", error))
-        .then(prepareNextVisuals)
         .finally(() => {
           setBackgroundMusicDucked(false);
-          if (runId !== state.runId) return;
-          if (onDone) onDone();
-          else runAnswerTransition(advance);
+          if (runId === state.runId) finishAfter(0, prepareNextVisuals());
         });
     }
-    if (kind === "egg") return showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone);
-    const nextVehicleOverlay = $("reward-next-vehicle-overlay");
+    if (kind === "egg") return showEggDiscovery(vehicleIndex, prepareNextVisuals, finishAfter, onDone);
     const rewardMeta = $("reward-vehicle-meta");
-    const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
-    const shouldShowNextVehicleOverlay = (isNew || replay) && drawAfterReward && hasNextInitialQuestion;
-    const nextVehicleOverlayPath = rewardNextVehicleOverlayPath;
-    const nextVehicleOverlayAlt = "さあ、新しいのりものをさがしに行こう!!";
-    nextVehicleOverlay.hidden = true;
-    nextVehicleOverlay.alt = nextVehicleOverlayAlt;
     const useMovie = (isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie;
     rewardMeta.hidden = Boolean(useMovie) || stage === 5;
     if (!onDone && !replay && isNew && stage >= 2) {
@@ -5519,14 +5569,9 @@
     $("reward-image").alt = `${vehicle.nameJa}の獲得演出`;
     $("reward-screen").classList.toggle("reward-overlay", stage <= 5);
     $("reward-screen").classList.toggle("phonics-reward-overlay", Boolean(onDone) && state.collectionMode === "phonics-reward-select");
+    $("reward-screen").classList.toggle("is-movie-over-play", Boolean(useMovie) && !onDone);
     // Every acquisition uses the same decoded fanfares, including collection rewards.
     const fanfareReady = (isNew || replay) ? preloadFanfareSounds().catch(() => []) : Promise.resolve([]);
-    const nextVehicleOverlayReady = shouldShowNextVehicleOverlay
-      ? preloadDecodedImage(nextVehicleOverlayPath)
-        .then(() => decodeImageElement(nextVehicleOverlay, nextVehicleOverlayPath))
-        .then(() => true)
-        .catch((error) => { console.error("Next vehicle overlay failed to load", error); return false; })
-      : Promise.resolve(false);
     function prepareNextVisuals() {
       if (!drawAfterReward || runId !== state.runId) return Promise.resolve();
       // Every acquisition/evolution closes its vehicle challenge.  Pick the
@@ -5544,25 +5589,17 @@
       return preloadImage(startKeyVisualPath).catch(() => null);
     }
     function finishAfter(duration, nextVisualsReady) {
-      window.setTimeout(() => {
+      window.setTimeout(async () => {
+        const overlay = await nextVehicleOverlayReady;
         if (runId !== state.runId) return;
-        Promise.all([nextVisualsReady, nextVehicleOverlayReady]).then(([, overlayReady]) => {
-          if (runId !== state.runId) return;
-          if (!overlayReady) {
-            if (onDone) onDone();
-            else runAnswerTransition(advance);
-            return;
-          }
-          nextVehicleOverlay.hidden = false;
-          window.requestAnimationFrame(() => {
-            if (runId !== state.runId) { nextVehicleOverlay.hidden = true; return; }
-            window.setTimeout(() => {
-              if (runId !== state.runId) return;
-              state.pendingNextVehicleOverlay = nextVehicleOverlay;
-              runAnswerTransition(advance);
-            }, rewardNextVehicleOverlayDurationMs);
-          });
-        });
+        if (overlay) {
+          (state.rewardCurtain || holdRewardCurtain()).append(overlay);
+          await scanPause(rewardNextVehicleOverlayDurationMs);
+        }
+        await nextVisualsReady;
+        if (runId !== state.runId) return;
+        if (onDone) onDone();
+        else runAnswerTransition(advance);
       }, duration);
     }
     if (useMovie) {
@@ -5584,6 +5621,7 @@
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
       return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
         retainFrame(canvas) {
+          if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;
           canvas.removeAttribute("id");
           canvas.style.position = "absolute";
@@ -5952,8 +5990,6 @@
   function handleQuestionTimeout() {
     stopQuestionTimeout(); saveCollection();
     silenceBackgroundMusicForIdle();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; state.transitioning = false; state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.current = null;
     state.confirmingAnswer = false; state.quotientInput = ""; state.remainderInput = ""; state.inputMode = "quotient";
@@ -5965,8 +6001,6 @@
   }
   function endToStart({ keepTimeUp = false } = {}) {
     resetCapsuleDialog();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
@@ -5991,8 +6025,6 @@
     $("collection-exit-confirm").hidden = true;
     stopResultTimer();
     resetCapsuleDialog();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;

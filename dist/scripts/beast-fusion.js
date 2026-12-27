@@ -205,7 +205,7 @@
     };
   }
 
-  async function play({name,urls,options,audioContext,decodeAudio}) {
+  async function play({name,urls,options,audioContext,decodeAudio,retainFrame}) {
     const dialog=document.createElement("dialog");
     dialog.id="beast-fusion";
     dialog.setAttribute("aria-label",name+"のビースト合体");
@@ -232,7 +232,11 @@
     function tick() {
       if(!running) return;
       const t=offset+now()-started;
-      if(t>=14) return dialog.close();
+      if(t>=14) {
+        // MQ-130: hand the last picture over in the same task that closes the dialog.
+        retainFrame?.(canvas);
+        return dialog.close();
+      }
       if(!held) {
         try { draw(min(t,10)); held=t>=10; }
         catch(error) { console.warn("Fusion drawing failed",error); dialog.close(); return; }
