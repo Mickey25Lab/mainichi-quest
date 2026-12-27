@@ -913,4 +913,28 @@ module.exports = [
       await snap("hatch");
     }
   }}
+  ,{id:"beast-energy", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300})));
+    });
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes("beastEnergy"));
+    await page.locator("#top-collection-button").click();
+    await page.locator('#collection-grid .collection-card[data-vehicle="3"]').click();
+    await page.locator("#collection-detail-screen.active #detail-progress-ui .energy-value").waitFor();
+    if(revised)assert.deepEqual(await page.locator("#detail-progress-ui .energy-value span").allTextContents().then(v=>v.filter(Boolean)),["13","1000"]);
+    await page.waitForTimeout(1500);
+    await snap("detail");
+    await page.reload();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-normal").click();
+    await page.locator("#play-screen.active").waitFor();
+    await page.locator("#energy-progress .energy-value").waitFor();
+    await page.waitForTimeout(1500);
+    await snap("play");
+  }}
 ];
