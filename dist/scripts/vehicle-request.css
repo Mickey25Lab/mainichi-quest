@@ -204,3 +204,7 @@
 #mq-vehicle-request .mq-vote-ranking li.mq-voted{background:#fff3c2;color:#503100;border-color:#eab83e;outline:2px solid #eab83e;outline-offset:-2px;box-shadow:none}
 #mq-vehicle-request .mq-rank-selected-label{font-size:clamp(10px,1.25vw,14px);font-weight:800;color:#503100;background:#ffd65a;border-radius:5px;padding:1px 5px;line-height:1.1;white-space:nowrap}
 #mq-vehicle-request .mq-rank-empty{grid-column:1/-1;grid-row:1/-1;align-self:center;font-weight:700;font-size:clamp(18px,2.5vw,26px)}
+
+/* MQ-126: same card as the question quit confirmation, stacked above the request dialog. */
+dialog.mq-request-quit-confirm{position:fixed;inset:0;transform:none;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0}
+dialog.mq-request-quit-confirm::backdrop{background:transparent}

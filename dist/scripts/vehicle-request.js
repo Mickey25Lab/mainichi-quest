@@ -28,15 +28,32 @@ function open({profileId,playerName="ぷれいやー",date,qa,valid,onClose=()=>
  const button=(label,fn,cls)=>{const b=el("button",label,cls);b.type="button";b.addEventListener("click",fn);return b;};
  let timer=null,finished=false;let deadline=null;
  const stopClock=()=>{if(timer!==null){root.clearInterval(timer);timer=null;}};
- const close=()=>{finished=true;stopClock();dialog.close();dialog.remove();onClose();};
+ let quitConfirm=null;
+ const closeQuitConfirm=()=>{if(!quitConfirm)return;quitConfirm.close();quitConfirm.remove();quitConfirm=null;};
+ // The 60-second clock keeps running underneath; expiry closes this and shows the result.
+ function openQuitConfirm(){
+   if(finished||quitConfirm)return;
+   quitConfirm=el("dialog",null,"answer-confirm quit-confirm mq-request-quit-confirm");
+   quitConfirm.setAttribute("aria-labelledby","mq-request-quit-title");
+   const card=el("div",null,"answer-confirm-card quit-confirm-card"),heading=el("h2","えらぶのをやめる？"),message=el("p"),detail=el("span"),actions=el("div",null,"answer-confirm-actions quit-confirm-actions");
+   heading.id="mq-request-quit-title";
+   detail.append(document.createTextNode("やめると、きょうは もう"),el("br"),document.createTextNode("えらべないよ。"));
+   message.append(detail,el("strong","やめていい？"));
+   const keep=button("つづける",closeQuitConfirm,"quit-confirm-continue");
+   actions.append(button("やめる",()=>{closeQuitConfirm();commit(true);},"quit-confirm-cancel"),keep);
+   card.append(heading,message,actions);quitConfirm.append(card);
+   quitConfirm.addEventListener("cancel",e=>{e.preventDefault();closeQuitConfirm();});
+   document.body.append(quitConfirm);quitConfirm.showModal();keep.focus();
+ }
+ const close=()=>{finished=true;stopClock();closeQuitConfirm();dialog.close();dialog.remove();onClose();};
  dialog.addEventListener("cancel",e=>e.preventDefault());
  function commit(skip,expired=false){if(finished)return;if(!valid()){close();return;}try{if(!record(storage,{profileId,date,selected:[...selected],skip:skip||(expired&&selected.size===0)})){close();return;}if(skip){close();return;}finished=true;stopClock();rows=qa?[{selected:[...selected]}]:read(storage);showRanking();}catch(e){error.textContent="ほぞんできなかったよ。もういちどためしてね。";}}
  const title=el("h1","5だいえらんでね");title.className="mq-vote-title";const titleWrap=el("div",null,"mq-request-title-wrap"),warning=el("div",null,"mq-request-warning");warning.hidden=true;titleWrap.append(title,warning);const intro=el("p","こんど つくってほしい のりものを");
  const body=el("div",null,"mq-vote-body"),nav=el("nav"),list=el("div",null,"mq-vote-list"),footer=el("div",null,"mq-vote-footer"),slots=el("div",null,"mq-vote-slots"),status=el("strong"),error=el("p",null,"mq-vote-error");error.setAttribute("role","alert");
- const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("やめる",()=>commit(true),"mq-vote-skip");
+ const submit=button("これをつくって！",()=>commit(false),"mq-vote-primary"),skip=button("やめる",openQuitConfirm,"mq-vote-skip");
  const selectionHeader=el("div",null,"mq-selection-heading");selectionHeader.append(el("strong",hiragana(String(playerName))+"がえらんだのりもの"));
  const actions=el("div",null,"mq-vote-actions"),clock=el("div",null,"collection-time collection-time-panel mq-vote-clock"),seconds=el("strong",String(durationMs/1000));clock.append(document.createTextNode("あと"),seconds,document.createTextNode("秒"));clock.setAttribute("aria-label","のこりじかん");
- function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));const shown=String(displaySeconds(remaining));if(seconds.textContent!==shown)seconds.textContent=shown;const message=warningText(remaining);warning.hidden=!message;if(warning.textContent!==message)warning.textContent=message;if(remaining===0)commit(false,true);}
+ function tick(){if(finished)return;const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));const shown=String(displaySeconds(remaining));if(seconds.textContent!==shown)seconds.textContent=shown;const message=warningText(remaining);warning.hidden=!message;if(warning.textContent!==message)warning.textContent=message;if(remaining===0){closeQuitConfirm();commit(false,true);}}
  const rubyName=(v,card=false)=>{const ruby=el("ruby");ruby.append(card?el("span",v.name,"mq-card-name"):v.name);if(v.name.length>=12)ruby.className="mq-long-name";ruby.append(el("rt",hiragana(v.reading)));return ruby;};
 
  const colors=["#d9f2ff","#fff0bd","#d9f3d7","#ffe1ed","#d7e9ff","#e5f5c8","#ffe1bb","#eadcff","#cff5fa","#cee7ff","#e9e0ff"];
