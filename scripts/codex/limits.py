@@ -6,5 +6,5 @@ s({"id":1,"method":"initialize","params":{"clientInfo":{"name":"limits-check","v
 for l in p.stdout:
     m=json.loads(l)
     if m.get('id')==1: s({"method":"initialized"}); s({"id":2,"method":"account/rateLimits/read"})
-    if m.get('id')==2: print(json.dumps(m.get('result',m.get('error')))[:2500]); break
+    if m.get('id')==2: print(json.dumps(m.get('result',m.get('error')))[:2500],flush=True); break
 p.kill();import os;os._exit(0)
