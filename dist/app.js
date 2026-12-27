@@ -318,9 +318,19 @@
       ...(hasEgg ? { egg: true } : {}),
       ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? {
         hatched: true,
-        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {})
+        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {}),
+        ...(Number(value.fusionEnergy) >= 300 && Number.isFinite(value.beastEnergy) ? { beastEnergy: Math.max(0, Math.min(1000, Math.floor(value.beastEnergy))) } : {})
       } : {})
     };
+  }
+  // TEMPORARY: the only pre-existing Beast is a delivery truck whose player had
+  // 13 energy. Seed its new gauge once; the saved field prevents a second run.
+  // Remove after the device shows it. fusionEnergy:300 is never changed.
+  function seedLegacyBeastEnergy(progress) {
+    const truck = progress[3];
+    if (!isFused(truck) || truck.beastEnergy !== undefined) return false;
+    truck.beastEnergy = 13;
+    return true;
   }
   function loadRewardProgress() {
     incubatorPending = null;
@@ -328,7 +338,10 @@
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
       const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
+      if (Array.isArray(saved) && saved.length === vehicles.length) {
+        state.rewardProgress = saved.map(normalizeVehicleProgress);
+        if (!qaProgressModeEnabled() && seedLegacyBeastEnergy(state.rewardProgress)) profileStore.setRewardProgress(state.rewardProgress);
+      }
       else {
         const legacyCollection = profileStore.getCollectionStages();
         if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
@@ -442,7 +455,7 @@
   // vehicle's progress. Initialize before attaching; paint the number and
   // fill on the same frame without a second CSS interpolation.
   function energyCapsuleHeight(needed) {
-    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374 })[needed] || 194;
+    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374, 1000:374 })[needed] || 194;
   }
   function prepareChargeProgressPanel(panel, progress) {
     if (!progress.friendly) {
@@ -562,7 +575,7 @@
     }
     try {
       const before = state.rewardProgress[vehicleIndex];
-      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched)));
+      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && !isFused(before) && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched) || isFused(progress)));
       const model = window.MQIncubator.unlock(window.MQIncubator.reconcile(incubatorState(), state.rewardProgress, next), next, chargedEggOrBuddy);
       const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
       if (!committed) return false;
@@ -892,14 +905,16 @@
     const progress = vehicleProgress(vehicleIndex);
     return progress.discovered ? progress.stage : 1;
   }
-  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300 });
+  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300, 9: 1000 });
   function requiredEnergyForStage(stage) { return energyRequirementsByStage[stage] || 0; }
   function isFused(progress) { return Boolean(progress.hatched && progress.fusionEnergy >= 300); }
-  function activeEnergy(progress) { return progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
+  // After fusion a separate 0-1000 gauge starts; fusionEnergy stays 300 as proof of the Beast.
+  function isBeastEnergyFull(progress) { return isFused(progress) && progress.beastEnergy >= 1000; }
+  function activeEnergy(progress) { return isFused(progress) ? progress.beastEnergy || 0 : progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
   function beastPath(index) {
     return window.BuddyHatch.get(index).src.replace("/11_beast_pet/", "/12_beast_mode/").replace(".webp", "_beast_mode.webp");
   }
-  function energyStageForProgress(progress) { return progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
+  function energyStageForProgress(progress) { return isFused(progress) ? 9 : progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
   function requiredEnergyForProgress(progress) { return requiredEnergyForStage(energyStageForProgress(progress)); }
   function energyStageForRequired(required) { return ({ 30: 2, 50: 3, 100: 4, 200: 5 })[required] || 0; }
   function progressSpeechBubbleSpec(vehicleIndex) {
@@ -4873,7 +4888,7 @@
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
     if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
-    if (!progress.friendly || isFused(progress)) return null;
+    if (!progress.friendly || isBeastEnergyFull(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
     const inputCellCount = twoDigitMultiplicationInputCellCount(question);
     const limitMs = question.kind === "multiplication2x2"
@@ -4954,9 +4969,14 @@
   function chargeMedalOrEgg(progress, amount) {
     const required = requiredEnergyForProgress(progress);
     const appliedEnergy = Math.min(required, activeEnergy(progress) + amount);
+    if (isFused(progress)) {
+      progress.beastEnergy = appliedEnergy;
+      return { acquired:false, hatched:false, fused:false, required, appliedEnergy };
+    }
     if (progress.hatched) {
-      const fused = !isFused(progress) && amount > 0 && appliedEnergy >= required;
+      const fused = amount > 0 && appliedEnergy >= required;
       progress.fusionEnergy = appliedEnergy;
+      if (fused) progress.beastEnergy = 0;
       return { acquired:false, hatched:false, fused, required, appliedEnergy };
     }
     const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
@@ -4996,7 +5016,7 @@
         if (progress.egg && progress.energy > before) markIncubatorTrigger();
         return { required, appliedEnergy: progress.energy, reward: null };
       }
-      const wasEgg = progress.egg;
+      const wasEgg = progress.egg && !isFused(progress);
       const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
       if (gain.fused) releaseIncubatorTarget(vehicleIndex);
@@ -5065,7 +5085,7 @@
         // screen until the next question's visuals replace them.
         if (reward) state.energyDisplayOverride = { vehicleIndex, friendshipComplete: true };
       }
-    } else if (!isFused(progress)) {
+    } else if (!isBeastEnergyFull(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -6737,14 +6757,14 @@
         if(!p.hatched){
           const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
         }
-        const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
-        const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
-        const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        const status=document.createElement("span");status.className="incubator-energy-digital";const incubated=p.hatched?p.fusionEnergy||0:p.energy, incubationMax=requiredEnergyForStage(p.hatched?8:7);status.setAttribute("aria-label",incubated+"/"+incubationMax);
+        const numerator=document.createElement("span");numerator.textContent=String(incubated);
+        const denominator=document.createElement("span");denominator.textContent=String(incubationMax);
         const before=window.MQIncubator.previousEnergy(model,target,p);
         if(before!==null){
           const previous=document.createElement("span");previous.className="incubator-energy-previous";previous.textContent=String(before);
           const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="▼";arrow.setAttribute("aria-hidden","true");
-          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+incubated+"/"+incubationMax);
           status.append(previous,arrow);
         }
         numerator.className="incubator-energy-current";denominator.className="incubator-energy-max";
@@ -7912,7 +7932,7 @@
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
-    const terminal = isFused(progress);
+    const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
     const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
@@ -7944,7 +7964,7 @@
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
-      const energyGrew = progress.stage === before.stage && activeEnergy(progress) > activeEnergy(before);
+      const energyGrew = progress.stage === before.stage && (activeEnergy(progress) > activeEnergy(before) || (before.hatched && !isFused(before) && isFused(progress)));
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
@@ -9074,7 +9094,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード・エネルギー" + activeEnergy(state) + "/1000" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
