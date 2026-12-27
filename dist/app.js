@@ -9054,6 +9054,17 @@
   }
   window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
   window.addEventListener("touchstart", () => primeBackgroundMusicFromGesture(), { capture: true, passive: true });
+  // Touch activation on WebKit can arrive at release, not at touchstart.
+  // Retry synchronously within the trusted gesture, without requiring a game sound.
+  window.addEventListener("pointerup", event => {
+    if (event.isTrusted && event.pointerType !== "mouse") primeBackgroundMusicFromGesture();
+  }, { capture: true, passive: true });
+  window.addEventListener("touchend", event => {
+    if (event.isTrusted) primeBackgroundMusicFromGesture();
+  }, { capture: true, passive: true });
+  window.addEventListener("click", event => {
+    if (event.isTrusted) primeBackgroundMusicFromGesture();
+  }, { capture: true, passive: true });
   window.addEventListener("keydown", () => primeBackgroundMusicFromGesture(), { capture: true });
   window.addEventListener("orientationchange", () => {
     recordViewportDiagnostic("orientationchange");
