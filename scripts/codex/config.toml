@@ -1,0 +1,13 @@
+forced_login_method = "chatgpt"
+cli_auth_credentials_store = "file"
+approval_policy = "never"
+default_permissions = "locked"
+
+[permissions.locked.filesystem]
+":root" = "read"
+"/root/.codex" = "deny"
+
+[permissions.implement.filesystem]
+":root" = "read"
+"/root/.codex" = "deny"
+"/root/codex-work" = "write"
