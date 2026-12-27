@@ -15,9 +15,9 @@
 | --- | --- | --- |
 | 仕様MD | `docs/master/` に現行仕様・報酬・車種・ABC・バックログ、`docs/asset-pipeline/` に画像正本がある | 正本は存在。更新責務と判断記録を標準化する（本PR） |
 | AIルール | リポジトリ固有の `AGENTS.md` は未整備 | 作業開始・データ保護・PR/検証/承認ルールを追加する（本PR） |
-| GitHub Actions | PRのversion不変チェック、Playwrightスモーク、4 viewportのUI監査、mainのGitHub Pages公開と自動patch bumpがある | 基本ゲートあり。必須チェックの保護設定はGitHub側で確認する |
+| GitHub Actions | PRのversion不変チェック、Playwrightスモーク、4 viewportのUI監査、Cloudflare Pagesの本番配信チェックがある。Cloudflare Pagesのビルド時に、本番版数を `0.3.(61 + N)`（Nは基準タグ `mq-prod-v0.3.61` より後の `main` のfirst-parentコミット数）で自動計算する | 基本ゲートあり。必須チェックの保護設定はGitHub側で確認する |
 | 画像パイプライン | PNG正本→比較→正式WebP→SHA一致で`dist`配備する手順・スクリプト・レビュー記録がある | 既存手順を正とし、将来はCIで検証の自動化を検討する |
-| Preview | `main` はGitHub Pagesへ公開。Cloudflare Pages連携によりPRごとのPreviewが自動発行される（PR #185で確認） | PRテンプレートへPreview URL記載を必須化し、実機確認の導線として定着させる |
+| Preview | 本番は `main` からCloudflare Pagesへ公開。Cloudflare Pages連携によりPRごとのPreviewが自動発行される（PR #185で確認） | PRテンプレートへPreview URL記載を必須化し、実機確認の導線として定着させる |
 | PR / merge | versionチェックとmainデプロイはある。承認・1テーマ・完了報告の統一テンプレートは未整備 | PRテンプレートを追加し、Kimiの`OK`までmergeしない運用を明文化する（本PR） |
 | worktree cleanup | `.worktrees/` に完了済み候補が残り得る。定期的な棚卸し基準は未文書化 | PR merge後の確認・安全な削除基準を次PRで整備する |
 | テスト | 保存データ、BGM、報酬、画面、ブラウザスモーク、UI geometry auditがある | 基盤テストは存在。変更種別ごとの最小テスト表を次PRで整備する |
@@ -71,7 +71,7 @@
 3. 自動テストと変更に応じたブラウザスモークを実行する。
 4. Previewを作成し、KimiがiPad/PCで確認できるURLと、そのURLを指す読み取り可能なQRコード画像をPR・完了報告に添える。
 5. Kimiの明示的な **`OK`** を待つ。OK前にmergeしない。
-6. main反映後、公開・自動patch bump・必要なスモークを確認して完了報告する。
+6. main反映後、本番公開・ビルド時に自動計算された版数・必要なスモークを確認して完了報告する。
 
 ## データ保護とロールバック
 
