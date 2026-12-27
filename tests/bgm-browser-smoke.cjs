@@ -165,3 +165,21 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   assert.equal(await page.locator("#bgm-toggle-button").getAttribute("aria-pressed"), "false");
   assert.deepEqual(pageErrors, []);
 });
+
+test("MQ-128: BGM starts on the next tap after its first download fails", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}), args: ["--autoplay-policy=user-gesture-required"] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1050 } });
+  let requests = 0, online = false;
+  await page.route("**/heroic_loop.mp3", (route) => { requests += 1; return online ? route.continue() : route.abort(); });
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("BGM再試行");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({ state: "hidden" });
+  await page.waitForTimeout(300);
+  assert.ok(requests >= 1);
+  assert.notEqual(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "heroic");
+  online = true;
+  await page.locator("#start-title").click({ position: { x: 20, y: 20 } });
+  await waitForBgmGroup(page, "heroic");
+});

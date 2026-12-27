@@ -106,7 +106,7 @@ test("audio balance preserves quieter BGM and reward fanfare", () => {
 });
 
 test("all configured BGM assets exist", () => {
-  ["bgm_pynchon.mp3", "heroic_loop.wav", "collection_sci_fi_loop.mp3"].forEach((name) => {
+  ["bgm_pynchon.mp3", "heroic_loop.mp3", "collection_sci_fi_loop.mp3"].forEach((name) => {
     const file = path.join(root, "dist/assets/audio", name);
     assert.equal(fs.existsSync(file), true, `${name} is missing`);
     assert.ok(fs.statSync(file).size > 0, `${name} is empty`);
@@ -151,4 +151,42 @@ test("MQ-91: the page is declared as media playback so silent mode does not mute
   assert.equal(session.type, "playback");
   assert.doesNotThrow(() => run({}));
   assert.doesNotThrow(() => run({ audioSession: { get type() { return "auto"; }, set type(_) { throw new Error("unsupported"); } } }));
+});
+
+test("MQ-128: the top BGM stays small and its original recording is kept", () => {
+  assert.ok(fs.statSync(path.join(root, "dist/assets/audio/heroic_loop.mp3")).size < 2 * 1024 * 1024);
+  assert.ok(fs.existsSync(path.join(root, "asset-source/audio/heroic_loop.wav")));
+  assert.equal(fs.existsSync(path.join(root, "dist/assets/audio/heroic_loop.wav")), false);
+});
+
+test("MQ-128: known loop points are used, with detection as the fallback", () => {
+  const vm = require("node:vm");
+  const source = app.slice(app.indexOf("  function bgmLoopBounds"), app.indexOf("  function detectBgmLoopBounds"));
+  const bounds = (duration, group) => vm.runInNewContext(`${source}\nbgmLoopBounds({ duration: ${duration} }, "${group}");`, {
+    bgmTrack: (name) => name === "heroic" ? { loop: { startSeconds: 0.5, durationSeconds: 60 } } : {},
+    detectBgmLoopBounds: () => "detected"
+  });
+  assert.deepEqual({ ...bounds(61, "heroic") }, { start: 0.5, end: 60.5 });
+  assert.equal(bounds(50, "heroic"), "detected");
+  assert.equal(bounds(61, "game"), "detected");
+});
+
+test("MQ-128: a failed BGM load is retried, while a pending or loaded one is shared", async () => {
+  const vm = require("node:vm");
+  const source = app.slice(app.indexOf("  function ensureBackgroundMusic"), app.indexOf("  function ensureBgmGain"));
+  let requests = 0, online = false;
+  const ensure = vm.runInNewContext(`${source}\nensureBackgroundMusic;`, {
+    state: { bgmBuffers: {}, bgmBufferPromises: {} },
+    console: { error() {} },
+    bgmTrack: () => ({ filePath: "bgm" }),
+    audioContext: () => ({}),
+    decodeAudio: async () => "buffer",
+    fetch: async () => { requests += 1; if (!online) throw new Error("offline"); return { ok: true, arrayBuffer: async () => null }; }
+  });
+  assert.deepEqual(await Promise.all([ensure("heroic"), ensure("heroic")]), [null, null]);
+  assert.equal(requests, 1);
+  online = true;
+  assert.equal(await ensure("heroic"), "buffer");
+  assert.equal(await ensure("heroic"), "buffer");
+  assert.equal(requests, 2);
 });
