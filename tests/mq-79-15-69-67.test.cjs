@@ -18,6 +18,7 @@ test("MQ-79/MQ-67: reference-stage icon positions leave positive clearance",()=>
   assert.ok(last);const right=Number(last[1]),width=Number(last[2]);
   const incubator=Number([...css.matchAll(/#incubator-room-button\{right:(\d+)px\}/g)].at(-1)[1]);
   assert.equal(incubator-right-width,12);
+  assert.equal(right-28-56,12);
   assert.ok(right-5>28+56);
   assert.match(css,/#collection-item-count \{[\s\S]*?pointer-events:none/);
 });
