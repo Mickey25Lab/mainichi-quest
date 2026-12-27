@@ -13,13 +13,17 @@ test("MQ-67: one live count used for visual, accessible and dialog display",()=>
     assert.equal($("collection-item-use").disabled,count===0);
   }
 });
-test("MQ-79/MQ-67: reference-stage icon positions leave positive clearance",()=>{
-  const last=css.match(/\.collection-header \.collection-item-button\{[^}]*right:(\d+)px;width:(\d+)px;min-width:\d+px;height:65px[^}]*\}/);
-  assert.ok(last);const right=Number(last[1]),width=Number(last[2]);
-  const incubator=Number([...css.matchAll(/#incubator-room-button\{right:(\d+)px\}/g)].at(-1)[1]);
-  assert.equal(incubator-right-width,12);
-  assert.equal(right-28-56,12);
-  assert.ok(right-5>28+56);
+test("MQ-79/MQ-67/MQ-118: top-right controls share one size with 12px clearance",()=>{
+  const block=css.slice(css.indexOf("/* MQ-118:"));
+  const geometry=block.match(/#collection-stage :is\(#collection-item-button,#incubator-room-button\) \{([^}]*)\}/)[1];
+  for(const side of ["width","height"])for(const limit of ["","min-","max-"])assert.match(geometry,new RegExp("[\\s;]"+limit+side+":65px;"));
+  const right=selector=>Number(block.match(new RegExp(selector+" \\{[^}]*?right:(\\d+)px;"))[1]);
+  const exit=right("\\.mq-info-exit\\)\\.collection-close-icon"),back=right("\\.incubator-picker-close\\)\\.collection-back-icon");
+  const items=right("#collection-stage #collection-item-button"),incubator=right("#collection-stage #incubator-room-button");
+  assert.equal(items-exit-65,12);
+  assert.equal(incubator-items-65,12);
+  assert.equal(back,items,"the return arrow and the item icon share one slot");
+  assert.ok(items-5>exit+65,"the count badge must not touch the exit button");
   assert.match(css,/#collection-item-count \{[\s\S]*?pointer-events:none/);
 });
 test("MQ-69: matching canvas, uniform scale, no manual dismissal, original ending",()=>{
