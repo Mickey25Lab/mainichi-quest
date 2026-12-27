@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>英語音声の確認</title>
+<meta name="claude:search" content="英語の単語とフレーズの音声を、押して聞いて確かめるページ。気になる音に印を付け、一覧をコピーできる。発音チェック、音声レビュー。">
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1230);--ink:light-dark(#10183a,#f2f5ff);--sky:light-dark(#1667e0,#2f7bf0);--soft:light-dark(#e6f0ff,#1a2550);--done:light-dark(#b9d5ff,#31488c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif}
+header{background:var(--sky);color:#fff;padding:24px max(5vw,16px)}main{padding:20px max(5vw,16px) 40px}h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:0 0 6px}p{margin:0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:18px}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:56px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #ffd23f}
+.g button{background:var(--soft);font-weight:700;font-size:22px;padding:10px}.g .heard{background:var(--done)}.g .on{background:#ffd23f;color:#10183a}.g .bad{background:#d92f3c;color:#fff}small{display:block;font-size:13px}
+.t{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.t button{background:var(--sky);color:#fff;font-weight:700;padding:10px 20px}
+</style></head><body><header><h1>英語音声の確認</h1><p>{{count}}個の音声です。押すと鳴ります。</p></header>
+<main><div class="t"><button id="all">全部を順番に聞く</button><button id="mark">いまの音に「気になる」印を付ける</button><p id="now" aria-live="polite">気になる音：なし</p></div><div class="g">{{cells}}</div></main>
+<script>{
+const all=[...document.querySelectorAll(".g button")],$=i=>document.getElementById(i),au=new Audio();let run=0,cur=null;
+const play=b=>new Promise(done=>{cur=b;all.forEach(x=>x.classList.toggle("on",x===b));b.scrollIntoView({block:"nearest"});au.pause();au.onended=au.onerror=()=>{b.classList.add("heard");done();};au.src="data:audio/mpeg;base64,"+b.dataset.a;au.play().catch(done);});
+all.forEach(b=>b.addEventListener("click",()=>{run++;play(b);}));
+$("all").addEventListener("click",async()=>{const id=++run;for(const b of all){await play(b);await new Promise(r=>setTimeout(r,600));if(id!==run)return;}});
+$("mark").addEventListener("click",()=>{if(!cur)return;cur.classList.toggle("bad");const n=all.filter(b=>b.classList.contains("bad")).map(b=>b.textContent);$("now").textContent="気になる音："+(n.join("、")||"なし");});
+}</script></body></html>

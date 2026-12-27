@@ -1,0 +1,138 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const source = read("dist/scripts/english-voice.js");
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function harness({ ok = true, state = "running", resumes = true, hangs = false } = {}) {
+  const played = [], spoken = [], fetched = [], timers = new Map();
+  let timerId = 0;
+  const ctx = {
+    state, destination: {},
+    resume() { if (resumes) { ctx.state = "running"; return Promise.resolve(); } return new Promise(() => {}); },
+    decodeAudioData(data, resolve) { resolve({ duration: 1, name: data }); },
+    createBufferSource() {
+      return { connect() {}, start() { played.push(this); }, stop() { this.stopped = true; } };
+    }
+  };
+  const window = {
+    speechSynthesis: { speak: u => spoken.push(u), cancel() {}, getVoices: () => [] },
+    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+    setTimeout(fn, ms) { timers.set(++timerId, { fn, ms }); return timerId; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const net = { ok };
+  const fetch = (url) => {
+    fetched.push(url);
+    return hangs ? new Promise(() => {}) : Promise.resolve({ ok: net.ok, status: 404, arrayBuffer: () => Promise.resolve(url) });
+  };
+  vm.runInNewContext(source, { window, fetch, console: { warn() {} } });
+  window.MQEnglishVoice.connect(() => ctx);
+  const fire = (ms) => {
+    const [id, timer] = [...timers].find(([, t]) => t.ms === ms) || [];
+    assert.ok(timer, ms + "ms timer exists");
+    timers.delete(id); timer.fn();
+  };
+  return { voice: window.MQEnglishVoice, played, spoken, fetched, ctx, net, fire };
+}
+
+test("every lesson word has a recorded MP3, and the list matches the lessons", () => {
+  const words = new Set([...read("dist/scripts/phonics-words.js").matchAll(/\{word:"([A-Z]+)"/g)].map(m => m[1].toLowerCase()));
+  const list = JSON.parse(read("config/english-voice/list.json")).map(item => item.id);
+  assert.equal(new Set(list).size, list.length, "ids are unique");
+  for (const word of words) assert.ok(list.includes(word), word + " is in the recording list");
+  for (const id of list) {
+    const file = fs.readFileSync(path.join(root, "dist/assets/audio/english", id + ".mp3"));
+    assert.ok(file.length > 3000 && file.length < 200000, id + " has a plausible size");
+  }
+});
+
+test("a prepared word plays its recording at once and never uses device speech", async () => {
+  const h = harness(), events = [];
+  h.voice.prepare(["CAT"]);
+  await flush();
+  assert.deepEqual(h.fetched, ["./assets/audio/english/cat.mp3"]);
+  h.voice.speak("CAT", { onstart: () => events.push("start"), onend: () => events.push("end") });
+  assert.equal(h.played.length, 1, "starts synchronously");
+  h.played[0].onended();
+  assert.deepEqual(events, ["start", "end"]);
+  assert.equal(h.spoken.length, 0);
+  h.voice.speak("CAT");
+  assert.equal(h.fetched.length, 1, "the recording is reused");
+});
+
+test("a word that is still loading plays as soon as it arrives", async () => {
+  const h = harness({ state: "suspended" });
+  h.voice.speak("DOG");
+  assert.equal(h.played.length, 0);
+  await flush();
+  assert.equal(h.played.length, 1);
+  assert.equal(h.spoken.length, 0);
+});
+
+test("a missing recording falls back to device speech, and is retried next time", async () => {
+  const h = harness({ ok: false });
+  let ended = 0;
+  h.voice.speak("SUN", { onend: () => ended++ });
+  await flush();
+  assert.equal(h.spoken[0].text, "sun");
+  assert.equal(h.spoken[0].rate, .85);
+  h.spoken[0].onend();
+  assert.equal(ended, 1);
+  h.net.ok = true;
+  h.voice.speak("SUN");
+  await flush();
+  assert.equal(h.played.length, 1);
+});
+
+test("a stalled download or a blocked audio context falls back instead of waiting", async () => {
+  for (const options of [{ hangs: true }, { state: "suspended", resumes: false }]) {
+    const h = harness(options);
+    let failed = 0;
+    h.voice.speak("BOX", { onerror: () => failed++ });
+    await flush();
+    h.fire(2500);
+    assert.equal(h.spoken.length, 1);
+    h.fire(8000);
+    assert.equal(failed, 1, "a silent device reports an error so the buttons come back");
+  }
+});
+
+test("stop cancels playback and every later notification", async () => {
+  const h = harness();
+  let calls = 0;
+  const count = { onstart: () => calls++, onend: () => calls++, onerror: () => calls++ };
+  h.voice.speak("PIG", count);
+  h.voice.stop();
+  await flush();
+  assert.equal(h.played.length, 0, "a stopped word does not start after loading");
+  h.voice.speak("PIG", count);
+  const node = h.played[0], ended = node.onended;
+  h.voice.stop();
+  assert.equal(node.stopped, true);
+  ended();
+  assert.equal(calls, 1, "only onstart was reported");
+});
+
+test("a lost end notification cannot leave the lesson stuck", async () => {
+  const h = harness();
+  let ended = 0;
+  h.voice.prepare(["BUS"]);
+  await flush();
+  h.voice.speak("BUS", { onend: () => ended++ });
+  h.fire(4000);
+  h.played[0].onended?.();
+  assert.equal(ended, 1);
+});
+
+test("the app shares its audio context, and the player loads before the lessons", () => {
+  assert.match(read("dist/app.js"), /window\.MQEnglishVoice\.connect\(audioContext\);/);
+  const html = read("dist/index.html");
+  const at = (file) => html.indexOf(`<script src="./scripts/${file}"></script>`);
+  assert.ok(at("english-voice.js") > 0 && at("english-voice.js") < at("phonics-words.js"));
+});
