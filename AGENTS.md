@@ -36,7 +36,7 @@
 
 ## 実装・検証・リリース
 
-- ユーザーに見えるファイル（`dist/` 配下）を変更するPRでは `appVersion` を手動変更しない。mainマージ後の本番公開時に前回の成功リリースタグからpatchを+1し、**公開成果物にのみ**Version / Build / Commitを埋め込む。本番デプロイ成功後に `mq-prod-v*` タグを記録し、mainへの追加pushやバージョン専用PRは作らない。文書・CIのみの変更と同一コミット再公開ではpatchを上げない。
+- ユーザーに見えるファイル（`dist/` 配下）を変更するPRでは `appVersion` を手動変更しない。本番のVersionは、Cloudflare Pagesのビルド時に `0.3.(61 + mainのfirst-parentコミット数)` で自動計算し、**公開成果物にのみ**Version / Commitを埋め込む。文書・CIのみの変更でも、mainへ1コミット反映されるごとに番号が1つ進む。同一コミットの再公開では進まない。mainへの追加pushやバージョン専用PRは作らない。計算方法の正本は [`docs/cloudflare-release-identification.md`](docs/cloudflare-release-identification.md)。
 - 実装前に `docs/変更別テストガイド.md` から今回の変更に必要な最小確認を選ぶ。変更内容に応じた単体テスト、ブラウザスモークテスト、UI geometry audit を実行し、結果を PR に記載する。保存データに関係する変更では profile テストを必須にする。
 - PR では Preview URL と、そのURLを指す**読み取り可能なQRコード画像**を報告へ必ず添え、Kimi がiPadですぐ開ける状態にする。必要な実機確認事項をKimiに示し、対象PRの明示的なマージ承認があるまで `main` へ merge しない。
 - **同一応答で実行を優先**：外部処理待ちで実行可能な残工程がなくなった場合のみ、原則3分後の一回限りのPreview・CI確認タスクを登録する。既存チャットへの紐付け・実行予定・対象PRを保存後に照合する。特定のPR番号を恒久ルールに書かず、毎回作成したPR番号・リポジトリをタスクに渡す。ChatGPTタスクが利用できない環境では実行済みを装わず、その旨を明記する。
