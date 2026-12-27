@@ -3660,24 +3660,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-detail-stage { padding:0; background:#061632; }
 .collection-detail-stage .detail-header { position:absolute; z-index:6; inset:0; pointer-events:none; }
 .collection-detail-stage .detail-header > * { position:absolute; pointer-events:auto; }
-.collection-detail-stage #detail-back {
-  top:4px; right:4px; width:116px; min-width:116px; height:34px; padding:0 8px;
-  display:inline-flex; align-items:center; justify-content:center; gap:4px;
-  border:2px solid #97edff; border-radius:9px; color:#fff;
-  background:linear-gradient(135deg,#0a75ca,#06316f);
-  box-shadow:inset 0 0 13px rgba(100,229,255,.38),0 0 15px rgba(33,207,255,.58),0 0 5px rgba(149,239,255,.7),0 3px 0 #021d4e;
-  font-family:inherit; font-size:15px; font-weight:900; line-height:1; text-shadow:0 2px 0 #001947;
-}
-.collection-detail-stage #detail-back .detail-back-icon {
-  width:15px;
-  height:11px;
-  flex:0 0 15px;
-  background:#effdff;
-  clip-path:polygon(0 50%,39% 0,39% 34%,100% 34%,100% 66%,39% 66%,39% 100%);
-  filter:drop-shadow(0 0 4px rgba(162,241,255,.72));
-}
-.collection-detail-stage #detail-back .detail-back-icon::before,
-.collection-detail-stage #detail-back .detail-back-icon::after { content:none; }
 .collection-detail-stage .detail-header .collection-time {
   left:auto; top:auto; right:4px; bottom:4px; width:116px; min-width:116px; height:34px; padding:2px 7px;
   transform:none; border-radius:9px; box-sizing:border-box;
@@ -4802,7 +4784,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-panel p{margin:0;font-size:24px;font-weight:900}
 .collection-item-panel button{padding:13px 36px;border:3px solid #d5eaff;border-radius:17px;background:linear-gradient(#247bd2,#134484);color:#fff;font-size:26px;font-weight:900;cursor:pointer}
 .collection-item-panel button:disabled{opacity:.5;cursor:default}
-.collection-item-panel .collection-item-close{position:absolute;right:15px;top:10px;border:none;background:none;padding:5px 14px;font-size:34px}
 .collection-item-capsule{display:grid;place-items:center;width:110px;height:150px;border:9px ridge #d0f5ff;border-radius:60px;background:radial-gradient(circle,#f4feff 0%,#4de5ff 34%,#0e56af 80%);box-shadow:0 0 32px #46dfff;color:#fff;font-size:65px;text-shadow:0 0 15px #fff}
 .collection-item-target-seconds strong{color:#ffe76d;font-size:1.35em}
 .collection-item-targets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%}
@@ -4831,7 +4812,6 @@ html.mq-viewport-landscape-pinned body {
 }
 .collection-header .collection-item-symbol{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:0;line-height:0;text-shadow:none}
 .collection-header .collection-item-symbol svg {width:34px;height:34px;display:block}
-.collection-screen.is-capsule-select .collection-item-button,
 .collection-screen.is-capsule-select .collection-categories,
 .collection-screen.is-capsule-select .collection-header .medal-count,
 .collection-screen.is-capsule-select .collection-header .collection-end,
@@ -5022,29 +5002,7 @@ html.mq-viewport-landscape-pinned body {
 .start-screen .top-level-panel .top-level-points small { font-size:24px; }
 .start-screen .top-level-panel .top-next-level { font-size:21.6px; }
 
-/* Fixed vector strokes avoid late web-font replacement changing the × glyph.
-   Reuse one close-control appearance across collection list and detail. */
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon {
-  width:56px;
-  min-width:56px;
-  height:65px;
-  min-height:65px;
-  padding:0;
-  display:grid;
-  place-items:center;
-  border:2px solid #a5eaff;
-  border-radius:12px;
-  background:linear-gradient(#214e80,#0c294f);
-  box-shadow:inset 0 0 12px rgba(255,255,255,.16),0 5px 0 #06152c,0 0 13px rgba(67,196,255,.35);
-  color:#fff;
-  line-height:1;
-}
-.collection-detail-stage #detail-back.collection-close-icon {
-  top:28px;
-  right:24px;
-  z-index:7;
-}
+/* Fixed vector strokes avoid late web-font replacement changing the × glyph. */
 .collection-close-icon > span {
   position:relative;
   display:block;
@@ -5556,12 +5514,6 @@ html.mq-viewport-landscape-pinned body {
   font-feature-settings:"tnum" 1;
   -webkit-font-smoothing:antialiased;
 }
-/* Consistent right inset across collection list/detail close controls. */
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon {
-  right:24px;
-}
-
 /* Final collection chrome: match the 28px edges of the 1344px summary grid. */
 .collection-screen .collection-categories,
 .collection-detail-screen .collection-categories {
@@ -5570,8 +5522,6 @@ html.mq-viewport-landscape-pinned body {
 .mq-info-canvas > .collection-time-panel,
 .collection-stage > .collection-time-panel,
 .collection-detail-stage .detail-header .collection-time,
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon,
 .collection-header .collection-end {
   right:28px;
 }
@@ -6475,7 +6425,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-category-scene .collection-nav-chevron,
 #collection-detail-screen .detail-nav-chevron { z-index:10001; }
 /* Incubator: stays within the garage screen so the existing timer is shared. */
-#incubator-room-button{position:absolute;right:220px;top:28px;width:65px;height:65px;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
+#incubator-room-button{border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
 #incubator-room-button img{width:100%;height:100%;object-fit:contain}
 #incubator-room[hidden],#incubator-room-button[hidden]{display:none!important}
 #incubator-room{position:absolute;inset:0;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
@@ -6496,6 +6446,7 @@ html.mq-viewport-landscape-pinned body {
 @keyframes incubator-glow{to{filter:drop-shadow(0 0 20px #61ddff)}}
 
 /* The facility shares the collection screen's reference-stage coordinates and clock. */
+.collection-screen.is-capsule-select .collection-item-button,
 .collection-screen.is-capsule-select #incubator-room-button,
 .collection-stage.is-category-view #incubator-room-button{display:none!important}
 .incubator-clock{font-size:30px;font-weight:900;color:#fff1a0;white-space:nowrap;text-shadow:0 2px 5px #000}
@@ -6521,7 +6472,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage:has(#incubator-room:not([hidden])) .collection-categories{visibility:hidden;pointer-events:none}
 #incubator-room header{min-height:65px}
 #incubator-room h2{font-size:38px;font-weight:900}
-#incubator-room #incubator-room-back{min-width:115px;height:65px;background:linear-gradient(#214e80,#0c294f);border:2px solid #a5eaff;border-radius:12px;box-shadow:0 5px 0 #06152c;font-size:26px;font-weight:900}
 .incubator-slots{align-items:end;gap:2%;padding-bottom:2%}
 .incubator-slot{display:grid;grid-template-rows:auto 48px 64px;justify-items:center;align-items:center;gap:6px}
 .incubator-chamber{width:100%;aspect-ratio:1;position:relative;align-self:end}
@@ -6551,7 +6501,6 @@ html.mq-viewport-landscape-pinned body {
 #collection-screen.is-incubator-room .collection-stage > .collection-time-panel:not(.collection-capsule-time){z-index:1030}
 #incubator-room{padding:3% 4% 10%}
 #incubator-room header{justify-content:flex-end}
-#incubator-room #incubator-room-back{white-space:nowrap;font-weight:500;font-size:25px;padding:0 18px;margin-right:-16px}
 .incubator-slots{align-items:center; padding-bottom:0}
 .incubator-slot{display:grid;grid-template-rows:auto 42px;gap:8px;align-items:center}
 #incubator-room .incubator-chamber{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:none;box-shadow:none;min-width:0;align-self:end}
@@ -6562,12 +6511,11 @@ html.mq-viewport-landscape-pinned body {
 .incubator-target-shadow{position:absolute;left:35%;top:70%;width:30%;height:5%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,8,22,.75),rgba(0,8,22,.28) 55%,transparent 75%);z-index:1;filter:blur(2px)}
 .incubator-progress{grid-row:2;font-size:23px;font-weight:600}
 .collection-header .collection-item-button{
-  right:96px;width:65px;min-width:65px;height:65px;min-height:65px;padding:3px;gap:0;justify-content:center;overflow:visible;
+  padding:3px;gap:0;justify-content:center;overflow:visible;
   border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);
   box-shadow:0 5px 0 #06152c;
 }
 .collection-header .collection-item-symbol img{width:55px;height:55px;object-fit:contain}
-#incubator-room-button{right:173px}
 
 /* Four-page incubator tutorial: keep ruby readings clear and long copy readable. */
 .incubator-unlock ruby{ruby-position:over}
@@ -6657,7 +6605,6 @@ html.mq-viewport-landscape-pinned body {
 .incubator-picker h3{font-size:42px;color:#8feaff;text-shadow:0 0 12px #00aaff;margin:0 0 5px;line-height:1.2}
 .incubator-picker-instruction{font-size:28px;font-weight:600;margin:0 0 18px}
 .incubator-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:calc((100% - 32px)/3);gap:16px;align-content:start}
-#incubator-room .incubator-picker-close{position:absolute;right:22px;top:22px;min-width:0;padding:0;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;display:flex;align-items:center;justify-content:center;color:white}
 @media(max-height:570px){.incubator-unlock.incubator-tutorial p,.incubator-unlock.incubator-key-dialog p{font-size:clamp(13px,2.6vh,17px)}}
 
 /* Match the fraction bar to the widest section of the chamber. */
@@ -6732,14 +6679,10 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .play-egg{left:75px;top:815px;width:190px;height:190px}
 .play-screen .play-egg.is-buddy{left:75px;top:820px;width:185px;height:185px}
 /* MQ-84: same fixed canvas anchors as the collection header. */
-#incubator-room #incubator-room-back{position:absolute;top:28px;right:96px;margin:0;height:65px}
-#incubator-room #incubator-room-exit{position:absolute;top:28px;right:28px;z-index:25;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #ffc0b7;border-radius:12px;background:linear-gradient(#ce4a3b,#8b221d);box-shadow:0 5px 0 #47110e;color:white}
-#incubator-room .incubator-picker-close{top:9px;right:77px;font-size:25px;font-weight:500}
 #incubator-room .incubator-room-content:has(~ .incubator-picker) {z-index:1}
 #incubator-room .incubator-picker-grid{grid-template-rows:none;grid-auto-rows:196px;flex:1 1 0;min-height:0;align-content:start}
 #incubator-room .incubator-picker-card img{flex:0 0 125px;max-height:125px}
 #incubator-room.is-incubator-achievement #incubator-room-exit{visibility:hidden}
-#collection-screen.is-incubator-room #collection-exit-confirm{z-index:1020}
 .mq-info-canvas > .collection-time-panel{pointer-events:none;z-index:11}
 /* MQ-116: keep the existing countdown above in-stage overlays. */
 .collection-stage > .collection-time-panel:not([hidden]),.collection-detail-stage .detail-header .collection-time-panel:not([hidden]){z-index:1030;pointer-events:none}
@@ -6764,3 +6707,68 @@ html.mq-viewport-landscape-pinned body {
   display:grid; place-items:center; pointer-events:none;
 }
 .mq-charge .ws2-time-hourglass[hidden] {display:none}
+
+/* MQ-118: two controls shared by every collection screen, on the 1400x1050 canvas.
+   Red x = leave the collection. Navy return arrow = one screen back, always left of the x. */
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon,
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon,
+#collection-stage :is(#collection-item-button,#incubator-room-button) {
+  position:absolute;
+  top:28px;
+  box-sizing:border-box;
+  width:65px;
+  min-width:65px;
+  max-width:65px;
+  height:65px;
+  min-height:65px;
+  max-height:65px;
+  margin:0;
+  border-radius:12px;
+}
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon,
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon {
+  z-index:25;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  line-height:1;
+  cursor:pointer;
+}
+/* Three 65px slots from the right edge, 12px apart: x, return arrow or items, incubator. */
+#collection-stage #collection-item-button { right:105px; }
+#collection-stage #incubator-room-button { right:182px; }
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon {
+  right:28px;
+  border:2px solid #ffc0b7;
+  background:linear-gradient(#ce4a3b,#8b221d);
+  box-shadow:0 5px 0 #47110e;
+}
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon {
+  right:105px;
+  border:2px solid #a5eaff;
+  background:linear-gradient(#214e80,#0c294f);
+  box-shadow:0 5px 0 #06152c;
+}
+.collection-back-icon > svg {
+  display:block;
+  width:36px;
+  height:36px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+/* The picker is inset 16px with a 3px border; keep its arrow on the same canvas point. */
+#incubator-room .incubator-picker > .incubator-picker-close.collection-back-icon { top:9px; right:86px; }
+/* The garage top has nothing to go back to. */
+.collection-stage:not(.is-category-view) #collection-back.collection-back-icon { display:none; }
+.collection-screen.is-capsule-select .collection-stage #collection-back.collection-back-icon { display:flex; }
+.collection-screen.is-phonics-reward-select .collection-stage #collection-back.collection-back-icon { display:none; }
+/* This panel already has its own cancel choice. */
+.collection-item-dialog:has(#collection-item-target-panel:not([hidden])) #collection-item-back.collection-back-icon { display:none; }
+.collection-stage > #collection-exit-confirm { z-index:1020; }
+.mq-info-canvas > #collection-exit-confirm { z-index:10002; }
+.mq-info-canvas > .collection-time-panel { z-index:10003; }

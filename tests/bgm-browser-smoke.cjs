@@ -139,7 +139,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await page.locator("#collection-detail-screen.active").waitFor();
   await waitForBgmGroup(page, "collection");
   assert.equal(await bgmStarts(page), collectionStartCount);
-  await page.locator("#detail-back").click();
+  await page.locator("#detail-exit").click();
   await page.locator("#collection-detail-screen.active").waitFor();
   await page.locator(".collection-detail-stage #collection-exit-confirm").waitFor({ state: "visible" });
   await page.locator("#collection-exit-no").click();
@@ -147,7 +147,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await page.locator("#collection-detail-screen.active").waitFor();
   assert.equal(await bgmStarts(page), collectionStartCount);
 
-  await page.locator("#detail-back").click();
+  await page.locator("#detail-exit").click();
   await page.locator(".collection-detail-stage #collection-exit-confirm").waitFor({ state: "visible" });
   await page.locator("#collection-exit-yes").click();
   await page.locator("#mode-select-screen.active").waitFor();

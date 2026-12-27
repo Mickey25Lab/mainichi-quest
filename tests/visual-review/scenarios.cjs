@@ -453,6 +453,128 @@ module.exports = [
     await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
   }},
+  // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
+  {id:"collection-controls", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator("#collection-back").count()){
+      await snap("before-controls","unavailable");
+      return;
+    }
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+      const key="warizan-robot:profiles-v1",registry=JSON.parse(localStorage.getItem(key));
+      registry.profiles.find(p=>p.profileId===store.getActiveProfileId()).energyCapsuleCount=10;
+      localStorage.setItem(key,JSON.stringify(registry));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+    const confirm=page.locator("#collection-exit-confirm");
+    // Read the top-most controls in canvas units, then prove x opens the confirmation and cancel keeps the screen.
+    const check=async(name,exit,back)=>{
+      const read=()=>page.evaluate(([exit,back])=>{
+        const stage=document.querySelector(".screen.active .collection-stage, .screen.active .collection-detail-stage").getBoundingClientRect(),k=1400/stage.width;
+        const box=s=>{
+          const e=document.querySelector(s),r=e?.getBoundingClientRect();
+          if(!r?.width)return null;
+          return {right:Math.round((stage.right-r.right)*k),top:Math.round((r.top-stage.top)*k),w:Math.round(r.width*k),h:Math.round(r.height*k),
+            hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),bg:getComputedStyle(e).backgroundImage};
+        };
+        return {exit:box(exit),back:back?box(back):null};
+      },[exit,back]);
+      const now=await read();
+      const at=(b,right)=>assert.deepEqual([b?.right,b?.top,b?.w,b?.h,b?.hit],[right,28,65,65,true],name+JSON.stringify(now));
+      at(now.exit,28);assert.match(now.exit.bg,/206, 74, 59/,name);
+      if(back){at(now.back,105);assert.match(now.back.bg,/33, 78, 128/,name);}
+      await snap(name);
+      await page.locator(exit).click();
+      await confirm.waitFor();
+      assert.ok(await page.locator("#collection-exit-no").evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),name+": confirmation is covered");
+      if(name.startsWith("sheet"))await snap(name+"-exit-confirm");
+      await page.locator("#collection-exit-no").click();
+      await confirm.waitFor({state:"hidden"});
+      assert.deepEqual(await read(),now,name+": cancel must keep the screen");
+    };
+    const top=async()=>{await page.locator("#collection-grid").waitFor();assert.equal(await page.locator("#collection-back").isVisible(),false);};
+    const tab=c=>page.locator('.screen.active .category-button[data-category="'+c+'"]').click();
+    await top();
+    // The item icon and the return arrow share one slot; every top-right control is the same square.
+    await check("garage-top","#collection-exit","#collection-item-button");
+    const slots=await page.evaluate(()=>["#collection-exit","#collection-item-button","#incubator-room-button"].map(s=>{const r=document.querySelector(s).getBoundingClientRect(),k=1400/document.querySelector("#collection-stage").getBoundingClientRect().width;return [r.left,r.top,r.width,r.height].map(v=>v*k);}));
+    for(const [i,[left,topEdge,w,h]] of slots.entries())for(const [value,expected] of [[left,slots[0][0]-77*i],[topEdge,slots[0][1]],[w,65],[h,65]])assert.ok(Math.abs(value-expected)<.1,JSON.stringify(slots));
+    for(const c of ["vehicle","robot","super-robot","equipment","medal"]){
+      await tab(c);
+      await page.locator(".collection-scene-item").first().waitFor();
+      await check("list-"+c,"#collection-exit","#collection-back");
+    }
+    await page.locator("#collection-back").click();
+    await top();
+    // A detail opened from page 2 of a list returns to that same page.
+    await tab("super-robot");
+    await page.locator("#collection-series-next").click();
+    await page.waitForTimeout(900);
+    const onPage=()=>page.locator("#collection-page-indicator").innerHTML();
+    const page2=await onPage();
+    await page.locator(".collection-super-hit:not(.is-front)").first().click();
+    await page.locator(".mq-character-info").waitFor();
+    await check("sheet-from-list",".mq-info-exit",".mq-info-close");
+    await page.locator(".mq-info-art").dblclick();
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await check("detail","#detail-exit","#detail-back");
+    await page.locator(".detail-slot-super").click();
+    await page.locator(".mq-character-info").waitFor();
+    await check("sheet-from-detail",".mq-info-exit",".mq-info-close");
+    await page.locator(".mq-info-close").click();
+    await page.locator(".mq-character-info").waitFor({state:"detached"});
+    await page.locator("#detail-back").click();
+    await page.locator("#collection-screen.active .collection-stage.is-category-view").waitFor();
+    assert.equal(await onPage(),page2,"back must restore the source page");
+    await page.locator("#collection-back").click();
+    await top();
+    // A detail opened from the garage top returns to the garage top.
+    await page.locator('#collection-grid .collection-card[data-vehicle="4"]').click();
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await page.locator("#detail-back").click();
+    await top();
+    await page.locator("#incubator-room-button").click();
+    await page.locator("#incubator-room").waitFor();
+    await check("incubator-room","#incubator-room-exit","#incubator-room-back");
+    await page.locator(".incubator-chamber").first().click();
+    await page.locator(".incubator-picker").waitFor();
+    await check("incubator-picker","#incubator-room-exit",".incubator-picker-close");
+    await page.locator(".incubator-picker-close").click();
+    await page.locator(".incubator-picker").waitFor({state:"detached"});
+    await page.locator("#incubator-room-back").click();
+    await top();
+    const capsules=()=>page.evaluate(()=>{const s=window.MQProfileStorage.createProfileStorage(localStorage);return JSON.parse(localStorage.getItem("warizan-robot:profiles-v1")).profiles.find(p=>p.profileId===s.getActiveProfileId()).energyCapsuleCount;});
+    await page.locator("#collection-item-button").click();
+    await check("items","#collection-item-exit","#collection-item-back");
+    await page.locator("#collection-item-use").click();
+    await check("items-question","#collection-item-exit");
+    await page.locator("#collection-item-select-start").click();
+    await check("items-choose-vehicle","#collection-exit","#collection-back");
+    await page.locator("#collection-back").click();
+    await page.locator("#collection-item-panel").waitFor();
+    assert.equal(await capsules(),10,"going back must not use a capsule");
+    await page.locator("#collection-item-back").click();
+    await top();
+    // Leaving from inside an information sheet ends the collection and keeps the shared dialog.
+    await tab("medal");
+    await page.locator(".collection-scene-item").first().click();
+    await page.locator(".mq-character-info").waitFor();
+    await page.locator(".mq-info-exit").click();
+    await page.locator("#collection-exit-yes").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    assert.equal(await page.locator(".mq-character-info").count(),0);
+    assert.equal(await page.locator("#collection-stage > #collection-exit-confirm").count(),1);
+  }},
   {id:"vehicle-request", async run({page,url,snap}) {
     await start(page,url);
     await page.locator("#admin-settings-button").click();

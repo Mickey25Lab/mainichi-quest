@@ -289,7 +289,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -6716,8 +6716,7 @@
     const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
     const back=$("incubator-room-back");
-    const close=back.cloneNode(true);close.removeAttribute("id");close.className="incubator-picker-close";close.textContent="もどる";close.setAttribute("aria-label","インキュベータールームへもどる");
-    close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    const close=back.cloneNode(true);close.removeAttribute("id");close.className="collection-back-icon incubator-picker-close";close.setAttribute("aria-label","インキュベータールームへもどる");
     close.onclick=()=>panel.remove();panel.append(close);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
@@ -6830,7 +6829,7 @@
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
-    if(event.target.closest("#incubator-room-exit")&&!state.collectionClosing&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
+    if(event.target.closest("#incubator-room-exit")&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
 
   function updateCapsuleHeader() {
@@ -6869,7 +6868,7 @@
     $("collection-item-status").textContent = capsuleEligibleIndexes().length
       ? "" : "つかえるのりものがまだいないよ";
     updateCapsuleHeader();
-    $("collection-item-close").focus();
+    $("collection-item-back").focus();
   }
   function closeCapsuleInventory() {
     if (capsuleSelecting) return; // Selection is explicitly canceled with the back button.
@@ -6890,6 +6889,8 @@
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
     finishCapsuleSelectionUi();
+    // The vehicle choice hides the whole dialog; canceling always returns to the item panel.
+    $("collection-item-dialog").hidden = false;
     $("collection-item-panel").hidden = false;
     $("collection-item-status").textContent = "つかうのをやめたよ";
     updateCapsuleHeader();
@@ -7615,6 +7616,7 @@
     if(!characterInfoDialog)return;
     const timer=characterInfoDialog.querySelector(".collection-time-panel");
     if(timer) characterInfoDialog.timerAnchor.replaceWith(timer);
+    restoreCollectionExitDialog();
     characterInfoDialog.close();
     characterInfoDialog.remove();
     characterInfoDialog=null;
@@ -7669,7 +7671,7 @@
     if(category==="vehicle")dialog.classList.add("mq-info-vehicle");
     dialog.setAttribute("aria-label",entry.title);
     dialog.style.cssText="position:fixed;inset:auto;margin:0;max-width:none;max-height:none;border:0;padding:0;background:rgba(0,19,48,.84);color:white;overflow:hidden;touch-action:pan-y;";
-    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-close{position:absolute;top:28px;right:28px;z-index:10;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:inset 0 0 12px rgba(255,255,255,.16),0 5px 0 #06152c,0 0 13px rgba(67,196,255,.35);color:#fff;line-height:1}.mq-info-canvas .mq-info-close>span{position:relative;display:block;width:29px;height:29px;flex:0 0 29px}.mq-info-canvas .mq-info-close>span::before,.mq-info-canvas .mq-info-close>span::after{content:"";position:absolute;top:13px;left:0;width:29px;height:3px;border-radius:2px;background:currentColor;transform:rotate(45deg)}.mq-info-canvas .mq-info-close>span::after{transform:rotate(-45deg)}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-close" type="button" aria-label="閉じる"><span aria-hidden="true"></span></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
+    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button><button class="collection-back-icon mq-info-close" type="button" aria-label="前の画面へもどる"></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
     const art=dialog.querySelector(".mq-info-art"),logo=dialog.querySelector(".mq-info-logo"),frame=dialog.querySelector(".mq-info-frame");
     const title=dialog.querySelector(".mq-info-title");
     if(entry.label){const small=document.createElement("small");small.innerHTML=category==="equipment"?"スペシャル<ruby>装備<rt>そうび</rt></ruby>":"バディ（あいぼう）";title.append(small);}
@@ -7701,7 +7703,7 @@
     }
     let swipeStart=null,suppressClickUntil=0;
     dialog.addEventListener("pointerdown",event=>{
-      if(!event.isPrimary||event.button!==0||event.target.closest("button"))return;
+      if(!event.isPrimary||event.button!==0||event.target.closest("button,#collection-exit-confirm"))return;
       swipeStart={id:event.pointerId,x:event.clientX,y:event.clientY};
     });
     dialog.addEventListener("pointercancel",()=>{swipeStart=null;});
@@ -7720,9 +7722,11 @@
       if(characterInfoPointerInput&&event.target.closest("button"))event.target.closest("button").blur();
     });
     art.addEventListener("click",()=>characterInfoOverlayTap(navigate));
+    dialog.querySelector(".mq-info-close").innerHTML=$("collection-back").innerHTML;
     dialog.querySelector(".mq-info-close").addEventListener("click",closeCharacterInfo);
+    dialog.querySelector(".mq-info-exit").addEventListener("click",exitCollection);
     dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.classList.contains("mq-info-canvas"))closeCharacterInfo();});
-    dialog.addEventListener("cancel",event=>{event.preventDefault();closeCharacterInfo();});
+    dialog.addEventListener("cancel",event=>{event.preventDefault();if(dialog.contains($("collection-exit-confirm")))closeCollectionExit();else closeCharacterInfo();});
     try{
       await Promise.all([decodeImageElement(art,characterInfoArt(index,category)),decodeImageElement(logo,vehicleLogoTitlePath(index)),decodeImageElement(frame,characterInfoPanelPath),document.fonts?.ready]);
     }catch(error){recordVisualError("character-info-preparation",error);return;}
@@ -7739,7 +7743,7 @@
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
     if(characterInfoPointerInput)document.activeElement?.blur?.();
-    stage.querySelectorAll(".collection-close-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
+    stage.querySelectorAll(".collection-close-icon,.collection-back-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
   }
   function activateCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)){navigate();return;}
@@ -7779,17 +7783,44 @@
     if (progress.stage >= 3) return "robot";
     return "vehicle";
   }
+  // The exit confirmation is one shared element. It moves to the visible surface
+  // and must return to the collection stage before a temporary surface is removed.
+  function restoreCollectionExitDialog() {
+    const dialog = $("collection-exit-confirm");
+    if (!characterInfoDialog?.contains(dialog)) return;
+    dialog.hidden = true;
+    $("collection-stage").append(dialog);
+  }
   function exitCollection() {
     cancelCollectionDrag({ restore:true });
-    if (state.collectionMode === "phonics-reward-select") return;
+    if (state.collectionMode === "phonics-reward-select" || state.collectionClosing) return;
+    // A pending single tap must not open an information sheet over the confirmation.
+    ++characterInfoRequest; cancelCharacterInfoTap();
     const dialog = $("collection-exit-confirm");
-    const stage = activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage");
+    const stage = characterInfoDialog?.querySelector(".mq-info-canvas")
+      || (activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage"));
     stage.append(dialog);
     dialog.hidden = false; $("collection-exit-no").focus();
   }
   function closeCollectionExit() {
+    restoreCollectionExitDialog();
     $("collection-exit-confirm").hidden = true;
-    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : !$("incubator-room").hidden ? "incubator-room-exit" : "collection-exit").focus();
+    const exit = characterInfoDialog ? characterInfoDialog.querySelector(".mq-info-exit")
+      : $(activeScreenId() === "collection-detail-screen" ? "detail-exit" : !$("incubator-room").hidden ? "incubator-room-exit" : !$("collection-item-dialog").hidden ? "collection-item-exit" : "collection-exit");
+    exit.focus();
+  }
+  // Back always returns one step: vehicle choice -> items, detail -> its source, list -> garage top.
+  function goBackInCollection() {
+    if (state.collectionMode !== "browse" || state.collectionClosing) return;
+    if (capsuleSelecting) { cancelCapsuleSelection(); return; }
+    const origin = activeScreenId() === "collection-detail-screen" ? state.detailOrigin : null;
+    setCollectionCategory(origin?.category || "summary");
+    if (origin && state.collectionCategory === origin.category && origin.category !== "summary") {
+      state.collectionCategoryPage = origin.page;
+      renderCollectionCategoryScene(origin.category);
+    }
+    sizeCollectionStage();
+    showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
@@ -7875,6 +7906,7 @@
   }
   let vehicleDetailRenderRequestId = 0;
   function openVehicleDetail(index) {
+    if (activeScreenId() !== "collection-detail-screen") state.detailOrigin = { category:state.collectionCategory, page:state.collectionCategoryPage };
     state.detailVehicleIndex = index;
     setCollectionCategory(null);
     renderVehicleDetail();
@@ -9167,8 +9199,10 @@
   $("top-collection-button").addEventListener("click", openTopCollection);
   $("finish-button").addEventListener("click", endToModeSelect); $("quit-button").addEventListener("click", openQuitConfirmation); $("bgm-toggle-button").addEventListener("click", toggleBackgroundMusic);
   $("collection-button").addEventListener("click", openCollection); $("collection-exit").addEventListener("click", exitCollection);
+  $("collection-back").addEventListener("click", goBackInCollection);
   $("collection-item-button").addEventListener("click", openCapsuleInventory);
-  $("collection-item-close").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-back").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-exit").addEventListener("click", exitCollection);
   $("collection-item-use").addEventListener("click", startCapsuleSelection);
   $("collection-item-select-start").addEventListener("click", beginCapsuleVehicleChoice);
   $("collection-item-cancel").addEventListener("click", cancelCapsuleSelection);
@@ -9327,7 +9361,8 @@
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
-  $("detail-back").addEventListener("click", exitCollection);
+  $("detail-exit").addEventListener("click", exitCollection);
+  $("detail-back").addEventListener("click", goBackInCollection);
   document.querySelectorAll(".number-key").forEach((button) => button.addEventListener("click", () => inputNumber(button.dataset.number)));
   document.querySelectorAll(".counting-key").forEach((button) => button.addEventListener("click", () => inputCountingAnswer(Number(button.dataset.countingNumber))));
   $("clear-key").addEventListener("click", clearInput); $("long-division-skip-key").addEventListener("click", skipLongDivisionSlot); $("remainder-key").addEventListener("click", chooseRemainder); $("no-remainder-key").addEventListener("click", chooseNoRemainder);
