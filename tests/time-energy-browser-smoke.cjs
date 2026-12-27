@@ -439,21 +439,22 @@ test("MQ-66 outgoing companion and medal disappear with character at every exit 
   const end=app.indexOf("  async function playPreparedCharacterEntry(",start);
   assert.ok(start>=0 && end>start);
   // MQ-86: a hidden play screen must finish the exit without any animation wait.
-  for (const onScreen of [true,false]) for (const stage of [2,3,4,5]) {
+  // MQ-130: so must one covered by an acquisition's last picture.
+  for (const [onScreen,rewardCurtain] of [[true,null],[false,null],[true,{}]]) for (const stage of [2,3,4,5]) {
     const character={hidden:false,dataset:{answerStage:String(stage)}},bubble={hidden:false},medal={hidden:false};
     let removed=false, animations=0, needsExit=true;
     const nodes={"answer-character":character,"answer-bubble":bubble,"play-master-medal":medal,
       "play-screen":{classList:{contains:()=>onScreen}},
       "play-stage":{querySelector:()=>({remove(){removed=true;}})}};
     const exit=vm.runInNewContext("("+app.slice(start,end).trim()+")",{
-      $:id=>nodes[id],currentCharacterNeedsExit:()=>needsExit,
+      state:{rewardCurtain},$:id=>nodes[id],currentCharacterNeedsExit:()=>needsExit,
       playVehicleDust(){},playRobotDissolveSparkle(){},clearRobotDissolveSparkle(){},
       async waitForCharacterAnimation(){animations++;assert.equal(removed,false);assert.equal(medal.hidden,false);}
     });
     needsExit=false;await exit({});assert.equal(removed,false);assert.equal(character.hidden,false);
     needsExit=true;await exit({});assert.equal(removed,true);assert.equal(character.hidden,true);
     assert.equal(bubble.hidden,true);assert.equal(medal.hidden,true);
-    assert.equal(animations,onScreen&&(stage===2||stage===3)?1:0);
+    assert.equal(animations,onScreen&&!rewardCurtain&&(stage===2||stage===3)?1:0);
   }
 });
 
