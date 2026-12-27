@@ -4,6 +4,13 @@ import { ServiceError } from "./errors.mjs";
 
 const DAY = 86_400_000;
 export const SESSION_LIFETIME = 180 * DAY;
+const SESSION_RENEW_BELOW = 150 * DAY;
+export const INVITE_LIFETIME = 7 * DAY;
+export const DEVICE_CODE_LIFETIME = 10 * 60_000;
+export const MAX_PASSPHRASE_ATTEMPTS = 5;
+// 読み間違えやすい I・L・O・U を使わない32文字。1文字5ビット。
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const CODE_LENGTH = { invite: 12, device: 8, recovery: 16 };
 const GENDERS = new Set(["boy", "girl", "no_answer"]);
 const STATUSES = new Set(["active", "suspended"]);
 const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}]/u;
@@ -20,6 +27,25 @@ function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
+
+function newCode(kind) {
+  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH[kind]));
+  return [...bytes].map((byte) => CODE_ALPHABET[byte & 31]).join("").replace(/(.{4})(?=.)/g, "$1-");
+}
+
+function newPassphrase() {
+  return [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => CODE_ALPHABET[byte & 7]).join("");
+}
+
+// 全角・小文字・区切りの有無、O と 0、I・L と 1 の打ち間違いを吸収する。
+function readCode(value) {
+  if (typeof value !== "string" || value.length > 64) fail(400, "invalid_code");
+  const code = value.normalize("NFKC").toUpperCase().replace(/[\s\p{Pd}ー−]/gu, "").replaceAll("O", "0").replace(/[IL]/g, "1");
+  if (!Object.values(CODE_LENGTH).includes(code.length) || [...code].some((c) => !CODE_ALPHABET.includes(c))) fail(400, "invalid_code");
+  return code;
+}
+const hashPassphrase = (code, value) =>
+  hashToken(`${code}:${typeof value === "string" && value.length <= 64 ? value.normalize("NFKC").replace(/\s/g, "") : ""}`);
 
 function readNickname(value) {
   if (typeof value !== "string" || CONTROL_CHARACTERS.test(value)) fail(400, "invalid_nickname");
@@ -78,17 +104,110 @@ export function createStore(db, { now = () => Date.now() } = {}) {
     return results.map(publicUser);
   }
 
+  const revokeCodes = (accountId, kind) =>
+    db.prepare("UPDATE access_codes SET revoked_at = ? WHERE account_id = ? AND kind = ? AND used_at IS NULL AND revoked_at IS NULL")
+      .bind(now(), accountId, kind);
+  const revokeSessions = (accountId, exceptId = "") =>
+    db.prepare("UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND id <> ? AND revoked_at IS NULL")
+      .bind(now(), accountId, exceptId);
+
+  // 同じ種類の未使用コードは、新しいコードを出した時点で使えなくなる。
+  async function prepareCode(accountId, kind, lifetime, passphrase = null) {
+    const id = newId("cod");
+    const code = newCode(kind);
+    const plain = code.replaceAll("-", "");
+    const expiresAt = lifetime === null ? null : now() + lifetime;
+    return {
+      id, code, expiresAt,
+      statements: [
+        revokeCodes(accountId, kind),
+        db.prepare("INSERT INTO access_codes (id, account_id, kind, code_hash, passphrase_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .bind(id, accountId, kind, await hashToken(plain), passphrase && await hashPassphrase(plain, passphrase), now(), expiresAt)
+      ]
+    };
+  }
+
   // 保護者の画面から使う操作。accountId は必ずセッションから得た値を渡す。
   const family = {
     async authenticate(token) {
       if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) fail(401, "unauthenticated");
-      const row = await db.prepare(`SELECT s.id, s.account_id, a.status FROM sessions s
+      const row = await db.prepare(`SELECT s.id, s.account_id, s.expires_at, a.status FROM sessions s
         JOIN accounts a ON a.id = s.account_id
         WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`)
         .bind(await hashToken(token), now()).first();
       if (!row) fail(401, "unauthenticated");
       if (row.status !== "active") fail(403, "account_suspended");
-      return { sessionId: row.id, accountId: row.account_id };
+      return { sessionId: row.id, accountId: row.account_id, expiresAt: row.expires_at };
+    },
+
+    // コードをログインに引き換える。失敗の理由は区別せず、常に同じエラーを返す。
+    async redeemCode(input) {
+      const code = readCode(input?.code);
+      const row = await db.prepare(`SELECT c.*, a.status AS account_status FROM access_codes c
+        JOIN accounts a ON a.id = c.account_id
+        WHERE c.code_hash = ? AND c.used_at IS NULL AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > ?)`)
+        .bind(await hashToken(code), now()).first();
+      if (!row) fail(400, "invalid_code");
+      if (row.passphrase_hash) {
+        // 照合の前に回数を確保する。同時に試しても上限を超えて照合できない。
+        const attempt = await db.prepare("UPDATE access_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ? RETURNING attempts")
+          .bind(row.id, MAX_PASSPHRASE_ATTEMPTS).first();
+        if (!attempt || await hashPassphrase(code, input?.passphrase) !== row.passphrase_hash) fail(400, "invalid_code");
+      }
+      if (row.account_status !== "active") fail(403, "account_suspended");
+
+      const sessionId = newId("ses");
+      const token = newToken();
+      const expiresAt = now() + SESSION_LIFETIME;
+      const statements = [
+        db.prepare("UPDATE access_codes SET used_at = ? WHERE id = ?").bind(now(), row.id)
+      ];
+      let recovery = null;
+      if (row.kind !== "device") {
+        // 新しい招待・復旧では、紛失した端末と古い復旧コードを同時に使えなくする。
+        recovery = await prepareCode(row.account_id, "recovery", null);
+        statements.push(revokeSessions(row.account_id), revokeCodes(row.account_id, "device"), ...recovery.statements);
+      }
+      statements.push(
+        db.prepare("INSERT INTO sessions (id, account_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
+          .bind(sessionId, row.account_id, await hashToken(token), now(), expiresAt),
+        audit("family", `code.redeem.${row.kind}`, row.account_id, sessionId)
+      );
+      try {
+        await db.batch(statements);
+      } catch (error) {
+        if (String(error?.message).includes("code_not_usable")) fail(400, "invalid_code");
+        throw error;
+      }
+      return { token, expiresAt, recoveryCode: recovery?.code ?? null };
+    },
+
+    // 使い続けている端末がログアウトされないよう、残りが少なくなったら延長する。
+    async renewSession({ sessionId, expiresAt }) {
+      if (expiresAt - now() > SESSION_RENEW_BELOW) return null;
+      const next = now() + SESSION_LIFETIME;
+      await db.prepare("UPDATE sessions SET expires_at = ? WHERE id = ? AND revoked_at IS NULL").bind(next, sessionId).run();
+      return next;
+    },
+
+    async createDeviceCode(accountId) {
+      const { id, code, expiresAt, statements } = await prepareCode(accountId, "device", DEVICE_CODE_LIFETIME);
+      await db.batch([...statements, audit("family", "code.issue.device", accountId, id)]);
+      return { code, expiresAt };
+    },
+
+    async replaceRecoveryCode(accountId) {
+      const { id, code, statements } = await prepareCode(accountId, "recovery", null);
+      await db.batch([...statements, audit("family", "code.issue.recovery", accountId, id)]);
+      return { code };
+    },
+
+    async signOutOthers(accountId, sessionId) {
+      await db.batch([
+        revokeSessions(accountId, sessionId),
+        revokeCodes(accountId, "device"),
+        audit("family", "session.revoke_others", accountId, sessionId)
+      ]);
     },
 
     async getAccount(accountId) {
@@ -207,24 +326,27 @@ export function createStore(db, { now = () => Date.now() } = {}) {
         await setStatus("users", "user.status", accountId, userId, status);
       },
 
-      // Phase 3 の招待・復旧から使う土台。生のトークンを返すのはこの1回だけ。
-      async issueSession(accountId) {
+      // 招待コードと合言葉は別々の方法で保護者に伝える。どちらも表示できるのはこの1回だけ。
+      async createInvite(accountId) {
+        const account = await requireAccount(accountId);
+        if (account.status !== "active") fail(403, "account_suspended");
+        const passphrase = newPassphrase();
+        const { id, code, expiresAt, statements } = await prepareCode(accountId, "invite", INVITE_LIFETIME, passphrase);
+        await db.batch([...statements, audit(actor, "code.issue.invite", accountId, id)]);
+        return { code, passphrase, expiresAt };
+      },
+
+      async revokeInvite(accountId) {
         await requireAccount(accountId);
-        const id = newId("ses");
-        const token = newToken();
-        const expiresAt = now() + SESSION_LIFETIME;
-        await db.batch([
-          db.prepare("INSERT INTO sessions (id, account_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
-            .bind(id, accountId, await hashToken(token), now(), expiresAt),
-          audit(actor, "session.issue", accountId, id)
-        ]);
-        return { id, token, expiresAt };
+        await db.batch([revokeCodes(accountId, "invite"), audit(actor, "code.revoke.invite", accountId, accountId)]);
       },
 
       async revokeAllSessions(accountId) {
         await requireAccount(accountId);
         await db.batch([
-          db.prepare("UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL").bind(now(), accountId),
+          revokeSessions(accountId),
+          revokeCodes(accountId, "device"),
+          revokeCodes(accountId, "recovery"),
           audit(actor, "session.revoke_all", accountId, accountId)
         ]);
       }

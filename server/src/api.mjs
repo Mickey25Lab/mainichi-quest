@@ -18,6 +18,9 @@ function json(status, body, headers = {}) {
   });
 }
 
+const sessionCookie = (token, maxAge) =>
+  ({ "set-cookie": `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Strict` });
+
 function readCookie(request) {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const at = part.indexOf("=");
@@ -42,14 +45,23 @@ async function readJson(request) {
   return body;
 }
 
-async function route(request, store) {
+async function route(request, store, now) {
   const url = new URL(request.url);
   const { method } = request;
   if (method !== "GET") requireSameOrigin(request, url);
-  const { accountId, sessionId } = await store.family.authenticate(readCookie(request));
+  if (url.pathname === "/api/v1/session" && method === "POST") {
+    const { token, expiresAt, recoveryCode } = await store.family.redeemCode(await readJson(request));
+    return json(201, { recoveryCode }, sessionCookie(token, Math.floor((expiresAt - now()) / 1000)));
+  }
+
+  const token = readCookie(request);
+  const session = await store.family.authenticate(token);
+  const { accountId, sessionId } = session;
 
   if (url.pathname === "/api/v1/account" && method === "GET") {
-    return json(200, { account: await store.family.getAccount(accountId) });
+    const account = await store.family.getAccount(accountId);
+    const renewed = await store.family.renewSession(session);
+    return json(200, { account }, renewed ? sessionCookie(token, Math.floor((renewed - now()) / 1000)) : {});
   }
   if (url.pathname === "/api/v1/users" && method === "POST") {
     return json(201, { user: await store.family.addUser(accountId, await readJson(request)) });
@@ -60,17 +72,25 @@ async function route(request, store) {
   }
   if (url.pathname === "/api/v1/session" && method === "DELETE") {
     await store.family.signOut(accountId, sessionId);
-    return json(200, { ok: true }, {
-      "set-cookie": `${SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`
-    });
+    return json(200, { ok: true }, sessionCookie("", 0));
+  }
+  if (url.pathname === "/api/v1/sessions/others" && method === "DELETE") {
+    await store.family.signOutOthers(accountId, sessionId);
+    return json(200, { ok: true });
+  }
+  if (url.pathname === "/api/v1/device-codes" && method === "POST") {
+    return json(201, await store.family.createDeviceCode(accountId));
+  }
+  if (url.pathname === "/api/v1/recovery-codes" && method === "POST") {
+    return json(201, await store.family.replaceRecoveryCode(accountId));
   }
   throw new ServiceError(404, "not_found");
 }
 
-export async function handleApi(request, env, options) {
+export async function handleApi(request, env, options = {}) {
   try {
     if (!env?.DB) throw new ServiceError(503, "not_configured");
-    return await route(request, createStore(env.DB, options));
+    return await route(request, createStore(env.DB, options), options.now ?? Date.now);
   } catch (error) {
     if (error instanceof ServiceError) return json(error.status, { error: error.code });
     console.error("api error", error?.name); // 入力値や個人情報を記録しない

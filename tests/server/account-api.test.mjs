@@ -12,10 +12,12 @@ async function setup({ limit = 2 } = {}) {
   const db = createTestDb();
   const clock = { now: START };
   const options = { now: () => clock.now };
-  const operator = createStore(db, options).forOperator("test");
+  const store = createStore(db, options);
+  const operator = store.forOperator("test");
   const family = async (label, userLimit = limit) => {
     const account = await operator.createAccount({ label, userLimit });
-    const session = await operator.issueSession(account.id);
+    const invite = await operator.createInvite(account.id);
+    const session = await store.family.redeemCode(invite);
     const call = async (method, path, body, headers = {}) => {
       const response = await handleApi(new Request(ORIGIN + path, {
         method,
@@ -26,7 +28,7 @@ async function setup({ limit = 2 } = {}) {
     };
     return { ...account, session, call };
   };
-  return { db, clock, operator, a: await family("家庭A"), b: await family("家庭B") };
+  return { db, clock, operator, store, a: await family("家庭A"), b: await family("家庭B") };
 }
 
 const count = (db, table) => db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
@@ -101,7 +103,7 @@ test("利用停止はデータを消さず、再開すれば元に戻る", async
 });
 
 test("ログインの期限切れ・失効・偽のトークンを拒否する", async () => {
-  const { a, db, clock, operator } = await setup();
+  const { a, db, clock, operator, store } = await setup();
   for (const cookie of ["", `${SESSION_COOKIE}=`, `${SESSION_COOKIE}=${"A".repeat(43)}`, `other=${a.session.token}`]) {
     assert.equal((await a.call("GET", "/api/v1/account", undefined, { cookie })).status, 401);
   }
@@ -112,7 +114,7 @@ test("ログインの期限切れ・失効・偽のトークンを拒否する",
   const signOut = await a.call("DELETE", "/api/v1/session");
   assert.match(signOut.headers.get("set-cookie"), /Max-Age=0; Secure; HttpOnly; SameSite=Strict/);
   assert.equal((await a.call("GET", "/api/v1/account")).status, 401);
-  const next = await operator.issueSession(a.id);
+  const next = await store.family.redeemCode(await operator.createInvite(a.id));
   const cookie = `${SESSION_COOKIE}=${next.token}`;
   assert.equal((await a.call("GET", "/api/v1/account", undefined, { cookie })).status, 200);
   await operator.revokeAllSessions(a.id);
@@ -154,7 +156,7 @@ test("監査ログに操作が残り、個人情報は残らず、書き換え�
   await a.call("PATCH", `/api/v1/users/${user.id}`, { nickname: "ないしょ" });
   await operator.setUserLimit(a.id, 5);
   const rows = db.sqlite.prepare("SELECT * FROM audit_log WHERE account_id = ? ORDER BY id").all(a.id);
-  assert.deepEqual(rows.map((x) => x.action), ["account.create", "session.issue", "user.create", "user.update", "account.limit"]);
+  assert.deepEqual(rows.map((x) => x.action), ["account.create", "code.issue.invite", "code.redeem.invite", "user.create", "user.update", "account.limit"]);
   assert.equal(rows.at(-1).detail, '{"from":2,"to":5}');
   assert.doesNotMatch(JSON.stringify(rows), /ひみつ|ないしょ/);
   assert.throws(() => db.sqlite.prepare("UPDATE audit_log SET actor = 'x'").run(), /append_only/);
