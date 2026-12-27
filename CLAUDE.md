@@ -64,7 +64,7 @@ MODE=implement /root/codex-cli/delegate.sh -o /root/codex-cli/answer.txt "依頼
 ### 安全
 
 - 認証情報と子どもの個人情報・保存データは、依頼文に書かない。`/root/.codex/auth.json` の中身を表示・転送・コミットしない。
-- Codex が書き込めるのは作業フォルダだけにする。ログイン情報の読み取り、外部通信、ほかの場所への書き込みは `scripts/codex/config.toml` の設定で防ぐ。`delegate.sh` は、この保護が無効なら停止する。
+- Codex が書き込めるのは作業フォルダだけにする。ログイン情報の読み取り、外部通信、ほかの場所への書き込みは `scripts/codex/config.toml` の設定で防ぐ。`delegate.sh` は依頼のたびにこの3つを実際に試し、1つでも防げていなければ停止する。
 
 ### 環境が作り直されたとき
 

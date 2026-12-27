@@ -15,9 +15,16 @@ m=float(sys.argv[1])
 if u[0]>m: print("STOP: 5h usage is over %g%%"%m); sys.exit(1)
 # The weekly window has no 80% limit; stop only once it is used up, because credits would be spent.
 if u[1]>=100: print("STOP: weekly allowance is used up; running would spend credits"); sys.exit(1)' $MAX || exit 4
-P=$($C sandbox -P $PROFILE -- /bin/bash -c 'head -c1 /root/.codex/auth.json >/dev/null 2>&1 && echo readable || echo blocked' 2>/dev/null)
-[ "$P" = blocked ] && grep -q '^default_permissions = "locked"' /root/.codex/config.toml || { echo "STOP: credential protection is not active"; exit 5; }
-echo "credential protection: active"
+# Probe the selected profile for real: no credential read, no write outside the work folder, no network.
+P=$($C sandbox -P $PROFILE -- /bin/bash -c '
+head -c1 /root/.codex/auth.json >/dev/null 2>&1 && echo credentials
+for d in /root /root/.codex /root/codex-cli /home/user /home/user/mainichi-quest; do
+  f=$d/.codex-write-probe; ( : > "$f" ) 2>/dev/null && { unlink "$f"; echo "write:$d"; }
+done
+curl -s -o /dev/null -m 5 https://chatgpt.com 2>/dev/null && echo network
+echo probed' 2>/dev/null)
+[ "$P" = probed ] && grep -q '^default_permissions = "locked"' /root/.codex/config.toml || { echo "STOP: sandbox protection is not active: "$P; exit 5; }
+echo "sandbox protection: active"
 [ "${CHECK_ONLY:-}" ] && exit 0
 [ $PROFILE = implement ] && cd /root/codex-work
 exec $C exec --ephemeral --json -c "default_permissions=\"$PROFILE\"" "$@" </dev/null
