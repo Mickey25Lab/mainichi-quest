@@ -9,6 +9,8 @@ from pathlib import Path
 
 import soundfile as sf
 import torch
+from huggingface_hub import snapshot_download
+from huggingface_hub.errors import LocalEntryNotFoundError
 from qwen_tts import Qwen3TTSModel
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,8 +37,13 @@ else:
 if not items:
     raise SystemExit("作る言葉はありません。")
 
-model = Qwen3TTSModel.from_pretrained(
-    voice["model"], revision=voice["revision"], device_map="cpu", dtype=torch.bfloat16)
+# 取り込み済みなら配布元に問い合わせない。起動のたびに問い合わせると、回数制限（429）に当たる。
+source = {"repo_id": voice["model"], "revision": voice["revision"]}
+try:
+    model_folder = snapshot_download(**source, local_files_only=True)
+except LocalEntryNotFoundError:
+    model_folder = snapshot_download(**source)
+model = Qwen3TTSModel.from_pretrained(model_folder, device_map="cpu", dtype=torch.bfloat16)
 prompt = model.create_voice_clone_prompt(
     ref_audio=str(ROOT / voice["reference"]), ref_text=voice["referenceText"])
 for take in range(args.first_take, args.first_take + args.takes):

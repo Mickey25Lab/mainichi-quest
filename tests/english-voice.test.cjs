@@ -52,9 +52,15 @@ test("every lesson word has a recorded MP3, and the list matches the lessons", (
   }
 });
 
-test("every word ending in p, t or k is marked for a clear final sound", () => {
-  for (const { id, clearEnd } of JSON.parse(read("config/english-voice/list.json"))) {
-    if (/^[a-z]+$/.test(id)) assert.equal(Boolean(clearEnd), /[ptkbdg]$/.test(id), id);
+test("every recording ending in a stop is marked for a clear final sound", () => {
+  for (const { text, clearEnd } of JSON.parse(read("config/english-voice/list.json"))) {
+    assert.equal(Boolean(clearEnd), /(?<!n)g[.!?]$|[ptkbd][.!?]$/.test(text), text);
+  }
+});
+
+test("only yes-or-no questions are recorded with a rising ending", () => {
+  for (const { text, rise } of JSON.parse(read("config/english-voice/list.json"))) {
+    assert.equal(Boolean(rise), /^(Are|Do|Can) .*\?$/.test(text), text);
   }
 });
 

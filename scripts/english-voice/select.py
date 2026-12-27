@@ -29,6 +29,9 @@ CLEAR_END_DB = -23  # 語尾の破裂音の強さ。「2 はっきり」（Kimi�
 # 声の高さ。220Hzを0とした半音の数。Kimiが低すぎる（man: -3.4）、高すぎる（cup: 15.7）、
 # 語尾が上がって変（pen: +6.9）と感じた語を不合格にし、ほかの語を通す範囲（2026-12-28）。
 PITCH_LOW, PITCH_CENTER, PITCH_HIGH, PITCH_RISE = -3, 4, 13, 5
+# 文では、最後の0.06秒が、その直前の0.25秒からどれだけ動いたかで語尾を見る。
+# 「はい・いいえ」で答える質問（一覧の rise）は2以上の上がり、ほかの文は2未満を合格にする。
+SENTENCE_RISE = 2
 
 
 def master(sound):
@@ -59,7 +62,8 @@ def find_end(sound):
                       for i in range(0, len(sound) - FRAME, FRAME)])
     end = np.where(level > -58)[0][-1]
     quiet = [i for i in range(max(1, end - 50), end)
-             if level[i + 1:end + 1].max() - level[i] >= 10 and level[max(0, i - 60):i].max() - level[i] >= 15]
+             if level[i + 1:end + 1].max() - level[i] >= 10 and level[max(0, i - 60):i].max() - level[i] >= 15
+             and level[i + 1:end + 1].max() < CLEAR_END_DB + 5]  # 母音が残る位置は、語と語の切れ目なので除く
     if not quiet:
         return None
     start = min(quiet, key=lambda i: level[i])
@@ -97,15 +101,27 @@ def encode(source, target, clear):
     return amount
 
 
-def pitch(sound):
-    """声の高さの (中央, 語尾の上がり幅) を半音で返す。測れなければNone。"""
+def pitch_track(sound):
+    """声が出ている所の (高さ（半音）, 音量) を0.005秒ごとに返す。"""
     track = parselmouth.Sound(sound.astype(float), RATE).to_pitch_ac(
         time_step=.005, pitch_floor=110, pitch_ceiling=700, octave_cost=.02, octave_jump_cost=.6)
     hertz = track.selected_array["frequency"]
     level = np.sqrt(np.convolve(sound ** 2, np.ones(480) / 480, "same"))
     level = level[np.clip((track.xs() * RATE).astype(int), 0, len(sound) - 1)]
     voiced = (hertz > 0) & (level > level.max() * .15)
-    tone, level = 12 * np.log2(hertz[voiced] / 220), level[voiced]
+    return 12 * np.log2(hertz[voiced] / 220), level[voiced]
+
+
+def middle(tone, level):
+    """音量で重みを付けた、高さの中央。"""
+    order = np.argsort(tone)
+    total = np.cumsum(level[order])
+    return float(tone[order][np.searchsorted(total, total[-1] / 2)])
+
+
+def pitch(sound):
+    """単語の声の高さの (中央, 語尾の上がり幅) を半音で返す。測れなければNone。"""
+    tone, level = pitch_track(sound)
     # 1オクターブ近い急な飛びは、息や破裂音での測り間違いなので、最初の飛びから後ろを使わない。
     jump = np.where(np.abs(np.diff(tone)) > 7)[0]
     late = [j + 1 for j in jump if j + 1 >= len(tone) / 2]
@@ -113,22 +129,30 @@ def pitch(sound):
         tone, level = tone[:late[0]], level[:late[0]]
     if len(tone) < 8:
         return None
-    order = np.argsort(tone)
-    total = np.cumsum(level[order])
-    center = tone[order][np.searchsorted(total, total[-1] / 2)]
-    return float(center), float(np.median(tone[-max(3, len(tone) // 5):]) - np.median(tone[:len(tone) // 2]))
+    return middle(tone, level), float(np.median(tone[-max(3, len(tone) // 5):]) - np.median(tone[:len(tone) // 2]))
 
 
-def pitch_problem(path):
+def sentence_pitch(sound):
+    """文の声の高さの (中央, 語尾の動き) を半音で返す。測れなければNone。"""
+    tone, level = pitch_track(sound)
+    if len(tone) < 40:
+        return None
+    return middle(tone, level), float(np.median(tone[-12:]) - np.median(tone[-62:-12]))
+
+
+def pitch_problem(path, item):
     """配信用のMP3の声の高さを調べ、(中央の高さ, 問題の説明) を返す。問題がなければ説明は空。"""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ar", str(RATE), "-ac", "1",
                           "-f", "f32le", "-"], check=True, capture_output=True).stdout
-    found = pitch(np.frombuffer(raw, np.float32))
+    sentence = " " in item["text"]
+    found = (sentence_pitch if sentence else pitch)(np.frombuffer(raw, np.float32))
     if found is None:
         return 0, "高さを測れない"
     center, rise = found
+    rising = rise >= SENTENCE_RISE if sentence else rise > PITCH_RISE
     notes = [note for bad, note in ((center < PITCH_LOW, "低すぎる"), (center > PITCH_HIGH, "高すぎる"),
-                                    (rise > PITCH_RISE, "語尾が上がる")) if bad]
+                                    (rising and not item.get("rise"), "語尾が上がる"),
+                                    (item.get("rise") and not rising, "質問なのに語尾が上がらない")) if bad]
     return center, f"{'・'.join(notes)}（高さ{center:+.1f}、語尾{rise:+.1f}）" if notes else ""
 
 
@@ -157,7 +181,7 @@ def main():
         accepted = {words(item["text"]), *item.get("same", [])}
         if target.exists():
             heard, score = listen(model, target)
-            problem = pitch_problem(target)[1] or ("" if words(heard) in accepted else f"「{heard}」に聞こえる")
+            problem = pitch_problem(target, item)[1] or ("" if words(heard) in accepted else f"「{heard}」に聞こえる")
             rows.append((item, "置いてある音声", heard, not problem, target))
             if problem:
                 failed.append(f"{name}: {problem}")
@@ -173,7 +197,7 @@ def main():
             if words(heard) not in accepted:
                 misses.append(heard)
                 continue
-            center, problem = pitch_problem(candidate)
+            center, problem = pitch_problem(candidate, item)
             if problem:
                 misses.append(problem)
                 continue
