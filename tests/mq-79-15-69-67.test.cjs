@@ -36,7 +36,7 @@ test("MQ-69: matching canvas, uniform scale, no manual dismissal, original endin
   assert.match(fusion,/object-fit:contain/);
   assert.doesNotMatch(fusion,/close\.onclick|close\.textContent|dialog\.append\(canvas,message,close\)/);
   assert.match(fusion,/dialog.oncancel=e=>e.preventDefault\(\)/);
-  assert.match(fusion,/if\(t>=14\) return dialog.close\(\)/);
+  assert.match(fusion,/if\(t>=14\) \{[\s\S]*?retainFrame\?\.\(canvas\);\s*return dialog\.close\(\)/);
   assert.match(fusion,/document.hidden\) pause\(\); else resume\(\)/);
 });
 
