@@ -18,7 +18,7 @@
 
 ```bash
 python3.12 -m venv /tmp/voice-gen && /tmp/voice-gen/bin/pip install qwen-tts==0.1.1 soundfile
-python3 -m venv /tmp/voice-check && /tmp/voice-check/bin/pip install faster-whisper==1.2.1 soundfile
+python3 -m venv /tmp/voice-check && /tmp/voice-check/bin/pip install faster-whisper==1.2.1 praat-parselmouth==0.4.7 soundfile
 export HF_HUB_DISABLE_XET=1
 ```
 
@@ -26,22 +26,33 @@ export HF_HUB_DISABLE_XET=1
 
 1. `list.json` に1行足す。`id` はファイル名（小文字）、`text` は読み上げる文。単語は `"Cat."` のように大文字で始めてピリオドを付ける。
    同じ音の別の語に聞き取られる場合は、`"same": ["son"]` のように許す語を書く。発音が違う語は書かない。
-   p・t・k で終わる単語には `"clearEnd": true` を付ける。日本の子どもが聞き落としやすい語尾だけを、「2 はっきり」の強さ（Kimi決定、2026-12-28）に大きくする。b・d・g など、ほかの語尾はそのままにする。
+   p・t・k・b・d・g の音で終わる単語には `"clearEnd": true` を付ける。日本の子どもが聞き落としやすい語尾だけを、「2 はっきり」の強さ（Kimi決定、2026-12-28）に大きくする。ほかの語尾はそのままにする。
 2. 候補を作る。まだ音声がない言葉だけが対象になる。48語×3候補で、CPU 4コアで約8分。
    `/tmp/voice-gen/bin/python scripts/english-voice/generate.py`
-3. 整えて、聞き取りチェックに合格したものを配置する。
+3. 整えて、聞き取りと声の高さのチェックに合格したものを配置する。
    `/tmp/voice-check/bin/python scripts/english-voice/select.py`
 4. 不合格の言葉だけを、番号をずらして作り直し、3を繰り返す。
    `/tmp/voice-gen/bin/python scripts/english-voice/generate.py --ids pig,dog --first-take 4`
 5. `review/english-voice/index.html` をKimiに聞いてもらう。気になる音は、そのMP3を消して4から作り直す。
 6. `node --test tests/english-voice.test.cjs` を通し、PRにする。
 
+## 声の高さのチェック
+
+`select.py` は、声の高さ（220Hzを0とした半音の数）を測り、次の音声を落とす。すでに配置した音声も毎回調べる。
+範囲は、Kimiが実際に聞いて変だと感じた3語（man は低すぎる、cup は高すぎる、pen は語尾が上がる）を基準に決めた（2026-12-28）。
+
+- 全体が低すぎる（-3未満）、高すぎる（+13超）
+- 語尾が5半音より大きく上がり、質問のように聞こえる
+
+合格した候補の中では、標準の高さ（+4）に近いものを優先する。
+質問文（Are you ready? など）は語尾が上がるのが自然なので、足すときにこの判定の扱いを決める。
+
 ## 確認の限界
 
-- 聞き取りチェックは、別の言葉に聞こえる音を落とすためのもの。発音の自然さや明るさは判定できないので、最後は人が聞く。
+- 聞き取りチェックは、別の言葉に聞こえる音を落とすためのもの。声の高さのチェックも、強弱の付け方や発音の自然さまでは判定できないので、最後は人が聞く。
 - つづりが同じで読みが違う語（wind など）は区別できない。人が必ず確かめる。
 
 ## ライセンス
 
 - 音声：Qwen3-TTS（Apache-2.0）。声の見本は文章の説明から設計した架空の声で、実在の人の声は使っていない。
-- 確認：faster-whisper と small.en（どちらもMIT）。配信物には含めない。
+- 確認：faster-whisper と small.en（どちらもMIT）、声の高さの測定に praat-parselmouth（GPL-3.0）。どれも手元の確認に使うだけで、配信物には含めない。

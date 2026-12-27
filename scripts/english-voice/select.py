@@ -1,5 +1,7 @@
 """候補を配信用のMP3に整え、別のAIに聞き取らせて、合格したものから選ぶ。
 
+声の高さと語尾の上がり調子も測り、ほかの言葉とそろわないものを落とす。
+
 使い方: python scripts/english-voice/select.py
 合格した言葉だけを dist/assets/audio/english/ に置き、確認ページを
 review/english-voice/index.html に作る。1つでも不合格があれば終了コード1。
@@ -14,6 +16,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import parselmouth
 import soundfile as sf
 from faster_whisper import WhisperModel
 
@@ -22,7 +25,10 @@ OUT = ROOT / "dist/assets/audio/english"
 WORK = ROOT / "review/english-voice"
 RATE = 24000
 FRAME = 120  # 5ミリ秒
-CLEAR_END_DB = -23  # 語尾の p・t・k の強さ。「2 はっきり」（Kimi決定、2026-12-28）
+CLEAR_END_DB = -23  # 語尾の破裂音の強さ。「2 はっきり」（Kimi決定、2026-12-28）
+# 声の高さ。220Hzを0とした半音の数。Kimiが低すぎる（man: -3.4）、高すぎる（cup: 15.7）、
+# 語尾が上がって変（pen: +6.9）と感じた語を不合格にし、ほかの語を通す範囲（2026-12-28）。
+PITCH_LOW, PITCH_CENTER, PITCH_HIGH, PITCH_RISE = -3, 4, 13, 5
 
 
 def master(sound):
@@ -62,7 +68,7 @@ def find_end(sound):
 
 
 def clear_end(sound):
-    """日本の子どもが聞き落としやすい語尾の p・t・k だけを大きくする。(音, 元の音の量) を返す。"""
+    """日本の子どもが聞き落としやすい語尾の破裂音だけを大きくする。(音, 元の音の量) を返す。"""
     found = find_end(sound)
     if found is None:
         return None, None
@@ -91,6 +97,41 @@ def encode(source, target, clear):
     return amount
 
 
+def pitch(sound):
+    """声の高さの (中央, 語尾の上がり幅) を半音で返す。測れなければNone。"""
+    track = parselmouth.Sound(sound.astype(float), RATE).to_pitch_ac(
+        time_step=.005, pitch_floor=110, pitch_ceiling=700, octave_cost=.02, octave_jump_cost=.6)
+    hertz = track.selected_array["frequency"]
+    level = np.sqrt(np.convolve(sound ** 2, np.ones(480) / 480, "same"))
+    level = level[np.clip((track.xs() * RATE).astype(int), 0, len(sound) - 1)]
+    voiced = (hertz > 0) & (level > level.max() * .15)
+    tone, level = 12 * np.log2(hertz[voiced] / 220), level[voiced]
+    # 1オクターブ近い急な飛びは、息や破裂音での測り間違いなので、最初の飛びから後ろを使わない。
+    jump = np.where(np.abs(np.diff(tone)) > 7)[0]
+    late = [j + 1 for j in jump if j + 1 >= len(tone) / 2]
+    if late:
+        tone, level = tone[:late[0]], level[:late[0]]
+    if len(tone) < 8:
+        return None
+    order = np.argsort(tone)
+    total = np.cumsum(level[order])
+    center = tone[order][np.searchsorted(total, total[-1] / 2)]
+    return float(center), float(np.median(tone[-max(3, len(tone) // 5):]) - np.median(tone[:len(tone) // 2]))
+
+
+def pitch_problem(path):
+    """配信用のMP3の声の高さを調べ、(中央の高さ, 問題の説明) を返す。問題がなければ説明は空。"""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ar", str(RATE), "-ac", "1",
+                          "-f", "f32le", "-"], check=True, capture_output=True).stdout
+    found = pitch(np.frombuffer(raw, np.float32))
+    if found is None:
+        return 0, "高さを測れない"
+    center, rise = found
+    notes = [note for bad, note in ((center < PITCH_LOW, "低すぎる"), (center > PITCH_HIGH, "高すぎる"),
+                                    (rise > PITCH_RISE, "語尾が上がる")) if bad]
+    return center, f"{'・'.join(notes)}（高さ{center:+.1f}、語尾{rise:+.1f}）" if notes else ""
+
+
 def words(text):
     return re.sub(r"[^a-z ]", "", text.lower()).strip()
 
@@ -116,9 +157,10 @@ def main():
         accepted = {words(item["text"]), *item.get("same", [])}
         if target.exists():
             heard, score = listen(model, target)
-            rows.append((item, "置いてある音声", heard, words(heard) in accepted, target))
-            if words(heard) not in accepted:
-                failed.append(f"{name}: {heard}")
+            problem = pitch_problem(target)[1] or ("" if words(heard) in accepted else f"「{heard}」に聞こえる")
+            rows.append((item, "置いてある音声", heard, not problem, target))
+            if problem:
+                failed.append(f"{name}: {problem}")
             continue
         best, misses = None, []
         for source in sorted((WORK / "takes").glob(f"*/{name}.wav")):
@@ -131,8 +173,13 @@ def main():
             if words(heard) not in accepted:
                 misses.append(heard)
                 continue
-            # 語尾をはっきりさせる言葉は、もともと語尾がよく出ている録音を優先する。
-            rank = amount if item.get("clearEnd") else score
+            center, problem = pitch_problem(candidate)
+            if problem:
+                misses.append(problem)
+                continue
+            # 声の高さが標準に近い録音を優先する。語尾をはっきりさせる言葉では、
+            # もともと語尾がよく出ていることも合わせて比べる。
+            rank = (amount if item.get("clearEnd") else score * 10) - abs(center - PITCH_CENTER)
             if best is None or rank > best[0]:
                 best = (rank, candidate, heard, source.parent.name)
         if best is None:
@@ -149,9 +196,12 @@ def main():
 
 
 def write_page(rows):
+    # 今回作った音声を先頭に並べ、聞く人がそこだけ確かめられるようにする。
+    rows = sorted(rows, key=lambda row: row[1] == "置いてある音声")
     cells = "".join(
         f'<button data-a="{base64.b64encode(path.read_bytes()).decode()}">{html.escape(item["text"].rstrip("."))}'
-        f'{"" if ok else "<small>要確認</small>"}{"<small>語尾はっきり</small>" if item.get("clearEnd") else ""}</button>' for item, _, _, ok, path in rows)
+        f'{"" if ok else "<small>要確認</small>"}{"" if made == "置いてある音声" else "<small>今回作成</small>"}</button>'
+        for item, made, _, ok, path in rows)
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "index.html").write_text(PAGE.replace("{{cells}}", cells).replace("{{count}}", str(len(rows))))
 
