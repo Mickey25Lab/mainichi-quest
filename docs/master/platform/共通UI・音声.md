@@ -13,6 +13,8 @@
 
 iPad・iPhoneの消音モード中も、BGMと効果音を鳴らす（Kimi決定、2026-12-27、MQ-91）。起動時に Audio Session API の種類を `playback` に設定し、動画やモード開始音と同じ扱いにする。音量は端末の音量に従う。マイクエの音が鳴ると、ほかのアプリの音楽は止まることがある。Audio Session API がないブラウザでは、従来どおり消音モードに従う。
 
+トップ画面・モード選択・フォニックス導入・結果で流れるBGMは、早く鳴り始めるよう軽いMP3（`dist/assets/audio/heroic_loop.mp3`）で配信する（MQ-128）。原本は `asset-source/audio/heroic_loop.wav` に残し、`scripts/encode-loop-bgm.sh` で変換する。前後に0.5秒ずつ重ねた音を足し、決めた範囲だけを繰り返すことで、つなぎ目が途切れないようにする。BGMの読み込みに失敗した場合は、次のタップまたは画面の切り替えで再試行する。
+
 ## 既知課題
 
 iPad Safariで、放置後・復帰時に画面が左上起点で異常拡大表示される課題が未解消。修正案は [`../planning/改善バックログ.md`](../planning/改善バックログ.md) で管理する。
