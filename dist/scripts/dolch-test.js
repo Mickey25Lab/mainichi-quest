@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 let state=null, timer=0, stepTimer=0, speechDelay=0, speechToken=0;
-function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;try{window.speechSynthesis.cancel();}catch(_){}}
+function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;window.MQEnglishVoice.stop();}
 function stop(){stopSpeech();clearInterval(timer);clearTimeout(stepTimer);timer=stepTimer=0;}
 function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph"+(["Q","t","y"].includes(ch)?" dt-jost":"");span.textContent=ch;node.append(span);}return node;}
 // Expand native ruby into explicit reading + base spans for stable iPad Safari glyph painting.
@@ -94,15 +94,13 @@ function speakThree({first=false}={}){
  const s=state;if(!s||s.phase==="result"||s.locked||s.speaking||(!first&&s.phase==="spelling"&&!s.heard))return;
  if(first){if(s.heard||s.phase!=="spelling")return;s.heard=true;}
  s.speaking=true;render();
- if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=="function"){s.speaking=false;render();return;}
  stopSpeech();const token=speechToken,current=s.words[s.index];let count=0;
  const utter=()=>{
   if(state!==s||token!==speechToken||s.words[s.index]!==current)return;
-  const u=new SpeechSynthesisUtterance(current.word.toLowerCase());u.lang="en-US";u.rate=.85;u.pitch=1.2;u.volume=1;
-  const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().replace("_","-")==="en-us");if(voice)u.voice=voice;
-  u.onend=()=>{if(state!==s||token!==speechToken)return;if(++count<3)speechDelay=setTimeout(utter,800);else{s.speaking=false;render();}};
-  u.onerror=()=>{if(state!==s||token!==speechToken)return;s.speaking=false;render();};
-  window.speechSynthesis.speak(u);
+  window.MQEnglishVoice.speak(current.word,{
+   onend(){if(state!==s||token!==speechToken)return;if(++count<3)speechDelay=setTimeout(utter,800);else{s.speaking=false;render();}},
+   onerror(){if(state!==s||token!==speechToken)return;s.speaking=false;render();}
+  });
  };utter();
 }
 function replay(){speakThree();}
@@ -150,6 +148,7 @@ function start({profileId,onComplete,onQuit,onQuitRequest,part="part1"}){
  $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
  state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest};
+ window.MQEnglishVoice.prepare(words.map(v=>v.word));
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
  // Start speech in the same user gesture that selected the test mode (iPad Safari).
  speakThree({first:true});

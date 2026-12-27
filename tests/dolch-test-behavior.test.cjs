@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const source = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.js"),"utf8");
+const voiceSource = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/english-voice.js"),"utf8");
 const lesson = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/phonics-words.js"),"utf8");
 const block = lesson.slice(lesson.indexOf("const basicVocabulary = ["),lesson.indexOf("];",lesson.indexOf("const basicVocabulary = [")));
 const nouns = [...block.matchAll(/\{word:"([A-Z]+)",label:"([^"]+)",meaning:"([^"]+)"/g)].map(m=>({word:m[1],label:m[2],meaning:m[3]}));
@@ -50,6 +51,8 @@ function harness(){
   setInterval(){return ++timerId;},clearInterval(){},
   Date:class extends Date{static now(){return clock.now;}},console
  };
+ Object.assign(window,{SpeechSynthesisUtterance,setTimeout:sandbox.setTimeout,clearTimeout:sandbox.clearTimeout});
+ vm.runInNewContext(voiceSource,{window});
  vm.runInNewContext(source,sandbox);
  const get=id=>document.getElementById(id);
  const answer=word=>{const item=get("dolch-test-board").children.find(x=>x.dataset.word===word);assert.ok(item,"card exists");item.click();};

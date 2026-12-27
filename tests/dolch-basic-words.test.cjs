@@ -5,6 +5,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/phonics-words.js"), "utf8");
+// Without an audio context the shared player falls back to device speech, which these tests observe.
+const voiceSource = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/english-voice.js"), "utf8");
 
 function harness() {
   const elements = new Map();
@@ -60,6 +62,7 @@ function harness() {
     },
     clearTimeout(id) { pendingTimers.delete(id); }
   };
+  vm.runInNewContext(voiceSource, { window });
   vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, "window.__fontTestLetter = wordLetter;})();"), { document, window, SpeechSynthesisUtterance: window.SpeechSynthesisUtterance });
   return {
     get: id => document.getElementById(id),
@@ -185,9 +188,8 @@ test("all English word TTS uses fixed pitch 1.2 and has no selector", () => {
   intro.start({ mode:"phonics-words", onComplete() {}, onQuit() {} });
   const letters = intro.get("phonics-words-letters").children.length;
   for (let i=0; i<letters; ++i) intro.get("phonics-words-action").click();
-  assert.equal(intro.spoken.length, 1, "original five-word mode still queues its silent primer");
-  assert.match(source, /utterance\.pitch = 1\.2;/);
-  assert.match(source, /voice\.pitch = 1\.2;/);
+  assert.equal(intro.spoken.length, 1, "the word starts inside the tap");
+  assert.equal(intro.spoken[0].pitch, 1.2);
   assert.doesNotMatch(source, /phonics-words-pitch-control|pitchOptions|changePitch/);
 });
 
@@ -294,7 +296,7 @@ test("Part 2 and Part 3 use their own vocabulary and ten distinct questions", ()
       return elements.get(id);
     }
   };
-  const window = {};
+  const window = { MQEnglishVoice: { prepare() {}, stop() {}, speak() {} } };
   vm.runInNewContext(instrumented, {document,window});
   const api = window.MQPhonicsWords;
   for (const [mode,pool,count] of [
