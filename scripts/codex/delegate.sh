@@ -1,10 +1,11 @@
 #!/bin/bash
 # Fail-closed wrapper around `codex exec`: usage gate, sandbox check, then one run in /root/codex-work.
-# Usage: [MODE=implement] [CHECK_ONLY=1] delegate.sh [-o ANSWER_FILE] "PROMPT"
+# KIMI_GO=1: only after Kimi has said Go for running above 80% of the 5h window.
+# Usage: [KIMI_GO=1] [MODE=implement] [CHECK_ONLY=1] delegate.sh [-o ANSWER_FILE] "PROMPT"
 set -u
 export CODEX_HOME=/root/.codex  # the settings checked below must be the ones the CLI loads
 PROFILE=locked; [ "${MODE:-}" = implement ] && PROFILE=implement  # implement: writes only to /root/codex-work
-D=/root/codex-cli; C=$D/node_modules/.bin/codex; MAX=80
+D=/root/codex-cli; C=$D/node_modules/.bin/codex; MAX=80; [ "${KIMI_GO:-}" = 1 ] && MAX=95  # leaves room so one run does not spend credits
 W=/root/codex-work
 OUT=(); [ "${1:-}" = -o ] && [ $# -ge 2 ] && { OUT=(-o "$(realpath -m -- "$2")"); shift 2; }
 [ $# = 1 ] && [ -n "$1" ] && [ "${1#-}" = "$1" ] || { echo 'STOP: only [-o FILE] "PROMPT" is accepted'; exit 3; }
