@@ -64,14 +64,14 @@ MODE=implement /root/codex-cli/delegate.sh -o /root/codex-cli/answer.txt "依頼
 ### 安全
 
 - 認証情報と子どもの個人情報・保存データは、依頼文に書かない。`/root/.codex/auth.json` の中身を表示・転送・コミットしない。
-- Codex が書き込めるのは作業フォルダだけにする。ログイン情報の読み取り、外部通信、ほかの場所への書き込みは `scripts/codex/config.toml` の設定で防ぐ。`delegate.sh` は依頼のたびにこの3つを実際に試し、1つでも防げていなければ停止する。
+- Codex が書き込めるのは作業フォルダだけにする。ログイン情報の読み取り、外部通信、ほかの場所への書き込みは `scripts/codex/config.toml` の設定で防ぐ。`delegate.sh` は依頼のたびに、設定がこのファイルと完全に一致することと、この3つが実際に防げることを確かめ、満たさなければ停止する。
 
 ### 環境が作り直されたとき
 
 Codex のログインと道具はクラウド環境の中にだけある。新しい環境では次の手順で用意する。環境のネットワーク設定で `chatgpt.com` と `auth.openai.com` が許可されている必要がある。
 
-1. `/root/codex-cli` を作り、その中で `npm install @openai/codex@0.180.0` を実行し、`scripts/codex/` の `delegate.sh` と `limits.py` を置く。
-2. `/root/.codex` を権限700で作り、`scripts/codex/config.toml` を置く。
+1. `/root/codex-cli` を作り、その中で `npm install @openai/codex@0.180.0` を実行し、`scripts/codex/` の `delegate.sh`・`limits.py`・`config.toml` を置く。
+2. `/root/.codex` を権限700で作り、同じ `config.toml` をそこにも置く。
 3. `git worktree add --detach /root/codex-work origin/main` で作業フォルダを作る。
 4. `/root/codex-cli/node_modules/.bin/codex login --device-auth` を実行し、表示された URL とコードで Kimi にログインしてもらう。
 5. `CHECK_ONLY=1 /root/codex-cli/delegate.sh x` が成功することを確認する。
