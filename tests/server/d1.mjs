@@ -1,0 +1,33 @@
+// テスト用。Node標準のSQLiteをD1と同じ形で包む。
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+
+const migrations = new URL("../../server/migrations/", import.meta.url);
+
+export function createTestDb() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  for (const name of readdirSync(migrations).sort()) sqlite.exec(readFileSync(new URL(name, migrations), "utf8"));
+  const statement = (sql, values = []) => ({
+    bind: (...next) => statement(sql, next),
+    first: async () => sqlite.prepare(sql).get(...values) ?? null,
+    all: async () => ({ results: sqlite.prepare(sql).all(...values) }),
+    run: async () => sqlite.prepare(sql).run(...values),
+    runNow: () => sqlite.prepare(sql).run(...values)
+  });
+  return {
+    sqlite,
+    prepare: (sql) => statement(sql),
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map((item) => item.runNow());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+}
