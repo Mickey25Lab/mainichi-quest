@@ -77,14 +77,16 @@ test("QA and rewards use the same Canvas animation and four existing images for 
     ${section("const rarityConfig =", "  const collectionDisplayOrder")}
   ` +
     source.match(/const collectionDisplayOrder = .*;/)[0] +
-    section("async function playFusion", "function setupTimeEnergyQaControls") +
+    section("function vehicleRarityBadge", "function setupTimeEnergyQaControls") +
     section("function beastPath", "function energyStageForProgress") +
     section("function equippedSuperRobotArtworkPath", "function eggArtworkPath") +
     "return { playFusion, order:collectionDisplayOrder };")(window);
   assert.equal(new Set(order).size,20);
   for (const id of order) {
     await playFusion(id);
-    const { urls } = calls.at(-1);
+    const { urls, rarity } = calls.at(-1);
+    assert.match(rarity.stars,/^★{1,4}$/);
+    assert.equal(rarity.label,["ノーマル","スペシャル","レア","スーパーレア"][rarity.stars.length-1]);
     assert.equal(urls.length,4);
     for (const url of urls) {
       assert.ok(url.split("/").pop().startsWith(String(id+1).padStart(2,"0")+"_"));
@@ -93,4 +95,27 @@ test("QA and rewards use the same Canvas animation and four existing images for 
   }
   assert.match(source,/playFusion\(Number\(picker.value\)\)/);
   assert.match(source,/playFusion\(vehicleIndex\)/);
+});
+
+test("MQ-125: every acquisition movie receives the rarity, drawn as two centred rows", () => {
+  assert.match(source,/BuddyHatch\.play\([^\n]*vehicleRarityBadge\(vehicleIndex\)/);
+  assert.match(source,/AcquisitionMovie\.play\(\{[^\n]*rarity:vehicleRarityBadge\(vehicleIndex\)/);
+  const window = {};
+  Function("window", readFileSync(require.resolve("../dist/scripts/rarity-badge.js"), "utf8"))(window);
+  const texts = [];
+  const c = new Proxy({}, { get:(o,k)=> k in o ? o[k]
+    : k==="measureText" ? text=>({width:text.length*parseFloat(o.font.split(" ")[1])})
+    : k==="fillText" ? (text,x,y)=>texts.push({text,x,y,align:o.textAlign}) : ()=>{} });
+  for (const [label,stars] of [["ノーマル","★"],["スーパーレア","★★★★"]]) {
+    texts.length = 0;
+    window.RarityBadge.draw(c,{label,stars},10,20,100);
+    const find = text => texts.find(item => item.text===text);
+    assert.equal(find(label).x,find(stars).x);
+    assert.equal(find(stars).align,"center");
+    assert.ok(find(label).y < find(stars).y);
+    assert.ok(find("レア度").y > find(label).y && find("レア度").y < find(stars).y);
+  }
+  texts.length = 0;
+  window.RarityBadge.draw(c,undefined,0,0,100);
+  assert.equal(texts.length,0);
 });
