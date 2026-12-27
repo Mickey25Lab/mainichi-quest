@@ -73,7 +73,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
   }
 
   async function listUsers(accountId) {
-    const { results } = await db.prepare("SELECT * FROM users WHERE account_id = ? ORDER BY created_at, id")
+    const { results } = await db.prepare("SELECT * FROM users WHERE account_id = ? ORDER BY created_at, rowid")
       .bind(accountId).all();
     return results.map(publicUser);
   }
@@ -176,7 +176,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
 
       async listAccounts() {
         const { results } = await db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM users u WHERE u.account_id = a.id) AS user_count
-          FROM accounts a ORDER BY a.created_at, a.id`).all();
+          FROM accounts a ORDER BY a.created_at, a.rowid`).all();
         return results.map((row) => ({
           id: row.id, label: row.operator_label, status: row.status, userLimit: row.user_limit, userCount: row.user_count
         }));
