@@ -5,6 +5,7 @@ import { createStore } from "./store.mjs";
 
 export const SESSION_COOKIE = "__Host-mq_session";
 const MAX_BODY_BYTES = 10_000;
+const MAX_SAVE_BYTES = 1_000_000;
 
 function json(status, body, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -34,11 +35,11 @@ function requireSameOrigin(request, url) {
   if (request.headers.get("origin") !== url.origin) throw new ServiceError(403, "bad_origin");
 }
 
-async function readJson(request) {
+async function readJson(request, limit = MAX_BODY_BYTES) {
   if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) throw new ServiceError(415, "json_required");
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) throw new ServiceError(413, "body_too_large");
+  if (Number(request.headers.get("content-length")) > limit) throw new ServiceError(413, "body_too_large");
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new ServiceError(413, "body_too_large");
+  if (new TextEncoder().encode(text).length > limit) throw new ServiceError(413, "body_too_large");
   let body;
   try { body = JSON.parse(text); } catch { throw new ServiceError(400, "invalid_json"); }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ServiceError(400, "invalid_json");
@@ -70,6 +71,21 @@ async function route(request, store, now) {
   if (user && method === "PATCH") {
     return json(200, { user: await store.family.updateUser(accountId, user[1], await readJson(request)) });
   }
+  const save = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})\/(save|saves)(?:\/(\d{1,9}|hld_[0-9a-f]{32}))?$/);
+  if (save) {
+    const [, userId, kind, item] = save;
+    if (kind === "save" && !item) {
+      if (method === "GET") return json(200, { save: await store.saves.getSave(accountId, userId) });
+      if (method === "PUT") return json(200, { save: await store.saves.putSave(accountId, userId, await readJson(request, MAX_SAVE_BYTES)) });
+    }
+    if (kind === "saves" && method === "GET") {
+      if (!item) return json(200, await store.saves.listSaves(accountId, userId));
+      const found = item.startsWith("hld_")
+        ? await store.saves.getHeld(accountId, userId, item)
+        : await store.saves.getVersion(accountId, userId, Number(item));
+      return json(200, { save: found });
+    }
+  }
   if (url.pathname === "/api/v1/session" && method === "DELETE") {
     await store.family.signOut(accountId, sessionId);
     return json(200, { ok: true }, sessionCookie("", 0));
@@ -92,7 +108,7 @@ export async function handleApi(request, env, options = {}) {
     if (!env?.DB) throw new ServiceError(503, "not_configured");
     return await route(request, createStore(env.DB, options), options.now ?? Date.now);
   } catch (error) {
-    if (error instanceof ServiceError) return json(error.status, { error: error.code });
+    if (error instanceof ServiceError) return json(error.status, { error: error.code, ...error.details });
     console.error("api error", error?.name); // 入力値や個人情報を記録しない
     return json(500, { error: "internal_error" });
   }
