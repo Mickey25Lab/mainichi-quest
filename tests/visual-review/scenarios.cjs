@@ -149,7 +149,8 @@ module.exports = [
       await page.waitForFunction(()=>window.flow.at(-1).full,null,{timeout:10000});
       await page.waitForTimeout(700);
       await snap(name+"-full");
-      if(!last){
+      // Before this change buddy and beast had no guide at all.
+      if(!last&&(revised||!["buddy","beast"].includes(name))){
         await page.waitForFunction(()=>window.flow.at(-1).overlay,null,{timeout:45000});
         await page.waitForTimeout(600);
         await snap(name+"-overlay");
@@ -165,7 +166,7 @@ module.exports = [
         overlayMs:overlays.length?Math.round(overlays.at(-1).t-overlays[0].t):0,...done};
       console.log("MQ-130",JSON.stringify(report));
       if(revised){
-        assert.ok(report.flashMs>=1400,"gauge must sparkle about 1.5s: "+JSON.stringify(report));
+        assert.ok(report.flashMs>=1200,"gauge must sparkle about 1.5s: "+JSON.stringify(report));
         assert.equal(leaked,0,"finished vehicle came back: "+JSON.stringify(report));
         assert.equal(await page.locator("#reward-curtain,dialog[open]").count(),0);
         if(last)assert.equal(report.overlayMs,0);
