@@ -141,3 +141,14 @@ test("MQ-127: trusted touch release and click retry audio unlock; synthetic even
   listeners.get("pointerup").callback({ isTrusted: true, pointerType: "mouse" });
   assert.equal(attempts, before);
 });
+
+test("MQ-91: the page is declared as media playback so silent mode does not mute Web Audio", () => {
+  const vm = require("node:vm");
+  const source = app.slice(app.indexOf("  function allowAudioInSilentMode"), app.indexOf("  function audioContext() {"));
+  const run = (navigator) => vm.runInNewContext(`${source}\nallowAudioInSilentMode();`, { navigator });
+  const session = { type: "auto" };
+  run({ audioSession: session });
+  assert.equal(session.type, "playback");
+  assert.doesNotThrow(() => run({}));
+  assert.doesNotThrow(() => run({ audioSession: { get type() { return "auto"; }, set type(_) { throw new Error("unsupported"); } } }));
+});
