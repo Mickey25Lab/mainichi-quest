@@ -3849,7 +3849,12 @@
       const progression = progressCollectionForCorrect(state.current);
       reward = progression.reward;
       if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
-      else if (progression.energyGain) playEnergyOrbFlight("blue", () => { renderVehicleProgressUi(); if (reward) flashEnergyCapsule(); });
+      else if (progression.energyGain) playEnergyOrbFlight("blue", () => {
+        // Same hold as calculation modes: never show the next stage's empty gauge first.
+        if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
+        renderVehicleProgressUi();
+        if (reward) flashEnergyCapsule();
+      });
     }
     if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
     playSimpleCorrectSound();
@@ -3860,7 +3865,7 @@
         if (state.phase === "initial") finishInitialQuestion({ reward, challengeEnds: challengeMustEndAfterCorrect(state.current, reward) });
         else advance();
       });
-    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160));
+    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160 + (reward?.stage >= 2 ? energyFullDisplayDurationMs : 0)));
   }
 
   function makeMultiplicationDigits(holder, value) {
@@ -4454,14 +4459,16 @@
     root.hidden = !progress.discovered;
     const hourglass = $("ws2-time-hourglass");
     if (hourglass) hourglass.hidden = root.hidden;
-    friendship.hidden = !progress.discovered || progress.friendly;
-    energy.hidden = !progress.discovered || !progress.friendly;
-    if (!progress.discovered || !progress.friendly) playGaugeIdentity = null;
+    const showHearts = !progress.friendly
+      || (state.energyDisplayOverride?.vehicleIndex === vehicleIndex && Boolean(state.energyDisplayOverride.friendshipComplete));
+    friendship.hidden = !progress.discovered || !showHearts;
+    energy.hidden = !progress.discovered || showHearts;
+    if (!progress.discovered || showHearts) playGaugeIdentity = null;
     if (!progress.discovered) return;
     $("friendship-hearts").querySelectorAll(".friendship-heart").forEach((heart, index) => {
       heart.classList.toggle("is-filled", index >= 5 - progress.friendship);
     });
-    if (!progress.friendly) return;
+    if (showHearts) return;
     const visualEnergy = state.energyDisplayOverride?.vehicleIndex === vehicleIndex ? state.energyDisplayOverride : null;
     const needed = visualEnergy?.required ?? (requiredEnergyForProgress(progress));
     const currentEnergy = visualEnergy?.energy ?? activeEnergy(progress);
@@ -4924,6 +4931,9 @@
         // Friendship itself awards the vehicle. Energy starts on the next
         // encounter, never on this fifth-heart answer.
         reward = commitAcquisition({ vehicleIndex, acquisitionType: "friendship_complete", stage: 1 });
+        // The saved progress is already friendly. Keep the five filled hearts on
+        // screen until the next question's visuals replace them.
+        if (reward) state.energyDisplayOverride = { vehicleIndex, friendshipComplete: true };
       }
     } else if (!isFused(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;

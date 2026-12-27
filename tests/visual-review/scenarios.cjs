@@ -82,6 +82,65 @@ module.exports = [
       }
     }
   }},
+  // MQ-123: the previous gauge must stay until the next question replaces it.
+  {id:"gauge-hold", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes("friendshipComplete"));
+    const cases=[
+      {name:"friendship",mode:"#mode-select-normal",seed:{discovered:true,friendship:4,friendly:false,stage:2,energy:0,masterMedal:false},
+        ok:s=>s.hearts>=4&&s.energy===null,held:s=>s.hearts===5},
+      {name:"cards-robot",mode:"#mode-select-number-cards",seed:{discovered:true,friendship:5,friendly:true,stage:2,energy:29,masterMedal:false},
+        ok:s=>s.hearts===null&&s.energy?.required===30,held:s=>s.energy.value===30}
+    ];
+    for(const c of cases){
+      await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
+        .setRewardProgress(Array.from({length:20},()=>({...seed}))),c.seed);
+      await page.reload();
+      await page.locator("#start-button").click();
+      await page.locator(c.mode).click();
+      await page.locator("#play-screen.active").waitFor({timeout:30000});
+      await page.waitForFunction(()=>document.querySelector("#progress-count")?.textContent.trim().startsWith("1 "));
+      await page.waitForFunction(()=>!document.querySelector("#assist-button")?.disabled,null,{timeout:25000});
+      await page.evaluate(()=>{
+        window.holdSamples=[];
+        const first=document.querySelector("#progress-count").textContent,visible=e=>e&&!e.hidden&&e.getClientRects().length>0;
+        const sample=()=>{
+          if(document.querySelector("#progress-count").textContent!==first)return;
+          const h=document.querySelector("#friendship-progress"),e=document.querySelector("#energy-progress");
+          window.holdSamples.push({hearts:visible(h)?h.querySelectorAll(".friendship-heart.is-filled").length:null,
+            energy:visible(e)?{value:Number(document.querySelector("#energy-current").textContent),required:Number(document.querySelector("#energy-required").textContent)}:null,
+            movie:Boolean(document.querySelector("#acquisition-movie"))});
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      await snap(c.name+"-before");
+      if(c.name==="friendship"){
+        const [,a,b]=(await page.locator("#problem-card").innerText()).match(/(\d+)\s*÷\s*(\d+)/).map(Number);
+        for(const d of String(Math.floor(a/b)))await page.locator('.number-key[data-number="'+d+'"]').click();
+        if(a%b===0)await page.locator("#no-remainder-key").click();
+        else {await page.locator("#remainder-key").click();for(const d of String(a%b))await page.locator('.number-key[data-number="'+d+'"]').click();}
+      }else await page.evaluate(()=>{
+        const cards=[...document.querySelectorAll("#play-stage .number-card")].sort((a,b)=>parseInt(a.textContent)-parseInt(b.textContent));
+        if(!cards.length)throw Error("Number cards missing");
+        cards.forEach(card=>card.click());
+      });
+      // The frame just before the movie is where the next stage used to leak.
+      await page.waitForFunction(()=>window.holdSamples.at(-1)?.hearts===5||window.holdSamples.at(-1)?.energy?.value>=30||window.holdSamples.at(-1)?.energy?.value===0,null,{timeout:15000});
+      await snap(c.name+"-held");
+      await page.locator("#acquisition-movie").waitFor({timeout:20000});
+      await page.waitForFunction(()=>!document.querySelector("#progress-count").textContent.trim().startsWith("1 "),null,{timeout:40000});
+      const samples=await page.evaluate(()=>window.holdSamples);
+      const bad=samples.filter(s=>!c.ok(s));
+      console.log("MQ-123",c.name,JSON.stringify({frames:samples.length,movie:samples.filter(s=>s.movie).length,bad:bad.length,firstBad:bad[0]}));
+      if(revised){
+        assert.equal(bad.length,0,JSON.stringify(bad[0]));
+        assert.ok(samples.some(s=>s.movie)&&c.held(samples.filter(s=>s.movie)[0]),"gauge not held at movie start: "+JSON.stringify(samples.filter(s=>s.movie)[0]));
+      }
+      await snap(c.name+"-next");
+    }
+  }},
   {id:"incubator-progress", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);

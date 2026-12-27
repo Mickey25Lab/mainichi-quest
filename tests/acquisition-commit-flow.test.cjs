@@ -49,3 +49,14 @@ test("stage five caption is hidden even with shared flex styling", () => {
   const css = fs.readFileSync(path.resolve(__dirname, "../dist/styles.css"),"utf8");
   assert.match(css,/#reward-stage\[data-stage="5"\] #reward-vehicle-meta \{ display:none !important; \}/);
 });
+test("MQ-123 five hearts and the full gauge stay until the next question", () => {
+  const progress = app.slice(app.indexOf("function progressCollectionForCorrect"),app.indexOf("function isFinalInitialQuestion"));
+  assert.match(progress,/if \(reward\) state\.energyDisplayOverride = \{ vehicleIndex, friendshipComplete: true \}/);
+  const cards = app.slice(app.indexOf("function completeNumberCardQuestion"),app.indexOf("function makeMultiplicationDigits"));
+  assert.match(cards,/state\.energyDisplayOverride = progression\.energyVisual;\s*renderVehicleProgressUi\(\)/);
+});
+test("MQ-122 only the medal movie keeps drawing through its final still", () => {
+  const movie = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/acquisition-movie.js"),"utf8");
+  assert.match(movie,/if\(k===5\|\|t<durations\[k\]-1\.5\)frame=requestAnimationFrame\(tick\)/);
+  assert.match(movie,/if\(live>=6\)for/);
+});

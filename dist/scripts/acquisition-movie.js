@@ -2,14 +2,14 @@
 "use strict";
 const durations=[5.5,5.5,7.5,8.5,9.5,11.5],titles=['乗り物の発見','乗り物となかよし','ロボットへの変身','スーパーロボットへの進化','スペシャル装備の獲得','マスターメダルの獲得'],labels=['パトカーを はっけん！','パトカーと なかよしになったよ！','ロボットに へんしん！','スーパーロボットに しんか！','スペシャルそうび ゲット！','マスターメダル ゲット！']
 const {sin,cos,PI,abs,max,min,pow}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),rand=i=>abs(sin(i*783.42+2)*3827)%1
-function scene(c,A,k,t,name){t=Math.min(t,durations[k]-1.5-1/30);
+function scene(c,A,k,t,name){const live=t;t=Math.min(t,durations[k]-1.5-1/30);
 const s=(a,b)=>smooth((t-a)/(b-a)),pulse=(a,b,d)=>s(a,b)*(1-s(b,d)),tau=2*PI
 function group(alpha,fn){if(alpha<=0)return;c.save();c.globalAlpha*=cl(alpha);fn();c.restore()}
 function oval(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill()}
 function glow(x,y,r,color,a=1){group(a,()=>{let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'white');g.addColorStop(.32,color);g.addColorStop(1,color+'00');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)})}
 function star(x,y,r,col='#fff'){c.fillStyle=col;c.beginPath();for(let j=0;j<8;j++){let a=j*PI/4,l=j%2?r*.25:r;c.lineTo(x+l*cos(a),y+l*sin(a)*1.25)}c.closePath();c.fill()}
 function rays(x,y,col,a){group(a,()=>{c.translate(x,y);c.rotate(t*.22);let g=c.createLinearGradient(0,0,650,0);g.addColorStop(0,'#ffffff');g.addColorStop(.48,col+'99');g.addColorStop(1,col+'00');c.fillStyle=g;for(let i=0;i<27;i++){c.rotate(tau/27);c.beginPath();c.moveTo(0,0);c.lineTo(650,-12-36*rand(i));c.lineTo(650,24);c.fill()}})}
-function sparks(x,y,r,a,gold=false){group(a,()=>{for(let i=0;i<62;i++){let v=(rand(i)+t*.31)%1,b=i*2.4+t*.22,d=r*(.19+.84*v),X=x+cos(b)*d,Y=y+sin(b)*d*.73;group(sin(PI*v),()=>{glow(X,Y,14,gold?'#ffc534':'#35deff',.9);k===4?oval(X,Y,3,3,"white"):star(X,Y,3+rand(i+21)*9)})}})}
+function sparks(x,y,r,a,gold=false,t2=t){group(a,()=>{for(let i=0;i<62;i++){let v=(rand(i)+t2*.31)%1,b=i*2.4+t2*.22,d=r*(.19+.84*v),X=x+cos(b)*d,Y=y+sin(b)*d*.73;group(sin(PI*v),()=>{glow(X,Y,14,gold?'#ffc534':'#35deff',.9);k===4?oval(X,Y,3,3,"white"):star(X,Y,3+rand(i+21)*9)})}})}
 function pic(id,x,y,h,flip=1,angle=0){c.save();c.translate(x,y);c.scale(flip,1);let q=cos(angle);c.scale(q<0?-1:1,1);let w=h*max(.025,abs(q));c.drawImage(A[id],-w/2,-h/2,w,h);if(abs(sin(angle))>.47){let a=sin(angle)**4;glow(0,0,h*.56,'#a6f6ff',a*.7)}c.restore()}
 function ground(id,x,y,h,f=1){
 let [l,r,b,d,w]=[[0],[-.26,.18,.382,.426,.15],[-.23,.2,.407,.453,.122],[-.215,.216,.431,.409,.11],[-.205,.205,.426,.408,.11]][id]
@@ -62,10 +62,11 @@ if(t<4.5){pic(3,480,384,642);glow(480,y,209,'#86eeff',s(.92,1.9));pic(5,480,y,26
 sparks(480,365,490,a);flash(s(3.66,4.34)*(1-s(4.67,5.51)));group(pulse(5.44,5.84,6.42),()=>{glow(669,419,91,'#85ffff')})}
 if(k==5){
 let v=cl((t-2)/4),a=s(.07,2.2),w=pulse(5.45,6,6.85)
-glow(480,445,480,'#ffbd20',a*.87);rays(480,445,'#ffdc4f',a*.8);sparks(480,437,525,a,true)
+glow(480,445,480,'#ffbd20',a*.87);rays(480,445,'#ffdc4f',a*.8);sparks(480,437,525,a,true,live)
 ground(2,120,536,288,-1);ground(1,271,575,270,-1);ground(4,744,371.24,700.8,-1);pic(2,120,536,288,-1);pic(1,271,575,270,-1);pic(4,744,371.24,700.8,-1)
 if(t>=2){let y=-151+553*(1-(1-v)**2.2),h=152+88*s(2,5.9)+23*pulse(5.64,6,6.34);glow(480,y,236+115*w,'#ffdf43',.95);pic(6,480,y,h,1,tau*4*(1-(1-v)**1.42));group(w,()=>{star(395,348,31);star(572,412,19)})}
-if(t>=6)for(let i=0;i<115;i++){let z=t-6-rand(i)*1.46;if(z<0)continue;let x=rand(i+200)*960+31*sin(i+3*z),y=-15+z*(178+rand(i+95)*151);if(y>720||x>329&&x<629&&y<694)continue;group(1,()=>{c.translate(x,y);c.rotate(i+z*3);c.fillStyle=['#fff892','#ffb500','#ffda29'][i%3];c.fillRect(-5,-8,10,16*cos(i+z*4))})}
+// Confetti re-enters from the top and keeps falling through the final still.
+if(live>=6)for(let i=0;i<115;i++){let z=live-6-rand(i)*1.46;if(z<0)continue;const v=178+rand(i+95)*151;z%=745/v;let x=rand(i+200)*960+31*sin(i+3*z),y=-15+z*v;if(x>329&&x<629&&y<694)continue;group(1,()=>{c.translate(x,y);c.rotate(i+z*3);c.fillStyle=['#fff892','#ffb500','#ffda29'][i%3];c.fillRect(-5,-8,10,16*cos(i+z*4))})}
 }
 let p=s([2,3,4.16,4.29,5.56,6][k],[2.26,3.22,4.43,4.65,5.9,6.29][k])
 if(k===5){group(p,()=>{c.drawImage(A[11],186.85943,-38.536,554.88,416.16)})}else group(p,()=>{c.translate(0,(1-p)*20+(k===4?51:0));let g=c.createLinearGradient(0,0,960,0);for(let [x,col] of [[0,'#04143588'],[.23,'#071c42f5'],[.77,'#071c42f5'],[1,'#04143588']])g.addColorStop(x,col);c.fillStyle=g;c.fillRect(0,613,960,k===4?56:85);c.fillStyle=k==5?'#ffd65a':'#76e8ff';c.fillRect(0,613,960,2);c.fillStyle='#fff';c.textAlign='center';c.font='bold 46px "Noto Sans CJK JP","Hiragino Sans",sans-serif';if(k===4)c.font=c.font.replace("46px","39px");c.fillText(labels[k].replace('パトカー',name),480,k===4?657:672,908)})
@@ -141,7 +142,7 @@ async function play({k,paths,name,index,context,decode,current,retainFrame}) {
         const t=elapsed();
         if(!current()||t>=durations[k])return resolve();
         try { scene(c,A,k,t,name) }catch(e){reject(e);return}
-        if(t<durations[k]-1.5)frame=requestAnimationFrame(tick);
+        if(k===5||t<durations[k]-1.5)frame=requestAnimationFrame(tick);
       }
       timeout=setTimeout(resolve,durations[k]*1000);
       frame=requestAnimationFrame(tick);
