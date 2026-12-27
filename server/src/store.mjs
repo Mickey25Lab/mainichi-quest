@@ -1,6 +1,7 @@
 // 家庭アカウント基盤のデータ操作。db は Cloudflare D1 と同じ形
 // （prepare().bind().first()/all()/run() と、全体が1トランザクションの batch()）。
 import { ServiceError } from "./errors.mjs";
+import { createSaves } from "./saves.mjs";
 
 const DAY = 86_400_000;
 export const SESSION_LIFETIME = 180 * DAY;
@@ -353,5 +354,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
     };
   };
 
-  return { family, forOperator };
+  const saves = createSaves(db, { now, hash: hashToken, newId, audit, requireUser });
+
+  return { family, saves, forOperator };
 }
