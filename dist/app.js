@@ -6534,7 +6534,7 @@
             card.append(energy);
           }
           updateEgg(card, "card-egg", idx, progress.egg);
-          updateCardModeMedals(card, progress);
+          updateCardMode(card, progress);
           const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
           if (Number(card.dataset.stage) !== correctStage) {
             card.dataset.stage = String(correctStage);
@@ -7095,7 +7095,7 @@
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
         if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
-        updateCardModeMedals(chargedCard, current);
+        updateCardMode(chargedCard, current);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -7987,7 +7987,19 @@
   function cardModeMedals(progress) {
     return isFused(progress) ? '<span class="card-mode-medals"><i role="img" aria-label="ビースト"><img src="./assets/ui/collection_tabs/collection_tab_beast.png" alt=""></i></span>' : "";
   }
-  function updateCardModeMedals(card, progress) {
+  // Garage portrait of each beast, by vehicle index: size against the shared 0.72 canvas, and how
+  // far down the artwork (0 to 1) the name band cuts it. Tuned by eye so that the face clears the
+  // band and the master medal behind stays readable. Unlisted beasts keep the shared portrait.
+  const beastCardPortraits = Object.freeze({
+    2:[.97,.6], 3:[.95,.56], 5:[.94,.69], 6:[.97,.68], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
+    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86], 18:[.92,.75]
+  });
+  function cardPortrait(index, progress) {
+    const [size, cut] = (isFused(progress) && beastCardPortraits[index]) || [];
+    return size ? { "--summary-canvas-scale":(.72 * size).toFixed(4), "--summary-canvas-bottom-offset":`${((cut - 1) * 166.8 * size).toFixed(1)}px` } : {};
+  }
+  function updateCardMode(card, progress) {
+    Object.entries(cardPortrait(Number(card.dataset.vehicle), progress)).forEach(([name, value]) => card.style.setProperty(name, value));
     card.querySelector(".card-mode-medals")?.remove();
     card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
   }
@@ -8021,7 +8033,7 @@
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
-      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
+      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
