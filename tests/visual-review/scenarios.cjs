@@ -9,6 +9,54 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
 }
 module.exports = [
+  {id:"family-account", async run({page,url,snap}) {
+    // 架空の家庭の応答を返す。サーバーの動作は tests/family-account-browser.cjs で確かめる。
+    let users = [], signedIn = false;
+    await page.route("**/api/v1/**", async route => {
+      const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
+      const method = route.request().method();
+      const reply = (status, body) => route.fulfill({status, contentType:"application/json", body:JSON.stringify(body)});
+      if (path === "session") { signedIn = true; return reply(201, {recoveryCode:"9DWP-3HVE-K6N2-YB8M"}); }
+      if (!signedIn) return reply(401, {error:"unauthenticated"});
+      if (path === "device-codes") return reply(201, {code:"4TRC-7KQ2", expiresAt:Date.now()+600000});
+      if (path === "users" && method === "POST") {
+        users.push({id:"u"+users.length, number:"H7K-3QD-"+(users.length+1), status:"active", ...route.request().postDataJSON()});
+        return reply(201, {user:users.at(-1)});
+      }
+      return reply(200, {account:{number:"H7K-3QD", userLimit:3, userCount:users.length, users}});
+    });
+    await page.goto(url+"?family=1", {waitUntil:"load"});
+    await page.locator("#startup-loader").waitFor({state:"hidden", timeout:20000});
+    if (!await page.locator("#family-overlay").count()) { await snap("not-available"); return; } // 変更前の版
+    const press = name => page.locator("#family-overlay").getByRole("button", {name, exact:true}).click();
+    await page.locator("#family-code").waitFor();
+    await snap("welcome");
+    await page.locator("#family-code").fill("7KQ2-M9XA-4TRC");
+    await page.locator("#family-passphrase").fill("305172");
+    await press("次へ");
+    await page.locator("#family-recovery-code").waitFor();
+    await snap("recovery");
+    await press("次へ");
+    await page.locator("#family-nickname").fill("そら");
+    await press("女の子");
+    await page.getByLabel("生まれた年", {exact:true}).selectOption({index:7});
+    await page.getByLabel("生まれた月", {exact:true}).selectOption("4");
+    await snap("child");
+    await press("登録する");
+    await page.getByRole("button", {name:"マイクエをはじめる"}).waitFor();
+    await snap("registered");
+    await Promise.all([page.waitForEvent("load"), press("マイクエをはじめる")]);
+    await page.locator("#startup-loader").waitFor({state:"hidden", timeout:20000});
+    await page.evaluate(() => document.getElementById("family-account-button").click());
+    await page.locator(".family-number").waitFor();
+    await snap("manage");
+    await press("作り直す");
+    await snap("confirm-replace");
+    await press("やめる");
+    await press("コードを出す");
+    await page.locator("#family-device-code").waitFor();
+    await snap("device-code");
+  }},
   {id:"charge-search", video:true, async run({page,url,snap}) {
     const assert = require("node:assert/strict");
     // Enter the real reward screen without depending on a YouTube session.
