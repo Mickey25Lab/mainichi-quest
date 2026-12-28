@@ -151,7 +151,7 @@
         ...field("family-passphrase", "合言葉（数字6けた）", passphrase),
         error,
         submit("次へ", () => redeem({ code: code.value, passphrase: passphrase.value })),
-        button("sub", "ほかのコードを使う（復旧・買い替え・追加）", () => otherCode()),
+        button("sub", "ほかのコードを使う（復旧・買い替え）", () => otherCode()),
         closable() ? button("sub family-back", "もどる", close) : null
       ];
     });
@@ -345,7 +345,7 @@
         ...childList(button, (user) => `番号 ${user.number}${saveText(user)}`, true),
         firstConflict() ? button("main", `${firstConflict().nickname}さんの記録を選ぶ`, () => chooseRecord(firstConflict(), manage)) : null,
         h("div", { class: "family-label" }, "端末と復旧"),
-        row("端末の買い替え・追加", "新しい端末や、きょうだいの端末で使えます", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
+        row("端末の買い替え・変更", "新しい端末で、続きから遊べます", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
         row("復旧コードを作り直す", "なくしたとき、人に知られたときに使います", "作り直す", () => confirm(
           "復旧コードを作り直しますか？", "作り直すと、前の復旧コードは使えなくなります。", "作り直す",
           async () => recovery((await api("POST", "recovery-codes")).code, manage))),
