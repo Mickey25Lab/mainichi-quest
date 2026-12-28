@@ -180,8 +180,23 @@
     robot: "./assets/collection/category_backgrounds/02_robot_collection_background.webp",
     "super-robot": "./assets/collection/category_backgrounds/03_super_robot_collection_background.webp",
     equipment: "./assets/collection/category_backgrounds/05_special_equipment_collection_background.webp",
-    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp"
+    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp",
+    // One background per page. Every page of a category shares the same platform coordinates.
+    buddy: Object.freeze(["11_buddy_01_meadow", "11_buddy_02_forest"].map(collectionPageBackgroundPath)),
+    beast: Object.freeze(["12_beast_01_canyon", "12_beast_02_jungle", "12_beast_03_ocean", "12_beast_04_snow", "12_beast_05_sky"].map(collectionPageBackgroundPath))
   });
+  function collectionPageBackgroundPath(name) { return `./assets/collection/category_backgrounds/${name}_collection_background.webp`; }
+  function collectionCategoryBackgroundPath(category, page = 0) {
+    const path = collectionCategoryBackgroundPaths[category];
+    return Array.isArray(path) ? path[page % path.length] : path;
+  }
+  // Paged categories load only the backgrounds of the pages this child has reached.
+  function collectionCategoryBackgroundsInUse(category) {
+    const path = collectionCategoryBackgroundPaths[category];
+    if (!Array.isArray(path)) return [path];
+    const owned = vehicles.filter((_, index) => collectionSceneQualifies(index, category)).length;
+    return path.slice(0, Math.ceil(owned / collectionCategoryPageSize(category)));
+  }
   const vehicleCollectionRows = Object.freeze([
     Object.freeze({ ids:[16,17,18,19,20], size:160, contactY:360, centers:[354.4,527.2,700,872.8,1045.6] }),
     Object.freeze({ ids:[11,12,13,14,15], size:190, contactY:508, centers:[289.6,494.8,700,905.2,1110.4] }),
@@ -193,6 +208,28 @@
     Object.freeze({ localIds:[6,7,8], size:250, contactY:499, centers:[325,700,1075] }),
     Object.freeze({ localIds:[4,5], size:295, contactY:676, centers:[460,940] }),
     Object.freeze({ localIds:[1,2,3], size:340, contactY:908, centers:[250,700,1150] })
+  ]);
+  // The feet of every buddy and beast sit at 93.8% of its square canvas.
+  const buddyCollectionRows = Object.freeze([
+    Object.freeze({ localIds:[9,10], size:190, contactY:381, anchorY:.938, shadowWidth:112, centers:[520,880] }),
+    Object.freeze({ localIds:[6,7,8], size:220, contactY:487, anchorY:.938, shadowWidth:130, centers:[342,700,1058] }),
+    Object.freeze({ localIds:[4,5], size:255, contactY:626, anchorY:.938, shadowWidth:152, centers:[491,909] }),
+    Object.freeze({ localIds:[1,2,3], size:315, contactY:822, anchorY:.938, shadowWidth:190, centers:[288,700,1112] })
+  ]);
+  // Beasts that break the shared stance everywhere they are shown: the racing bike, helicopter
+  // and jet fly above the ground, and the giraffe is drawn larger so that it towers.
+  // rise is a fraction of the artwork size; zoom multiplies the shared size, feet in place.
+  const beastPoses = Object.freeze({
+    7:Object.freeze({ rise:0, listZoom:1.2, detailZoom:1.17 }),
+    16:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    18:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 })
+  });
+  const beastCollectionSlots = Object.freeze([
+    Object.freeze({ x:357, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:1047, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:386, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" }),
+    Object.freeze({ x:1016, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" })
   ]);
   const superRobotCollectionSlots = Object.freeze([
     Object.freeze({ x:250, contactY:690, size:595, anchorY:.9338, shadowWidth:387, shadowHeight:54, shadowOffsetY:-7, shadowVariant:"front" }),
@@ -273,7 +310,9 @@
     }),
     collectionDetail: Object.freeze({
       superRobot: Object.freeze({ scale:2, x:"10.5%", y:"8%" }),
-      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" })
+      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" }),
+      // Small enough to keep the whole beast, tail included, inside the picture.
+      beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
   const listedTwoDigitQuotientProblems = [
@@ -291,7 +330,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -805,6 +844,9 @@
         }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
+          // Eggs, buddies and beasts only exist past the unlock, so all three incubators are open.
+          profileStore.setActiveQaState({...qa,incubator:window.MQIncubator.qaScenario("incubator-all").state});
+          incubatorPending=null;
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
           void openCollection({showSessionMarkers:false,durationMs:300000});
           return;
@@ -1903,9 +1945,9 @@
   function eggArtworkPath(index) {
     return `./assets/collection/10_egg/egg_${vehicles[index].eggColor}.webp`;
   }
-  function updateEgg(parent, className, index, visible) {
+  function updateEgg(parent, className, index, visible, showAfterFusion = false) {
     const existing = parent.querySelector("." + className);
-    if (!visible || isFused(vehicleProgress(index))) { existing?.remove(); return; }
+    if (!visible || (isFused(vehicleProgress(index)) && !showAfterFusion)) { existing?.remove(); return; }
     const egg = existing || document.createElement("img");
     // Progress refresh runs on impact. Preserve the active absorption animation.
     if (!existing) {
@@ -2002,7 +2044,7 @@
     });
   }
   function preloadCollectionVehicleArtwork() {
-    const categoryBackgrounds = Object.values(collectionCategoryBackgroundPaths);
+    const categoryBackgrounds = Object.keys(collectionCategoryBackgroundPaths).flatMap(collectionCategoryBackgroundsInUse);
     categoryBackgrounds.forEach((path) => preloadDecodedImage(path, "low").catch(() => null));
     const artwork = vehicles.flatMap((vehicle) => {
       const progress = vehicleProgress(vehicle.index);
@@ -6504,6 +6546,7 @@
             card.append(energy);
           }
           updateEgg(card, "card-egg", idx, progress.egg);
+          updateCardMode(card, progress);
           const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
           if (Number(card.dataset.stage) !== correctStage) {
             card.dataset.stage = String(correctStage);
@@ -7064,6 +7107,7 @@
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
         if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+        updateCardMode(chargedCard, current);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -7195,7 +7239,7 @@
     $("collection-grid").hidden = categoryView;
     $("collection-category-scene").hidden = !categoryView;
     if (categoryView) {
-      preloadDecodedImage(collectionCategoryBackgroundPaths[normalizedCategory]).catch(() => null);
+      collectionCategoryBackgroundsInUse(normalizedCategory).forEach((path) => preloadDecodedImage(path).catch(() => null));
       renderCollectionCategoryScene(normalizedCategory);
     }
   }
@@ -7206,7 +7250,8 @@
   }
   const vehicleCollectionSlots = Object.freeze(collectionSceneSlots(vehicleCollectionRows, "ids"));
   const robotCollectionSlots = Object.freeze(collectionSceneSlots(robotCollectionRows, "localIds"));
-  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal"]);
+  const buddyCollectionSlots = Object.freeze(collectionSceneSlots(buddyCollectionRows, "localIds"));
+  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"]);
 
   function collectionSceneQualifies(vehicleIndex, kind) {
     const progress = vehicleProgress(vehicleIndex);
@@ -7215,6 +7260,8 @@
     if (kind === "super-robot") return progress.discovered && progress.stage >= 4;
     if (kind === "equipment") return progress.discovered && progress.stage >= 5;
     if (kind === "medal") return progress.discovered && progress.masterMedal;
+    if (kind === "buddy") return Boolean(progress.discovered && progress.hatched);
+    if (kind === "beast") return progress.discovered && isFused(progress);
     return false;
   }
   function collectionCategoryAvailable(category) {
@@ -7263,10 +7310,10 @@
     renderCollectionCategoryTabs();
   }
   function collectionSceneAcquisitionType(kind) {
-    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal" })[kind];
+    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal", buddy:"buddy", beast:"beast" })[kind];
   }
   function emptyCollectionSceneOrder() {
-    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] };
+    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] };
   }
   function automaticCollectionSceneOrder(kind) {
     const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
@@ -7531,7 +7578,7 @@
     }
   }
   function collectionCategoryPageSize(category) {
-    return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
+    return ({ robot:10, "super-robot":4, equipment:4, buddy:10, beast:4 })[category] || 20;
   }
   function collectionCategoryPageCount(category) {
     return Math.max(1, Math.ceil(collectionSceneOrder(category).length / collectionCategoryPageSize(category)));
@@ -7544,16 +7591,19 @@
       robot:robotArtworkPath,
       "super-robot":(index) => vehicleProgress(index).stage >= 5 ? equippedSuperRobotArtworkPath(index) : superRobotArtworkPath(index),
       equipment:equipmentArtworkPath,
-      medal:masterMedalArtworkPath
+      medal:masterMedalArtworkPath,
+      buddy:(index) => window.BuddyHatch.get(index).src,
+      beast:beastPath
     })[kind](vehicleIndex);
     const anchorY = layout.anchorY ?? (kind === "vehicle" ? .925 : .955);
     const shadowWidth = layout.shadowWidth ?? (kind === "vehicle" ? layout.size * .70 : layout.size * .88);
     const shadowHeight = layout.shadowHeight ?? (kind === "vehicle" ? layout.size * .075 : Math.max(16, layout.size * .13));
     const shadowY = layout.contactY + (layout.shadowOffsetY ?? (kind === "vehicle" ? 0 : -7));
-    const top = layout.contactY - layout.size * anchorY;
+    const top = layout.contactY - layout.size * anchorY - (layout.rise || 0);
     const rowDepth = Math.round(layout.contactY);
     const newKinds = { vehicle: ["vehicle_discovered", "friendship_complete"], robot: ["robot"], "super-robot": ["super_robot", "super_robot_equipped"], equipment: ["super_robot_equipped"], medal: ["master_medal"] };
-    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage])));
+    const sessionKind = ({ buddy:"buddy", beast:"fusion" })[kind];
+    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && (sessionKind ? item.kind === sessionKind : newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage]))));
     const shadow = kind === "medal" ? "" : '<span class="collection-scene-shadow"></span>';
     const artClasses = `collection-scene-art${grayscale ? " is-pre-friendship" : ""}${layout.flip ? " is-flipped" : ""}`;
     const shadowClass = layout.shadowVariant ? ` is-${layout.shadowVariant}` : "";
@@ -7570,10 +7620,18 @@
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
     return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "robot", robotCollectionSlots[position])).join("");
   }
+  function renderBuddyCollectionScene() {
+    const first = state.collectionCategoryPage * buddyCollectionSlots.length;
+    return collectionSceneOrder("buddy").slice(first, first + buddyCollectionSlots.length)
+      .map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "buddy", buddyCollectionSlots[position])).join("");
+  }
   function renderFourUpCollectionScene(category, slots) {
     const order = collectionSceneOrder(category), pageSize = 4;
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
-    return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, category, slots[position])).join("");
+    return pageItems.map((vehicleIndex, position) => {
+      const slot = slots[position], pose = category === "beast" && beastPoses[vehicleIndex];
+      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
+    }).join("");
   }
   function renderMedalCollectionScene() {
     return collectionSceneOrder("medal").slice(0, medalCollectionSlots.length)
@@ -7581,7 +7639,7 @@
   }
   function renderCollectionPageIndicator(category, pageCount) {
     const indicator = $("collection-page-indicator");
-    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備" };
+    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備", buddy:"バディ", beast:"ビースト" };
     indicator.setAttribute("dir", "ltr");
     indicator.setAttribute("aria-label", `${labels[category] || "一覧"}のページ`);
     indicator.innerHTML = Array.from({ length:pageCount }, (_, page) =>
@@ -7614,26 +7672,28 @@
     const items = $("collection-category-items");
     const indicator = $("collection-page-indicator");
     scene.dataset.category = category;
-    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPaths[category]}")`;
-    items.style.backgroundImage = scene.style.backgroundImage;
     const pageCount = collectionCategoryPageCount(category);
     if (state.collectionCategoryPage >= pageCount) state.collectionCategoryPage = 0;
+    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPath(category, state.collectionCategoryPage)}")`;
+    items.style.backgroundImage = scene.style.backgroundImage;
     items.classList.add("is-art-loading");
     items.innerHTML = category === "vehicle" ? renderVehicleCollectionScene()
       : category === "robot" ? renderRobotCollectionScene()
       : category === "super-robot" ? renderFourUpCollectionScene(category, superRobotCollectionSlots)
       : category === "equipment" ? renderFourUpCollectionScene(category, equipmentCollectionSlots)
       : category === "medal" ? renderMedalCollectionScene()
+      : category === "buddy" ? renderBuddyCollectionScene()
+      : category === "beast" ? renderFourUpCollectionScene(category, beastCollectionSlots)
       : "";
-    const paged = ["robot", "super-robot", "equipment"].includes(category) && pageCount > 1;
+    const paged = ["robot", "super-robot", "equipment", "buddy", "beast"].includes(category) && pageCount > 1;
     indicator.hidden = !paged;
     if (paged) renderCollectionPageIndicator(category, pageCount);
     else indicator.innerHTML = "";
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
     items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => { const index=Number(item.dataset.vehicle); activateCharacterInfo(index,category,() => openVehicleDetail(index),"collection-screen"); }));
-    if (category === "super-robot") {
-      for (const item of items.querySelectorAll(".collection-scene-item-super-robot")) {
+    if (category === "super-robot" || category === "beast") {
+      for (const item of items.querySelectorAll(".collection-scene-item")) {
         const hit = document.createElement("span");
         hit.className = "collection-super-hit " + (item.classList.contains("is-rear") ? "is-rear" : "is-front");
         hit.dataset.vehicle = item.dataset.vehicle;
@@ -7873,9 +7933,9 @@
       if(performance.now()<detailSwipeSuppressUntil)return;
       const i=state.detailVehicleIndex,p=vehicleProgress(i);
       const companion=event.target.closest(".detail-egg");
-      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;
+      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&detailShowsBeast(i)?"beast":category;
       if(companion){if(characterInfoEligible(i,kind))activateCharacterInfo(i,kind,()=>characterInfoNavigate(i,kind,"collection-detail-screen"),"collection-detail-screen");return;}
-      activateCharacterInfo(i,kind,activate,"collection-detail-screen");
+      activateCharacterInfo(i,kind,kind==="beast"?()=>openCollectionCategoryFromDetail(kind):activate,"collection-detail-screen");
     });
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -7938,6 +7998,27 @@
     const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
   }
+  // One small medal per mode reached after the master medal, stacked from the top left.
+  function cardModeMedals(progress) {
+    return isFused(progress) ? '<span class="card-mode-medals"><i role="img" aria-label="ビースト"><img src="./assets/ui/collection_tabs/collection_tab_beast.png" alt=""></i></span>' : "";
+  }
+  // Garage portrait of each beast, by vehicle index: size against the shared 0.72 canvas, and how
+  // far down the artwork (0 to 1) the name band cuts it. Tuned by eye so that the face clears the
+  // band and the master medal behind stays readable. Unlisted beasts keep the shared portrait.
+  // The flying beasts sit one name-band height (30px) higher.
+  const beastCardPortraits = Object.freeze({
+    2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 7:[1.35,.71], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
+    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30]
+  });
+  function cardPortrait(index, progress) {
+    const [size, cut, rise = 0] = (isFused(progress) && beastCardPortraits[index]) || [];
+    return size ? { "--summary-canvas-scale":(.72 * size).toFixed(4), "--summary-canvas-bottom-offset":`${((cut - 1) * 166.8 * size + rise).toFixed(1)}px` } : {};
+  }
+  function updateCardMode(card, progress) {
+    Object.entries(cardPortrait(Number(card.dataset.vehicle), progress)).forEach(([name, value]) => card.style.setProperty(name, value));
+    card.querySelector(".card-mode-medals")?.remove();
+    card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -7968,11 +8049,11 @@
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
-      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
+      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
-        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
+        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
     document.querySelectorAll(".collection-card").forEach((card) => card.addEventListener("click", () => {
@@ -8016,11 +8097,30 @@
   function openVehicleDetail(index) {
     if (activeScreenId() !== "collection-detail-screen") state.detailOrigin = { category:state.collectionCategory, page:state.collectionCategoryPage };
     state.detailVehicleIndex = index;
+    state.detailMode = "beast";
     setCollectionCategory(null);
     renderVehicleDetail();
     showScreen("collection-detail-screen");
   }
-  async function renderVehicleDetail() {
+  function detailShowsBeast(index) { return isFused(vehicleProgress(index)) && state.detailMode === "beast"; }
+  // Only the last stage changes. Decode its artwork first so nothing blinks.
+  async function setDetailMode(mode) {
+    const index = state.detailVehicleIndex;
+    if (state.collectionClosing || mode === state.detailMode || !isFused(vehicleProgress(index))) return;
+    cancelCharacterInfoTap();
+    state.detailMode = mode;
+    renderDetailModeSwitch(index);
+    const paths = mode === "beast" ? [beastPath(index)] : [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src];
+    await Promise.all(paths.map((path) => preloadDecodedImage(path).catch(() => null)));
+    if (index !== state.detailVehicleIndex || mode !== state.detailMode || activeScreenId() !== "collection-detail-screen") return;
+    renderVehicleDetail({ keepVisible:true });
+  }
+  function renderDetailModeSwitch(index) {
+    const group = $("detail-mode-switch");
+    group.hidden = !isFused(vehicleProgress(index));
+    group.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.detailMode === state.detailMode)));
+  }
+  async function renderVehicleDetail({ keepVisible = false } = {}) {
     const requestId = ++vehicleDetailRenderRequestId;
     const vehicleIndex = state.detailVehicleIndex;
     const vehicle = vehicles[vehicleIndex];
@@ -8031,8 +8131,10 @@
     const layout = $("detail-evolution-layout");
     const logo = $("detail-vehicle-logo");
     const medalDisplay = $("detail-master-medal-display");
-    medalDisplay.classList.remove("is-animated");
+    if (!keepVisible) medalDisplay.classList.remove("is-animated");
     renderDetailProgressUi(progress);
+    renderDetailModeSwitch(vehicleIndex);
+    const showsBeast = detailShowsBeast(vehicleIndex);
     const medalHologram = medalDisplay.querySelector(".detail-master-medal-hologram");
     const medalArt = $("detail-master-medal-art");
     const vehicleArt = $("detail-vehicle-art");
@@ -8046,9 +8148,7 @@
     background.src = playBackgroundPath(vehicleIndex);
     background.alt = `${vehicle.nameJa}の背景`;
     picture.className = `detail-picture ${threeUp ? "is-three-up" : "is-two-up"}${discovered ? "" : " is-undiscovered"}`;
-    logo.style.visibility = "hidden";
-    layout.style.visibility = "hidden";
-    medalDisplay.style.visibility = "hidden";
+    if (!keepVisible) [logo, layout, medalDisplay].forEach((element) => { element.style.visibility = "hidden"; });
     logo.hidden = !discovered;
     layout.hidden = !discovered;
     medalDisplay.hidden = !discovered || !progress.masterMedal;
@@ -8061,8 +8161,9 @@
     robotArt.alt = `${vehicle.nameJa}のロボット`;
     robotArt.className = `detail-character${progress.stage >= 3 ? "" : " is-silhouette"}`;
     superArt.className = `detail-character${equippedSuperRobotVisible ? " is-equipped-super-robot" : ""}`;
-    superArt.classList.toggle("is-beast-mode", isFused(progress));
-    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg);
+    superArt.classList.toggle("is-beast-mode", showsBeast);
+    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg && !showsBeast, true);
+    layout.querySelector(".detail-slot-super .detail-evolution-label span").textContent = showsBeast ? "ビーストモード" : "スーパーロボット";
     layout.querySelector(".detail-slot-super").hidden = !threeUp;
     layout.querySelector(".detail-chevron-two").hidden = !threeUp;
 
@@ -8070,7 +8171,7 @@
     const vehiclePath = vehicleArtworkPath(vehicleIndex);
     const robotPath = robotArtworkPath(vehicleIndex);
     const superPath = threeUp
-      ? (isFused(progress) ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
+      ? (showsBeast ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
       : null;
     const medalPath = progress.masterMedal ? masterMedalArtworkPath(vehicleIndex) : null;
     const medalHologramPath = progress.masterMedal
@@ -8082,16 +8183,17 @@
       medalArt.removeAttribute("src");
       medalArt.alt = "";
     }
-    if (threeUp) superArt.alt = progress.stage >= 5
+    if (threeUp) superArt.alt = showsBeast ? `${vehicle.nameJa}のビースト` : progress.stage >= 5
       ? `${vehicle.nameJa}のスペシャル装備付きスーパーロボット`
       : `${vehicle.nameJa}のスーパーロボット`;
     if (threeUp) {
-      const superRobotSeries = progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
+      const superRobotSeries = showsBeast ? "beast" : progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
-      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale));
+      const pose = showsBeast && beastPoses[vehicleIndex];
+      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
       superArt.style.setProperty("--detail-super-x", sharedDisplay.x);
-      superArt.style.setProperty("--detail-super-y", sharedDisplay.y);
+      superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
       delete superArt.dataset.displaySeries;
       superArt.style.removeProperty("--detail-super-scale");
@@ -8116,7 +8218,7 @@
         if (requestId !== vehicleDetailRenderRequestId || vehicleIndex !== state.detailVehicleIndex) return;
         logo.style.visibility = "";
         layout.style.visibility = "";
-        if (progress.masterMedal) {
+        if (progress.masterMedal && !keepVisible) {
           medalDisplay.style.visibility = "";
           // Reset the shared 20-second medal animation on every detail open.
           void medalDisplay.offsetWidth;
@@ -9471,6 +9573,7 @@
   attachDetailCategoryLink(document.querySelector(".detail-slot-robot"), "robot");
   attachDetailCategoryLink(document.querySelector(".detail-slot-super"), "super-robot");
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
+  document.querySelectorAll("[data-detail-mode]").forEach((button) => button.addEventListener("click", () => { void setDetailMode(button.dataset.detailMode); }));
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
   $("detail-exit").addEventListener("click", exitCollection);

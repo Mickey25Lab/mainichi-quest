@@ -663,6 +663,154 @@ module.exports = [
     await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
   }},
+  // MQ-35/36: buddy and beast lists, one background per page, only as many pages as are filled.
+  {id:"collection-companions", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator('.category-button[data-category="beast"]').count()){
+      await snap("before-companions","unavailable");
+      return;
+    }
+    const nav=".collection-screen-nav:not(.collection-categories-detail) ";
+    const open=async(buddies,beasts)=>{
+      await page.evaluate(([buddies,beasts])=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage);
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,
+          ...(i<buddies?{egg:true,hatched:true,energy:200,fusionEnergy:i<beasts?300:10}:{energy:0})})));
+        store.setTopCollectionLastUsedJst(null);
+      },[buddies,beasts]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    };
+    const settled=async()=>{
+      await page.locator("#collection-category-items:not(.is-art-loading)").waitFor();
+      await page.waitForFunction(()=>!document.querySelector(".is-page-sliding"));
+    };
+    const read=()=>page.evaluate(()=>({
+      pages:document.querySelectorAll("#collection-page-indicator button").length,
+      background:document.querySelector("#collection-category-items").style.backgroundImage.match(/1[12]_\w+?_\d\d_[a-z]+/)[0],
+      ids:[...document.querySelectorAll("#collection-category-items .collection-scene-item")].map(e=>Number(e.dataset.vehicle)),
+      at:[...document.querySelectorAll("#collection-category-items .collection-scene-item")].map(e=>e.style.getPropertyValue("--item-x")+e.style.getPropertyValue("--item-y"))
+    }));
+    const category=async name=>{await page.locator(nav+'[data-category="'+name+'"]').click();await settled();};
+
+    await open(0,0);
+    assert.equal(await page.locator(nav+'[data-category="buddy"]').isVisible(),false);
+    assert.equal(await page.locator(nav+'[data-category="beast"]').isVisible(),false);
+    await open(8,1);
+    await category("buddy");
+    let now=await read();
+    assert.deepEqual([now.pages,now.background,now.ids.length],[0,"11_buddy_01_meadow",8]);
+    await snap("buddy-8");
+    await category("beast");
+    now=await read();
+    assert.deepEqual([now.pages,now.background,now.ids.length],[0,"12_beast_01_canyon",1]);
+    await snap("beast-1");
+    await open(11,5);
+    await category("beast");
+    assert.equal((await read()).pages,2);
+    await page.locator("#collection-series-next").click();await settled();
+    now=await read();
+    assert.deepEqual([now.background,now.ids.length],["12_beast_02_jungle",1]);
+
+    await open(20,20);
+    for(const [name,backgrounds] of [["buddy",["11_buddy_01_meadow","11_buddy_02_forest"]],["beast",["12_beast_01_canyon","12_beast_02_jungle","12_beast_03_ocean","12_beast_04_snow","12_beast_05_sky"]]]){
+      await category(name);
+      const pages=[],seen=[];
+      for(const [index,background] of backgrounds.entries()){
+        now=await read();
+        assert.deepEqual([now.pages,now.background],[backgrounds.length,background]);
+        pages.push(now);
+        seen.push(...now.ids);
+        await snap(name+"-page-"+(index+1));
+        await page.locator("#collection-series-next").click();await settled();
+      }
+      // Slots never move between backgrounds. Only the flying beasts and the giraffe leave them, upward.
+      const posed=name==="beast"?[7,16,18,19]:[],slots=[];
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{
+        if(!posed.includes(id))return;
+        const [[x,y],[baseX,baseY]]=[at[i],slots[i]].map(value=>value.match(/[\d.]+/g).map(Number));
+        assert.equal(x,baseX);assert.ok(y<baseY-20,"vehicle "+id+" stands higher");
+      });
+      assert.equal(new Set(seen).size,20);
+    }
+    // Back on beast page 1: the centre of every beast opens that beast, front and rear alike.
+    const ids=(await read()).ids;
+    const centre=id=>page.evaluate(id=>{const r=document.querySelector('#collection-category-items .collection-scene-item[data-vehicle="'+id+'"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.6};},id);
+    for(const id of ids){
+      const p=await centre(id);
+      assert.equal(await page.evaluate(p=>Number(document.elementFromPoint(p.x,p.y).dataset.vehicle),p),id);
+    }
+    const from=await centre(ids[0]),to=await centre(ids[3]);
+    await page.mouse.move(from.x,from.y);await page.mouse.down();await page.waitForTimeout(500);
+    await page.mouse.move(to.x,to.y,{steps:5});await page.mouse.up();await settled();
+    assert.deepEqual((await read()).ids,[ids[3],ids[1],ids[2],ids[0]]);
+    const tap=await centre(ids[2]);
+    await page.waitForTimeout(100);
+    await page.mouse.click(tap.x,tap.y);
+    await page.locator("dialog.mq-info-dialog[open], dialog[open]").first().waitFor({timeout:5000});
+    await page.waitForTimeout(700);
+    await snap("beast-sheet");
+  }},
+  // MQ-31: the octagon switch shows either the beast or the super robot with its buddy.
+  {id:"collection-detail-mode", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator("#detail-mode-switch").count()){await snap("before-mode","unavailable");return;}
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:i===2?120:300})));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    const shows=(art,companion,mode)=>page.waitForFunction(([art,companion,mode])=>{
+      const image=document.getElementById("detail-super-art");
+      return image.src.includes(art)&&image.complete&&document.getElementById("detail-evolution-layout").style.visibility!=="hidden"
+        &&Boolean(document.querySelector("#collection-detail-screen .detail-egg"))===companion
+        &&document.querySelector('[data-detail-mode][aria-pressed="true"]').dataset.detailMode===mode;
+    },[art,companion,mode]);
+    const choose=mode=>page.locator('[data-detail-mode="'+mode+'"]').click();
+    const sheet=async(selector,title)=>{
+      await page.waitForTimeout(400);
+      await page.locator(selector).dispatchEvent("click");
+      await page.locator(".mq-character-info").waitFor();
+      assert.match(await page.locator(".mq-info-title").textContent(),title);
+      await page.locator(".mq-info-close").click();
+      await page.locator(".mq-character-info").waitFor({state:"detached"});
+      assert.equal(await page.locator("#detail-picture").evaluate(node=>node.scrollLeft),0);
+    };
+    // MQ-37: exactly the fused vehicles wear the small beast medal, clear of the name band.
+    assert.equal(await page.locator("#collection-grid .card-mode-medals > i").count(),19);
+    assert.equal(await page.locator('#collection-grid [data-vehicle="2"] .card-mode-medals').count(),0);
+    await snap("garage-medals");
+    await page.locator('#collection-grid [data-vehicle="1"]').click();
+    await shows("02_lion_beast_mode",false,"beast");
+    await snap("fire-beast");
+    await sheet("#detail-super-art",/ビースト/);
+    await choose("super-robot");
+    await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
+    await snap("fire-super-robot");
+    await sheet("#detail-super-art",/スーパーロボット/);
+    await sheet("#collection-detail-screen .detail-egg",/バディ/);
+    // The last of several quick taps wins.
+    await choose("beast");await choose("super-robot");await choose("beast");
+    await shows("02_lion_beast_mode",false,"beast");
+    // A vehicle that has not fused yet has nothing to switch.
+    await choose("super-robot");await page.locator("#detail-next").click();
+    await shows("03_ambulance_super_robot_equipped",true,"super-robot");
+    assert.equal(await page.locator("#detail-mode-switch").isVisible(),false);
+    await page.locator("#detail-prev").click();
+    await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
+    assert.equal(await page.locator("#detail-mode-switch").isVisible(),true);
+  }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -784,6 +932,51 @@ module.exports = [
     await page.locator("#mode-select-screen.active").waitFor();
     assert.equal(await page.locator(".mq-character-info").count(),0);
     assert.equal(await page.locator("#collection-stage > #collection-exit-confirm").count(),1);
+  }},
+  {id:"qa-character-info", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    const live=()=>page.evaluate(()=>{const s=window.MQProfileStorage.createProfileStorage(localStorage);return JSON.stringify([s.getIncubator(),s.getRewardProgress()]);});
+    // Known live progress, to prove that switching QA off brings it back.
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(Array.from({length:20},(_,i)=>({discovered:i<3,friendship:i<3?5:0,friendly:i<3,stage:i<3?2:1,energy:i<3?7:0,masterMedal:false}))));
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    const before=await live();
+    const admin=async()=>{
+      await page.locator("#admin-settings-button").click();
+      for(const digit of "3710") await page.locator('[data-admin-pin-digit="'+digit+'"]').click();
+    };
+    await admin();
+    await page.locator("#admin-qa-toggle").click();
+    await page.locator('[data-qa-scenario="character-info"]').click();
+    const button=page.locator("#incubator-room-button");
+    await button.waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor();
+    await snap("garage");
+    await button.click();
+    await page.locator("#incubator-room:not([hidden])").waitFor();
+    assert.equal(await page.locator(".incubator-slot.is-locked").count(),0);
+    // An egg in the first machine, a buddy in the second.
+    for(const slot of [0,1]) {
+      await page.locator(".incubator-chamber").nth(slot).click();
+      const cards=page.locator(".incubator-picker-card");
+      await cards.first().waitFor();
+      if(slot===0) await snap("picker");
+      await cards.nth(slot===0?0:await cards.count()-1).click();
+      await page.locator(".incubator-picker").waitFor({state:"detached"});
+      await page.waitForFunction(n=>document.querySelectorAll(".incubator-target").length===n,slot+1);
+    }
+    await snap("room");
+    await page.locator("#incubator-room-back").click();
+    await button.waitFor();
+    assert.equal(await page.locator("#collection-grid .card-mode-medals").count(),5);
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    await admin();
+    await Promise.all([page.waitForEvent("load"),page.locator("#admin-qa-toggle").click()]);
+    await page.locator("#start-screen.active").waitFor();
+    assert.equal(await live(),before);
   }},
   {id:"vehicle-request", async run({page,url,snap}) {
     await start(page,url);

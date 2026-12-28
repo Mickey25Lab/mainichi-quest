@@ -3634,12 +3634,14 @@ html.mq-viewport-landscape-pinned body {
 .category-button[hidden] { display:none; }
 .category-button + .category-button { margin-left:-12px; }
 .category-button-summary + .category-button { margin-left:14px; }
-.category-button:nth-child(1) { z-index:6; }
-.category-button:nth-child(2) { z-index:5; }
-.category-button:nth-child(3) { z-index:4; }
-.category-button:nth-child(4) { z-index:3; }
-.category-button:nth-child(5) { z-index:2; }
-.category-button:nth-child(6) { z-index:1; }
+.category-button:nth-child(1) { z-index:8; }
+.category-button:nth-child(2) { z-index:7; }
+.category-button:nth-child(3) { z-index:6; }
+.category-button:nth-child(4) { z-index:5; }
+.category-button:nth-child(5) { z-index:4; }
+.category-button:nth-child(6) { z-index:3; }
+.category-button:nth-child(7) { z-index:2; }
+.category-button:nth-child(8) { z-index:1; }
 .category-button.selected {
   z-index:20;
   transform:translateY(-5px);
@@ -4041,6 +4043,9 @@ html.mq-viewport-landscape-pinned body {
   background:rgba(0,20,70,.314);
   filter:blur(24px);
 }
+/* MQ-35/36: buddies and beasts stand on the platforms painted into each background. */
+.collection-scene-item-buddy .collection-scene-shadow { background:rgba(12,18,30,.42); filter:blur(7px); }
+.collection-scene-item-beast .collection-scene-shadow { background:rgba(2,6,14,.6); filter:blur(12px); }
 .collection-scene-new-orb {
   position:absolute;
   z-index:3;
@@ -6447,24 +6452,33 @@ html.mq-viewport-landscape-pinned body {
 #collection-detail-screen .detail-evolution-slot { touch-action:manipulation; }
 /* MQ-27: independent hit regions; artwork, shadow and stacking stay unchanged. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot { pointer-events:none; }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit {
+.collection-category-scene .collection-super-hit {
   position:absolute; display:block; pointer-events:auto; touch-action:none; cursor:pointer;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
 /* Separate siblings above all visual robot layers; rear hit regions win overlaps. */
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-front {
+.collection-category-scene .collection-super-hit.is-front {
   left:calc(var(--item-x) - var(--item-size) * .38);
   top:calc(var(--item-y) + var(--item-size) * .32);
   width:calc(var(--item-size) * .76); height:calc(var(--item-size) * .63);
   z-index:1000;
 }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-rear {
+.collection-category-scene .collection-super-hit.is-rear {
   left:calc(var(--item-x) - var(--item-size) * .55);
   top:calc(var(--item-y) - var(--item-size) * .05);
   width:calc(var(--item-size) * 1.10); height:calc(var(--item-size) * 1.05);
   z-index:1001;
 }
-.collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+.collection-category-scene.is-page-sliding .collection-super-hit { pointer-events:none; }
+/* Beasts stand almost directly behind each other, so the two rows must not share a tap area. */
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-front {
+  left:calc(var(--item-x) - var(--item-size) * .46); width:calc(var(--item-size) * .92);
+  top:calc(var(--item-y) + var(--item-size) * .1); height:calc(var(--item-size) * .86);
+}
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-rear {
+  left:calc(var(--item-x) - var(--item-size) * .47); width:calc(var(--item-size) * .94);
+  top:var(--item-y); height:calc(var(--item-size) * .86);
+}
 
 /* MQ-53: grading circle below arithmetic content, above the card surface. */
 .play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }
@@ -6858,3 +6872,30 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage > #collection-exit-confirm { z-index:1020; }
 .mq-info-canvas > #collection-exit-confirm { z-index:10002; }
 .mq-info-canvas > .collection-time-panel { z-index:10003; }
+
+/* MQ-31: metal octagon switch between the super robot with its buddy and the beast. */
+.detail-mode-switch { position:absolute; z-index:7; top:22px; right:212px; display:flex; gap:14px; }
+.detail-mode-switch[hidden] { display:none; }
+.detail-mode-switch button {
+  box-sizing:border-box; width:104px; height:104px; margin:0; padding:0; border:0; display:grid; place-items:center; cursor:pointer;
+  background:url("./assets/ui/collection_detail/mode_button_off.svg") center/100% 100% no-repeat;
+  filter:drop-shadow(0 5px 4px rgba(0,8,28,.6)); transform:scale(.84); transition:transform .18s ease-out;
+}
+.detail-mode-switch button > img { width:66px; height:66px; opacity:.62; filter:drop-shadow(0 2px 0 rgba(0,0,0,.7)); pointer-events:none; }
+.detail-mode-switch button[aria-pressed="true"] {
+  background-image:url("./assets/ui/collection_detail/mode_button_on.svg"); transform:none;
+  filter:drop-shadow(0 0 3px #fff6c8) drop-shadow(0 0 11px rgba(255,190,40,.95)) drop-shadow(0 5px 4px rgba(0,8,28,.5));
+}
+.detail-mode-switch button[aria-pressed="true"] > img { opacity:1; filter:drop-shadow(0 2px 1px rgba(90,35,0,.9)); }
+.detail-mode-switch button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+/* Focus returning from a sheet must not scroll the picture sideways under the fixed header. */
+.collection-detail-stage .detail-picture { overflow:clip; }
+
+/* MQ-37: small mode medals on the garage cards. Four fit above the name band. */
+.card-mode-medals { position:absolute; z-index:6; left:6px; top:4px; display:flex; flex-direction:column; gap:0; pointer-events:none; }
+.card-mode-medals > i {
+  width:37px; height:37px; display:grid; place-items:center; filter:drop-shadow(0 2px 2px rgba(0,10,40,.7));
+  background:url("./assets/ui/collection_detail/mode_button_on.svg") center/100% 100% no-repeat;
+}
+.card-mode-medals img { width:26px; height:26px; filter:drop-shadow(0 1px 1px rgba(90,35,0,.9)); }
+.phonics-scan-showcase .is-phonics-art-only .card-mode-medals { display:none; }
