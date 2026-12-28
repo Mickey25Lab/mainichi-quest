@@ -267,6 +267,17 @@
       return mutateProfile(profileId, (profile) => { profile.displayName = name; });
     }
 
+    // クラウドから受け取った1人分の記録を、同じIDのプロフィールとして入れる。ほかの子の記録は変えない。
+    function putProfile(value) {
+      const profile = normalizeProfile(value);
+      if (!profile) throw new Error("invalid profile");
+      const registry = readRegistry();
+      const index = registry.profiles.findIndex((item) => item.profileId === profile.profileId);
+      if (index < 0) registry.profiles.push(profile); else registry.profiles[index] = profile;
+      writeRegistry(registry);
+      return clone(profile);
+    }
+
     function mutateActiveProfile(mutator) {
       const id = ensureActiveProfile();
       if (!id) throw new Error("active profile is missing");
@@ -718,7 +729,7 @@
 
     return {
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName,
+      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,

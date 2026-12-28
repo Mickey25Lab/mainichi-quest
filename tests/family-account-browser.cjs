@@ -8,14 +8,14 @@ const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../dist");
 const TYPES = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".webp":"image/webp", ".svg":"image/svg+xml" };
-let server, baseUrl, browser, operator, family, apiDown = false, apiCalls = 0;
+let server, baseUrl, browser, operator, family, saves, apiDown = false, apiCalls = 0;
 
 test.before(async () => {
   const { createTestDb } = await import("./server/d1.mjs");
   const { createStore } = await import("../server/src/store.mjs");
   const { onRequest } = await import("../functions/api/[[path]].js");
   const DB = createTestDb();
-  ({ family } = createStore(DB));
+  ({ family, saves } = createStore(DB));
   operator = createStore(DB).forOperator("test");
   server = http.createServer(async (request, response) => {
     const url = new URL(request.url, baseUrl);
@@ -286,4 +286,75 @@ test("通信できないときも、記録のある端末は遊べて、画面�
   await press(page, "もう一度ためす");
   await title(page, "おうちのアカウント");
   assert.deepEqual(await records(page), before);
+});
+
+// 遊んだ結果の代わりに、アプリと同じ保存の関数でポイントを増やす。
+const earn = (page, count) => page.evaluate((n) => {
+  const store = window.MQProfileStorage.createProfileStorage(localStorage);
+  store.commitRewardProgressWithPoints(Array.from({ length: 20 }, (_, i) => (
+    { discovered: i < n, friendship: i < n ? 5 : 0, friendly: i < n, stage: 1, energy: 0, masterMedal: false })));
+}, count);
+const points = async (page) => players(await storage(page))[0].pointLedger?.total ?? 0;
+const cloudSave = async (home) => (await saves.getSave(home.id, (await family.getAccount(home.id)).users[0].id));
+const waitCloud = async (home, expected) => {
+  for (let i = 0; i < 50; i += 1) { if ((await cloudSave(home))?.points === expected) return; await new Promise((resolve) => setTimeout(resolve, 100)); }
+  assert.equal((await cloudSave(home))?.points, expected);
+};
+const boot = async (page) => { await page.reload(); await page.locator("#start-screen.active").waitFor(); };
+
+test("2台目の端末は続きから始まり、進んだ記録を受け取る", async (t) => {
+  const home = await newFamily();
+  const first = await openDevice(t);
+  await join(first, home.invite);
+  await play(first);
+  await earn(first, 3);
+  const earned = await points(first);
+  assert.ok(earned > 0);
+  await boot(first);
+  await waitCloud(home, earned);
+
+  await openManager(first);
+  await first.locator(".family-row", { hasText: "最後の保存：今日" }).waitFor();
+  await shot(first, "9");
+  await press(first, "コードを出す");
+  const code = await first.locator("#family-device-code").textContent();
+  const second = await openDevice(t);
+  await title(second, "マイクエへ ようこそ");
+  await press(second, "ほかのコードを使う（復旧・別の端末）");
+  await second.fill("#family-code", code);
+  await press(second, "次へ");
+  await title(second, "登録できました");
+  await play(second);
+  assert.equal(await points(second), earned);
+
+  await earn(second, 6);
+  const more = await points(second);
+  await boot(second);
+  await waitCloud(home, more);
+  await boot(first);
+  await first.waitForFunction((n) => JSON.parse(localStorage.getItem("warizan-robot:profiles-v1")).profiles[0].pointLedger.total === n, more);
+  await ready(first);
+  assert.equal(await first.locator("#family-overlay").isVisible(), false);
+
+  // 受け取る前に両方で遊んだ場合は、選ぶ画面を出す。
+  await earn(second, 8);
+  await boot(second);
+  await waitCloud(home, await points(second));
+  await earn(first, 7);
+  const mine = await points(first);
+  await boot(first);
+  await first.locator("#level-up-close").click();
+  await title(first, "そらさんの記録が2つあります");
+  await shot(first, "10");
+  assert.equal(await points(first), mine);
+  await press(first, "あとで決める");
+  assert.equal(await first.locator("#parent-settings-button.family-attention").count(), 1);
+  await openManager(first);
+  await press(first, "そらさんの記録を選ぶ");
+  await Promise.all([first.waitForEvent("load"), first.locator(".family-row", { hasText: "クラウドの記録" }).getByRole("button").click()]);
+  await first.locator("#start-screen.active").waitFor();
+  assert.equal(await points(first), await points(second));
+  await ready(first);
+  assert.equal(await first.locator("#parent-settings-button.family-attention").count(), 0);
+  assert.deepEqual([...first.errors, ...second.errors], []);
 });

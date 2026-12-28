@@ -9495,7 +9495,7 @@
       $("profile-manager-overlay").hidden = true;
     });
   });
-  const createNewPlayer = (name) => profileStore.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
   window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();

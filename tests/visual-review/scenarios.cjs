@@ -11,13 +11,20 @@ async function start(page, url) {
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
     // 架空の家庭の応答を返す。サーバーの動作は tests/family-account-browser.cjs で確かめる。
-    let users = [], signedIn = false;
+    let users = [], signedIn = false, save = null;
     await page.route("**/api/v1/**", async route => {
       const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
       const method = route.request().method();
       const reply = (status, body) => route.fulfill({status, contentType:"application/json", body:JSON.stringify(body)});
       if (path === "session") { signedIn = true; return reply(201, {recoveryCode:"9DWP-3HVE-K6N2-YB8M"}); }
       if (!signedIn) return reply(401, {error:"unauthenticated"});
+      if (path.endsWith("/save")) {
+        if (method === "GET") return reply(200, {save});
+        const {profile, baseVersion} = route.request().postDataJSON();
+        if (baseVersion !== (save?.version ?? 0)) return reply(409, {error:"save_conflict"});
+        save = {version:baseVersion+1, savedAt:Date.now(), points:profile.pointLedger?.total ?? 0, acquisitions:0, profile};
+        return reply(200, {save});
+      }
       if (path === "device-codes") return reply(201, {code:"4TRC-7KQ2", expiresAt:Date.now()+600000});
       if (path === "users" && method === "POST") {
         users.push({id:"u"+users.length, number:"H7K-3QD-"+(users.length+1), status:"active", ...route.request().postDataJSON()});
@@ -56,6 +63,17 @@ module.exports = [
     await press("コードを出す");
     await page.locator("#family-device-code").waitFor();
     await snap("device-code");
+    // 別の端末でも遊んだことにして、記録を選ぶ画面を出す。
+    if (!save) return; // 変更前の版
+    save = {...save, version:save.version+1, points:120, profile:{...save.profile, pointLedger:{...save.profile.pointLedger, total:120}}};
+    await page.evaluate(() => {
+      const store = window.MQProfileStorage.createProfileStorage(localStorage);
+      store.commitRewardProgressWithPoints(Array.from({length:20}, (_,i) => (
+        {discovered:i<1,friendship:0,friendly:false,stage:1,energy:0,masterMedal:false})));
+    });
+    await page.reload();
+    await page.getByRole("heading", {name:"そらさんの記録が2つあります"}).waitFor();
+    await snap("choose-record");
   }},
   {id:"charge-search", video:true, async run({page,url,snap}) {
     const assert = require("node:assert/strict");
