@@ -216,6 +216,15 @@
     Object.freeze({ localIds:[4,5], size:255, contactY:626, anchorY:.938, shadowWidth:152, centers:[491,909] }),
     Object.freeze({ localIds:[1,2,3], size:315, contactY:822, anchorY:.938, shadowWidth:190, centers:[288,700,1112] })
   ]);
+  // Beasts that break the shared stance everywhere they are shown: the racing bike, helicopter
+  // and jet fly above the ground, and the giraffe is drawn larger so that it towers.
+  // rise is a fraction of the artwork size; zoom multiplies the shared size, feet in place.
+  const beastPoses = Object.freeze({
+    7:Object.freeze({ rise:0, listZoom:1.2, detailZoom:1.17 }),
+    16:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    18:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 })
+  });
   const beastCollectionSlots = Object.freeze([
     Object.freeze({ x:357, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
     Object.freeze({ x:1047, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
@@ -7590,7 +7599,7 @@
     const shadowWidth = layout.shadowWidth ?? (kind === "vehicle" ? layout.size * .70 : layout.size * .88);
     const shadowHeight = layout.shadowHeight ?? (kind === "vehicle" ? layout.size * .075 : Math.max(16, layout.size * .13));
     const shadowY = layout.contactY + (layout.shadowOffsetY ?? (kind === "vehicle" ? 0 : -7));
-    const top = layout.contactY - layout.size * anchorY;
+    const top = layout.contactY - layout.size * anchorY - (layout.rise || 0);
     const rowDepth = Math.round(layout.contactY);
     const newKinds = { vehicle: ["vehicle_discovered", "friendship_complete"], robot: ["robot"], "super-robot": ["super_robot", "super_robot_equipped"], equipment: ["super_robot_equipped"], medal: ["master_medal"] };
     const sessionKind = ({ buddy:"buddy", beast:"fusion" })[kind];
@@ -7619,7 +7628,10 @@
   function renderFourUpCollectionScene(category, slots) {
     const order = collectionSceneOrder(category), pageSize = 4;
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
-    return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, category, slots[position])).join("");
+    return pageItems.map((vehicleIndex, position) => {
+      const slot = slots[position], pose = category === "beast" && beastPoses[vehicleIndex];
+      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
+    }).join("");
   }
   function renderMedalCollectionScene() {
     return collectionSceneOrder("medal").slice(0, medalCollectionSlots.length)
@@ -7993,13 +8005,14 @@
   // Garage portrait of each beast, by vehicle index: size against the shared 0.72 canvas, and how
   // far down the artwork (0 to 1) the name band cuts it. Tuned by eye so that the face clears the
   // band and the master medal behind stays readable. Unlisted beasts keep the shared portrait.
+  // The flying beasts sit one name-band height (30px) higher.
   const beastCardPortraits = Object.freeze({
-    2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
-    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86], 18:[.92,.75]
+    2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 7:[1.35,.71], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
+    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30]
   });
   function cardPortrait(index, progress) {
-    const [size, cut] = (isFused(progress) && beastCardPortraits[index]) || [];
-    return size ? { "--summary-canvas-scale":(.72 * size).toFixed(4), "--summary-canvas-bottom-offset":`${((cut - 1) * 166.8 * size).toFixed(1)}px` } : {};
+    const [size, cut, rise = 0] = (isFused(progress) && beastCardPortraits[index]) || [];
+    return size ? { "--summary-canvas-scale":(.72 * size).toFixed(4), "--summary-canvas-bottom-offset":`${((cut - 1) * 166.8 * size + rise).toFixed(1)}px` } : {};
   }
   function updateCardMode(card, progress) {
     Object.entries(cardPortrait(Number(card.dataset.vehicle), progress)).forEach(([name, value]) => card.style.setProperty(name, value));
@@ -8177,9 +8190,10 @@
       const superRobotSeries = showsBeast ? "beast" : progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
-      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale));
+      const pose = showsBeast && beastPoses[vehicleIndex];
+      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
       superArt.style.setProperty("--detail-super-x", sharedDisplay.x);
-      superArt.style.setProperty("--detail-super-y", sharedDisplay.y);
+      superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
       delete superArt.dataset.displaySeries;
       superArt.style.removeProperty("--detail-super-scale");

@@ -719,15 +719,23 @@ module.exports = [
     await open(20,20);
     for(const [name,backgrounds] of [["buddy",["11_buddy_01_meadow","11_buddy_02_forest"]],["beast",["12_beast_01_canyon","12_beast_02_jungle","12_beast_03_ocean","12_beast_04_snow","12_beast_05_sky"]]]){
       await category(name);
-      let slots=null;const seen=[];
+      const pages=[],seen=[];
       for(const [index,background] of backgrounds.entries()){
         now=await read();
         assert.deepEqual([now.pages,now.background],[backgrounds.length,background]);
-        slots??=now.at;assert.deepEqual(now.at,slots,"slots never move between backgrounds");
+        pages.push(now);
         seen.push(...now.ids);
         await snap(name+"-page-"+(index+1));
         await page.locator("#collection-series-next").click();await settled();
       }
+      // Slots never move between backgrounds. Only the flying beasts and the giraffe leave them, upward.
+      const posed=name==="beast"?[7,16,18,19]:[],slots=[];
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{
+        if(!posed.includes(id))return;
+        const [[x,y],[baseX,baseY]]=[at[i],slots[i]].map(value=>value.match(/[\d.]+/g).map(Number));
+        assert.equal(x,baseX);assert.ok(y<baseY-20,"vehicle "+id+" stands higher");
+      });
       assert.equal(new Set(seen).size,20);
     }
     // Back on beast page 1: the centre of every beast opens that beast, front and rear alike.
