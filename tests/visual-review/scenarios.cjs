@@ -925,6 +925,51 @@ module.exports = [
     assert.equal(await page.locator(".mq-character-info").count(),0);
     assert.equal(await page.locator("#collection-stage > #collection-exit-confirm").count(),1);
   }},
+  {id:"qa-character-info", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    const live=()=>page.evaluate(()=>{const s=window.MQProfileStorage.createProfileStorage(localStorage);return JSON.stringify([s.getIncubator(),s.getRewardProgress()]);});
+    // Known live progress, to prove that switching QA off brings it back.
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(Array.from({length:20},(_,i)=>({discovered:i<3,friendship:i<3?5:0,friendly:i<3,stage:i<3?2:1,energy:i<3?7:0,masterMedal:false}))));
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    const before=await live();
+    const admin=async()=>{
+      await page.locator("#admin-settings-button").click();
+      for(const digit of "3710") await page.locator('[data-admin-pin-digit="'+digit+'"]').click();
+    };
+    await admin();
+    await page.locator("#admin-qa-toggle").click();
+    await page.locator('[data-qa-scenario="character-info"]').click();
+    const button=page.locator("#incubator-room-button");
+    await button.waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor();
+    await snap("garage");
+    await button.click();
+    await page.locator("#incubator-room:not([hidden])").waitFor();
+    assert.equal(await page.locator(".incubator-slot.is-locked").count(),0);
+    // An egg in the first machine, a buddy in the second.
+    for(const slot of [0,1]) {
+      await page.locator(".incubator-chamber").nth(slot).click();
+      const cards=page.locator(".incubator-picker-card");
+      await cards.first().waitFor();
+      if(slot===0) await snap("picker");
+      await cards.nth(slot===0?0:await cards.count()-1).click();
+      await page.locator(".incubator-picker").waitFor({state:"detached"});
+      await page.waitForFunction(n=>document.querySelectorAll(".incubator-target").length===n,slot+1);
+    }
+    await snap("room");
+    await page.locator("#incubator-room-back").click();
+    await button.waitFor();
+    assert.equal(await page.locator("#collection-grid .card-mode-medals").count(),5);
+    await page.reload();
+    await page.locator("#start-screen.active").waitFor();
+    await admin();
+    await Promise.all([page.waitForEvent("load"),page.locator("#admin-qa-toggle").click()]);
+    await page.locator("#start-screen.active").waitFor();
+    assert.equal(await live(),before);
+  }},
   {id:"vehicle-request", async run({page,url,snap}) {
     await start(page,url);
     await page.locator("#admin-settings-button").click();

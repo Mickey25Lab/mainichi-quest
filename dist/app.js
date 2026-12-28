@@ -835,6 +835,9 @@
         }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
+          // Eggs, buddies and beasts only exist past the unlock, so all three incubators are open.
+          profileStore.setActiveQaState({...qa,incubator:window.MQIncubator.qaScenario("incubator-all").state});
+          incubatorPending=null;
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
           void openCollection({showSessionMarkers:false,durationMs:300000});
           return;
