@@ -219,7 +219,7 @@
         hint("本名のフルネームは入れないでください。"),
         h("div", { class: "family-label" }, "性別"),
         h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
-        hint("これから登場するお子さまのアバターが、選んだ性別に合わせて決まります。「回答しない」は、おまかせになります。マイクエをよりよくするためにも使います。"),
+        hint("選んだ性別に合わせてお子さまのアバターが決まります。「回答しない」は、おまかせになります。"),
         h("div", { class: "family-label" }, "生まれた年と月"),
         h("div", { class: "family-pair" }, year, month),
         hint("日にち・住所・電話番号・学校名・写真などの登録は不要です。"),
