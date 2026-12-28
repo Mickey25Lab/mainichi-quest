@@ -92,7 +92,7 @@
         dailyMission: { date: null, completedCounts: {} },
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
-        collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] },
+        collectionSceneOrder: normalizeCollectionSceneOrder(),
         collectionManualOrder: {},
         collectionCategorySeen: [],
         legacyHistory: null,
@@ -142,9 +142,14 @@
     }, []);
   }
 
+  const collectionCategoryKeys = ["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"];
+  // Data saved before a category existed simply gets an empty order for it.
+  function normalizeCollectionSceneOrder(value) {
+    return Object.fromEntries(collectionCategoryKeys.map((key) => [key, Array.isArray(value?.[key]) ? value[key].filter((id) => Number.isInteger(id) && id >= 0 && id < 20) : []]));
+  }
   function normalizeCollectionManualOrder(value) {
     const result = {};
-    for (const key of ["vehicle", "robot", "super-robot", "equipment", "medal"]) {
+    for (const key of collectionCategoryKeys) {
       const entry = value?.[key];
       if (!Array.isArray(entry?.order) || !Number.isSafeInteger(entry.sequence) || entry.sequence < 0) continue;
       result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < 20))], sequence: entry.sequence };
@@ -173,18 +178,11 @@
       completedCounts: dailyMission?.completedCounts && typeof dailyMission.completedCounts === "object" ? clone(dailyMission.completedCounts) : {},
       ...(Number.isInteger(dailyMission?.questRewardLevel) && dailyMission.questRewardLevel >= 1 ? { questRewardLevel:dailyMission.questRewardLevel } : {})
     };
-    const sceneOrder = value.progress?.collectionSceneOrder;
-    profile.progress.collectionSceneOrder = {
-      vehicle: Array.isArray(sceneOrder?.vehicle) ? sceneOrder.vehicle.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      robot: Array.isArray(sceneOrder?.robot) ? sceneOrder.robot.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      "super-robot": Array.isArray(sceneOrder?.["super-robot"]) ? sceneOrder["super-robot"].filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      equipment: Array.isArray(sceneOrder?.equipment) ? sceneOrder.equipment.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      medal: Array.isArray(sceneOrder?.medal) ? sceneOrder.medal.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : []
-    };
+    profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value.progress?.collectionSceneOrder);
     profile.progress.collectionManualOrder = normalizeCollectionManualOrder(value.progress?.collectionManualOrder);
     const collectionCategorySeen = value.progress?.collectionCategorySeen;
     profile.progress.collectionCategorySeen = Array.isArray(collectionCategorySeen)
-      ? [...new Set(collectionCategorySeen.filter((item) => ["vehicle", "robot", "super-robot", "equipment", "medal"].includes(item)))]
+      ? [...new Set(collectionCategorySeen.filter((item) => collectionCategoryKeys.includes(item)))]
       : null;
     profile.progress.legacyHistory = value.progress?.legacyHistory ?? null;
     profile.progress.legacyRanking = value.progress?.legacyRanking ?? null;
@@ -261,6 +259,12 @@
       registry.profiles[index] = normalizeProfile(profile);
       writeRegistry(registry);
       return clone(registry.profiles[index]);
+    }
+
+    function setDisplayName(profileId, displayName) {
+      const name = normalizeDisplayName(displayName);
+      if (!name) throw new Error("display name is required");
+      return mutateProfile(profileId, (profile) => { profile.displayName = name; });
     }
 
     function mutateActiveProfile(mutator) {
@@ -618,19 +622,11 @@
     }
 
     function getCollectionSceneOrder() {
-      const value = getActiveProfile()?.progress?.collectionSceneOrder;
-      return clone(value || { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] });
+      return normalizeCollectionSceneOrder(getActiveProfile()?.progress?.collectionSceneOrder);
     }
     function setCollectionSceneOrder(value) {
-      const next = value && typeof value === "object" ? value : {};
       return mutateActiveProfile((profile) => {
-        profile.progress.collectionSceneOrder = {
-          vehicle: Array.isArray(next.vehicle) ? next.vehicle.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          robot: Array.isArray(next.robot) ? next.robot.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          "super-robot": Array.isArray(next["super-robot"]) ? next["super-robot"].filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          equipment: Array.isArray(next.equipment) ? next.equipment.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          medal: Array.isArray(next.medal) ? next.medal.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : []
-        };
+        profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value);
       });
     }
 
@@ -649,8 +645,7 @@
       return Array.isArray(value) ? clone(value) : null;
     }
     function setCollectionCategorySeen(value) {
-      const allowed = new Set(["vehicle", "robot", "super-robot", "equipment", "medal"]);
-      const next = Array.isArray(value) ? [...new Set(value.filter((item) => allowed.has(item)))] : [];
+      const next = Array.isArray(value) ? [...new Set(value.filter((item) => collectionCategoryKeys.includes(item)))] : [];
       return mutateActiveProfile((profile) => {
         profile.progress.collectionCategorySeen = next;
       });
@@ -693,7 +688,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] }, collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -723,7 +718,7 @@
 
     return {
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile,
+      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
