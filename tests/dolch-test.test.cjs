@@ -37,7 +37,7 @@ test("test uses first-attempt grading, separate errors per word/step, and 3 spee
   assert.match(source,/if\(ok\)\{if\(s\.mistakes\[word\]\[phase\]===0\)s\.score\[phase\]\+\+/);
   assert.match(source,/else s\.mistakes\[s\.words\[s\.index\]\.word\]\[phase\]\+\+/);
   assert.match(source,/if\(\+\+count<3\)speechDelay=setTimeout\(utter,800\)/);
-  assert.match(source,/u\.rate=\.85;u\.pitch=1\.2;u\.volume=1/);
+  assert.match(source,/window\.MQEnglishVoice\.speak\(current\.word,/,"plays the shared recordings");
   assert.match(source,/stopSpeech\(\);s\.speaking=false;/);
   assert.match(source,/setTimeout\(async\(\)=>\{stepTimer=0;[\s\S]*\},500\)/);
   assert.match(source,/mq\.dolch-test\.v1\./);

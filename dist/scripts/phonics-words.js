@@ -93,7 +93,7 @@
     playbackSerial++;
     if (speechTimer) clearTimeout(speechTimer);
     speechTimer = 0;
-    try { window.speechSynthesis?.cancel(); } catch (_) {}
+    window.MQEnglishVoice.stop();
   }
   function render() {
     if (!session) return;
@@ -171,46 +171,34 @@
       get("phonics-words-picture").hidden = true;
       get("phonics-words-picture").replaceChildren();
     }
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
-      // No false claim of completion if speech is unsupported.
-      session.playing = false;
-      get("phonics-words-replay").disabled = false;
-      get("phonics-words-action").disabled = false;
-      return;
-    }
     let spoken = 0;
     const speakNext = () => {
       if (!session || session.words[session.index] !== current || playbackSerial !== serial) return;
-      const utterance = new SpeechSynthesisUtterance(current.word.toLowerCase());
-      utterance.lang = "en-US";
-      utterance.rate = .85;
-      utterance.pitch = 1.2;
-      utterance.volume = 1;
-      const us = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace("_","-") === "en-us");
-      if (us) utterance.voice = us;
-      utterance.onend = () => {
-        if (!session || session.words[session.index] !== current || playbackSerial !== serial) return;
-        spoken++;
-        if (spoken === 3) {
-          if (retainMeaning) {
-            session.playing = false;
-            get("phonics-words-replay").disabled = false;
-            get("phonics-words-action").disabled = false;
-          } else void revealMeaning(current, serial);
-          return;
+      window.MQEnglishVoice.speak(current.word, {
+        onend() {
+          if (!session || session.words[session.index] !== current || playbackSerial !== serial) return;
+          spoken++;
+          if (spoken === 3) {
+            if (retainMeaning) {
+              session.playing = false;
+              get("phonics-words-replay").disabled = false;
+              get("phonics-words-action").disabled = false;
+            } else void revealMeaning(current, serial);
+            return;
+          }
+          speechTimer = window.setTimeout(() => {
+            speechTimer = 0;
+            speakNext();
+          }, 800);
+        },
+        // No false claim of completion if speech is unsupported.
+        onerror() {
+          if (!session || playbackSerial !== serial) return;
+          session.playing = false;
+          get("phonics-words-replay").disabled = false;
+          get("phonics-words-action").disabled = false;
         }
-        speechTimer = window.setTimeout(() => {
-          speechTimer = 0;
-          speakNext();
-        }, 800);
-      };
-      utterance.onerror = () => {
-        if (!session || playbackSerial !== serial) return;
-        session.playing = false;
-        get("phonics-words-replay").disabled = false;
-        get("phonics-words-action").disabled = false;
-      };
-      window.speechSynthesis.speak(utterance);
+      });
     };
     speakNext();
   }
@@ -229,19 +217,11 @@
     },1000);
   }
   function speakWord(word, current) {
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return;
-    const voice = new SpeechSynthesisUtterance(word.toLowerCase());
-    voice.lang = "en-US";
-    voice.rate = .85;
-    voice.pitch = 1.2;
-    voice.volume = 1; // Web Speech API maximum (cannot amplify above 100%).
-    const voices = window.speechSynthesis.getVoices();
-    const us = voices.find(v => v.lang.toLowerCase().replace("_","-") === "en-us");
-    if (us) voice.voice = us;
-    voice.onstart = () => {
-      if (session && session.words[session.index] === current && session.heard) pictureAfterOneSecond(current);
-    };
-    window.speechSynthesis.speak(voice);
+    window.MQEnglishVoice.speak(word, {
+      onstart() {
+        if (session && session.words[session.index] === current && session.heard) pictureAfterOneSecond(current);
+      }
+    });
   }
   function next() {
     if (!session || session.playing) return;
@@ -261,21 +241,8 @@
         speakThreeTimes(current);
         return;
       }
-      // iPad WebKit requires the first speech request in the tap handler.
-      // A silent primer unlocks later delayed speech without speaking the word early.
-      if (window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function") {
-        try {
-          const primer = new SpeechSynthesisUtterance("");
-          primer.lang = "en-US";
-          primer.volume = 0;
-          window.speechSynthesis.speak(primer);
-        } catch (_) {}
-      }
-      speechTimer = window.setTimeout(() => {
-        speechTimer = 0;
-        if (!session || session.words[session.index] !== current || !session.heard) return;
-        speakWord(current.word, current);
-      }, 100); // Start promptly; iPad speech synthesis may add its own startup latency.
+      // Start inside the tap: iPad only unlocks audio in the gesture itself.
+      speakWord(current.word, current);
       return;
     }
     clearPictureTimer();
@@ -331,6 +298,7 @@
     const wordPool = mode === "dolch-basic" ? basicVocabulary : mode === "dolch-part2" ? part2Vocabulary : mode === "dolch-part3" ? part3Vocabulary : null;
     const wholeWord = wordPool !== null;
     const words = wholeWord ? shuffle(wordPool).slice(0,10) : vocabulary.flatMap(shuffle);
+    window.MQEnglishVoice.prepare(words.map(item => item.word));
     session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit,onQuitRequest };
     render();
     return wholeWord ? prepareReadingFonts(words) : Promise.resolve();

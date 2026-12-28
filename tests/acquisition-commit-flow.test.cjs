@@ -60,3 +60,17 @@ test("MQ-122 only the medal movie keeps drawing through its final still", () => 
   assert.match(movie,/if\(k===5\|\|t<durations\[k\]-1\.5\)frame=requestAnimationFrame\(tick\)/);
   assert.match(movie,/if\(live>=6\)for/);
 });
+test("MQ-130 a full gauge sparkles 1.5s, then the last picture leads straight to the next vehicle", () => {
+  assert.match(app,/fullGaugeFlashDurationMs = 1500;/);
+  const judge = app.slice(app.indexOf("function judge(answer)"),app.indexOf("function showEggDiscovery("));
+  const cards = app.slice(app.indexOf("function completeNumberCardQuestion"),app.indexOf("function makeMultiplicationDigits"));
+  for (const flow of [judge,cards]) {
+    assert.match(flow,/fullGaugeWaitMs\(progression, reward\)/);
+    assert.match(flow,/if \(reward\) flashFullGauge\("friendship"\)/);
+    assert.match(flow,/if \(reward\) flashFullGauge\(\)/);
+    assert.match(flow,/afterFullGaugeFlash\(/);
+  }
+  const show = app.slice(app.indexOf("function showScreen(id)"),app.indexOf("function holdRewardCurtain"));
+  assert.match(show,/clearRewardCurtain\(\)/);
+  assert.match(app,/!state\.rewardCurtain && !background\.hidden/);
+});
