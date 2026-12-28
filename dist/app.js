@@ -758,14 +758,14 @@
       } catch (error) { console.error(error); setAdminActionStatus("投票データを出力できませんでした。"); }
     });
     menu.append(exportVotes);
-    for (const [days, label] of [[0, "1日目（3回ずつまねする）"], [3, "4日目（1回ずつまねして、テスト）"]]) {
+    for (const [rounds, label] of [[0, "1回目（3回ずつまねする）"], [3, "4回目（1回ずつまねして、テスト）"]]) {
       const words = document.createElement("button");
       words.type = "button";
       words.textContent = "QA：えいごのことば パート3 " + label;
       words.addEventListener("click", () => {
         if (menu.hidden) return;
         closeAdminPanel();
-        startWordLessonMode("dolch-part3", days);
+        startWordLessonMode("dolch-part3", rounds);
       });
       menu.append(words);
     }
@@ -1628,10 +1628,10 @@
     });
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
-  // sampleDays は確認用（QA）。記録もミッションの達成も残さない。
+  // sampleRounds（終えた回数）は確認用（QA）。記録もミッションの達成も残さない。
   const wordLessonParts = Object.freeze({ "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" });
-  function startWordLessonMode(modeId, sampleDays = null) {
-    const qa = sampleDays !== null;
+  function startWordLessonMode(modeId, sampleRounds = null) {
+    const qa = sampleRounds !== null;
     if (!qa) {
       if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
       if (!acceptQuestStart(modeId)) return;
@@ -1644,7 +1644,7 @@
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
       record:!qa,
-      sampleDays:sampleDays || 0,
+      sampleRounds:sampleRounds || 0,
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);

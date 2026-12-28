@@ -1,13 +1,15 @@
 // えいごのことば（MQ-77）：お手本を聞いてまねする練習と、テストを1つのモードにまとめる。
-// 1〜3日目は全部の言葉を3回ずつまねする。4日目からは1回ずつまねしてテストし、
-// 間違えた言葉だけをもう一度まねする。次の日は、前のテストで間違えた言葉を3回にする。
+// 1〜3回目は全部の言葉を3回ずつまねする。4回目からは1回ずつまねしてテストし、
+// 間違えた言葉だけをもう一度まねする。その次は、前のテストで間違えた言葉を3回にする。
+// 日数ではなく、最後まで終えた回数で数える。1日に2回すれば、2日目にテストが始まる。
 // 記録は、テスト履歴（mq.dolch-test.v1.…）に追記する。過去の記録は変更しない。
 (() => {
   "use strict";
-  const imitationDays = 3, fullRepeats = 3, lightRepeats = 1;
+  const imitationRounds = 3, fullRepeats = 3, lightRepeats = 1;
   // 合格の目安（仮）：英語・意味とも9割以上、1語あたり平均15秒以内を、違う日に2回続ける。
   const passRate = .9, passSecondsPerWord = 15;
-  const leadMs = 600, imitateMs = 2000;
+  // 声の間は英会話モード（MQ-22、Kimi決定）に合わせる。最初の声は、端末の音声出力が起きるまで待つ。
+  const wakeMs = 1200, leadMs = 600, meaningMs = 500, repeatMs = 600, imitateMs = 2000;
   const get = id => document.getElementById(id);
   const vocabularyFor = part => part === "part3" ? window.MQPhonicsWords.getPart3Vocabulary()
     : part === "part2" ? window.MQPhonicsWords.getPart2Vocabulary() : window.MQPhonicsWords.getBasicVocabulary();
@@ -17,10 +19,9 @@
     const total = Object.keys(run.mistakes).length;
     return total > 0 && run.english >= total * passRate && run.meaning >= total * passRate && run.seconds <= total * passSecondsPerWord;
   }
-  // その日の内容を決める。days は、最後まで終えた日（日本時間）の一覧。
-  function plan(history, today) {
-    const finished = (history.lesson?.days || []).filter(day => day !== today).length;
-    const testing = finished >= imitationDays;
+  // 今回の内容を決める。rounds は、最後まで終えた回数。
+  function plan(history) {
+    const testing = (history.lesson?.rounds || 0) >= imitationRounds;
     const missed = new Set(testing ? missedWords(lessonRuns(history).at(-1)) : []);
     return { testing, repeatsFor: word => !testing || missed.has(word) ? fullRepeats : lightRepeats };
   }
@@ -34,7 +35,7 @@
   function updateLesson(change) {
     if (!lesson.record) return;
     const history = window.MQDolchTest.readHistory(lesson.profileId, lesson.part);
-    history.lesson = { days:[], ...history.lesson };
+    history.lesson = { rounds:0, ...history.lesson };
     change(history.lesson);
     try { localStorage.setItem(window.MQDolchTest.historyKey(lesson.profileId, lesson.part), JSON.stringify(history)); }
     catch (error) { console.warn("Could not save word lesson progress", error); }
@@ -61,69 +62,83 @@
     window.MQPhonicsWords.appendSpelledWord(node, word, "phonics-words-glyph");
     return node;
   }
-  function cue(kind) {
-    const node = get("word-lesson-cue");
-    node.className = "word-lesson-cue" + (kind ? " is-" + kind : "");
-    node.textContent = kind === "listen" ? "きいてね" : kind === "imitate" ? "まねしてね" : "";
-  }
+  // 「まねしてね」の文字は出したままにする。子どもの番だけ、しゃべっている顔の口が動く。
+  function childTurn(on) { get("word-lesson-cue").className = "word-lesson-cue" + (on ? " is-turn" : ""); }
   function showAction(label) {
     get("word-lesson-action").textContent = label || "";
     get("word-lesson-action").hidden = !label;
+    get("word-lesson-guide").hidden = Boolean(label);
   }
+  function renderTrack() {
+    const percent = Math.round((round.index + round.done / round.repeats) / round.words.length * 100);
+    get("word-lesson-track-fill").style.width = percent + "%";
+    get("word-lesson-track").setAttribute("aria-valuenow", percent);
+  }
+  // 丸は、その回の声が始まるときに灯す。
   function renderDots() {
     get("word-lesson-dots").replaceChildren(...Array.from({ length: round.repeats }, (_, index) => {
       const dot = document.createElement("i");
       if (index < round.done) dot.className = "is-done";
       return dot;
     }));
+    renderTrack();
   }
-  function showWord() {
+  function showWord(delay = leadMs) {
     const { word, meaning, label } = round.words[round.index];
     round.done = 0;
     round.repeats = round.repeatsFor(word);
     get("word-lesson-main").hidden = false;
     get("word-lesson-ready").hidden = true;
-    get("word-lesson-count").textContent = (round.index + 1) + " / " + round.words.length;
     get("word-lesson-word").replaceChildren(spelled(word.toLowerCase(), "phonics-words-primary"), spelled(word, "phonics-words-secondary"));
     const image = round.images.get(word);
     image.alt = label;
     get("word-lesson-picture").replaceChildren(image);
     get("word-lesson-meaning").innerHTML = meaning; // 教材の固定データだけを表示する。
-    listen(leadMs);
+    present(delay);
   }
-  function listen(delay = 0) {
+  // 間をおいてから声を出し、終わったら next へ進む。redo は、止まった後にやり直す所。
+  function say(delay, redo, begin, options, next) {
     const mine = round;
-    showAction("");
-    renderDots();
-    cue("listen");
     mine.state = "playing";
+    mine.redo = redo;
+    showAction("");
+    childTurn(false);
     later(() => {
+      begin?.();
       window.MQEnglishVoice.speak(mine.words[mine.index].word, {
-        onend() { if (round === mine) leaveTimeToImitate(); },
+        ...options,
+        onend() { if (round === mine) next(); },
         // 音が出なかったときは、タップで鳴らし直す。同じ言葉でもう一度だめなら、止まらずに進む。
         onerror() {
           if (round !== mine) return;
-          if (mine.failedIndex === mine.index) { leaveTimeToImitate(); return; }
+          if (mine.failedIndex === mine.index) { next(); return; }
           mine.failedIndex = mine.index;
           hold();
         }
       });
     }, delay);
   }
-  function leaveTimeToImitate() {
-    cue("imitate");
-    later(() => {
-      round.done++;
-      renderDots();
-      if (round.done < round.repeats) listen();
-      else if (++round.index < round.words.length) showWord();
-      else finishRound();
-    }, imitateMs);
+  // まず英語、日本語の意味の順に聞かせる。その後、英語をまねする時間をくり返す。
+  function present(delay) {
+    round.done = 0;
+    renderDots();
+    say(delay, present, null, {}, () =>
+      say(meaningMs, present, null, { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
+  }
+  function repeat(delay, count) {
+    say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); }, {}, () => {
+      childTurn(true);
+      later(() => {
+        if (count < round.repeats) repeat(0, count + 1);
+        else if (++round.index < round.words.length) showWord();
+        else finishRound();
+      }, imitateMs);
+    });
   }
   function hold() {
     if (round?.state !== "playing") return;
     silence();
-    cue("");
+    childTurn(false);
     round.state = "held";
     showAction("つづける");
   }
@@ -134,21 +149,26 @@
     keepAwake(false);
     onFinish();
   }
+  function prepareVoice(words) {
+    const names = words.map(item => item.word);
+    window.MQEnglishVoice.prepare(names);
+    window.MQEnglishVoice.prepare(names, { japanese:true });
+  }
   function imitate(words, repeatsFor, onFinish) {
     round = { words, repeatsFor, onFinish, index:0, done:0, repeats:0, state:"playing", images:lesson.images };
-    window.MQEnglishVoice.prepare(words.map(item => item.word));
+    prepareVoice(words);
     keepAwake(true);
-    showWord();
+    showWord(wakeMs);
   }
   function offerTest() {
     round = { state:"ready" };
     get("word-lesson-main").hidden = true;
     get("word-lesson-ready").hidden = false;
-    cue("");
+    get("word-lesson-track-fill").style.width = "100%";
     showAction("はじめる");
   }
   function pressAction() {
-    if (round?.state === "held") listen();
+    if (round?.state === "held") round.redo(wakeMs);
     else if (round?.state === "ready") { round = null; startTest(); }
   }
   function startTest() {
@@ -177,7 +197,8 @@
     void ready.then(() => { if (lesson === mine && mine.stage === "test") mine.show("dolch-test-screen"); });
   }
   function complete() {
-    updateLesson(saved => { if (!saved.days.includes(lesson.today)) saved.days.push(lesson.today); });
+    updateLesson(saved => { saved.rounds++; });
+    window.MQEnglishVoice.keepOpen(false);
     const { onComplete } = lesson;
     lesson = null;
     onComplete();
@@ -193,6 +214,7 @@
     }
     silence();
     keepAwake(false);
+    window.MQEnglishVoice.keepOpen(false);
     round = lesson = null;
     mine.onQuit();
   }
@@ -202,7 +224,7 @@
   }
   function resume() {
     if (lesson?.stage === "test") { window.MQDolchTest.resume(); return; }
-    if (round?.state === "paused") listen();
+    if (round?.state === "paused") round.redo(leadMs);
   }
   async function prepareArtwork(words) {
     const fonts = document.fonts;
@@ -216,20 +238,21 @@
     } catch (error) { console.warn("Word lesson preparation failed", error); }
   }
   // show(id) は画面の切り替え。開始は begin() まで待ち、背景と絵がそろってから声を出す。
-  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, record = true, sampleDays }) {
+  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, record = true, sampleRounds = 0 }) {
     silence();
     round = null;
     const words = window.MQPhonicsWords.shuffle(vocabularyFor(part));
     const history = record ? window.MQDolchTest.readHistory(profileId, part)
-      : { runs:[], lesson:{ days:Array.from({ length:sampleDays || 0 }, (_, index) => "sample-" + index) } };
+      : { runs:[], lesson:{ rounds:sampleRounds } };
     const images = new Map(words.map(({ word }) => {
       const image = new Image();
       image.className = "phonics-words-pictogram";
       image.src = "./assets/ui/phonics-words/" + word.toLowerCase() + ".svg";
       return [word, image];
     }));
-    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, record, words, images, missed:[], stage:"imitate", plan:plan(history, today) };
-    window.MQEnglishVoice.prepare(words.map(item => item.word));
+    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
+    prepareVoice(words);
+    window.MQEnglishVoice.keepOpen(true);
     return prepareArtwork(words);
   }
   function begin() {
@@ -238,6 +261,8 @@
     imitate(lesson.words, lesson.plan.repeatsFor, lesson.plan.testing ? offerTest : complete);
   }
 
+  // 英会話モード（MQ-22）で決めた、しゃべっている横顔。口は開いた形と閉じた形を入れ替える。
+  const speakingFace = `<svg viewBox="0 0 34 24" aria-hidden="true"><path class="is-open" d="M11.5 12.5L20.2 7.2A10 10 0 1 0 20.2 17.8Z"/><path class="is-shut" d="M11.5 12.5L21.3 10.6A10 10 0 1 0 21.3 14.4Z"/><circle cx="12.6" cy="6.6" r="1.7"/><path class="is-voice" d="M24 9.2q1.8 3.3 0 6.6M27.4 6.8q3.2 5.7 0 11.4M30.8 4.4q4.6 8.1 0 16.2"/></svg>`;
   const screen = document.createElement("section");
   screen.id = "word-lesson-screen";
   screen.className = "screen phonics-intro-screen phonics-words-screen";
@@ -248,12 +273,12 @@
       <div id="word-lesson-main">
         <div id="word-lesson-word" class="phonics-words-word-pair"></div>
         <div class="word-lesson-sense"><div id="word-lesson-picture"></div><div id="word-lesson-meaning"></div></div>
-        <div class="word-lesson-guide"><div id="word-lesson-cue" class="word-lesson-cue" aria-live="polite"></div><div id="word-lesson-dots" aria-hidden="true"></div></div>
+        <div id="word-lesson-guide" class="word-lesson-guide"><div id="word-lesson-cue" class="word-lesson-cue">${speakingFace}<span>まねしてね</span></div><div id="word-lesson-dots" aria-hidden="true"></div></div>
       </div>
       <div id="word-lesson-ready" hidden><p>つぎは テスト！</p></div>
     </div>
-    <button id="word-lesson-quit" class="quit-button" type="button">やめる</button>
-    <header class="topbar"><div class="progress-badge"><span id="word-lesson-count">1 / 12</span></div></header>
+    <div id="word-lesson-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100"><b id="word-lesson-track-fill"></b></div>
+    <button id="word-lesson-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>
     <button id="word-lesson-action" class="phonics-youtube-end" type="button" hidden></button>
   </div>`;
   get("app").append(screen);

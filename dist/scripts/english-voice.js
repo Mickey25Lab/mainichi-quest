@@ -1,25 +1,27 @@
-// 英語の読み上げの共通窓口（MQ-75）。
+// 英語の読み上げの共通窓口（MQ-75）。日本語の意味の読み上げもここで行う（MQ-77）。
 // 収録済みのMP3を鳴らし、使えないときだけ端末の読み上げ（Web Speech API）に切り替える。
 // 音声の作り方と追加手順は scripts/english-voice/README.md を参照。
 (() => {
   "use strict";
-  const folder = "./assets/audio/english/";
+  const folder = "./assets/audio/";
   const loadTimeoutMs = 2500, deviceTimeoutMs = 8000;
-  const buffers = new Map(); // 言葉 → AudioBuffer、または読み込み中のPromise
+  const buffers = new Map(); // 音声の場所 → AudioBuffer、または読み込み中のPromise
   let getContext = () => null;
   let serial = 0, source = null, timer = 0;
+  let wantsOpen = false, hum = null;
 
-  const keyOf = (text) => text.toLowerCase();
+  // 日本語の音声も、英単語の名前で置く（english/cat.mp3 と japanese/cat.mp3）。
+  const keyOf = (text, japanese) => (japanese ? "japanese/" : "english/") + encodeURIComponent(text.toLowerCase());
   function connect(audioContextProvider) { getContext = audioContextProvider; }
   function usableContext() {
     try { return getContext() || null; } catch (_) { return null; }
   }
-  function load(text) {
-    const key = keyOf(text), known = buffers.get(key);
+  function load(key) {
+    const known = buffers.get(key);
     if (known) return Promise.resolve(known);
     const ctx = usableContext();
     if (!ctx || typeof fetch !== "function") return Promise.resolve(null);
-    const pending = fetch(folder + encodeURIComponent(key) + ".mp3")
+    const pending = fetch(folder + key + ".mp3")
       .then((response) => {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.arrayBuffer();
@@ -34,7 +36,29 @@
     buffers.set(key, pending);
     return pending;
   }
-  function prepare(texts) { for (const text of texts) void load(text); }
+  function prepare(texts, { japanese = false } = {}) { for (const text of texts) void load(keyOf(text, japanese)); }
+  // 無音が続くと端末の音声出力が眠り、次の声の頭が欠ける（MQ-22でKimiが確認）。
+  // 開いている間は、聞こえないほど小さい音を流し続ける。別のアプリに移ったら止める。
+  function updateHum() {
+    const on = wantsOpen && !(typeof document === "object" && document.hidden);
+    if (!on) { try { hum?.stop(); hum?.disconnect(); } catch (_) {} hum = null; return; }
+    if (hum) return;
+    try {
+      const ctx = usableContext();
+      // モードを選んだタップの中で呼ばれるので、ここで音声出力を使える状態にしておく。
+      if (ctx.state !== "running") void Promise.resolve(ctx.resume()).catch(() => {});
+      const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 1e-4;
+      const node = ctx.createBufferSource();
+      node.buffer = noise;
+      node.loop = true;
+      node.connect(ctx.destination);
+      node.start();
+      hum = node;
+    } catch (_) { hum = null; }
+  }
+  function keepOpen(on) { wantsOpen = on; updateHum(); }
+  if (typeof document === "object") document.addEventListener("visibilitychange", updateHum);
   function stop() {
     serial++;
     window.clearTimeout(timer);
@@ -46,14 +70,15 @@
     }
     try { window.speechSynthesis?.cancel(); } catch (_) {}
   }
-  function speakWithDevice(text, { onstart, onend, onerror }) {
+  function speakWithDevice(text, japanese, { onstart, onend, onerror }) {
     if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") { onerror?.(); return; }
-    const utterance = new window.SpeechSynthesisUtterance(text.toLowerCase());
-    utterance.lang = "en-US";
+    const utterance = new window.SpeechSynthesisUtterance(japanese || text.toLowerCase());
+    const lang = japanese ? "ja-JP" : "en-US";
+    utterance.lang = lang;
     utterance.rate = .85;
     utterance.pitch = 1.2;
     utterance.volume = 1;
-    const voice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace("_", "-") === "en-us");
+    const voice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace("_", "-") === lang.toLowerCase());
     if (voice) utterance.voice = voice;
     utterance.onstart = onstart || null;
     utterance.onend = onend || null;
@@ -78,16 +103,18 @@
     timer = window.setTimeout(finish, buffer.duration * 1000 + 3000);
     onstart?.();
   }
+  // japanese に意味の文字を渡すと、その言葉の日本語を読む。
   // 1回だけ読み上げる。前の読み上げは止める。stop() の後は、どの通知も呼ばない。
   function speak(text, handlers = {}) {
     stop();
+    const { japanese } = handlers, key = keyOf(text, japanese);
     const mine = serial, live = (fn) => fn && ((...args) => { if (mine === serial) fn(...args); });
     const on = { onstart: live(handlers.onstart), onend: live(handlers.onend), onerror: live(handlers.onerror) };
     const ctx = usableContext();
-    if (!ctx) { speakWithDevice(text, on); return; }
+    if (!ctx) { speakWithDevice(text, japanese, on); return; }
     // タップの中で呼ばれたときに、iPadの音声出力を使える状態にする。
     const running = ctx.state === "running" ? null : Promise.resolve(ctx.resume()).catch(() => {});
-    const ready = buffers.get(keyOf(text));
+    const ready = buffers.get(key);
     if (!running && ready && typeof ready.then !== "function") { playBuffer(ctx, ready, on); return; }
     let decided = false;
     const decide = (buffer) => {
@@ -100,11 +127,11 @@
         // タップの外では、iPadの読み上げが始まらないことがある。その場合も待ち続けない。
         const settle = (fn) => () => { window.clearTimeout(timer); timer = 0; fn?.(); };
         timer = window.setTimeout(() => { stop(); handlers.onerror?.(); }, deviceTimeoutMs);
-        speakWithDevice(text, { onstart: on.onstart, onend: settle(on.onend), onerror: settle(on.onerror) });
+        speakWithDevice(text, japanese, { onstart: on.onstart, onend: settle(on.onend), onerror: settle(on.onerror) });
       }
     };
     timer = window.setTimeout(decide, loadTimeoutMs);
-    Promise.all([load(text), running]).then(([buffer]) => decide(buffer));
+    Promise.all([load(key), running]).then(([buffer]) => decide(buffer));
   }
-  window.MQEnglishVoice = Object.freeze({ connect, prepare, speak, stop });
+  window.MQEnglishVoice = Object.freeze({ connect, prepare, speak, stop, keepOpen });
 })();

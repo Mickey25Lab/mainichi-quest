@@ -562,15 +562,15 @@ module.exports = [
     await start(page,url);
     if(!await page.locator("#word-lesson-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
-      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold?1e8:5):ms===600?5:ms,...rest);});
-    const open=async({days,hold,part="part3"})=>{
-      await page.evaluate(({days,part})=>{
+      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold?1e8:5):[1200,600,500].includes(ms)?5:ms,...rest);});
+    const open=async({rounds,hold,part="part3"})=>{
+      await page.evaluate(({rounds,part})=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
-        localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part1"?"":"."+part),JSON.stringify({version:1,runs:[],words:{},lesson:{days}}));
-      },{days,part});
+        localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part1"?"":"."+part),JSON.stringify({version:1,runs:[],words:{},lesson:{rounds}}));
+      },{rounds,part});
       await page.reload();
       await page.evaluate(hold=>{window.reviewHold=hold;
-        window.MQEnglishVoice={prepare(){},stop(){},speak(word,on){window.reviewWord=word;window.reviewEnd=()=>on.onend?.();if(!window.reviewHold)setTimeout(window.reviewEnd,5);}};},hold);
+        window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){window.reviewWord=word;window.reviewSaid=(window.reviewSaid||0)+1;window.reviewEnd=()=>on.onend?.();if(!window.reviewHold)setTimeout(window.reviewEnd,5);}};},hold);
       await page.locator("#start-button").click();
       await page.locator("#mode-select-dolch-"+(part==="part1"?"basic":part)).scrollIntoViewIfNeeded();
       if(hold&&part==="part3")await snap("mode-select");
@@ -578,16 +578,18 @@ module.exports = [
       await page.locator("#word-lesson-screen.active").waitFor({timeout:30000});
     };
     for(const part of ["part3","part1"]){
-      await open({days:[],hold:true,part});
-      await page.locator(".word-lesson-cue.is-listen").waitFor();
-      await page.waitForFunction(()=>window.reviewEnd);
+      await open({rounds:0,hold:true,part});
+      // 英語 → 日本語 → 1回目のまね、の順に進める。
+      await page.waitForFunction(()=>window.reviewSaid===1);
       await snap(part+"-listen");
+      for(const said of [2,3]){await page.evaluate(()=>window.reviewEnd());await page.waitForFunction(n=>window.reviewSaid===n,said);}
       await page.evaluate(()=>window.reviewEnd());
-      await page.locator(".word-lesson-cue.is-imitate").waitFor();
+      await page.locator(".word-lesson-cue.is-turn").waitFor();
+      await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
       await snap(part+"-imitate");
     }
     await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
-    await open({days:["2026-01-01","2026-01-02","2026-01-03"],hold:false});
+    await open({rounds:3,hold:false});
     await page.locator("#word-lesson-action",{hasText:"はじめる"}).waitFor({timeout:30000});
     await snap("ready");
     await page.locator("#word-lesson-action").click();
@@ -609,7 +611,7 @@ module.exports = [
     await snap("missed-words");
   }},
 
-  // MQ-117: the exit sits at the same bottom-right spot on every learning screen.
+  // MQ-117: the exit sits at the same bottom-right spot on every learning screen, except えいごのことば (MQ-77: × at top right).
   {id:"corner-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     // Speech never ends headlessly; finish each utterance so the full button row appears.
@@ -660,7 +662,11 @@ module.exports = [
     if(await page.locator("#word-lesson-screen").count()){
       await open("dolch-basic");
       await page.locator("#word-lesson-screen.active").waitFor({timeout:30000});
-      check(await boxes("#word-lesson-screen",["word-lesson-quit"]),"word-lesson-quit",["word-lesson-quit"]);
+      // 英会話モードと同じ右上の×。右端は白い枠にそろう。新しい版だけを確かめる。
+      if(await page.locator("#word-lesson-quit.lesson-close").count()){
+        const {"word-lesson-quit":x}=await boxes("#word-lesson-screen",["word-lesson-quit"]);
+        assert.ok(Math.abs(x.r-1358)<1&&Math.abs(x.t-14)<1&&Math.abs(x.r-x.l-65)<1,"close position "+JSON.stringify(x));
+      }
       await page.locator("#word-lesson-quit").click();
       await page.locator("#lesson-quit-confirm").waitFor();
       await snap("english-quit-confirm");

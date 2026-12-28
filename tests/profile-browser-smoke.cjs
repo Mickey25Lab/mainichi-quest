@@ -523,9 +523,9 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage();
- // まねする時間（2秒）と単語の前の間（0.6秒）を縮め、声は鳴らさずに終わらせる。
- await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000||ms===600?5:ms,...rest);});
- const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},stop(){},speak(word,on){setTimeout(()=>on.onend?.(),5);}};});
+ // まねする時間（2秒）と声の間を縮め、声は鳴らさずに終わらせる。
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600,500].includes(ms)?5:ms,...rest);});
+ const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){setTimeout(()=>on.onend?.(),5);}};});
  const errors=watchErrors(page);
  await createInitialProfile(page,"ことばテスト");
  await page.evaluate(()=>{
@@ -535,8 +535,8 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
   const allModes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
   const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic","dolch-part2","dolch-part3"].includes(id)?1:0]));
   store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
-  // 3日間まねし終えた状態にして、テストまで進める。
-  for(const part of ["",".part2",".part3"])localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(profileId)+part,JSON.stringify({version:1,runs:[],words:{},lesson:{days:["2026-01-01","2026-01-02","2026-01-03"]}}));
+  // 3回まねし終えた状態にして、テストまで進める。
+  for(const part of ["",".part2",".part3"])localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(profileId)+part,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:3}}));
  });
  await page.reload();
  await quietVoice();
@@ -566,7 +566,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
    first:bounds("#dolch-test-board .dt-card"),
    progress:bounds("#dolch-test-progress").width,
    progressFrame:bounds("#dolch-test-screen .progress-badge"),
-   timeFrame:bounds("#dolch-test-screen .elapsed-time"),
+   closeFrame:bounds("#dolch-test-quit"),
    count:document.querySelectorAll("#dolch-test-board .dt-card").length
   };
  });
@@ -603,7 +603,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  assert.ok(near(first.first.width,third.first.width),"card width identical");
  assert.ok(near(first.first.height,third.first.height),`card height identical: Part 1 ${first.first.height}, Part 3 ${third.first.height}`);
  assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
- assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
+ assert.ok(near(first.white.right,first.closeFrame.right),"white right matches the × right");
  assert.deepEqual(errors,[]);
 });
 

@@ -10,7 +10,7 @@ const WORDS = ["AA", "BB", "CC", "DD", "EE", "FF", "GG", "HH", "II", "JJ", "KK",
 const KEY = "mq.dolch-test.v1.kid";
 
 function harness({ store = {}, failVoice = false } = {}) {
-  const els = new Map(), timers = new Map(), storage = new Map(Object.entries(store)), spoken = [], shown = [], listeners = {};
+  const els = new Map(), timers = new Map(), storage = new Map(Object.entries(store)), spoken = [], shown = [], listeners = {}, order = [], open = [];
   const counts = { complete:0, quit:0, asked:0 };
   let id = 0, now = 0, voice = null, control = { failVoice };
   class El {
@@ -19,7 +19,8 @@ function harness({ store = {}, failVoice = false } = {}) {
     replaceChildren(...nodes) { this.children = nodes; }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); }
     addEventListener(name, fn) { this.handlers[name] = fn; }
-    setAttribute() {}
+    setAttribute(name, value) { this[name] = value; }
+    style = {};
     click() { if (!this.disabled) this.handlers.click?.(); }
     decode() { return Promise.resolve(); }
   }
@@ -37,10 +38,11 @@ function harness({ store = {}, failVoice = false } = {}) {
       getBasicVocabulary:vocabulary, getPart2Vocabulary:vocabulary, getPart3Vocabulary:vocabulary
     },
     MQEnglishVoice:{
-      prepare() {}, stop() { if (voice) timers.delete(voice); voice = null; },
+      prepare() {}, keepOpen(on) { open.push(on); }, stop() { if (voice) timers.delete(voice); voice = null; },
       speak(word, handlers) {
         this.stop();
-        spoken.push(word);
+        order.push(handlers.japanese ? "ja:" + handlers.japanese : word);
+        if (!handlers.japanese) spoken.push(word);
         voice = setTimeout(() => { voice = null; (control.failVoice ? handlers.onerror : handlers.onend)?.(); }, 500);
       }
     }
@@ -68,10 +70,10 @@ function harness({ store = {}, failVoice = false } = {}) {
     now = end;
   }
   return {
-    get, run, flush, spoken, shown, listeners, counts, control, api:window.MQWordLesson,
+    get, run, flush, spoken, order, open, shown, listeners, counts, control, api:window.MQWordLesson,
     history:() => JSON.parse(storage.get(KEY) || "null"),
     async begin(today, extra = {}) {
-      spoken.length = 0;
+      spoken.length = order.length = 0;
       await window.MQWordLesson.start({
         profileId:"kid", today, show:screen => shown.push(screen),
         onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => counts.asked++, ...extra
@@ -90,35 +92,62 @@ function harness({ store = {}, failVoice = false } = {}) {
     }
   };
 }
-const daysOf = (...days) => ({ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ days } }) });
-const WHOLE_LESSON = 200000;
+const roundsOf = rounds => ({ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds } }) });
+const WHOLE_LESSON = 300000;
+// 最初に1回聞かせるお手本と、その後のまねする回数。
+const heardFor = (word, repeats) => Array(repeats + 1).fill(word);
+const litDots = h => h.get("word-lesson-dots").children.filter(dot => dot.className === "is-done").length;
 
-test("the first three days imitate every word three times, with no test", async () => {
+test("the first three rounds imitate every word three times, with no test", async () => {
   const h = harness();
-  for (const [index, day] of ["d1", "d2", "d3"].entries()) {
+  for (const [index, day] of ["d1", "d1", "d2"].entries()) {
     await h.begin(day);
     await h.run(WHOLE_LESSON);
-    assert.deepEqual([...h.spoken], WORDS.flatMap(word => [word, word, word]));
+    assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, 3)));
     assert.equal(h.counts.complete, index + 1);
   }
   assert.ok(!h.shown.includes("dolch-test-screen"));
-  assert.deepEqual(h.history().lesson.days, ["d1", "d2", "d3"]);
+  assert.deepEqual(h.history().lesson, { rounds:3 });
 });
 
-test("two rounds on the same day count as one day", async () => {
+test("two rounds a day reach the test on the second day", async () => {
   const h = harness();
-  for (const day of ["d1", "d1", "d2", "d2"]) { await h.begin(day); await h.run(WHOLE_LESSON); }
-  assert.deepEqual(h.history().lesson.days, ["d1", "d2"]);
-  await h.begin("d3");
+  for (const day of ["d1", "d1", "d2"]) { await h.begin(day); await h.run(WHOLE_LESSON); }
+  assert.equal(h.counts.complete, 3);
+  await h.begin("d2");
   await h.run(WHOLE_LESSON);
-  assert.equal(h.spoken.length, 36, "the third day is still imitation only");
+  assert.equal(h.get("word-lesson-action").textContent, "はじめる", "the fourth round has the test");
 });
 
-test("from day four: once each, then the test, then only the missed words; the next day those get three", async () => {
-  const h = harness({ store:daysOf("d1", "d2", "d3") });
+test("each word is heard in English and Japanese first, and each dot lights as its turn starts", async () => {
+  const h = harness();
+  await h.begin("d1");
+  await h.run(1100);
+  assert.deepEqual([...h.order], [], "waits for the device to open its sound output");
+  await h.run(1900); // 1.2秒待つ → 英語 → 0.5秒 → 日本語（2.2〜2.7秒）
+  assert.deepEqual([...h.order], ["AA", "ja:AA"]);
+  assert.equal(litDots(h), 0);
+  await h.run(400); // 3.3秒：1回目の声が始まったところ
+  assert.deepEqual([h.order.length, litDots(h)], [3, 1]);
+  assert.doesNotMatch(h.get("word-lesson-cue").className, /is-turn/);
+  await h.run(1000);
+  assert.match(h.get("word-lesson-cue").className, /is-turn/, "the face speaks only on the child's turn");
+  await h.run(1500);
+  assert.deepEqual([h.order.length, litDots(h)], [4, 2]);
+  await h.run(2500);
+  assert.deepEqual([h.order.length, litDots(h)], [5, 3], "the third dot is on through the third turn");
+  await h.run(2000);
+  assert.equal(litDots(h), 3);
+  await h.run(1000);
+  assert.deepEqual([h.order.at(-1), litDots(h)], ["BB", 0]);
+  assert.doesNotMatch(lessonSource, /きいてね/);
+});
+
+test("from round four: once each, then the test, then only the missed words; next time those get three", async () => {
+  const h = harness({ store:roundsOf(3) });
   await h.begin("d4");
   await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], WORDS, "once each");
+  assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, 1)), "once each");
   assert.equal(h.get("word-lesson-action").textContent, "はじめる");
   assert.equal(h.counts.complete, 0);
   h.get("word-lesson-action").click();
@@ -132,15 +161,15 @@ test("from day four: once each, then the test, then only the missed words; the n
   h.get("dolch-test-finish").click();
   assert.equal(h.shown.at(-1), "word-lesson-screen");
   await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], ["CC", "CC", "CC", "HH", "HH", "HH"]);
+  assert.deepEqual([...h.spoken], [...heardFor("CC", 3), ...heardFor("HH", 3)]);
   assert.equal(h.counts.complete, 1);
   await h.begin("d5");
   await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], WORDS.flatMap(word => ["CC", "HH"].includes(word) ? [word, word, word] : [word]));
+  assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, ["CC", "HH"].includes(word) ? 3 : 1)));
 });
 
 test("passing takes two good tests on different days", async () => {
-  const h = harness({ store:daysOf("d1", "d2", "d3") });
+  const h = harness({ store:roundsOf(3) });
   const day = async name => {
     await h.begin(name); await h.run(WHOLE_LESSON);
     h.get("word-lesson-action").click(); await h.flush();
@@ -169,13 +198,13 @@ test("accuracy and speed both decide a pass, and a bad day in between breaks the
   assert.equal(state(run("d4", 12, 60), run("d5", 9, 60), run("d6", 12, 60)), "almost");
 });
 
-test("old test records stay, and do not skip the first three days", async () => {
+test("old test records stay, and do not skip the first three rounds", async () => {
   const old = { version:1, runs:[{ at:"2026-12-01T00:00:00Z", english:12, meaning:12, seconds:60, mistakes:{ AA:{ spelling:0, meaning:0 } } }], words:{ AA:{ sessions:4 } } };
   const h = harness({ store:{ [KEY]:JSON.stringify(old) } });
   await h.begin("d1");
   await h.run(WHOLE_LESSON);
-  assert.equal(h.spoken.length, 36);
-  assert.deepEqual(h.history(), { ...old, lesson:{ days:["d1"] } });
+  assert.equal(h.spoken.length, 48);
+  assert.deepEqual(h.history(), { ...old, lesson:{ rounds:1 } });
 });
 
 test("asking to quit pauses; quitting saves nothing", async () => {
@@ -188,47 +217,48 @@ test("asking to quit pauses; quitting saves nothing", async () => {
   await h.run(60000);
   assert.equal(h.spoken.length, 1, "silent while the question is open");
   h.api.resume();
-  await h.run(0);
+  await h.run(600);
   assert.equal(h.spoken.length, 2, "the same word is said again");
   h.api.quit();
   await h.run(WHOLE_LESSON);
   assert.deepEqual([h.counts.quit, h.counts.complete, h.history(), h.spoken.length], [1, 0, null, 2]);
+  assert.deepEqual(h.open, [true, false], "the sound output is released");
 });
 
 test("quitting during the test stops both parts once", async () => {
-  const h = harness({ store:daysOf("d1", "d2", "d3") });
+  const h = harness({ store:roundsOf(3) });
   await h.begin("d4");
   await h.run(WHOLE_LESSON);
   h.get("word-lesson-action").click();
   await h.flush();
   h.api.quit();
   assert.equal(h.counts.quit, 1);
-  assert.deepEqual(h.history().lesson.days, ["d1", "d2", "d3"]);
+  assert.equal(h.history().lesson.rounds, 3);
   assert.equal(h.history().runs.length, 0);
 });
 
 test("leaving the app or losing sound waits for つづける, and never traps the child", async () => {
   const h = harness();
   await h.begin("d1");
-  await h.run(700);
+  await h.run(1300);
   h.listeners.blur();
   await h.run(60000);
   assert.equal(h.get("word-lesson-action").textContent, "つづける");
   assert.equal(h.spoken.length, 1);
   h.control.failVoice = true;
   h.get("word-lesson-action").click();
-  await h.run(1000);
+  await h.run(1700);
   assert.equal(h.get("word-lesson-action").hidden, false, "the first failure offers a retry");
   h.get("word-lesson-action").click();
-  await h.run(10000);
-  assert.equal(h.get("word-lesson-count").textContent, "2 / 12", "a second failure moves on");
+  await h.run(14000);
+  assert.equal(h.spoken.at(-1), "BB", "a second failure moves on");
 });
 
 test("the QA sample keeps no record", async () => {
   const h = harness();
-  await h.begin("d1", { record:false, sampleDays:3 });
+  await h.begin("d1", { record:false, sampleRounds:3 });
   await h.run(WHOLE_LESSON);
-  assert.equal(h.spoken.length, 12);
+  assert.equal(h.spoken.length, 24);
   h.get("word-lesson-action").click();
   await h.flush();
   await h.takeTest(["AA"]);
