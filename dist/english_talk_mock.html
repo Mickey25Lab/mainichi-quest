@@ -122,11 +122,13 @@ body.open #panel{transform:none;visibility:visible}#panel h2{font-size:20px;marg
 .duel .bubble{top:var(--cy);height:var(--ch)}.duel .bubble.lit{transform:none}.duel .q{font-size:104px}
 .others{right:36px;top:var(--cy);width:606px;height:auto;padding:0;gap:16px;grid-auto-rows:var(--ch);background:none}
 .opt.still{animation:none}.opt .art{height:200px}
+/* 乗り物とバディの絵は左向きなので、左右を返して画面の中央（子ども）の方を向かせる */
+.cheer img{scale:-1 1}
 </style></head><body>
 <div id="view"><div id="stage"><div id="track" role="progressbar" aria-label="進みぐあい"><b></b></div><button class="pill" id="gear"></button><div id="body"></div>
 <button class="big" id="next">おわる</button><button id="back" aria-label="まえに もどる"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5.5L4.5 12L11 18.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fwd" aria-label="つぎへ すすむ（確認用）"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5l6.5 6.5L13 18.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="quit" aria-label="やめる"><span aria-hidden="true"></span></button>
 <div id="ask"><div>とちゅうだけど、やめていい？<br><button class="y" id="yes">やめる</button><button class="n" id="no">つづける</button></div></div></div></div>
-<aside id="panel"><header><h2>調整</h2><button id="close">閉じる</button></header><p>変えると、その場で反映されます。子どもの画面には出さない、試作用の道具です。<br>この版：12月29日 7:40（おはなしのカード、進むボタン）<br>右下の進むボタンは確認用で、本番では消します。</p>
+<aside id="panel"><header><h2>調整</h2><button id="close">閉じる</button></header><p>変えると、その場で反映されます。子どもの画面には出さない、試作用の道具です。<br>この版：12月29日 7:45（応援を右向きに）<br>右下の進むボタンは確認用で、本番では消します。</p>
 <h3>音の順番と長さ</h3><div class="lg"><span style="--c:#3f97e8">先生</span><span style="--c:#ff9d3c">男の子</span><span style="--c:#8495ab">日本語</span><span style="--c:#ffc21f">まねする時間</span><span style="--c:#d9e2ec">間</span></div><div id="line"></div><p id="sum"></p>
 <div id="sets"></div><h3>この設定を伝える</h3><div class="go"><button class="prim" id="copy">この設定をコピーする</button><button id="reset">初期値に戻す</button></div><textarea id="out" hidden readonly aria-label="設定の一覧" style="width:100%;height:170px;margin-top:10px;font:13px/1.6 sans-serif"></textarea>
 <h3>画面へ移動</h3><div class="go" id="jump"><button data-g="choose">えらぶ</button><button data-g="answer">まねする</button><button data-g="talk">おはなし</button><button data-g="done">おわり</button></div>
