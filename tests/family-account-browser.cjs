@@ -189,14 +189,14 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   await openManager(first);
   await title(first, "おうちのアカウント");
   await press(first, "コードを出す");
-  await title(first, "別の端末で使うコード");
+  await title(first, "新しい端末で使うコード");
   await shot(first, "6");
   const deviceCode = await first.locator("#family-device-code").textContent();
   await press(first, "もどる");
 
   const second = await openDevice(t);
   await title(second, "マイクエへ ようこそ");
-  await press(second, "ほかのコードを使う（復旧・別の端末）");
+  await press(second, "ほかのコードを使う（復旧・買い替え・追加）");
   await shot(second, "7");
   await second.fill("#family-code", deviceCode);
   await press(second, "次へ");
@@ -218,7 +218,7 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
 
   await second.reload();
   await title(second, "マイクエへ ようこそ");
-  await press(second, "ほかのコードを使う（復旧・別の端末）");
+  await press(second, "ほかのコードを使う（復旧・買い替え・追加）");
   await second.fill("#family-code", oldRecovery);
   await press(second, "次へ");
   await second.locator(".family-error", { hasText: "コードを確認できませんでした" }).waitFor();
@@ -320,7 +320,7 @@ test("2台目の端末は続きから始まり、進んだ記録を受け取る"
   const code = await first.locator("#family-device-code").textContent();
   const second = await openDevice(t);
   await title(second, "マイクエへ ようこそ");
-  await press(second, "ほかのコードを使う（復旧・別の端末）");
+  await press(second, "ほかのコードを使う（復旧・買い替え・追加）");
   await second.fill("#family-code", code);
   await press(second, "次へ");
   await title(second, "登録できました");

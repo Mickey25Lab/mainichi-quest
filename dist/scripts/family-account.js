@@ -151,7 +151,7 @@
         ...field("family-passphrase", "合言葉（数字6けた）", passphrase),
         error,
         submit("次へ", () => redeem({ code: code.value, passphrase: passphrase.value })),
-        button("sub", "ほかのコードを使う（復旧・別の端末）", () => otherCode()),
+        button("sub", "ほかのコードを使う（復旧・買い替え・追加）", () => otherCode()),
         closable() ? button("sub family-back", "もどる", close) : null
       ];
     });
@@ -161,7 +161,7 @@
     show("ほかのコードを使う", ({ button, submit, error }) => {
       const code = codeInput({ autocapitalize: "characters" });
       return [
-        lead("保管していた「復旧コード」か、\n別の端末で出したコードを入力してください。"),
+        lead("保管していた「復旧コード」か、\n今まで使っていた端末で出したコードを入力してください。"),
         ...field("family-code", "コード", code),
         hint("復旧コードを使うと、ほかの端末はログアウトします。"),
         error,
@@ -345,7 +345,7 @@
         ...childList(button, (user) => `番号 ${user.number}${saveText(user)}`, true),
         firstConflict() ? button("main", `${firstConflict().nickname}さんの記録を選ぶ`, () => chooseRecord(firstConflict(), manage)) : null,
         h("div", { class: "family-label" }, "端末と復旧"),
-        row("別の端末でも使う", "10分だけ使えるコードを出します", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
+        row("端末の買い替え・追加", "新しい端末や、きょうだいの端末で使えます", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
         row("復旧コードを作り直す", "なくしたとき、人に知られたときに使います", "作り直す", () => confirm(
           "復旧コードを作り直しますか？", "作り直すと、前の復旧コードは使えなくなります。", "作り直す",
           async () => recovery((await api("POST", "recovery-codes")).code, manage))),
@@ -368,7 +368,7 @@
 
   function deviceCode({ code, expiresAt }) {
     const until = new Date(expiresAt).toLocaleTimeString("ja-JP", { hour: "numeric", minute: "2-digit" });
-    show("別の端末で使うコード", ({ button, submit }) => [
+    show("新しい端末で使うコード", ({ button, submit }) => [
       lead("新しい端末でマイクエを開き、\n「ほかのコードを使う」でこのコードを入力してください。"),
       codeBox(button, "family-device-code", code),
       hint(`${until}まで、1回だけ使えます。`),
