@@ -474,8 +474,8 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   const date = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileId = store.getActiveProfileId();
-    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","dolch-basic-test","dolch-part2-test","dolch-part3-test"];
-    const dailyTargetCounts = Object.fromEntries(modes.map((mode) => [mode,mode === "normal" ? 1 : 0]));
+    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3"];
+    const dailyTargetCounts = Object.fromEntries([...modes,"dolch-basic-test"].map((mode) => [mode,mode === "normal" ? 1 : 0]));
     store.setProfileLearningSettings(profileId,{...store.getProfileLearningSettings(profileId),dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
@@ -523,6 +523,9 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage();
+ // まねする時間（2秒）と単語の前の間（0.6秒）を縮め、声は鳴らさずに終わらせる。
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000||ms===600?5:ms,...rest);});
+ const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},stop(){},speak(word,on){setTimeout(()=>on.onend?.(),5);}};});
  const errors=watchErrors(page);
  await createInitialProfile(page,"ことばテスト");
  await page.evaluate(()=>{
@@ -530,15 +533,25 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
   const profileId=store.getActiveProfileId();
   const settings=store.getProfileLearningSettings(profileId);
   const allModes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
-  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic-test","dolch-part2-test","dolch-part3-test"].includes(id)?1:0]));
+  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic","dolch-part2","dolch-part3"].includes(id)?1:0]));
   store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
+  // 3日間まねし終えた状態にして、テストまで進める。
+  for(const part of ["",".part2",".part3"])localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(profileId)+part,JSON.stringify({version:1,runs:[],words:{},lesson:{days:["2026-01-01","2026-01-02","2026-01-03"]}}));
  });
  await page.reload();
+ await quietVoice();
+ const imitateThenTest=async button=>{
+  await button.click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  assert.equal(await page.locator("#word-lesson-word").isVisible(),true);
+  assert.equal(await page.locator("#word-lesson-meaning").isVisible(),true);
+  await page.locator("#word-lesson-action",{hasText:"はじめる"}).click();
+ };
  await page.locator("#start-button").click();
  await page.locator("#mode-select-screen.active").waitFor();
- const firstButton=page.locator("#mode-select-dolch-test");
- const secondButton=page.locator("#mode-select-dolch-part2-test");
- const thirdButton=page.locator("#mode-select-dolch-part3-test");
+ const firstButton=page.locator("#mode-select-dolch-basic");
+ const secondButton=page.locator("#mode-select-dolch-part2");
+ const thirdButton=page.locator("#mode-select-dolch-part3");
  assert.equal(await firstButton.isVisible(),true,"Part 1 choice visible when enabled");
  assert.equal(await firstButton.isEnabled(),true,"Part 1 choice enabled before today's test");
  assert.equal(await secondButton.isEnabled(),true,"Part 2 choice enabled before today\'s test");
@@ -557,7 +570,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
    count:document.querySelectorAll("#dolch-test-board .dt-card").length
   };
  });
- await firstButton.click();
+ await imitateThenTest(firstButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part1");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 12");
@@ -566,7 +579,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  await page.locator("#dolch-test-quit").click();
  await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await secondButton.click();
+ await imitateThenTest(secondButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part2");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 16");
@@ -575,7 +588,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  await page.locator("#dolch-test-quit").click();
  await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await thirdButton.click();
+ await imitateThenTest(thirdButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part3");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 20");

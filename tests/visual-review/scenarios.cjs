@@ -557,6 +557,58 @@ module.exports = [
     await charge("quest",128,138);
   }},
 
+  // MQ-77: まねする練習とテストを1つにした「えいごのことば」。声は鳴らさず、場面ごとに止めて撮る。
+  {id:"word-lesson", async run({page,url,snap}) {
+    await start(page,url);
+    if(!await page.locator("#word-lesson-screen").count()){await snap("not-available","unavailable");return;}
+    await page.addInitScript(()=>{const wait=window.setTimeout;
+      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold?1e8:5):ms===600?5:ms,...rest);});
+    const open=async({days,hold,part="part3"})=>{
+      await page.evaluate(({days,part})=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+        localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part1"?"":"."+part),JSON.stringify({version:1,runs:[],words:{},lesson:{days}}));
+      },{days,part});
+      await page.reload();
+      await page.evaluate(hold=>{window.reviewHold=hold;
+        window.MQEnglishVoice={prepare(){},stop(){},speak(word,on){window.reviewWord=word;window.reviewEnd=()=>on.onend?.();if(!window.reviewHold)setTimeout(window.reviewEnd,5);}};},hold);
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-dolch-"+(part==="part1"?"basic":part)).scrollIntoViewIfNeeded();
+      if(hold&&part==="part3")await snap("mode-select");
+      await page.locator("#mode-select-dolch-"+(part==="part1"?"basic":part)).click();
+      await page.locator("#word-lesson-screen.active").waitFor({timeout:30000});
+    };
+    for(const part of ["part3","part1"]){
+      await open({days:[],hold:true,part});
+      await page.locator(".word-lesson-cue.is-listen").waitFor();
+      await page.waitForFunction(()=>window.reviewEnd);
+      await snap(part+"-listen");
+      await page.evaluate(()=>window.reviewEnd());
+      await page.locator(".word-lesson-cue.is-imitate").waitFor();
+      await snap(part+"-imitate");
+    }
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    await open({days:["2026-01-01","2026-01-02","2026-01-03"],hold:false});
+    await page.locator("#word-lesson-action",{hasText:"はじめる"}).waitFor({timeout:30000});
+    await snap("ready");
+    await page.locator("#word-lesson-action").click();
+    await page.locator("#dolch-test-screen.active").waitFor();
+    await snap("test-spelling");
+    const card=word=>page.locator('#dolch-test-board .dt-card[data-word="'+word+'"]');
+    for(let i=0;i<20;i++){
+      const word=await page.evaluate(()=>window.reviewWord);
+      if(i<2){await page.locator("#dolch-test-board .dt-card:not(.dt-used):not([data-word="+word+"])").first().click();await page.locator(".dt-card-mark").waitFor({state:"detached"});}
+      await card(word).click();await page.locator("#dolch-test-word").waitFor();
+      if(i===0)await snap("test-meaning");
+      await card(word).click();await page.locator(".dt-card-mark").waitFor({state:"detached"});
+    }
+    await page.locator("#dolch-test-finish").waitFor();
+    await snap("result");
+    await page.evaluate(()=>{window.reviewHold=true;});
+    await page.locator("#dolch-test-finish").click();
+    await page.locator("#word-lesson-screen.active").waitFor();
+    await snap("missed-words");
+  }},
+
   // MQ-117: the exit sits at the same bottom-right spot on every learning screen.
   {id:"corner-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -604,30 +656,20 @@ module.exports = [
     const row=["wrong-answer-countdown","assist-button","bgm-toggle-button","quit-button"];
     check(await boxes("#play-screen",row),"quit-button",row);
     await snap("wrong-answer-10");
-    await open("dolch-basic");
-    await page.locator("#phonics-words-screen.active").waitFor({timeout:30000});
-    await page.locator("#phonics-words-action").click();
-    await page.locator("#phonics-words-picture").waitFor({timeout:15000});
-    const words=["phonics-words-action","phonics-words-replay","phonics-words-back"];
-    check(await boxes("#phonics-words-screen",words),"phonics-words-back",words);
-    await snap("english-words");
-    if(revised){
-      await page.locator("#phonics-words-back").click();
+    // 変更前の版には、まねする画面がない（MQ-77）。
+    if(await page.locator("#word-lesson-screen").count()){
+      await open("dolch-basic");
+      await page.locator("#word-lesson-screen.active").waitFor({timeout:30000});
+      check(await boxes("#word-lesson-screen",["word-lesson-quit"]),"word-lesson-quit",["word-lesson-quit"]);
+      await page.locator("#word-lesson-quit").click();
       await page.locator("#lesson-quit-confirm").waitFor();
       await snap("english-quit-confirm");
       await page.locator("#lesson-quit-continue").click();
-      assert.equal(await page.locator("#phonics-words-screen.active").count(),1);
-      assert.equal(await page.locator("#phonics-words-picture").isVisible(),true);
-      await page.locator("#phonics-words-back").click();
+      assert.equal(await page.locator("#word-lesson-screen.active").count(),1);
+      await page.locator("#word-lesson-quit").click();
       await page.locator("#lesson-quit-cancel").click();
       await page.locator("#mode-select-screen.active").waitFor();
     }
-    await open("dolch-test");
-    await page.locator("#dolch-test-screen.active").waitFor({timeout:30000});
-    await page.locator("#dolch-test-replay:not([disabled])").waitFor({timeout:15000});
-    const test=["dolch-test-replay","dolch-test-quit"];
-    check(await boxes("#dolch-test-screen",test),"dolch-test-quit",test);
-    await snap("english-test");
     // A stand-in player: the real one needs a YouTube session.
     await page.addInitScript(()=>{window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:function(id,o){
       const p={state:-1,getPlayerState(){return this.state;},getCurrentTime:()=>0,seekTo(){},stopVideo(){},destroy(){},

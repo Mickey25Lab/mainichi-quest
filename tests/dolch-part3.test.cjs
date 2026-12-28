@@ -30,9 +30,9 @@ test("Part 3 has precisely the 20 approved, unique nouns and a scalable illustra
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-card img\{[^}]*object-fit:contain/);
 });
 test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry changes to the card grid",()=>{
- assert.match(app,/id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words"/);
- assert.match(html,/id="mode-select-dolch-part3-test"[^>]*data-mode="dolch-part3-test"/);
- assert.match(app,/startDolchTestMode\("dolch-part3-test"\)/);
+ assert.match(app,/id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words"/);
+ assert.match(html,/id="mode-select-dolch-part3"[^>]*data-mode="dolch-part3"/);
+ assert.match(app,/startWordLessonMode\("dolch-part3"\)/);
  assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):part==="part2"\?window.MQPhonicsWords.getPart2Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
  assert.match(testJs,/const count=part==="part3"\?20:part==="part2"\?16:12/);
  assert.match(testJs,/\$\("dolch-test-screen"\)\.dataset\.part=part/);

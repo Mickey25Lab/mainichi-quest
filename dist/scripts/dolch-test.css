@@ -87,6 +87,7 @@
 .dt-stage>.dt-white .dt-summary h2{margin:0 0 24px}
 .dt-stage>.dt-white .dt-summary p{margin:12px 0}
 .dt-stage>.dt-white .dt-summary #dolch-test-finish{margin-top:30px}
+.dt-stage>.dt-white .dt-summary .dt-message{margin:0 0 20px;padding:10px 44px;border-radius:999px;background:#ffb52e;color:#4a2b00}
 
 
 /* The white panel is shared by Parts 1 and 3: 1316px, aligned to the
