@@ -38,6 +38,7 @@ module.exports = [
     await snap("recovery");
     await press("次へ");
     await page.locator("#family-nickname").fill("そら");
+    await press("女の子");
     await page.getByLabel("生まれた年", {exact:true}).selectOption({index:7});
     await page.getByLabel("生まれた月", {exact:true}).selectOption("4");
     await snap("child");

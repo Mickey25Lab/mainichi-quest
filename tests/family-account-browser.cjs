@@ -72,14 +72,19 @@ async function enterInvite(page, invite, passphrase = invite.passphrase) {
 async function addChild(page, nickname) {
   await title(page, "お子さまの登録");
   await page.fill("#family-nickname", nickname);
+  await press(page, "回答しない");
   await page.getByLabel("生まれた年", { exact: true }).selectOption("2020");
   await page.getByLabel("生まれた月", { exact: true }).selectOption("4");
   await press(page, "登録する");
 }
 async function join(page, invite, nickname = "そら") {
   await enterInvite(page, invite);
-  await title(page, "復旧コードを残してください");
+  await title(page, "復旧コードをメモしてください");
   const recovery = (await page.locator("#family-recovery-code").textContent()).replace("\n", "-");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await press(page, "コピー");
+  await page.getByRole("button", { name: "コピーしました" }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), recovery);
   await press(page, "次へ");
   await addChild(page, nickname);
   await title(page, "登録できました");
@@ -129,13 +134,16 @@ test("招待から登録して遊び始め、子どもを追加できる", async
   await enterInvite(page, home.invite, "999999");
   await page.locator(".family-error", { hasText: "コードを確認できませんでした" }).waitFor();
   await enterInvite(page, home.invite);
-  await title(page, "復旧コードを残してください");
+  await title(page, "復旧コードをメモしてください");
   await shot(page, "2");
   await press(page, "次へ");
   await title(page, "お子さまの登録");
   await press(page, "登録する");
   await page.locator(".family-error", { hasText: "ニックネーム" }).waitFor();
   await page.fill("#family-nickname", "<b>そら</b>");
+  await press(page, "登録する");
+  await page.locator(".family-error", { hasText: "性別" }).waitFor();
+  await press(page, "女の子");
   await press(page, "登録する");
   await page.locator(".family-error", { hasText: "年と月" }).waitFor();
   await shot(page, "3");
@@ -154,7 +162,7 @@ test("招待から登録して遊び始め、子どもを追加できる", async
   await openManager(page);
   await title(page, "おうちのアカウント");
   await page.locator(".family-number b", { hasText: home.number }).waitFor();
-  await press(page, "なおす");
+  await press(page, "変更する");
   await page.fill("#family-nickname", "そら");
   await press(page, "保存する");
   await page.locator(".family-row", { hasText: `番号 ${home.number}-1` }).waitFor();
@@ -200,7 +208,7 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   await press(first, "やめる");
   await press(first, "作り直す");
   await press(first, "作り直す");
-  await title(first, "復旧コードを残してください");
+  await title(first, "復旧コードをメモしてください");
   const recovery = (await first.locator("#family-recovery-code").textContent()).replace("\n", "-");
   assert.notEqual(recovery, oldRecovery);
   await press(first, "次へ");
@@ -216,7 +224,7 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   await second.locator(".family-error", { hasText: "コードを確認できませんでした" }).waitFor();
   await second.fill("#family-code", recovery);
   await press(second, "次へ");
-  await title(second, "復旧コードを残してください");
+  await title(second, "復旧コードをメモしてください");
   await openManager(first);
   await title(first, "マイクエへ ようこそ");
   assert.deepEqual([...first.errors, ...second.errors], []);
@@ -252,7 +260,7 @@ test("別の家庭の記録がある端末では、混ざらないように止�
   await page.context().clearCookies();
   await openManager(page);
   await enterInvite(page, b.invite);
-  await title(page, "復旧コードを残してください");
+  await title(page, "復旧コードをメモしてください");
   await press(page, "次へ");
   await title(page, "この端末には学習の記録があります");
   await press(page, "この端末をログアウト");

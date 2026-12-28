@@ -15,7 +15,9 @@
 .family-card .family-back { background:#60768a; color:#fff; border:0; }
 .family-card button { font-family:inherit; font-weight:800; }
 .family-card button:disabled { opacity:.55; }
-.family-card .family-code { margin:4px 0 16px; padding:18px 8px; border:3px solid #f2c230; border-radius:14px; background:#fff7d6; color:#173e5e; font:800 34px/1.35 ui-monospace,monospace; letter-spacing:.06em; text-align:center; white-space:pre-line; user-select:all; -webkit-user-select:all; }
+.family-card .family-code { position:relative; margin:4px 0 16px; padding:58px 8px 20px; border:3px solid #f2c230; border-radius:14px; background:#fff7d6; color:#173e5e; font:800 34px/1.35 ui-monospace,monospace; letter-spacing:.06em; text-align:center; white-space:pre-line; }
+.family-card .family-code span { user-select:text; -webkit-user-select:text; }
+.family-card .family-code .family-copy { position:absolute; top:10px; right:10px; min-height:44px; padding:8px 16px; background:#fff; color:#167bd6; border:2px solid #add9f5; font-size:16px; letter-spacing:0; }
 .family-card .family-choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
 .family-card .family-choices button { padding-inline:4px; background:#fff; color:#173e5e; border:2px solid #add9f5; }
 .family-card .family-choices button[aria-pressed="true"] { background:#d1ecff; border-color:#167bd6; }

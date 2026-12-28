@@ -13,6 +13,7 @@
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
     account_suspended: "このアカウントは、いま利用できません。お問い合わせください。",
     invalid_nickname: "ニックネームを1〜24文字で入力してください。",
+    invalid_gender: "性別を選んでください。",
     invalid_birth: "生まれた年と月を選んでください。",
     user_limit_reached: "登録できる人数がいっぱいです。",
     user_suspended: "このお子さまは、いま利用できません。お問い合わせください。",
@@ -160,12 +161,23 @@
     else await next();
   }
 
-  const splitCode = (code) => code.replace(/^(.{9})-/, "$1\n");
+  function copyButton(button, text) {
+    const copy = button("copy", "コピー", async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = "コピーしました"; }
+      catch { copy.textContent = "できませんでした"; }
+    });
+    return copy;
+  }
+
+  // 長いコードは2行に分けて見せる。コピーは1行で渡す。
+  const codeBox = (button, id, code) => h("div", { class: "family-code" },
+    copyButton(button, code), h("span", { id }, code.replace(/^(.{9})-/, "$1\n")));
+
   function recovery(code, next) {
-    show("復旧コードを残してください", ({ submit, error }) => [
+    show("復旧コードをメモしてください", ({ button, submit, error }) => [
       lead("端末の故障や紛失のときに、\n学習の記録を取り戻すためのコードです。"),
-      h("div", { class: "family-code", id: "family-recovery-code" }, splitCode(code)),
-      hint("写真を撮るか、紙に書いて保管してください。ほかの人には見せないでください。"),
+      codeBox(button, "family-recovery-code", code),
+      hint("写真を撮るか、紙に書くか、コピーして保管してください。ほかの人には見せないでください。"),
       error,
       submit("次へ", next)
     ]);
@@ -187,9 +199,9 @@
   }
 
   function childForm(user, done) {
-    show(user ? "お子さまの情報をなおす" : "お子さまの登録", ({ button, submit, error }) => {
+    show(user ? "お子さまの情報を変更" : "お子さまの登録", ({ button, submit, error }) => {
       const nickname = h("input", { autocomplete: "off", maxLength: 24, value: user?.nickname ?? "" });
-      let gender = user?.gender ?? "no_answer";
+      let gender = user?.gender ?? null; // 最初は選ばず、保護者に選んでもらう。
       const choices = GENDERS.map(([value, text]) => h("button", {
         type: "button", "aria-pressed": String(value === gender),
         onclick: () => {
@@ -207,9 +219,10 @@
         hint("本名のフルネームは入れないでください。"),
         h("div", { class: "family-label" }, "性別"),
         h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
+        hint("これから登場するお子さまのアバターが、選んだ性別に合わせて決まります。「回答しない」は、おまかせになります。マイクエをよりよくするためにも使います。"),
         h("div", { class: "family-label" }, "生まれた年と月"),
         h("div", { class: "family-pair" }, year, month),
-        hint("日にち・住所・電話番号・学校名・写真は集めません。"),
+        hint("日にち・住所・電話番号・学校名・写真などの登録は不要です。"),
         error,
         submit(user ? "保存する" : "登録する", async () => {
           const input = { nickname: nickname.value, gender, birthYear: Number(year.value), birthMonth: Number(month.value) };
@@ -230,7 +243,7 @@
       h("div", { class: "family-label" }, "お子さま", h("span", { class: "family-count" }, `${account.userLimit}人まで登録できます（あと${left}人）`)),
       ...account.users.map((user) => h("div", { class: "family-row" },
         h("span", {}, user.nickname, h("small", {}, user.status === "active" ? detail(user) : "利用停止中")),
-        edit && user.status === "active" ? button("edit", "なおす", () => childForm(user, manage)) : null)),
+        edit && user.status === "active" ? button("edit", "変更する", () => childForm(user, manage)) : null)),
       left > 0 ? button("sub", account.users.length ? "＋ もう1人登録する" : "＋ お子さまを登録する", () => childForm(null, edit ? manage : registered)) : null
     ];
   }
@@ -280,13 +293,9 @@
   function manage() {
     show("おうちのアカウント", ({ button, error }) => {
       const row = (title, note, text, action) => h("div", { class: "family-row family-row-wide" }, h("span", {}, title, h("small", {}, note)), button("action", text, action));
-      const copy = button("copy", "コピー", async () => {
-        try { await navigator.clipboard.writeText(account.number); copy.textContent = "コピーしました"; }
-        catch { copy.textContent = "できませんでした"; }
-      });
       return [
         h("div", { class: "family-row family-number" },
-          h("span", {}, "おうち番号　", h("b", {}, account.number), h("small", {}, "お問い合わせのときに、この番号をお知らせください")), copy),
+          h("span", {}, "おうち番号　", h("b", {}, account.number), h("small", {}, "お問い合わせのときに、この番号をお知らせください")), copyButton(button, account.number)),
         ...childList(button, (user) => `番号 ${user.number}`, true),
         h("div", { class: "family-label" }, "端末と復旧"),
         row("別の端末でも使う", "10分だけ使えるコードを出します", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
@@ -312,9 +321,9 @@
 
   function deviceCode({ code, expiresAt }) {
     const until = new Date(expiresAt).toLocaleTimeString("ja-JP", { hour: "numeric", minute: "2-digit" });
-    show("別の端末で使うコード", ({ submit }) => [
+    show("別の端末で使うコード", ({ button, submit }) => [
       lead("新しい端末でマイクエを開き、\n「ほかのコードを使う」でこのコードを入力してください。"),
-      h("div", { class: "family-code", id: "family-device-code" }, code),
+      codeBox(button, "family-device-code", code),
       hint(`${until}まで、1回だけ使えます。`),
       submit("もどる", manage)
     ]);
