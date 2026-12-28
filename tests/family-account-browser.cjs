@@ -200,7 +200,7 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   await shot(second, "7");
   await second.fill("#family-code", deviceCode);
   await press(second, "次へ");
-  await title(second, "登録できました");
+  await title(second, "この端末で遊ぶお子さま");
 
   await press(first, "作り直す");
   await title(first, "復旧コードを作り直しますか？");
@@ -225,8 +225,10 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   await second.fill("#family-code", recovery);
   await press(second, "次へ");
   await title(second, "復旧コードをメモしてください");
-  await openManager(first);
-  await title(first, "マイクエへ ようこそ");
+  await first.reload(); // 復旧コードを使ったので、前の端末では遊べない
+  await title(first, "そらさんは、この端末では遊べません");
+  await press(first, "コードを入れて、この端末で遊ぶ");
+  await title(first, "ほかのコードを使う");
   assert.deepEqual([...first.errors, ...second.errors], []);
 });
 
@@ -302,10 +304,13 @@ const waitCloud = async (home, expected) => {
 };
 const boot = async (page) => { await page.reload(); await page.locator("#start-screen.active").waitFor(); };
 
-test("2台目の端末は続きから始まり、進んだ記録を受け取る", async (t) => {
+test("新しい端末に移ると続きから始まり、古い端末では遊べなくなる", async (t) => {
   const home = await newFamily();
   const first = await openDevice(t);
   await join(first, home.invite);
+  await press(first, "＋ もう1人登録する");
+  await addChild(first, "うみ");
+  await title(first, "登録できました");
   await play(first);
   await earn(first, 3);
   const earned = await points(first);
@@ -314,47 +319,66 @@ test("2台目の端末は続きから始まり、進んだ記録を受け取る"
   await waitCloud(home, earned);
 
   await openManager(first);
-  await first.locator(".family-row", { hasText: "最後の保存：今日" }).waitFor();
+  await first.locator(".family-row", { hasText: "最後の保存：今日" }).first().waitFor();
   await shot(first, "9");
-  await press(first, "コードを出す");
-  const code = await first.locator("#family-device-code").textContent();
+  const issue = async (page) => { await press(page, "コードを出す"); return page.locator("#family-device-code").textContent(); };
+  const code = await issue(first);
   const second = await openDevice(t);
+  const enter = async (page, value) => {
+    await page.fill("#family-code", value);
+    await press(page, "次へ");
+    await title(page, "この端末で遊ぶお子さま");
+  };
   await title(second, "マイクエへ ようこそ");
   await press(second, "ほかのコードを使う（復旧・買い替え）");
-  await second.fill("#family-code", code);
-  await press(second, "次へ");
-  await title(second, "登録できました");
-  await play(second);
+  await enter(second, code);
+  await press(second, "この端末で遊ぶ");
+  await second.locator(".family-error", { hasText: "お子さまを選んでください" }).waitFor();
+  await press(second, "そら");
+  await shot(second, "11");
+  const start = async (page) => { await Promise.all([page.waitForEvent("load"), press(page, "この端末で遊ぶ")]); await page.locator("#start-screen.active").waitFor(); };
+  await start(second);
   assert.equal(await points(second), earned);
+  assert.equal(players(await storage(second)).length, 1);
 
-  await earn(second, 6);
-  const more = await points(second);
-  await boot(second);
-  await waitCloud(home, more);
+  // きょうだいが残る端末では、もう1人で遊び続けられる。
   await boot(first);
-  await first.waitForFunction((n) => JSON.parse(localStorage.getItem("warizan-robot:profiles-v1")).profiles[0].pointLedger.total === n, more);
-  await ready(first);
-  assert.equal(await first.locator("#family-overlay").isVisible(), false);
-
-  // 受け取る前に両方で遊んだ場合は、選ぶ画面を出す。
-  await earn(second, 8);
-  await boot(second);
-  await waitCloud(home, await points(second));
-  await earn(first, 7);
-  const mine = await points(first);
-  await boot(first);
-  await first.locator("#level-up-close").click();
-  await title(first, "そらさんの記録が2つあります");
-  await shot(first, "10");
-  assert.equal(await points(first), mine);
-  await press(first, "あとで決める");
-  assert.equal(await first.locator("#parent-settings-button.family-attention").count(), 1);
-  await openManager(first);
-  await press(first, "そらさんの記録を選ぶ");
-  await Promise.all([first.waitForEvent("load"), first.locator(".family-row", { hasText: "クラウドの記録" }).getByRole("button").click()]);
+  await title(first, "そらさんは、この端末では遊べません");
+  await shot(first, "12");
+  await Promise.all([first.waitForEvent("load"), press(first, "うみさんで遊ぶ")]);
   await first.locator("#start-screen.active").waitFor();
-  assert.equal(await points(first), await points(second));
   await ready(first);
-  assert.equal(await first.locator("#parent-settings-button.family-attention").count(), 0);
+  await first.waitForTimeout(1500);
+  assert.equal(await first.locator("#family-overlay").isVisible(), false);
+  await openManager(first);
+  await first.locator(".family-row", { hasText: "別の端末で使っています" }).waitFor();
+  assert.equal(players(await storage(first)).length, 2, "古い端末の記録は消さない");
+
+  // 2人目も移ると、古い端末はログアウトする。通信できなくても遊べないままになる。
+  await openManager(second);
+  await press(second, "この端末で遊ぶお子さまを選ぶ");
+  await title(second, "この端末で遊ぶお子さま");
+  await start(second);
+  assert.equal(players(await storage(second)).length, 2);
+  await boot(first);
+  await title(first, "うみさんは、この端末では遊べません");
+  await shot(first, "13");
+  assert.equal(await first.getByRole("button", { name: "そらさんで遊ぶ" }).count(), 0);
+  apiDown = true;
+  t.after(() => { apiDown = false; });
+  await boot(first);
+  await title(first, "うみさんは、この端末では遊べません");
+  apiDown = false;
+
+  // コードを入れると、この端末に戻せる。
+  await openManager(second);
+  const back = await issue(second);
+  await press(first, "コードを入れて、この端末で遊ぶ");
+  await enter(first, back);
+  await press(first, "そら");
+  await start(first);
+  await ready(first);
+  assert.equal(await points(first), earned);
+  assert.equal(await first.locator("#family-overlay").isVisible(), false);
   assert.deepEqual([...first.errors, ...second.errors], []);
 });

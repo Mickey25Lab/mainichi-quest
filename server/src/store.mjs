@@ -78,17 +78,20 @@ function readLimit(value) {
 
 const formatNumber = (number) => `${number.slice(0, 3)}-${number.slice(3)}`;
 const newNumber = () => [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => CODE_ALPHABET[byte & 31]).join("");
-const USER_ROWS = `SELECT u.*, un.number AS user_number, an.number AS account_number FROM users u
-  JOIN user_numbers un ON un.user_id = u.id JOIN account_numbers an ON an.account_id = u.account_id`;
+const USER_ROWS = `SELECT u.*, un.number AS user_number, an.number AS account_number, s.id AS device_session FROM users u
+  JOIN user_numbers un ON un.user_id = u.id JOIN account_numbers an ON an.account_id = u.account_id
+  LEFT JOIN user_devices d ON d.user_id = u.id LEFT JOIN sessions s ON s.id = d.session_id AND s.revoked_at IS NULL`;
 
-const publicUser = (row) => ({
+// device は、その子が遊ぶ端末。here＝この端末、other＝別の端末、null＝決まっていない。
+const publicUser = (row, sessionId = null) => ({
   id: row.id,
   number: `${formatNumber(row.account_number)}-${row.user_number}`,
   nickname: row.nickname,
   gender: row.gender,
   birthYear: row.birth_year,
   birthMonth: row.birth_month,
-  status: row.status
+  status: row.status,
+  device: row.device_session ? (row.device_session === sessionId ? "here" : "other") : null
 });
 
 export function createStore(db, { now = () => Date.now() } = {}) {
@@ -107,10 +110,10 @@ export function createStore(db, { now = () => Date.now() } = {}) {
     return row ?? fail(404, "user_not_found");
   }
 
-  async function listUsers(accountId) {
+  async function listUsers(accountId, sessionId) {
     const { results } = await db.prepare(`${USER_ROWS} WHERE u.account_id = ? ORDER BY un.number`)
       .bind(accountId).all();
-    return results.map(publicUser);
+    return results.map((row) => publicUser(row, sessionId));
   }
 
   const revokeCodes = (accountId, kind) =>
@@ -119,6 +122,11 @@ export function createStore(db, { now = () => Date.now() } = {}) {
   const revokeSessions = (accountId, exceptId = "") =>
     db.prepare("UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND id <> ? AND revoked_at IS NULL")
       .bind(now(), accountId, exceptId);
+
+  const placeUser = (accountId, userId, sessionId) =>
+    db.prepare(`INSERT INTO user_devices (user_id, account_id, session_id, since) VALUES (?, ?, ?, ?)
+      ON CONFLICT (user_id) DO UPDATE SET session_id = excluded.session_id, since = excluded.since`)
+      .bind(userId, accountId, sessionId, now());
 
   // 同じ種類の未使用コードは、新しいコードを出した時点で使えなくなる。
   async function prepareCode(accountId, kind, lifetime, passphrase = null) {
@@ -140,11 +148,11 @@ export function createStore(db, { now = () => Date.now() } = {}) {
   const family = {
     async authenticate(token) {
       if (typeof token !== "string" || !/^[\w-]{43}$/.test(token)) fail(401, "unauthenticated");
-      const row = await db.prepare(`SELECT s.id, s.account_id, s.expires_at, a.status FROM sessions s
-        JOIN accounts a ON a.id = s.account_id
-        WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`)
-        .bind(await hashToken(token), now()).first();
-      if (!row) fail(401, "unauthenticated");
+      const row = await db.prepare(`SELECT s.id, s.account_id, s.expires_at, s.revoked_at, a.status FROM sessions s
+        JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?`).bind(await hashToken(token)).first();
+      // 新しい端末に移った・ログアウトされた端末は、期限切れと区別して伝える。画面で遊べなくするため。
+      if (row?.revoked_at) fail(401, "signed_out");
+      if (!row || row.expires_at <= now()) fail(401, "unauthenticated");
       if (row.status !== "active") fail(403, "account_suspended");
       return { sessionId: row.id, accountId: row.account_id, expiresAt: row.expires_at };
     },
@@ -219,13 +227,29 @@ export function createStore(db, { now = () => Date.now() } = {}) {
       ]);
     },
 
-    async getAccount(accountId) {
+    // 子どもをこの端末に移す。今までの端末は、ほかに遊ぶ子がいなければログアウトする。
+    async moveUserHere(accountId, sessionId, userId) {
+      const user = await requireUser(accountId, userId);
+      if (user.status !== "active") fail(403, "user_suspended");
+      if (user.device_session === sessionId) return;
+      await db.batch([
+        db.prepare(`UPDATE sessions SET revoked_at = ? WHERE account_id = ? AND id <> ? AND revoked_at IS NULL
+          AND id = (SELECT session_id FROM user_devices WHERE user_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM user_devices WHERE session_id = sessions.id AND user_id <> ?)`)
+          .bind(now(), accountId, sessionId, userId, userId),
+        placeUser(accountId, userId, sessionId),
+        audit("family", "user.move_device", accountId, userId)
+      ]);
+    },
+
+    async getAccount(accountId, sessionId) {
       const account = await requireAccount(accountId);
-      const users = await listUsers(accountId);
+      const users = await listUsers(accountId, sessionId);
       return { id: account.id, number: formatNumber(account.number), userLimit: account.user_limit, userCount: users.length, users };
     },
 
-    async addUser(accountId, input) {
+    // 登録した端末が、その子の端末になる。
+    async addUser(accountId, sessionId, input) {
       const nickname = readNickname(input?.nickname);
       const gender = readGender(input?.gender);
       const [year, month] = readBirth(input?.birthYear, input?.birthMonth, now());
@@ -238,16 +262,17 @@ export function createStore(db, { now = () => Date.now() } = {}) {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, accountId, nickname, gender, year, month, at, at),
           db.prepare(`INSERT INTO user_numbers (user_id, account_id, number)
             SELECT ?, ?, COALESCE(MAX(number), 0) + 1 FROM user_numbers WHERE account_id = ?`).bind(id, accountId, accountId),
+          placeUser(accountId, id, sessionId),
           audit("family", "user.create", accountId, id)
         ]);
       } catch (error) {
         if (String(error?.message).includes("user_limit_reached")) fail(409, "user_limit_reached");
         throw error;
       }
-      return publicUser(await requireUser(accountId, id));
+      return publicUser(await requireUser(accountId, id), sessionId);
     },
 
-    async updateUser(accountId, userId, input) {
+    async updateUser(accountId, sessionId, userId, input) {
       const user = await requireUser(accountId, userId);
       if (user.status !== "active") fail(403, "user_suspended");
       const has = (key) => Object.hasOwn(input ?? {}, key);
@@ -264,7 +289,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
           WHERE id = ? AND account_id = ?`).bind(nickname, gender, year, month, now(), userId, accountId),
         audit("family", "user.update", accountId, userId, { fields })
       ]);
-      return publicUser(await requireUser(accountId, userId));
+      return publicUser(await requireUser(accountId, userId), sessionId);
     },
 
     async signOut(accountId, sessionId) {

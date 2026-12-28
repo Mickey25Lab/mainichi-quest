@@ -60,23 +60,28 @@ async function route(request, store, now) {
   const { accountId, sessionId } = session;
 
   if (url.pathname === "/api/v1/account" && method === "GET") {
-    const account = await store.family.getAccount(accountId);
+    const account = await store.family.getAccount(accountId, sessionId);
     const renewed = await store.family.renewSession(session);
     return json(200, { account }, renewed ? sessionCookie(token, Math.floor((renewed - now()) / 1000)) : {});
   }
   if (url.pathname === "/api/v1/users" && method === "POST") {
-    return json(201, { user: await store.family.addUser(accountId, await readJson(request)) });
+    return json(201, { user: await store.family.addUser(accountId, sessionId, await readJson(request)) });
   }
   const user = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})$/);
   if (user && method === "PATCH") {
-    return json(200, { user: await store.family.updateUser(accountId, user[1], await readJson(request)) });
+    return json(200, { user: await store.family.updateUser(accountId, sessionId, user[1], await readJson(request)) });
+  }
+  const move = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})\/device$/);
+  if (move && method === "POST") {
+    await store.family.moveUserHere(accountId, sessionId, move[1]);
+    return json(200, { save: await store.saves.getSave(accountId, move[1]) });
   }
   const save = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})\/(save|saves)(?:\/(\d{1,9}|hld_[0-9a-f]{32}))?$/);
   if (save) {
     const [, userId, kind, item] = save;
     if (kind === "save" && !item) {
       if (method === "GET") return json(200, { save: await store.saves.getSave(accountId, userId) });
-      if (method === "PUT") return json(200, { save: await store.saves.putSave(accountId, userId, await readJson(request, MAX_SAVE_BYTES)) });
+      if (method === "PUT") return json(200, { save: await store.saves.putSave(accountId, sessionId, userId, await readJson(request, MAX_SAVE_BYTES)) });
     }
     if (kind === "saves" && method === "GET") {
       if (!item) return json(200, await store.saves.listSaves(accountId, userId));

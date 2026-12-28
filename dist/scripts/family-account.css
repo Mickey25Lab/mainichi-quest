@@ -36,3 +36,6 @@
 }
 #family-title:focus { outline:none; }
 #parent-settings-button.family-attention::after { content:"!"; display:inline-grid; place-items:center; width:1.4em; height:1.4em; margin-left:.4em; border-radius:50%; background:#d93025; color:#fff; font-size:.8em; font-weight:800; }
+.family-card .family-child { display:block; width:100%; margin-bottom:10px; min-height:60px; background:#fff; color:#173e5e; border:2px solid #add9f5; font-size:21px; }
+.family-card .family-child[aria-pressed="true"] { background:#d1ecff; border-color:#167bd6; }
+.family-card .family-child[aria-pressed="true"]::before { content:"✓ "; color:#167bd6; }

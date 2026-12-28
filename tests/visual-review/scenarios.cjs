@@ -18,6 +18,7 @@ module.exports = [
       const reply = (status, body) => route.fulfill({status, contentType:"application/json", body:JSON.stringify(body)});
       if (path === "session") { signedIn = true; return reply(201, {recoveryCode:"9DWP-3HVE-K6N2-YB8M"}); }
       if (!signedIn) return reply(401, {error:"unauthenticated"});
+      if (path.endsWith("/device")) return reply(200, {save});
       if (path.endsWith("/save")) {
         if (method === "GET") return reply(200, {save});
         const {profile, baseVersion} = route.request().postDataJSON();
@@ -27,7 +28,7 @@ module.exports = [
       }
       if (path === "device-codes") return reply(201, {code:"4TRC-7KQ2", expiresAt:Date.now()+600000});
       if (path === "users" && method === "POST") {
-        users.push({id:"u"+users.length, number:"H7K-3QD-"+(users.length+1), status:"active", ...route.request().postDataJSON()});
+        users.push({id:"u"+users.length, number:"H7K-3QD-"+(users.length+1), status:"active", device:"here", ...route.request().postDataJSON()});
         return reply(201, {user:users.at(-1)});
       }
       return reply(200, {account:{number:"H7K-3QD", userLimit:3, userCount:users.length, users}});
@@ -63,17 +64,21 @@ module.exports = [
     await press("コードを出す");
     await page.locator("#family-device-code").waitFor();
     await snap("device-code");
-    // 別の端末でも遊んだことにして、記録を選ぶ画面を出す。
     if (!save) return; // 変更前の版
-    save = {...save, version:save.version+1, points:120, profile:{...save.profile, pointLedger:{...save.profile.pointLedger, total:120}}};
-    await page.evaluate(() => {
-      const store = window.MQProfileStorage.createProfileStorage(localStorage);
-      store.commitRewardProgressWithPoints(Array.from({length:20}, (_,i) => (
-        {discovered:i<1,friendship:0,friendly:false,stage:1,energy:0,masterMedal:false})));
-    });
+    // 新しい端末に移ったことにして、古い端末の画面と、選び直す画面を出す。
+    users = [...users, {...users[0], id:"u1", number:"H7K-3QD-2", nickname:"うみ"}].map(user => ({...user, device:"other"}));
     await page.reload();
-    await page.getByRole("heading", {name:"そらさんの記録が2つあります"}).waitFor();
-    await snap("choose-record");
+    await page.getByRole("heading", {name:"そらさんは、この端末では遊べません"}).waitFor();
+    await page.locator("#startup-loader").waitFor({state:"hidden", timeout:20000});
+    await snap("moved");
+    await press("コードを入れて、この端末で遊ぶ");
+    await page.locator("#family-code").fill("4TRC-7KQ2");
+    await press("次へ");
+    await page.getByRole("heading", {name:"復旧コードをメモしてください"}).waitFor();
+    await press("次へ");
+    await page.getByRole("heading", {name:"この端末で遊ぶお子さま"}).waitFor();
+    await press("そら");
+    await snap("choose-child");
   }},
   {id:"charge-search", video:true, async run({page,url,snap}) {
     const assert = require("node:assert/strict");

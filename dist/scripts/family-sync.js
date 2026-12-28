@@ -1,5 +1,5 @@
-/* 子どもの記録をクラウドに控え、別の端末と受け渡す。画面は family-account.js が担当する。
-   端末の保存を主とし、食い違ったときはどちらも消さずに保護者が選ぶ。 */
+/* 子どもの記録をクラウドに控え、新しい端末に引き継ぐ。画面は family-account.js が担当する。
+   子ども1人につき、使える端末は1台。端末の保存を主とし、おかしいときは消さずに止める。 */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -10,7 +10,7 @@
   const BACKUP_PREFIX = "mq-family:backup-v1:";
   const DOLCH_PARTS = ["", ".part2", ".part3"];
   const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
-  const CONFLICTS = ["save_conflict", "save_decreased"];
+  const STOPS = ["save_conflict", "save_decreased"];
 
   const dolchKey = (profileId, part) => `mq.dolch-test.v1.${encodeURIComponent(profileId)}${part}`;
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -42,7 +42,7 @@
       const state = parse(storage.getItem(STATE_KEY));
       return state?.schemaVersion === 1 && isObject(state.users) ? state.users : {};
     }
-    const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, conflict: null, ...readState()[userId] });
+    const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, ...readState()[userId] });
     function setUserState(userId, value) {
       storage.setItem(STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
@@ -109,49 +109,32 @@
     }
 
     function accept(userId, saved, current) {
-      setUserState(userId, { ...current, version: saved.version, savedAt: saved.savedAt, sent: [], conflict: null });
+      setUserState(userId, { ...current, version: saved.version, savedAt: saved.savedAt, sent: [], stopped: null, moved: false });
     }
 
-    function receive(userId, save) {
-      const profileId = readLinks()[userId];
-      if (save.profile?.profileId !== profileId) throw new Error("profile mismatch");
-      const displayName = store.listProfiles().find((item) => item.profileId === profileId)?.displayName;
-      restore(save.profile, storage, store, displayName);
-      accept(userId, save, marks(snapshot(userId)));
-    }
-
-    const counts = (profile) => ({ points: profile.pointLedger?.total ?? 0, acquisitions: profile.acquisitionHistory?.length ?? 0 });
-
-    async function send(userId, options = {}) {
+    async function send(userId) {
       const profile = snapshot(userId);
-      if (isPaused(profile.profileId)) throw new Error("paused");
       const current = marks(profile);
       const state = userState(userId);
       // 応答が届かなくても、次に「自分が送った版」だと分かるように、送る前に書き留める。
-      if (!options.acceptDecrease) setUserState(userId, { ...state, sent: [...state.sent, current].slice(-10) });
-      const { save } = await api("PUT", `users/${userId}/save`, { baseVersion: options.baseVersion ?? state.version, acceptDecrease: options.acceptDecrease === true, profile });
+      setUserState(userId, { ...state, sent: [...state.sent, current].slice(-10) });
+      const { save } = await api("PUT", `users/${userId}/save`, { baseVersion: state.version, profile });
       accept(userId, save, current);
       return "saved";
     }
 
-    async function syncUser(userId, { canReceive = false } = {}) {
+    async function saveUser(userId) {
       const profile = snapshot(userId);
       if (!profile || isPaused(profile.profileId)) return "skipped";
       const state = userState(userId);
-      if (state.conflict) return "conflict";
-      if (!isDirty(marks(profile), state)) {
-        if (!canReceive) return "current";
-        const { save } = await api("GET", `users/${userId}/save`);
-        if (!save || save.version <= state.version) return "current";
-        // 待っている間に遊び始めていたら、置き換えない。
-        if (!canReceive() || isPaused(profile.profileId) || isDirty(marks(snapshot(userId)), state)) return "later";
-        receive(userId, save);
-        return "received";
-      }
+      if (state.moved) return "moved";
+      if (state.stopped) return "stopped";
+      if (!isDirty(marks(profile), state)) return "current";
       try {
         return await send(userId);
       } catch (error) {
-        if (!CONFLICTS.includes(error.code)) throw error;
+        if (error.code === "moved") { setMoved(userId, true); return "moved"; }
+        if (!STOPS.includes(error.code)) throw error;
         const { save } = await api("GET", `users/${userId}/save`);
         const cloud = marksOfSave(userId, save);
         const latest = userState(userId);
@@ -161,9 +144,15 @@
           setUserState(userId, { ...latest, ...cloud, version: save.version, savedAt: save.savedAt, sent: [] });
           return send(userId);
         }
-        setUserState(userId, { ...latest, conflict: { reason: error.code, version: save.version, savedAt: save.savedAt, points: save.points, acquisitions: save.acquisitions } });
-        return "conflict";
+        // 記録が減った、など。どちらの記録も変えずに止め、問い合わせてもらう。
+        setUserState(userId, { ...latest, stopped: error.code });
+        return "stopped";
       }
+    }
+
+    function setMoved(userId, moved) {
+      const state = userState(userId);
+      if (state.moved !== moved) setUserState(userId, { ...state, moved });
     }
 
     // 同時に2つ動かさない。動いている間の呼び出しは、終わってから実行する。
@@ -174,54 +163,40 @@
     }
 
     return {
-      sync: (userId, options) => exclusive(() => syncUser(userId, options)),
-
+      save: (userId) => exclusive(() => saveUser(userId)),
+      setMoved,
       status(userId) {
-        const profile = snapshot(userId);
-        const { savedAt, conflict, ...state } = userState(userId);
-        return { savedAt, conflict, waiting: Boolean(profile) && isDirty(marks(profile), state), local: profile && { ...counts(profile), updatedAt: Date.parse(profile.updatedAt) } };
+        const { savedAt, stopped, moved } = userState(userId);
+        return { savedAt, stopped, moved };
       },
-      hasChanges: (userId) => {
+      hasChanges(userId) {
         const profile = snapshot(userId);
-        return Boolean(profile) && !isPaused(profile.profileId) && !userState(userId).conflict && isDirty(marks(profile), userState(userId));
+        const state = userState(userId);
+        return Boolean(profile) && !isPaused(profile.profileId) && !state.stopped && !state.moved && isDirty(marks(profile), state);
       },
 
-      // 新しい端末で使い始める。クラウドに記録があれば受け取り、なければ作ったものを先に控える。
-      join: (userId, nickname, createPlayer, link) => exclusive(async () => {
-        let { save } = await api("GET", `users/${userId}/save`);
+      // この端末で遊ぶようにする。クラウドに記録があればその続きから、なければ新しい記録を先に控えてから始める。
+      moveHere: (userId, nickname, createPlayer, link) => exclusive(async () => {
+        const before = snapshot(userId);
+        if (before && isPaused(before.profileId)) throw new Error("paused");
+        let { save } = await api("POST", `users/${userId}/device`, {});
         if (!save) {
-          const memory = memoryStorage();
-          const { displayName, ...profile } = createPlayer(nickname, createStore(memory));
-          try {
-            await api("PUT", `users/${userId}/save`, { baseVersion: 0, profile: { ...profile, deviceRecords: { dolch: {}, vehicleRequests: [] } } });
-          } catch (error) {
-            // 別の端末が一瞬早く作った。そちらを受け取る。
-            if (!["profile_mismatch", ...CONFLICTS].includes(error.code)) throw error;
-          }
+          const { displayName, ...profile } = createPlayer(nickname, createStore(memoryStorage()));
+          await api("PUT", `users/${userId}/save`, { baseVersion: 0, profile: { ...profile, deviceRecords: { dolch: {}, vehicleRequests: [] } } });
           ({ save } = await api("GET", `users/${userId}/save`));
         }
+        const state = userState(userId);
+        const cloud = before && marksOfSave(userId, save);
+        // この端末の記録のほうが新しい（クラウドは、この端末が最後に送ったまま）なら、置き換えずに続きを送る。
+        if (before && !state.stopped && (save.version === state.version || state.sent.some((item) => sameMarks(item, cloud)))) {
+          setMoved(userId, false);
+          return;
+        }
+        // 前にこの端末で遊んでいた記録は、置き換える前に控える。
+        if (before) storage.setItem(BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile: before }));
         restore(save.profile, storage, store, nickname);
         link(save.profile.profileId);
         accept(userId, save, marks(snapshot(userId)));
-      }),
-
-      keepLocal: (userId) => exclusive(async () => {
-        const { save } = await api("GET", `users/${userId}/save`);
-        await send(userId, { baseVersion: save.version, acceptDecrease: true });
-      }),
-
-      // 端末の記録をサーバーに預け、端末にも控えてから、クラウドの記録に置き換える。
-      keepCloud: (userId) => exclusive(async () => {
-        const profile = snapshot(userId);
-        if (isPaused(profile.profileId)) throw new Error("paused");
-        try {
-          await api("PUT", `users/${userId}/save`, { baseVersion: userState(userId).version, profile });
-        } catch (error) {
-          if (!CONFLICTS.includes(error.code)) throw error;
-        }
-        const { save } = await api("GET", `users/${userId}/save`);
-        storage.setItem(BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile }));
-        receive(userId, save);
       })
     };
   }

@@ -31,3 +31,9 @@ export function createTestDb() {
     }
   };
 }
+
+// 端末を1台ログインさせて、セッションのIDを返す。招待だと、その家庭のほかの端末がログアウトする。
+export async function signIn({ family, forOperator }, accountId) {
+  const { token } = await family.redeemCode(await forOperator("test").createInvite(accountId));
+  return (await family.authenticate(token)).sessionId;
+}
