@@ -323,25 +323,13 @@
       } : {})
     };
   }
-  // TEMPORARY: the only pre-existing Beast is a delivery truck whose player had
-  // 13 energy. Seed its new gauge once; the saved field prevents a second run.
-  // Remove after the device shows it. fusionEnergy:300 is never changed.
-  function seedLegacyBeastEnergy(progress) {
-    const truck = progress[3];
-    if (!isFused(truck) || truck.beastEnergy !== undefined) return false;
-    truck.beastEnergy = 13;
-    return true;
-  }
   function loadRewardProgress() {
     incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
       const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) {
-        state.rewardProgress = saved.map(normalizeVehicleProgress);
-        if (!qaProgressModeEnabled() && seedLegacyBeastEnergy(state.rewardProgress)) profileStore.setRewardProgress(state.rewardProgress);
-      }
+      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
       else {
         const legacyCollection = profileStore.getCollectionStages();
         if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
