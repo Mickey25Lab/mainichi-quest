@@ -8,11 +8,11 @@ function section(start, end) {
   assert.ok(offset >= 0 && source.indexOf(end, offset) > offset);
   return source.slice(offset, source.indexOf(end, offset));
 }
-const { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull, seedLegacyBeastEnergy } =
+const { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull } =
   Function(section("function emptyVehicleProgress()", "function loadRewardProgress()") +
     section("const energyRequirementsByStage =", "function energyStageForRequired") +
     section("function chargeMedalOrEgg(", "function eggReward(") +
-    "return { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull, seedLegacyBeastEnergy };")();
+    "return { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull };")();
 const egg = { discovered:true, friendship:5, friendly:true, stage:5, energy:199, masterMedal:true, egg:true };
 test("hatch starts a separate empty 300 gauge; crossing once discards overflow", () => {
   const p = {...egg};
@@ -52,22 +52,19 @@ test("MQ-131: Beast energy grows to 1000, survives reload, and stops there witho
   // A buddy can never carry Beast energy.
   assert.equal(normalizeVehicleProgress({...beast,fusionEnergy:299,beastEnergy:500}).beastEnergy,undefined);
 });
-test("MQ-131: the legacy delivery-truck Beast is seeded to 13 exactly once", () => {
-  const make = truck => Array.from({length:20},(_,i)=>normalizeVehicleProgress(i===3 ? truck : i===7 ? beast : egg));
-  const p = make(beast), others = JSON.stringify(p.filter((_,i)=>i!==3));
-  assert.equal(seedLegacyBeastEnergy(p),true);
-  assert.deepEqual([activeEnergy(p[3]),requiredEnergyForProgress(p[3]),p[3].fusionEnergy],[13,1000,300]);
-  assert.equal(JSON.stringify(p.filter((_,i)=>i!==3)),others);
+test("MQ-131: saved Beast energy survives storage reload unchanged; an unsaved gauge starts at 0", () => {
+  const data = new Map();
+  const memory = { getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,String(v)), removeItem:k=>data.delete(k) };
+  const s = createProfileStorage(memory);
+  s.createProfile("A");
+  const p = Array.from({length:20},(_,i)=>normalizeVehicleProgress(i===3 ? {...beast,beastEnergy:13} : egg));
   chargeMedalOrEgg(p[3],15);
-  const reloaded = p.map(normalizeVehicleProgress);
-  assert.equal(seedLegacyBeastEnergy(reloaded),false);
-  assert.equal(activeEnergy(reloaded[3]),28);
-  for (const truck of [{...beast,fusionEnergy:299},{...beast,beastEnergy:0},egg,null]) {
-    const q = make(truck), before = JSON.stringify(q);
-    assert.equal(seedLegacyBeastEnergy(q),false);
-    assert.equal(JSON.stringify(q),before);
-  }
-  assert.match(source,/!qaProgressModeEnabled\(\) && seedLegacyBeastEnergy\(state\.rewardProgress\)\) profileStore\.setRewardProgress/);
+  s.setRewardProgress(p);
+  const reloaded = createProfileStorage(memory).getRewardProgress().map(normalizeVehicleProgress);
+  assert.deepEqual(reloaded,p);
+  assert.deepEqual([activeEnergy(reloaded[3]),requiredEnergyForProgress(reloaded[3]),reloaded[3].fusionEnergy],[28,1000,300]);
+  assert.equal(activeEnergy(normalizeVehicleProgress(beast)),0);
+  assert.doesNotMatch(source,/seedLegacyBeastEnergy/);
 });
 test("MQ-131: Beast energy counts as points and a fused vehicle leaves the incubator at 0/1000", () => {
   const s = createProfileStorage({ getItem:()=>null, setItem(){}, removeItem(){} });
