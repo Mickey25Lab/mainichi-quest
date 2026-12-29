@@ -109,21 +109,58 @@ test("目印のないURLでは、今までどおりの画面で、通信もし�
   assert.equal(apiCalls, 0);
 });
 
-test("本番のURLでは、目印を付けても動かない", async (t) => {
-  const context = await browser.newContext();
+// 本番と同じURLで開く。中身とAPIは、この確認用のサーバーが返す。
+async function openHost(t, api = { status: 401, body: { error: "unauthenticated" } }) {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   t.after(() => context.close());
   const page = await context.newPage();
+  page.api = 0;
   await page.route(/^https:/, async (route) => {
     const url = new URL(route.request().url());
     if (!url.hostname.endsWith("mainichi-quest-63c.pages.dev")) return route.abort();
+    if (url.pathname.startsWith("/api/")) { page.api += 1; return route.fulfill({ status: api.status, json: api.body }); }
     const response = await fetch(baseUrl + url.pathname);
     return route.fulfill({ status: response.status, contentType: response.headers.get("content-type") ?? undefined, body: Buffer.from(await response.arrayBuffer()) });
   });
-  for (const [host, shown] of [["mainichi-quest-63c.pages.dev", 0], ["x.mainichi-quest-63c.pages.dev", 1]]) {
-    await page.goto(`https://${host}/?family=1`, { waitUntil: "domcontentloaded" });
+  return page;
+}
+
+test("本番のURLでは目印なしで動き、Previewでは目印が必要", async (t) => {
+  const page = await openHost(t);
+  for (const [url, shown] of [["mainichi-quest-63c.pages.dev/", 1], ["x.mainichi-quest-63c.pages.dev/", 0], ["x.mainichi-quest-63c.pages.dev/?family=1", 1]]) {
+    await page.goto(`https://${url}`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.MQCreatePlayer);
-    assert.equal(await page.locator("#family-account-button").count(), shown, host);
+    assert.equal(await page.locator("#family-account-button").count(), shown, url);
+    if (shown) await title(page, "マイクエへ ようこそ");
   }
+});
+
+test("本番で、前から遊んでいる端末は、何も変わらず通信もしない", async (t) => {
+  const page = await openHost(t, { status: 503, body: { error: "not_configured" } });
+  // データベースをつないでいない間は、今までどおり名前だけで始められる。
+  await page.goto("https://mainichi-quest-63c.pages.dev/", { waitUntil: "domcontentloaded" });
+  await page.locator("#profile-setup-overlay").waitFor();
+  assert.equal(await page.locator("#family-overlay").isVisible(), false);
+  await ready(page);
+  await page.fill("#profile-setup-name", "まえから");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#start-screen.active").waitFor();
+  const before = await records(page);
+  page.api = 0;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#start-screen.active").waitFor();
+  await ready(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator("#family-overlay").isVisible(), false);
+  assert.equal(page.api, 0);
+  assert.deepEqual(await records(page), before);
+  assert.equal(Object.keys(await storage(page)).some((key) => key.startsWith("mq-family:")), false);
+  await openManager(page);
+  await title(page, "つながりませんでした");
+  await press(page, "もどる");
+  assert.deepEqual(await records(page), before);
 });
 
 test("招待から登録して遊び始め、子どもを追加できる", async (t) => {

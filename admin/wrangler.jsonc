@@ -8,10 +8,10 @@
   // パスワード ADMIN_PASSWORD は秘密の設定。ここには書かず、Cloudflareの画面で入れる。入れるまでは何も開かない。
   "vars": {
     // "false" 以外は、画面の上に「テスト用」と出す。
-    "TESTING": "true",
-    "APP_URL": ""
+    "TESTING": "false",
+    "APP_URL": "https://mainichi-quest-63c.pages.dev/"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "mainichi-quest-test", "database_id": "44e67200-b4d4-48d7-8e7d-e3a64aaadc15" }
+    { "binding": "DB", "database_name": "mainichi-quest-production", "database_id": "277b3370-5de2-4de3-aa15-1178e884524f" }
   ]
 }
