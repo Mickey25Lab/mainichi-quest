@@ -300,7 +300,8 @@
   document.documentElement.style.setProperty("--equipped-super-robot-eye-scale", String(equippedSuperRobotEyeScale));
   // These settings plus the one shared eye scale are the only placement inputs
   // for the two super-robot series. They deliberately describe the full square
-  // image canvas; vehicle identity and visible alpha bounds never participate.
+  // image canvas; visible alpha bounds never participate. The only per-vehicle
+  // exception is the horizontal nudge in equippedSuperRobotDetailX (MQ-14).
   const superRobotDisplaySettings = Object.freeze({
     answer: Object.freeze({
       superRobot: Object.freeze({ scale:0.65, x:58.15, y:227.9 }),
@@ -313,6 +314,8 @@
       beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
+  // MQ-14: the mail van's cannon reaches past the right edge, so only it stands further left.
+  const equippedSuperRobotDetailX = (vehicleIndex) => vehicleIndex === 4 ? "-4%" : superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
   const listedTwoDigitQuotientProblems = [
     [20, 2], [22, 2], [24, 2], [26, 2], [28, 2], [40, 2], [42, 2], [44, 2], [46, 2], [48, 2],
     [60, 2], [62, 2], [64, 2], [66, 2], [68, 2], [80, 2], [82, 2], [84, 2], [86, 2], [88, 2],
@@ -524,7 +527,8 @@
       if (gauge) gauge.paint(gauge.initial + delta);
       else hearts.forEach((heart, i) => heart.classList.toggle("is-filled",
         i >= 5 - Math.min(5, progress.friendship + delta)));
-      if (gauge ? gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
+      // MQ-135: a Beast gauge has no acquisition after it, so it never sparkles.
+      if (gauge ? !isFused(progress) && gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
     };
     const clock = makeTimeEnergyHourglass();
     clock.classList.add("time-energy-discharge");
@@ -2109,7 +2113,7 @@
     const shared = superRobotDisplaySettings.collectionDetail.superRobotEquipped;
     superArt.dataset.displaySeries = "superRobotEquipped";
     superArt.style.setProperty("--detail-super-scale", String(shared.scale));
-    superArt.style.setProperty("--detail-super-x", shared.x);
+    superArt.style.setProperty("--detail-super-x", equippedSuperRobotDetailX(vehicleIndex));
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
   }
@@ -4462,6 +4466,8 @@
       judge({ quotient:Number(state.quotientInput), remainder:Number(state.remainderInput), usedRemainder:true }); return;
     }
     if (model.history.length >= model.slots) return;
+    // MQ-134: a zero before the first quotient digit is not written; it skips the slot like the arrow key.
+    if (number === "0" && model.history.length < model.slots - String(state.current.quotient).length && !model.quotientDigits) { skipLongDivisionSlot(); return; }
     model.remainderUnused=false; model.cells[model.history.length]=number; model.history.push({kind:"digit", value:number}); model.quotientDigits += 1;
     if (longDivisionCompleteQuotient()) model.phase="remainder";
     renderLongDivision();
@@ -7004,35 +7010,42 @@
     }
     return true;
   }
+  // Shared by the first tap on an incubator and the "つかいかた" button of its picker (MQ-74).
+  // The collection clock stops while the guide is open and resumes with the same time left.
+  async function playIncubatorTutorial(rate, firstTime) {
+    if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive||$("incubator-room").hidden)return false;
+    const runId=state.runId, profileId=profileStore.getActiveProfileId();
+    const remaining=Math.max(0,state.collectionDeadline-Date.now());
+    stopCollectionTimer();
+    incubatorTutorialActive=true;
+    try {
+      if(!await showIncubatorTutorial(runId,rate))return false;
+      if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return false;
+      if(firstTime)persistIncubatorState({...incubatorState(),tutorialPending:false});
+    }finally{
+      incubatorTutorialActive=false;
+      if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
+        state.collectionDeadline=Date.now()+remaining;
+        updateCollectionClock();
+        if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
+    return runId===state.runId&&!state.collectionClosing&&!$("incubator-room").hidden;
+  }
   async function openIncubatorPicker(index) {
     if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive)return;
     const model=incubatorState(), room=$("incubator-room");
     if(index>=model.unlocked)return;
-    if(model.tutorialPending){
-      const runId=state.runId, profileId=profileStore.getActiveProfileId();
-      const remaining=Math.max(0,state.collectionDeadline-Date.now());
-      stopCollectionTimer();
-      incubatorTutorialActive=true;
-      try {
-        if(!await showIncubatorTutorial(runId))return;
-        if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
-        persistIncubatorState({...incubatorState(),tutorialPending:false});
-      }finally{
-        incubatorTutorialActive=false;
-        if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
-          state.collectionDeadline=Date.now()+remaining;
-          updateCollectionClock();
-          if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
-        }
-      }
-      if(runId!==state.runId||state.collectionClosing||room.hidden)return;
-    }
+    const rate=window.MQIncubator.slots[index].rate;
+    if(model.tutorialPending&&!await playIncubatorTutorial(rate,true))return;
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
-    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
+    const heading=document.createElement("h3");heading.textContent=rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
     const back=$("incubator-room-back");
     const close=back.cloneNode(true);close.removeAttribute("id");close.className="collection-back-icon incubator-picker-close";close.setAttribute("aria-label","インキュベータールームへもどる");
     close.onclick=()=>panel.remove();panel.append(close);
+    const guide=document.createElement("button");guide.type="button";guide.className="incubator-guide-button";guide.textContent="つかいかた";
+    guide.onclick=()=>void playIncubatorTutorial(rate,false);panel.append(guide);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
     const pick=async target=>{
@@ -7100,13 +7113,14 @@
       }
     }
   }
-  async function showIncubatorTutorial(runId) {
+  // Two pages: what setting an egg or buddy does, then what this incubator's own percentage means.
+  async function showIncubatorTutorial(runId, rate) {
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      setIncubatorDialog(dialog,"<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディをセットしよう！","いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
       dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      setIncubatorDialog(dialog,rate+"%のエネルギーが たまるよ！",rate+"％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「"+rate+"エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
@@ -8243,6 +8257,8 @@
     const panel = source.cloneNode(true);
     panel.removeAttribute("id");
     panel.removeAttribute("hidden");
+    // MQ-135: the play gauge keeps its sparkle until the next question; never copy it here.
+    panel.classList.remove("is-gauge-full");
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     if (progress.friendly) {
       const needed = requiredEnergyForProgress(progress);
@@ -8357,7 +8373,7 @@
       superArt.dataset.displaySeries = superRobotSeries;
       const pose = showsBeast && beastPoses[vehicleIndex];
       superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
-      superArt.style.setProperty("--detail-super-x", sharedDisplay.x);
+      superArt.style.setProperty("--detail-super-x", superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailX(vehicleIndex) : sharedDisplay.x);
       superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
       delete superArt.dataset.displaySeries;
