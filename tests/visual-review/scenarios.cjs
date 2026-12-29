@@ -638,6 +638,77 @@ module.exports = [
     await snap("note");
   }},
 
+  // MQ-22: 英会話モード「えいごで おはなし」。声は鳴らさず、決めた音や子どもの番で止めて撮る。
+  {id:"english-talk", async run({page,url,snap}) {
+    await start(page,url);
+    if(!await page.locator("#english-talk-screen").count()){await snap("not-available","unavailable");return;}
+    await page.addInitScript(()=>{const wait=window.setTimeout;
+      window.setTimeout=(fn,ms,...rest)=>{
+        if(ms===2500||ms===4000){
+          const label=document.querySelector("#english-talk-cue-label").textContent;
+          if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
+          return wait(fn,5);
+        }
+        return wait(fn,[300,500,600,800,1000,3500].includes(ms)?5:ms,...rest);
+      };});
+    const open=async rewards=>{
+      await page.evaluate(rewards=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId(),old=store.getProfileLearningSettings(id);
+        store.setProfileLearningSettings(id,{...old,dailyTargetCounts:{...old.dailyTargetCounts,"english-talk-part1":2}});
+        if(rewards)store.setRewardProgress(rewards);
+      },rewards);
+      await page.reload();
+      await page.evaluate(()=>{
+        window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();
+          if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(on.onend,5);}};
+      });
+      await page.locator("#start-button").click();
+      const button=page.locator("#mode-select-english-talk-part1");
+      await button.scrollIntoViewIfNeeded();
+      if(!rewards)await snap("mode-select");
+      await button.click();
+      await page.locator("#english-talk-screen.active").waitFor({timeout:30000});
+    };
+    // 決めた音、または子どもの番まで進めて止める。
+    const until=async(target,name)=>{
+      await page.evaluate(target=>{window.reviewStop=target;window.reviewStopped="";const next=window.reviewNext;window.reviewNext=null;next?.();},target);
+      await page.waitForFunction(target=>window.reviewStopped===target,target,{timeout:30000});
+      if(name)await snap(name);
+    };
+    const begin=async()=>{await page.evaluate(()=>{window.reviewStop="english/hello";});await page.locator("#english-talk-start").click();
+      await page.waitForFunction(()=>window.reviewStopped==="english/hello");};
+    const choose=async(card,name)=>{
+      await until("talk/n-choose");await page.evaluate(()=>{window.reviewStop="";window.reviewNext();window.reviewNext=null;});
+      await page.locator(".et-row.is-asking").waitFor();
+      if(name)await snap(name);
+      await page.locator(".et-answer").nth(card).click();
+    };
+    const finish=async()=>{await page.evaluate(()=>{window.reviewStop="";window.reviewNext?.();window.reviewNext=null;});await page.locator(".et-is-done").waitFor({timeout:30000});};
+    await open(null);
+    await snap("home");
+    await begin();
+    await snap("question");
+    await until("きみの ばん！","imitate");
+    await choose(2,"choose");
+    await until("talk/im-good-boy","other-answers");
+    await until("english/nice-to-meet-you","long-question");
+    await until("talk/n-talk","talk-guide");
+    await until("きみの ばん！","talk-answer");
+    await until("まねしてみよう！","talk-imitate");
+    await until("talk/n-more","talk-card");
+    await until("talk/im-good-boy","talk-other-answers");
+    await finish();
+    await snap("done-first-vehicles");
+    await page.locator("#english-talk-action").click();
+    await page.locator("#phonics-reward-intro-continue").waitFor({timeout:30000});
+    // 獲得済みの絵。地面から離れて描かれたヘリコプターでも、影が足もとに付くこと。
+    await open(Array.from({length:20},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
+    await begin();
+    await choose(0);
+    await finish();
+    await snap("done-helicopter");
+  }},
+
   // MQ-117: the exit sits at the same bottom-right spot on every learning screen, except えいごのことば (MQ-77: × at top right).
   {id:"corner-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");

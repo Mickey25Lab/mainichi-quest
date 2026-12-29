@@ -36,7 +36,8 @@
     buffers.set(key, pending);
     return pending;
   }
-  function prepare(texts, { japanese = false } = {}) { for (const text of texts) void load(keyOf(text, japanese)); }
+  // clip は、音声の場所（例："talk/hello-boy"）を直接指定するとき。英会話モード（MQ-22）で使う。
+  function prepare(texts, { japanese = false, clip = false } = {}) { for (const text of texts) void load(clip ? text : keyOf(text, japanese)); }
   // 無音が続くと端末の音声出力が眠り、次の声の頭が欠ける（MQ-22でKimiが確認）。
   // 開いている間は、聞こえないほど小さい音を流し続ける。別のアプリに移ったら止める。
   function updateHum() {
@@ -103,11 +104,11 @@
     timer = window.setTimeout(finish, buffer.duration * 1000 + 3000);
     onstart?.();
   }
-  // japanese に意味の文字を渡すと、その言葉の日本語を読む。
+  // japanese に意味の文字を渡すと、その言葉の日本語を読む。clip を渡すと、その場所の音声を鳴らす。
   // 1回だけ読み上げる。前の読み上げは止める。stop() の後は、どの通知も呼ばない。
   function speak(text, handlers = {}) {
     stop();
-    const { japanese } = handlers, key = keyOf(text, japanese);
+    const { japanese, clip } = handlers, key = clip || keyOf(text, japanese);
     const mine = serial, live = (fn) => fn && ((...args) => { if (mine === serial) fn(...args); });
     const on = { onstart: live(handlers.onstart), onend: live(handlers.onend), onerror: live(handlers.onerror) };
     const ctx = usableContext();

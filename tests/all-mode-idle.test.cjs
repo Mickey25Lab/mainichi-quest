@@ -21,6 +21,7 @@ test("mode timeout cancels lesson playback and routes to TOP with BGM silent", (
     "++visualRequestId",
     "window.MQWordLesson?.quit()",
     "window.MQPhonicsWords?.quit()",
+    "window.MQEnglishTalk?.quit()",
     "stopAndDestroyPhonicsYoutube()",
     "clearPhonicsIntroTimer()",
     "clearPhonicsCountdown()",

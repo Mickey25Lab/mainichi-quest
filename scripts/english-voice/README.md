@@ -30,6 +30,7 @@ export HF_HUB_DISABLE_XET=1
    子どもが答えるフレーズには `"voices": ["boy"]` を付ける。問いかけにも使う文は `["a", "boy"]` にする。付けなければ声Aだけになる。
    「はい・いいえ」で答える質問（`Are you hungry?` など）には `"rise": true` を付ける。`How are you?` のような質問には付けない。
    p・t・k・b・d・g の音で終わる単語とフレーズには `"clearEnd": true` を付ける。日本の子どもが聞き落としやすい語尾だけを、「2 はっきり」の強さ（Kimi決定、2026-12-28）に大きくする。ほかの語尾はそのままにする。
+   「Nice to meet you」は「ミーチュー」とつなげて読む（Kimi決定、2026-12-29）。作るときだけ `text` を `Nice to mee chew.`、男の子は `Nice to meet chew, too.` と書き換える。
 2. 候補を作る。まだ音声がない言葉だけが対象になる。見本と違う人の声に聞こえる候補は自動で捨てる。48語×3候補で、CPU 4コアで約8分。
    `/tmp/voice-gen/bin/python scripts/english-voice/generate.py`
 3. 整えて、聞き取りと声の高さのチェックに合格したものを配置する。
