@@ -70,3 +70,4 @@ jobs:
           name: ui-scale-audit
           path: audit-results/ui-scale/
           if-no-files-found: warn
+          retention-days: 3
