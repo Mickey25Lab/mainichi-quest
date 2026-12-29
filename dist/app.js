@@ -300,7 +300,8 @@
   document.documentElement.style.setProperty("--equipped-super-robot-eye-scale", String(equippedSuperRobotEyeScale));
   // These settings plus the one shared eye scale are the only placement inputs
   // for the two super-robot series. They deliberately describe the full square
-  // image canvas; vehicle identity and visible alpha bounds never participate.
+  // image canvas; visible alpha bounds never participate. The only per-vehicle
+  // exception is the horizontal nudge in equippedSuperRobotDetailX (MQ-14).
   const superRobotDisplaySettings = Object.freeze({
     answer: Object.freeze({
       superRobot: Object.freeze({ scale:0.65, x:58.15, y:227.9 }),
@@ -313,6 +314,8 @@
       beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
+  // MQ-14: the mail van's cannon reaches past the right edge, so only it stands further left.
+  const equippedSuperRobotDetailX = (vehicleIndex) => vehicleIndex === 4 ? "-4%" : superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
   const listedTwoDigitQuotientProblems = [
     [20, 2], [22, 2], [24, 2], [26, 2], [28, 2], [40, 2], [42, 2], [44, 2], [46, 2], [48, 2],
     [60, 2], [62, 2], [64, 2], [66, 2], [68, 2], [80, 2], [82, 2], [84, 2], [86, 2], [88, 2],
@@ -2090,7 +2093,7 @@
     const shared = superRobotDisplaySettings.collectionDetail.superRobotEquipped;
     superArt.dataset.displaySeries = "superRobotEquipped";
     superArt.style.setProperty("--detail-super-scale", String(shared.scale));
-    superArt.style.setProperty("--detail-super-x", shared.x);
+    superArt.style.setProperty("--detail-super-x", equippedSuperRobotDetailX(vehicleIndex));
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
   }
@@ -8265,7 +8268,7 @@
       superArt.dataset.displaySeries = superRobotSeries;
       const pose = showsBeast && beastPoses[vehicleIndex];
       superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
-      superArt.style.setProperty("--detail-super-x", sharedDisplay.x);
+      superArt.style.setProperty("--detail-super-x", superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailX(vehicleIndex) : sharedDisplay.x);
       superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
       delete superArt.dataset.displaySeries;
