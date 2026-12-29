@@ -22,6 +22,7 @@
   const OFFLINE = "通信できませんでした。\nインターネットの接続を確かめて、もう一度お試しください。";
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let account = null;
+  let signedOut = false;
   let needsReload = false; // 名前や人数が変わったら、閉じるときにアプリを読み直す。
 
   function h(tag, props = {}, ...children) {
@@ -51,9 +52,15 @@
     } catch {
       throw Object.assign(new Error("offline"), { code: "offline" });
     }
-    if (!response.ok) throw Object.assign(new Error(data.error), { code: data.error });
+    if (!response.ok) {
+      if (response.status === 401) setSignedOut(true);
+      if (data.error === "signed_out") linkedUserIds().forEach((userId) => sync.setMoved(userId, true));
+      throw Object.assign(new Error(data.error), { code: data.error });
+    }
+    setSignedOut(false);
     return data;
   }
+  function setSignedOut(value) { signedOut = value; showAttention(); }
 
   // 画面を1枚出す。ボタンの処理中は二重に押せないようにし、失敗は同じ画面に表示する。
   function show(title, build) {
@@ -69,6 +76,7 @@
       try {
         await action();
       } catch (cause) {
+        if (cause.code === "signed_out") { account = null; welcome("この端末はログアウトされました。もう一度コードを入力してください。"); return; }
         if (cause.code === "unauthenticated") { account = null; welcome("ログインの期限が切れました。もう一度コードを入力してください。"); return; }
         error.textContent = MESSAGES[cause.code] ?? OFFLINE;
         error.scrollIntoView({ block: "nearest" });
@@ -116,9 +124,23 @@
     return profileStore.hasLegacyChildData() || profileStore.listProfiles().some((profile) => !known.has(profile.profileId));
   }
 
+  const sync = window.MQFamilySync.createFamilySync({
+    storage: window.localStorage, createStore: window.MQProfileStorage.createProfileStorage, readLinks, api
+  });
+  const linkedUserIds = () => Object.keys(readLinks()).filter((userId) => linkedProfile(userId));
+
+  // 控えが止まっているときだけ、「おうちの人へ」に印を付ける。
+  function showAttention() {
+    const needed = linkedUserIds().length > 0 && (signedOut || linkedUserIds().some((userId) => sync.status(userId).stopped));
+    document.getElementById("parent-settings-button").classList.toggle("family-attention", needed);
+  }
+
   async function loadAccount() {
     ({ account } = await api("GET", "account"));
+    for (const user of account.users) if (linkedProfile(user.id) && user.device !== "here") sync.setMoved(user.id, true);
   }
+  const canPlayHere = (user) => user.status === "active" && user.device === "here";
+  const canMoveHere = (user) => user.status === "active" && user.device !== "here";
 
   // --- 画面 ---
   function welcome(message = "") {
@@ -134,7 +156,7 @@
         ...field("family-passphrase", "合言葉（数字6けた）", passphrase),
         error,
         submit("次へ", () => redeem({ code: code.value, passphrase: passphrase.value })),
-        button("sub", "ほかのコードを使う（復旧・別の端末）", () => otherCode()),
+        button("sub", "ほかのコードを使う（復旧・買い替え）", () => otherCode()),
         closable() ? button("sub family-back", "もどる", close) : null
       ];
     });
@@ -144,7 +166,7 @@
     show("ほかのコードを使う", ({ button, submit, error }) => {
       const code = codeInput({ autocapitalize: "characters" });
       return [
-        lead("保管していた「復旧コード」か、\n別の端末で出したコードを入力してください。"),
+        lead("保管していた「復旧コード」か、\n今まで使っていた端末で出したコードを入力してください。"),
         ...field("family-code", "コード", code),
         hint("復旧コードを使うと、ほかの端末はログアウトします。"),
         error,
@@ -185,6 +207,7 @@
 
   function afterLogin() {
     if (hasOtherRecords()) otherRecords();
+    else if (account.users.some(canMoveHere)) chooseChildren();
     else if (account.users.length) registered();
     else childForm(null, registered);
   }
@@ -237,6 +260,30 @@
     });
   }
 
+  // 遊ぶ子を選ぶ。選んだ子は、今までの端末では遊べなくなる。
+  function chooseChildren(back = null) {
+    const users = account.users.filter(canMoveHere);
+    const chosen = new Set(users.length === 1 ? [users[0].id] : []);
+    show("この端末で遊ぶお子さま", ({ button, submit, error }) => [
+      lead(users.length === 1 ? "これまでの続きから始めます。" : "選んだお子さまの、これまでの続きから始めます。"),
+      ...users.map((user) => h("button", {
+        type: "button", class: "family-child", "aria-pressed": String(chosen.has(user.id)),
+        onclick: (event) => {
+          error.textContent = "";
+          if (!chosen.delete(user.id)) chosen.add(user.id);
+          event.currentTarget.setAttribute("aria-pressed", String(chosen.has(user.id)));
+        }
+      }, user.nickname)),
+      hint("今まで使っていた端末では、遊べなくなります。"),
+      error,
+      submit("この端末で遊ぶ", async () => {
+        if (!chosen.size) { error.textContent = "お子さまを選んでください。"; return; }
+        if (await preparePlayers(chosen) !== null) window.location.reload();
+      }),
+      back ? button("sub family-back", "もどる", back) : null
+    ]);
+  }
+
   function childList(button, detail, edit) {
     const left = Math.max(0, account.userLimit - account.userCount);
     return [
@@ -252,30 +299,25 @@
     show("登録できました", ({ button, submit, error }) => [
       ...childList(button, (user) => `${user.birthYear}年${user.birthMonth}月生まれ`, false),
       error,
-      account.users.some((user) => user.status === "active") ? submit("マイクエをはじめる", startPlaying) : null
+      account.users.some(canPlayHere) ? submit("マイクエをはじめる", startPlaying) : null
     ]);
   }
 
-  // 子どもごとに端末内プロフィールを1つだけ用意し、作るたびに対応を保存する。
-  function preparePlayers() {
+  // この端末で遊ぶ子に、端末内プロフィールを1つだけ用意する。クラウドに記録があれば、その続きから始める。
+  async function preparePlayers(chosen = new Set()) {
     if (hasOtherRecords()) { otherRecords(); return null; }
-    const users = account.users.filter((user) => user.status === "active");
+    const users = account.users.filter((user) => chosen.has(user.id)
+      || canPlayHere(user) && (!linkedProfile(user.id) || sync.status(user.id).moved));
     const activeBefore = profileStore.getActiveProfileId();
-    let changed = false;
     for (const user of users) {
-      if (linkedProfile(user.id)) continue;
-      const links = readLinks();
-      const profile = window.MQCreatePlayer(user.nickname);
-      saveLinks({ ...links, [user.id]: profile.profileId });
-      changed = true;
+      await sync.moveHere(user.id, user.nickname, window.MQCreatePlayer, (profileId) => saveLinks({ ...readLinks(), [user.id]: profileId }));
     }
-    const first = users.length ? linkedProfile(users[0].id) : null;
-    if (changed) profileStore.setActiveProfile(activeBefore ?? first.profileId);
-    return changed;
+    if (users.length) profileStore.setActiveProfile(chosen.size || !activeBefore ? linkedProfile(users[0].id).profileId : activeBefore);
+    return users.length > 0;
   }
 
-  function startPlaying() {
-    if (preparePlayers() !== null) window.location.reload();
+  async function startPlaying() {
+    if (await preparePlayers() !== null) window.location.reload();
   }
 
   async function openManager() {
@@ -283,11 +325,45 @@
     try {
       await loadAccount();
     } catch (cause) {
-      if (cause.code === "unauthenticated") welcome();
+      if (["unauthenticated", "signed_out"].includes(cause.code)) welcome();
       else failed(cause, openManager);
       return;
     }
-    if (hasOtherRecords()) otherRecords(); else manage();
+    if (hasOtherRecords()) { otherRecords(); return; }
+    await saveAll();
+    manage();
+  }
+
+  function whenText(time) {
+    const date = new Date(time);
+    const clock = date.toLocaleTimeString("ja-JP", { hour: "numeric", minute: "2-digit" });
+    return date.toDateString() === new Date().toDateString() ? `今日 ${clock}` : `${date.getMonth() + 1}月${date.getDate()}日 ${clock}`;
+  }
+  function saveText(user) {
+    if (user.device === "other") return "別の端末で使っています";
+    if (user.device !== "here" || !linkedProfile(user.id)) return "この端末では使っていません";
+    const { savedAt, stopped } = sync.status(user.id);
+    if (stopped) return "保存が止まっています。お問い合わせください";
+    return savedAt ? `最後の保存：${whenText(savedAt)}` : "まだ保存していません";
+  }
+
+  // 新しい端末に移った子の画面。記録は消さず、遊べないことだけを伝える。
+  const isMoved = (userId) => sync.status(userId).moved;
+  function blockMoved() {
+    const links = readLinks();
+    const active = profileStore.getActiveProfileId();
+    const userId = linkedUserIds().find((id) => links[id] === active);
+    if (!userId || !isMoved(userId)) return;
+    const others = linkedUserIds().filter((id) => !isMoved(id)).map(linkedProfile);
+    show(`${linkedProfile(userId).displayName}さんは、この端末では遊べません`, ({ button, error }) => [
+      lead("新しい端末に移ったか、ログアウトしたためです。\nこれまでの記録は、この端末にも残っています。"),
+      ...others.map((profile) => button("main", `${profile.displayName}さんで遊ぶ`, () => {
+        profileStore.setActiveProfile(profile.profileId);
+        window.location.reload();
+      })),
+      error,
+      others.length ? null : button("sub", "コードを入れて、この端末で遊ぶ", () => otherCode())
+    ]);
   }
 
   function manage() {
@@ -296,9 +372,10 @@
       return [
         h("div", { class: "family-row family-number" },
           h("span", {}, "おうち番号　", h("b", {}, account.number), h("small", {}, "お問い合わせのときに、この番号をお知らせください")), copyButton(button, account.number)),
-        ...childList(button, (user) => `番号 ${user.number}`, true),
+        ...childList(button, (user) => `番号 ${user.number} ・ ${saveText(user)}`, true),
+        account.users.some(canMoveHere) ? button("sub", "この端末で遊ぶお子さまを選ぶ", () => chooseChildren(manage)) : null,
         h("div", { class: "family-label" }, "端末と復旧"),
-        row("別の端末でも使う", "10分だけ使えるコードを出します", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
+        row("端末の買い替え・変更", "新しい端末で、続きから遊べます", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),
         row("復旧コードを作り直す", "なくしたとき、人に知られたときに使います", "作り直す", () => confirm(
           "復旧コードを作り直しますか？", "作り直すと、前の復旧コードは使えなくなります。", "作り直す",
           async () => recovery((await api("POST", "recovery-codes")).code, manage))),
@@ -306,7 +383,7 @@
           "ほかの端末をログアウトしますか？", "この端末だけ、ログインしたままになります。", "ログアウトする",
           async () => { await api("DELETE", "sessions/others"); notice("ログアウトしました", "ほかの端末をログアウトしました。"); })),
         error,
-        button("main family-back", "もどる", () => { if (preparePlayers() || needsReload) window.location.reload(); else if (overlay.querySelector(".family-number")) close(); })
+        button("main family-back", "もどる", async () => { if (await preparePlayers() || needsReload) window.location.reload(); else if (overlay.querySelector(".family-number")) close(); })
       ];
     });
   }
@@ -321,10 +398,10 @@
 
   function deviceCode({ code, expiresAt }) {
     const until = new Date(expiresAt).toLocaleTimeString("ja-JP", { hour: "numeric", minute: "2-digit" });
-    show("別の端末で使うコード", ({ button, submit }) => [
+    show("新しい端末で使うコード", ({ button, submit }) => [
       lead("新しい端末でマイクエを開き、\n「ほかのコードを使う」でこのコードを入力してください。"),
       codeBox(button, "family-device-code", code),
-      hint(`${until}まで、1回だけ使えます。`),
+      hint(`${until}まで、1回だけ使えます。新しい端末で始めると、この端末では遊べなくなります。`),
       submit("もどる", manage)
     ]);
   }
@@ -344,20 +421,62 @@
     overlay.replaceChildren();
   }
 
+  // --- 自動の控え ---
+  const atTop = () => overlay.hidden && Boolean(document.querySelector("#start-screen.active"))
+    && [...document.querySelectorAll(".profile-overlay, #level-up-overlay")].every((element) => element.hidden);
+
+  async function saveAll() {
+    for (const userId of linkedUserIds()) {
+      try { await sync.save(userId); }
+      catch (error) { if (!error.code) console.error("Family save failed", error.name); }
+    }
+    showAttention();
+  }
+
+  async function resume() {
+    if (!linkedUserIds().length) return;
+    let lastSent = 0;
+    const saveChanges = async () => {
+      if (signedOut || !linkedUserIds().some(sync.hasChanges)) return;
+      lastSent = Date.now();
+      await saveAll();
+    };
+    window.setInterval(() => { if (Date.now() - lastSent >= 60_000) saveChanges(); }, 15_000);
+    // 遊んでいる途中では止めず、トップ画面に戻ったときに伝える。
+    window.setInterval(() => { if (atTop()) blockMoved(); }, 1_000);
+    window.addEventListener("online", saveChanges);
+    document.addEventListener("visibilitychange", async () => {
+      await saveChanges();
+      if (document.visibilityState === "visible" && !signedOut) loadAccount().catch(() => {});
+    });
+    if (atTop()) blockMoved();
+    try {
+      await loadAccount();
+    } catch { return; } // 通信できなくても、そのまま遊べる。
+    if (hasOtherRecords()) return;
+    for (const user of account.users) {
+      const profile = linkedProfile(user.id);
+      if (profile && profile.displayName !== user.nickname) profileStore.setDisplayName(profile.profileId, user.nickname);
+    }
+    await saveAll();
+    // 前回、途中で終わった準備を済ませる。
+    try { if (atTop() && await preparePlayers()) window.location.reload(); } catch { /* 次に開いたときにやり直す */ }
+  }
+
   async function start() {
     document.head.append(h("link", { rel: "stylesheet", href: "./scripts/family-account.css" }));
     document.body.append(overlay);
     document.querySelector("#parent-settings-overlay .parent-settings-actions")
       .before(h("button", { type: "button", id: "family-account-button", class: "parent-all-modes-off", onclick: openManager }, "おうちのアカウント"));
     if (Object.keys(readLinks()).length) document.getElementById("profile-add-form").hidden = true;
-    if (closable()) return; // 記録のある端末では、登録画面を自動で出さない。
+    if (closable()) { await resume(); return; } // 記録のある端末では、登録画面を自動で出さない。
     document.getElementById("profile-setup-overlay").hidden = true;
     show("マイクエ", () => [lead("読み込んでいます…")]);
     try {
       await loadAccount();
       afterLogin();
     } catch (cause) {
-      if (cause.code === "unauthenticated") welcome(); else failed(cause, () => window.location.reload());
+      if (["unauthenticated", "signed_out"].includes(cause.code)) welcome(); else failed(cause, () => window.location.reload());
     }
   }
   start();
