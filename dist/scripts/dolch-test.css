@@ -63,12 +63,6 @@
 .dt-jp rt.dt-empty-ruby{visibility:hidden}
 .dt-card img{flex:none;width:75px;height:85px;max-width:none;object-fit:contain}
 .dt-card[data-word="TOP"] .dt-jp{display:block;font-size:27px;line-height:1.2;white-space:nowrap}
-.dt-summary{position:absolute;z-index:8;inset:170px 125px 145px;background:white;color:#132b50;
- border-radius:36px;box-sizing:border-box;padding:52px;text-align:center}
-.dt-summary h2{font:900 57px/1.3 "Noto Sans JP",sans-serif;margin:0 0 32px}
-.dt-summary p{font:900 46px/1.35 "Noto Sans JP",sans-serif;margin:20px 0}
-#dolch-test-finish{margin-top:36px;padding:22px 44px;border:3px solid #4379ad;
- border-radius:24px;background:#a9defa;color:#183d61;font:900 31px/1 "Noto Sans JP",sans-serif}
 #dolch-test-screen [hidden]{display:none!important}
 
 /* Meaning labels: explicit ruby glyph boxes avoid WebKit's native ruby painting bug. */
@@ -80,15 +74,31 @@
 /* The word to match is prominent and stays aligned with the centered bottom card. */
 .dt-stage .dt-word{background:#197de2;border:none;box-shadow:0 6px 0 #0a5cae,0 12px 22px rgba(3,52,109,.28)}
 .dt-stage .dt-word .dt-focus-upper,.dt-stage .dt-word .dt-focus-lower{color:#fff;text-shadow:0 1px 2px rgba(4,30,75,.25)}
-/* The existing translucent white lesson card IS the results panel: no extra white overlay. */
-.dt-stage>.dt-white .dt-summary{position:absolute;inset:0;z-index:8;box-sizing:border-box;
- display:flex;flex-direction:column;align-items:center;justify-content:center;
- padding:36px 50px;background:transparent;border:none;border-radius:inherit;box-shadow:none}
-.dt-stage>.dt-white .dt-summary h2{margin:0 0 24px}
-.dt-stage>.dt-white .dt-summary p{margin:12px 0}
-.dt-stage>.dt-white .dt-summary #dolch-test-finish{margin-top:30px}
-.dt-stage>.dt-white .dt-summary .dt-message{margin:0 0 20px;padding:10px 44px;border-radius:999px;background:#ffb52e;color:#4a2b00}
-
+/* 結果画面（MQ-77）：白い枠の中に、ひとこと・2つの点数の輪・2日続ける目標・次へのボタンを縦に並べる。 */
+.dt-stage>.dt-white .dt-summary{position:absolute;inset:0;z-index:8;box-sizing:border-box;overflow:hidden;
+ display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+ padding:54px 50px 62px;background:transparent;border-radius:inherit;color:#132b50}
+.dt-summary h2{margin:0;font:900 76px/1.2 "Noto Sans JP",sans-serif;white-space:nowrap}
+.dt-rings{display:flex;gap:110px}
+.dt-ring{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:310px;height:310px;border-radius:50%;
+ background:radial-gradient(closest-side,#fff 80%,#0000 81%),conic-gradient(var(--ring) calc(var(--score)*1turn),#d5e4ef 0)}
+.dt-ring-spelling{--ring:#197de2}
+.dt-ring-meaning{--ring:#f39a0b}
+.dt-ring b{font:900 38px/1 "Noto Sans JP",sans-serif}
+.dt-ring span{font:900 62px/1 "Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt-ring.is-full::after{content:"★";position:absolute;right:6px;top:6px;width:78px;height:78px;border-radius:50%;background:#ffc21f;color:#fff;font:900 52px/74px "Noto Sans JP",sans-serif;text-align:center;box-shadow:0 0 0 6px #fff}
+.dt-goal{display:flex;align-items:center;gap:22px;box-sizing:border-box;min-width:1040px;padding:20px 44px 20px 30px;border-radius:32px;background:#fff0b8}
+.dt-goal p{margin:0 0 0 14px;font:800 34px/1.4 "Noto Sans JP",sans-serif;white-space:pre}
+.dt-stamp{flex:none;position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:104px;height:104px;border:4px dashed #b99a45;border-radius:50%;background:#fffaf0;color:#6b5312;font:800 26px/1 "Noto Sans JP",sans-serif}
+.dt-stamp.is-done{border:0;background:#e8453c;color:#0000}
+.dt-stamp.is-done::after{content:"";position:absolute;left:37px;top:20px;width:26px;height:48px;border:solid #fff;border-width:0 12px 12px 0;box-sizing:border-box;transform:rotate(45deg)}
+#dolch-test-finish{box-sizing:border-box;min-width:var(--phonics-cta-width);height:var(--phonics-cta-height);padding:0 48px;border:3px solid #8bbde8;border-radius:var(--play-corner-radius);
+ background:#2f78c8;box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.16);color:#fff;font:900 34px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
+#dolch-test-finish:active{transform:translateY(3px);box-shadow:0 3px 0 #4f79a2,0 7px 14px rgba(3,52,109,.16)}
+.dt-confetti{position:absolute;inset:0;pointer-events:none}
+.dt-confetti i{position:absolute;top:-40px;width:16px;height:26px;border-radius:4px;opacity:0;animation:dt-confetti 2.6s var(--delay) ease-in both}
+@keyframes dt-confetti{0%{opacity:1;transform:rotate(var(--turn))}80%{opacity:1}100%{opacity:0;transform:translateY(900px) rotate(calc(var(--turn) + 540deg))}}
+@media(prefers-reduced-motion:reduce){.dt-confetti{display:none}}
 
 /* The white panel is shared by Parts 1 and 3: 1316px, aligned to the
    left/right corner control edges. Both phases use the Part 3 card dimensions. */
