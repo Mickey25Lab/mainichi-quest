@@ -1629,8 +1629,9 @@
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
   // sampleRounds（終えた回数）は確認用（QA）。記録もミッションの達成も残さない。
+  // Previewでは、×の横のボタンからも4回目を試せる。終わるとクエスト選択に戻る。
   const wordLessonParts = Object.freeze({ "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" });
-  function startWordLessonMode(modeId, sampleRounds = null) {
+  function startWordLessonMode(modeId, sampleRounds = null, returnTo = "start-screen") {
     const qa = sampleRounds !== null;
     if (!qa) {
       if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
@@ -1645,12 +1646,16 @@
       today:japanDateKey(),
       record:!qa,
       sampleRounds:sampleRounds || 0,
+      onJump:$("app-version").classList.contains("is-preview") ? () => {
+        cancelDailyMissionAttempt();
+        startWordLessonMode(modeId, 3, "mode-select-screen");
+      } : null,
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
       onComplete:() => {
-        if (qa) { showFixedScreenWhenReady("start-screen"); return; }
+        if (qa) { renderModeSelectMission(); showFixedScreenWhenReady(returnTo); return; }
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
@@ -1658,7 +1663,7 @@
       onQuit:() => {
         cancelDailyMissionAttempt();
         renderModeSelectMission();
-        showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
+        showFixedScreenWhenReady(qa ? returnTo : "mode-select-screen");
       }
     });
     void preloadDecodedImage(backgroundPath)

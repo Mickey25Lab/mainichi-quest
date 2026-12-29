@@ -127,8 +127,11 @@ test("each word is heard in English and Japanese first, and each dot lights as i
   await h.run(1900); // 1.2秒待つ → 英語 → 0.5秒 → 日本語（2.2〜2.7秒）
   assert.deepEqual([...h.order], ["AA", "ja:AA"]);
   assert.equal(litDots(h), 0);
+  assert.match(h.get("word-lesson-guide").className, /is-waiting/, "まねしてね waits for the first turn");
+  assert.equal(h.get("word-lesson-count").textContent, "1 / 12");
   await h.run(400); // 3.3秒：1回目の声が始まったところ
   assert.deepEqual([h.order.length, litDots(h)], [3, 1]);
+  assert.doesNotMatch(h.get("word-lesson-guide").className, /is-waiting/);
   assert.doesNotMatch(h.get("word-lesson-cue").className, /is-turn/);
   await h.run(1000);
   assert.match(h.get("word-lesson-cue").className, /is-turn/, "the face speaks only on the child's turn");
@@ -252,6 +255,23 @@ test("leaving the app or losing sound waits for つづける, and never traps th
   h.get("word-lesson-action").click();
   await h.run(14000);
   assert.equal(h.spoken.at(-1), "BB", "a second failure moves on");
+});
+
+test("the check-only jump button appears only when asked for, and restarts at round four without a record", async () => {
+  const h = harness();
+  await h.begin("d1");
+  assert.equal(h.get("word-lesson-jump").hidden, true);
+  let restarted = null;
+  await h.begin("d1", { onJump:() => { restarted = h.begin("d1", { record:false, sampleRounds:3 }); } });
+  assert.equal(h.get("word-lesson-jump").hidden, false);
+  await h.run(3000);
+  h.get("word-lesson-jump").click();
+  await restarted;
+  await h.run(WHOLE_LESSON);
+  assert.equal(h.get("word-lesson-action").textContent, "はじめる");
+  assert.deepEqual([h.spoken.length, h.counts.quit, h.counts.complete, h.history()], [24, 0, 0, null]);
+  assert.match(app, /onJump:\$\("app-version"\)\.classList\.contains\("is-preview"\) \?/, "never shown in production");
+  assert.match(app, /startWordLessonMode\(modeId, 3, "mode-select-screen"\)/);
 });
 
 test("the QA sample keeps no record", async () => {

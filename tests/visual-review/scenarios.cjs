@@ -588,6 +588,17 @@ module.exports = [
       await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
       await snap(part+"-imitate");
     }
+    // Previewだけに出る確認用のボタン。押すと、4回目の最初から始まる。
+    if(await page.locator("#word-lesson-jump").count()){
+      await page.evaluate(()=>document.querySelector("#app-version").classList.add("is-preview"));
+      await page.locator("#word-lesson-quit").click();await page.locator("#lesson-quit-cancel").click();
+      await page.locator("#mode-select-dolch-basic").click();
+      await page.locator("#word-lesson-jump").waitFor();
+      await snap("preview-jump");
+      await page.evaluate(()=>{window.reviewHold=false;});
+      await page.locator("#word-lesson-jump").click();
+      await page.locator("#word-lesson-action",{hasText:"はじめる"}).waitFor({timeout:30000});
+    }
     await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
     await open({rounds:3,hold:false});
     await page.locator("#word-lesson-action",{hasText:"はじめる"}).waitFor({timeout:30000});

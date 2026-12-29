@@ -62,7 +62,9 @@
     window.MQPhonicsWords.appendSpelledWord(node, word, "phonics-words-glyph");
     return node;
   }
-  // 「まねしてね」の文字は出したままにする。子どもの番だけ、しゃべっている顔の口が動く。
+  // 「まねしてね」は、最初の英語と日本語が終わり、1回目の声が始まるときに出す（Kimi決定、2026-12-29）。
+  // 次の言葉に移るまでは出したままにする。子どもの番だけ、しゃべっている顔の口が動く。
+  function showGuide(on) { get("word-lesson-guide").className = "word-lesson-guide" + (on ? "" : " is-waiting"); }
   function childTurn(on) { get("word-lesson-cue").className = "word-lesson-cue" + (on ? " is-turn" : ""); }
   function showAction(label) {
     get("word-lesson-action").textContent = label || "";
@@ -87,6 +89,7 @@
     const { word, meaning, label } = round.words[round.index];
     round.done = 0;
     round.repeats = round.repeatsFor(word);
+    get("word-lesson-count").textContent = (round.index + 1) + " / " + round.words.length;
     get("word-lesson-main").hidden = false;
     get("word-lesson-ready").hidden = true;
     get("word-lesson-word").replaceChildren(spelled(word.toLowerCase(), "phonics-words-primary"), spelled(word, "phonics-words-secondary"));
@@ -122,11 +125,12 @@
   function present(delay) {
     round.done = 0;
     renderDots();
+    showGuide(false);
     say(delay, present, null, {}, () =>
       say(meaningMs, present, null, { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
   }
   function repeat(delay, count) {
-    say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); }, {}, () => {
+    say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); showGuide(true); }, {}, () => {
       childTurn(true);
       later(() => {
         if (count < round.repeats) repeat(0, count + 1);
@@ -238,7 +242,7 @@
     } catch (error) { console.warn("Word lesson preparation failed", error); }
   }
   // show(id) は画面の切り替え。開始は begin() まで待ち、背景と絵がそろってから声を出す。
-  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, record = true, sampleRounds = 0 }) {
+  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, record = true, sampleRounds = 0, onJump = null }) {
     silence();
     round = null;
     const words = window.MQPhonicsWords.shuffle(vocabularyFor(part));
@@ -250,13 +254,14 @@
       image.src = "./assets/ui/phonics-words/" + word.toLowerCase() + ".svg";
       return [word, image];
     }));
-    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
+    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, onJump, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
     prepareVoice(words);
     window.MQEnglishVoice.keepOpen(true);
     return prepareArtwork(words);
   }
   function begin() {
     if (!lesson || round) return;
+    get("word-lesson-jump").hidden = !lesson.onJump;
     lesson.show("word-lesson-screen");
     imitate(lesson.words, lesson.plan.repeatsFor, lesson.plan.testing ? offerTest : complete);
   }
@@ -278,11 +283,14 @@
       <div id="word-lesson-ready" hidden><p>つぎは テスト！</p></div>
     </div>
     <div id="word-lesson-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100"><b id="word-lesson-track-fill"></b></div>
+    <header class="topbar"><div class="progress-badge"><span id="word-lesson-count">1 / 12</span></div></header>
+    <button id="word-lesson-jump" type="button" hidden>4回目から始める</button>
     <button id="word-lesson-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>
     <button id="word-lesson-action" class="phonics-youtube-end" type="button" hidden></button>
   </div>`;
   get("app").append(screen);
   get("word-lesson-action").addEventListener("click", pressAction);
+  get("word-lesson-jump").addEventListener("click", () => { if (lesson?.onJump) { silence(); lesson.onJump(); } });
   get("word-lesson-quit").addEventListener("click", () => { if (lesson) (lesson.onQuitRequest || quit)(); });
   // 別のアプリに移ると音が止まる。戻ったときに「つづける」から再開する。
   window.addEventListener("blur", hold);

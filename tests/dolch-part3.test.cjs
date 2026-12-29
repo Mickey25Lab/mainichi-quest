@@ -40,7 +40,7 @@ test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry c
  for(const id of ["dolch-test-progress","dolch-test-time","dolch-test-quit","dolch-test-replay"])assert.match(testJs,new RegExp('id="'+id+'"'));
  assert.doesNotMatch(testCss,/#dolch-test-screen\[data-part="part3"\] (?:\.topbar|\.progress-badge|\.elapsed-time|#dolch-test-replay|#dolch-test-quit)/);
  assert.ok(testJs.includes("historyKey(s.profileId,s.part)"));
- assert.ok(testCss.includes('.dt-stage>.dt-white{display:block;box-sizing:border-box;z-index:2;left:50%;top:145px;transform:translateX(-50%);width:calc(100% - 84px);'));
+ assert.ok(testCss.includes('.dt-stage>.dt-white{display:block;box-sizing:border-box;z-index:2;left:50%;top:98px;transform:translateX(-50%);width:calc(100% - 84px);'));
  assert.ok(testCss.includes('#dolch-test-screen[data-part="part3"] .dt-card:has(.dt-jp){display:flex;flex-direction:column;align-items:center;justify-content:space-between'));
  assert.ok(testCss.includes('#dolch-test-screen[data-part="part3"] .dt-card img{display:block;flex:none;width:126px;height:96px'));
  assert.ok(words.includes('{word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"}'));
