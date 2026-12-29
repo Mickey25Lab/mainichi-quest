@@ -758,14 +758,14 @@
       } catch (error) { console.error(error); setAdminActionStatus("投票データを出力できませんでした。"); }
     });
     menu.append(exportVotes);
-    for (const [rounds, label] of [[0, "1回目（3回ずつまねする）"], [3, "4回目（1回ずつまねして、テスト）"]]) {
+    for (const [sample, label] of [[{ rounds:0 }, "1回目（3回ずつまねする）"], [{ rounds:3 }, "4回目（1回ずつまねして、テスト）"], [{ rounds:3, testFirstOn:"sample" }, "テストから始める段階"]]) {
       const words = document.createElement("button");
       words.type = "button";
       words.textContent = "QA：えいごのことば パート3 " + label;
       words.addEventListener("click", () => {
         if (menu.hidden) return;
         closeAdminPanel();
-        startWordLessonMode("dolch-part3", rounds);
+        startWordLessonMode("dolch-part3", sample);
       });
       menu.append(words);
     }
@@ -1628,11 +1628,11 @@
     });
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
-  // sampleRounds（終えた回数）は確認用（QA）。記録もミッションの達成も残さない。
-  // jumped はPreviewの×の横のボタンで4回目に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
+  // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
+  // jumped はPreviewの×の横のボタンで先の段階に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
   const wordLessonParts = Object.freeze({ "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" });
-  function startWordLessonMode(modeId, sampleRounds = null, jumped = false) {
-    const sample = sampleRounds !== null, qa = sample && !jumped;
+  function startWordLessonMode(modeId, sample = null, jumped = false) {
+    const qa = Boolean(sample) && !jumped;
     if (!sample) {
       if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
       if (!acceptQuestStart(modeId)) return;
@@ -1644,9 +1644,8 @@
       part:wordLessonParts[modeId],
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
-      record:!sample,
-      sampleRounds:sampleRounds || 0,
-      onJump:$("app-version").classList.contains("is-preview") ? () => startWordLessonMode(modeId, 3, !qa) : null,
+      sample,
+      onJump:$("app-version").classList.contains("is-preview") ? (target) => startWordLessonMode(modeId, target, !qa) : null,
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
@@ -8987,8 +8986,8 @@
       name.append(strong);
       if (mode.detail) {
         const small = document.createElement("small");
-        const passed = wordLessonParts[mode.id] && window.MQWordLesson.isPassed(parentSettingsProfileId, wordLessonParts[mode.id]);
-        small.textContent = mode.detail + (passed ? "　ごうかく！" : "");
+        const graduated = wordLessonParts[mode.id] && window.MQWordLesson.isGraduated(parentSettingsProfileId, wordLessonParts[mode.id]);
+        small.textContent = mode.detail + (graduated ? "　そつぎょう！" : "");
         name.append(small);
       }
 

@@ -163,7 +163,6 @@ test("from round four: once each, then the test, then only the missed words; nex
   await h.takeTest(["CC", "HH"]);
   assert.equal(h.get("dolch-test-score-spelling").textContent, "10 / 12");
   assert.equal(h.get("dolch-test-finish").textContent, "まちがえた ことばを まねする");
-  assert.equal(h.get("dolch-test-message").hidden, true, "no message when the goal is missed");
   h.spoken.length = 0;
   h.get("dolch-test-finish").click();
   assert.equal(h.shown.at(-1), "word-lesson-screen");
@@ -171,38 +170,84 @@ test("from round four: once each, then the test, then only the missed words; nex
   assert.deepEqual([...h.spoken], ["CC", "CC", "CC", "HH", "HH", "HH"]);
   assert.equal(h.counts.complete, 1);
   await h.begin("d5");
+  while (h.spoken.length < 3) await h.run(100);
+  assert.deepEqual([h.get("word-lesson-note").hidden, h.get("word-lesson-note").textContent], [false, "まえに まちがえたよ"]);
   await h.toReady();
   assert.deepEqual([...h.spoken], WORDS.flatMap(word => Array(["CC", "HH"].includes(word) ? 3 : 1).fill(word)));
 });
 
-test("passing takes two good tests on different days", async () => {
+// 1日分：はじまりの画面から、テスト、その後の練習の終わりまで。
+async function fullDay(h, day, wrong = []) {
+  await h.begin(day);
+  if (h.shown.at(-1) === "word-lesson-screen") { await h.toReady(); h.get("word-lesson-action").click(); await h.flush(); }
+  else await h.run(1300);
+  await h.takeTest(wrong);
+  const result = { goal:h.get("dolch-test-goal-text").textContent, action:h.get("dolch-test-finish").textContent, title:h.get("dolch-test-title").textContent,
+    stamps:[1, 2].filter(n => /is-done/.test(h.get("dolch-test-stamp-" + n).className)).length };
+  h.order.length = 0;
+  h.get("dolch-test-finish").click();
+  await h.run(WHOLE_LESSON);
+  return result;
+}
+
+test("one mistake or fewer on two days in a row moves the test to the front", async () => {
   const h = harness({ store:roundsOf(3) });
-  const day = async name => {
-    await h.begin(name); await h.toReady();
-    h.get("word-lesson-action").click(); await h.flush();
-    await h.takeTest();
-    const message = h.get("dolch-test-message").textContent;
-    assert.equal(h.get("dolch-test-finish").textContent, "のりものをそだてる");
-    h.get("dolch-test-finish").click();
-    return message;
-  };
-  assert.equal(await day("d4"), "つぎの日も できたら ごうかく！");
-  assert.equal(await day("d4"), "つぎの日も できたら ごうかく！", "the same day does not count twice");
-  assert.equal(h.api.isPassed("kid", "part1"), false);
-  assert.equal(await day("d5"), "ごうかく！");
-  assert.equal(h.api.isPassed("kid", "part1"), true);
-  assert.equal(h.history().lesson.passedOn, "d5");
-  assert.equal(h.counts.complete, 3);
+  let day = await fullDay(h, "d4", ["CC"]);
+  assert.deepEqual([day.stamps, day.goal], [1, "まちがい 1つまでが 2日 つづいたら\nつぎから テストで スタート！"]);
+  day = await fullDay(h, "d4");
+  assert.deepEqual([day.stamps, day.action], [1, "のりものをそだてる"], "the same day does not count twice");
+  assert.equal(h.history().lesson.testFirstOn, undefined);
+  day = await fullDay(h, "d5");
+  assert.deepEqual([day.stamps, day.goal], [2, "やったね！ つぎからは テストから はじまるよ！"]);
+  assert.equal(h.history().lesson.testFirstOn, "d5");
+  assert.equal(h.api.isGraduated("kid", "part1"), false);
 });
 
-test("accuracy and speed both decide a pass, and a bad day in between breaks the streak", () => {
+test("the test-first stage: test, then every word once, with the missed ones explained and heard again", async () => {
+  const h = harness({ store:{ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds:6, testFirstOn:"d5" } }) } });
+  await h.begin("d6");
+  await h.flush();
+  assert.equal(h.shown[0], "dolch-test-screen", "no practice before the test");
+  assert.equal(h.spoken.length, 0, "waits for the device to open its sound output");
+  await h.run(1300);
+  assert.equal(h.spoken.length, 1);
+  await h.takeTest(["BB"]);
+  assert.equal(h.get("dolch-test-finish").textContent, "こえに だして れんしゅう");
+  h.order.length = 0;
+  await h.run(10100); // 押さなくても進む
+  assert.equal(h.shown.at(-1), "word-lesson-screen");
+  assert.equal(h.get("word-lesson-note").hidden, true);
+  while (h.order.length < 2) await h.run(100);
+  assert.deepEqual([h.get("word-lesson-note").hidden, h.get("word-lesson-note").textContent], [false, "さっき まちがえたよ"]);
+  assert.match(h.get("word-lesson-guide").className, /is-waiting/);
+  await h.run(WHOLE_LESSON);
+  assert.deepEqual([...h.order], WORDS.flatMap(word => word === "BB" ? ["BB", "ja:BB", "BB", "BB", "BB"] : [word]));
+  assert.deepEqual([h.counts.complete, h.history().lesson.rounds, h.history().runs[0].testFirst], [1, 7, true]);
+});
+
+test("a perfect test on two days in a row graduates; one mistake starts over", async () => {
+  const h = harness({ store:{ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds:6, testFirstOn:"d5" } }) } });
+  assert.equal((await fullDay(h, "d6")).stamps, 1);
+  assert.equal((await fullDay(h, "d7", ["AA"])).stamps, 0);
+  assert.equal((await fullDay(h, "d8")).stamps, 1);
+  assert.equal(h.api.isGraduated("kid", "part1"), false);
+  const last = await fullDay(h, "d9");
+  assert.deepEqual([last.stamps, last.title], [2, "そつぎょう！ おめでとう！"]);
+  assert.deepEqual([...h.order], WORDS, "still says every word once");
+  assert.equal(h.api.isGraduated("kid", "part1"), true);
+  assert.equal(h.history().lesson.graduatedOn, "d9");
+  const after = await fullDay(h, "d10", ["AA"]);
+  assert.deepEqual([after.stamps, after.goal], [2, "この パートは そつぎょう しました！"], "graduation is never taken away");
+});
+
+test("English and meaning are both judged, and speed is not", () => {
   const { api } = harness();
-  const run = (day, english, seconds) => ({ lesson:true, day, english, meaning:12, seconds, mistakes:Object.fromEntries(WORDS.map(word => [word, { spelling:0, meaning:0 }])) });
-  const state = (...runs) => api.passState({ runs }, runs.at(-1));
-  assert.equal(state(run("d4", 11, 180), run("d5", 11, 180)), "passed");
-  assert.equal(state(run("d4", 10, 60)), "", "10 of 12 is below 90%");
-  assert.equal(state(run("d4", 12, 181)), "", "over 15 seconds per word");
-  assert.equal(state(run("d4", 12, 60), run("d5", 9, 60), run("d6", 12, 60)), "almost");
+  const run = (day, english, meaning, testFirst) => ({ lesson:true, day, english, meaning, seconds:9999, testFirst, mistakes:Object.fromEntries(WORDS.map(word => [word, {}])) });
+  const days = (...runs) => api.clearedDays({ runs }, runs.at(-1));
+  assert.equal(days(run("d4", 11, 11), run("d5", 11, 12)), 2);
+  assert.equal(days(run("d4", 12, 12), run("d5", 12, 10)), 0);
+  assert.equal(days(run("d4", 12, 12), run("d5", 12, 10), run("d6", 12, 12)), 1);
+  assert.equal(days(run("d5", 12, 12), run("d6", 12, 12, true)), 1, "earlier-stage results do not count for graduation");
 });
 
 test("old test records stay, and do not skip the first three rounds", async () => {
@@ -264,10 +309,10 @@ test("leaving the app or losing sound waits for つづける, and never traps th
 test("the check-only jump button appears only when asked for, and restarts at round four without a record", async () => {
   const h = harness();
   await h.begin("d1");
-  assert.equal(h.get("word-lesson-jump").hidden, true);
+  assert.equal(h.get("word-lesson-jumps").hidden, true);
   let restarted = null;
-  await h.begin("d1", { onJump:() => { restarted = h.begin("d1", { record:false, sampleRounds:3 }); } });
-  assert.equal(h.get("word-lesson-jump").hidden, false);
+  await h.begin("d1", { onJump:sample => { restarted = h.begin("d1", { sample }); } });
+  assert.equal(h.get("word-lesson-jumps").hidden, false);
   await h.run(3000);
   h.get("word-lesson-jump").click();
   await restarted;
@@ -275,7 +320,7 @@ test("the check-only jump button appears only when asked for, and restarts at ro
   assert.equal(h.get("word-lesson-action").textContent, "はじめる");
   assert.deepEqual([h.spoken.length, h.counts.quit, h.counts.complete, h.history()], [12, 0, 0, null]);
   assert.match(app, /onJump:\$\("app-version"\)\.classList\.contains\("is-preview"\) \?/, "never shown in production");
-  assert.match(app, /startWordLessonMode\(modeId, 3, !qa\)/);
+  assert.match(app, /startWordLessonMode\(modeId, target, !qa\)/);
 });
 
 test("from round four まねしてね is on from the first moment, with no Japanese", async () => {
@@ -327,9 +372,23 @@ test("the missed words start by themselves after ten seconds; a perfect result w
   assert.equal(h.counts.complete, 1, "のりものをそだてる waits for the child");
 });
 
+test("the second check-only button goes straight to the test, without a record", async () => {
+  const h = harness();
+  let restarted = null;
+  await h.begin("d1", { onJump:sample => { restarted = h.begin("d1", { sample }); } });
+  h.get("word-lesson-jump-first").click();
+  await restarted;
+  await h.run(1300);
+  assert.equal(h.shown.at(-1), "dolch-test-screen");
+  await h.takeTest();
+  h.get("dolch-test-finish").click();
+  await h.run(WHOLE_LESSON);
+  assert.deepEqual([h.counts.complete, h.history()], [1, null]);
+});
+
 test("the QA sample keeps no record", async () => {
   const h = harness();
-  await h.begin("d1", { record:false, sampleRounds:3 });
+  await h.begin("d1", { sample:{ rounds:3 } });
   await h.toReady();
   assert.equal(h.spoken.length, 12);
   h.get("word-lesson-action").click();

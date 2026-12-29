@@ -562,12 +562,14 @@ module.exports = [
     await start(page,url);
     if(!await page.locator("#word-lesson-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
-      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold?1e8:5):[1200,600,500].includes(ms)?5:ms,...rest);});
-    const open=async({rounds,hold,part="part3"})=>{
-      await page.evaluate(({rounds,part})=>{
+      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold||(window.reviewNote&&!document.querySelector('#word-lesson-note').hidden)?1e8:5):[1200,600,500].includes(ms)?5:ms,...rest);});
+    const open=async({rounds,hold,part="part3",testFirst=false})=>{
+      await page.evaluate(({rounds,part,testFirst})=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
-        localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part1"?"":"."+part),JSON.stringify({version:1,runs:[],words:{},lesson:{rounds}}));
-      },{rounds,part});
+        localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part1"?"":"."+part),JSON.stringify({version:1,words:{},
+          runs:testFirst?[{lesson:true,testFirst:true,day:"2026-01-01",english:12,meaning:12,seconds:60,mistakes:Object.fromEntries(Array.from({length:12},(_,i)=>[i,{}]))}]:[],
+          lesson:{rounds,...(testFirst?{testFirstOn:"2026-01-01"}:{})}}));
+      },{rounds,part,testFirst});
       await page.reload();
       await page.evaluate(hold=>{window.reviewHold=hold;
         window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){window.reviewWord=word;window.reviewSaid=(window.reviewSaid||0)+1;window.reviewEnd=()=>on.onend?.();if(!window.reviewHold)setTimeout(window.reviewEnd,5);}};},hold);
@@ -575,7 +577,7 @@ module.exports = [
       await page.locator("#mode-select-dolch-"+(part==="part1"?"basic":part)).scrollIntoViewIfNeeded();
       if(hold&&part==="part3")await snap("mode-select");
       await page.locator("#mode-select-dolch-"+(part==="part1"?"basic":part)).click();
-      await page.locator("#word-lesson-screen.active").waitFor({timeout:30000});
+      await page.locator((testFirst?"#dolch-test-screen":"#word-lesson-screen")+".active").waitFor({timeout:30000});
     };
     for(const part of ["part3","part1"]){
       await open({rounds:0,hold:true,part});
@@ -607,19 +609,33 @@ module.exports = [
     await page.locator("#dolch-test-screen.active").waitFor();
     await snap("test-spelling");
     const card=word=>page.locator('#dolch-test-board .dt-card[data-word="'+word+'"]');
-    for(let i=0;i<20;i++){
+    const takeTest=async(count,misses)=>{for(let i=0;i<count;i++){
       const word=await page.evaluate(()=>window.reviewWord);
-      if(i<2){await page.locator("#dolch-test-board .dt-card:not(.dt-used):not([data-word="+word+"])").first().click();await page.locator(".dt-card-mark").waitFor({state:"detached"});}
+      if(i<misses){await page.locator("#dolch-test-board .dt-card:not(.dt-used):not([data-word="+word+"])").first().click();await page.locator(".dt-card-mark").waitFor({state:"detached"});}
       await card(word).click();await page.locator("#dolch-test-word").waitFor();
-      if(i===0)await snap("test-meaning");
+      if(i===0&&misses===2)await snap("test-meaning");
       await card(word).click();await page.locator(".dt-card-mark").waitFor({state:"detached"});
     }
-    await page.locator("#dolch-test-finish").waitFor();
+    await page.locator("#dolch-test-finish").waitFor();};
+    await takeTest(20,2);
     await snap("result");
     await page.evaluate(()=>{window.reviewHold=true;});
     await page.locator("#dolch-test-finish").click();
     await page.locator("#word-lesson-screen.active").waitFor();
     await snap("missed-words");
+    // テストから始まる段階：2日続けて全問正解で卒業。間違えた言葉には理由を出す。
+    for(const misses of [0,1]){
+      await open({rounds:6,hold:false,part:"part1",testFirst:true});
+      await page.locator("#dolch-test-board .dt-card:not(:disabled)").first().waitFor();
+      await takeTest(12,misses);
+      await snap(misses?"test-first-result":"graduated");
+    }
+    // 間違えた言葉の、子どもの番で止める。
+    await page.evaluate(()=>{window.reviewNote=true;});
+    await page.locator("#dolch-test-finish").click();
+    await page.locator("#word-lesson-note").waitFor({timeout:30000});
+    await page.locator(".word-lesson-cue.is-turn").waitFor();
+    await snap("note");
   }},
 
   // MQ-117: the exit sits at the same bottom-right spot on every learning screen, except えいごのことば (MQ-77: × at top right).
