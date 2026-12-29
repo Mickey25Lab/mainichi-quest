@@ -47,8 +47,21 @@ function readCode(value) {
   if (!Object.values(CODE_LENGTH).includes(code.length) || [...code].some((c) => !CODE_ALPHABET.includes(c))) fail(400, "invalid_code");
   return code;
 }
-const hashPassphrase = (code, value) =>
-  hashToken(`${code}:${typeof value === "string" && value.length <= 64 ? value.normalize("NFKC").replace(/\s/g, "") : ""}`);
+// 合言葉は、全角・半角、大文字・小文字、空白の違いを区別しない。
+const cleanPassphrase = (value) =>
+  typeof value === "string" && value.length <= 64 ? value.normalize("NFKC").replace(/\s/g, "").toLowerCase() : "";
+const hashPassphrase = (code, value) => hashToken(`${code}:${cleanPassphrase(value)}`);
+
+function readCommonPassphrase(value) {
+  const passphrase = cleanPassphrase(value);
+  if (!/^[0-9a-z]{4,20}$/.test(passphrase)) fail(400, "invalid_passphrase");
+  return passphrase;
+}
+
+function readLabel(value) {
+  if (typeof value !== "string" || !value.trim() || value.length > 40) fail(400, "invalid_label");
+  return value.trim();
+}
 
 function readNickname(value) {
   if (typeof value !== "string" || CONTROL_CHARACTERS.test(value)) fail(400, "invalid_nickname");
@@ -315,28 +328,74 @@ export function createStore(db, { now = () => Date.now() } = {}) {
       ]);
     }
 
+    async function getCommonPassphrase() {
+      return (await db.prepare("SELECT value FROM operator_settings WHERE key = 'common_passphrase'").first())?.value ?? null;
+    }
+
+    // 最後の保存と、使える招待の期限も合わせて返す。
+    async function readAccounts(accountId = null) {
+      const { results } = await db.prepare(`SELECT a.*, n.number,
+          (SELECT COUNT(*) FROM users u WHERE u.account_id = a.id) AS user_count,
+          (SELECT MAX((SELECT s.saved_at FROM saves s WHERE s.user_id = u.id ORDER BY s.version DESC LIMIT 1))
+            FROM users u WHERE u.account_id = a.id) AS last_saved_at,
+          (SELECT MAX(c.expires_at) FROM access_codes c WHERE c.account_id = a.id AND c.kind = 'invite'
+            AND c.used_at IS NULL AND c.revoked_at IS NULL AND c.expires_at > ? AND c.attempts < ?) AS invite_expires_at
+        FROM accounts a JOIN account_numbers n ON n.account_id = a.id
+        WHERE ? IS NULL OR a.id = ? ORDER BY a.created_at, a.rowid`)
+        .bind(now(), MAX_PASSPHRASE_ATTEMPTS, accountId, accountId).all();
+      return results.map((row) => ({
+        id: row.id, number: formatNumber(row.number), label: row.operator_label, status: row.status,
+        userLimit: row.user_limit, userCount: row.user_count,
+        lastSavedAt: row.last_saved_at, inviteExpiresAt: row.invite_expires_at
+      }));
+    }
+
     return {
-      async createAccount({ label, userLimit }) {
-        if (typeof label !== "string" || !label.trim() || label.length > 40) fail(400, "invalid_label");
+      getCommonPassphrase,
+
+      // 変えても、発行済みの招待の合言葉は変わらない。監査ログに言葉は残さない。
+      async setCommonPassphrase(value) {
+        const passphrase = readCommonPassphrase(value);
+        await db.batch([
+          db.prepare(`INSERT INTO operator_settings (key, value, updated_at) VALUES ('common_passphrase', ?, ?)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).bind(passphrase, now()),
+          audit(actor, "setting.common_passphrase", null, null)
+        ]);
+        return passphrase;
+      },
+
+      async createAccount({ label: input, userLimit }) {
+        const label = readLabel(input);
         const limit = readLimit(userLimit);
         const id = newId("acc");
         const number = newNumber();
         const at = now();
         await db.batch([
           db.prepare("INSERT INTO accounts (id, operator_label, user_limit, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-            .bind(id, label.trim(), limit, at, at),
+            .bind(id, label, limit, at, at),
           db.prepare("INSERT INTO account_numbers (account_id, number) VALUES (?, ?)").bind(id, number),
           audit(actor, "account.create", id, id, { userLimit: limit })
         ]);
-        return { id, number: formatNumber(number), label: label.trim(), status: "active", userLimit: limit, userCount: 0 };
+        return {
+          id, number: formatNumber(number), label, status: "active", userLimit: limit, userCount: 0,
+          lastSavedAt: null, inviteExpiresAt: null
+        };
       },
 
-      async listAccounts() {
-        const { results } = await db.prepare(`SELECT a.*, (SELECT COUNT(*) FROM users u WHERE u.account_id = a.id) AS user_count,
-          n.number FROM accounts a JOIN account_numbers n ON n.account_id = a.id ORDER BY a.created_at, a.rowid`).all();
-        return results.map((row) => ({
-          id: row.id, number: formatNumber(row.number), label: row.operator_label, status: row.status, userLimit: row.user_limit, userCount: row.user_count
-        }));
+      listAccounts: () => readAccounts(),
+
+      async getAccount(accountId) {
+        const [account] = await readAccounts(accountId);
+        return account ?? fail(404, "account_not_found");
+      },
+
+      async setLabel(accountId, input) {
+        const label = readLabel(input);
+        await requireAccount(accountId);
+        await db.batch([
+          db.prepare("UPDATE accounts SET operator_label = ?, updated_at = ? WHERE id = ?").bind(label, now(), accountId),
+          audit(actor, "account.label", accountId, accountId)
+        ]);
       },
 
       // 問い合わせで聞いた「おうち番号」または「お子さまの番号」から家庭を探す。
@@ -352,7 +411,10 @@ export function createStore(db, { now = () => Date.now() } = {}) {
 
       async listUsers(accountId) {
         await requireAccount(accountId);
-        return listUsers(accountId);
+        const { results } = await db.prepare("SELECT user_id, MAX(saved_at) AS at FROM saves WHERE account_id = ? GROUP BY user_id")
+          .bind(accountId).all();
+        const savedAt = new Map(results.map((row) => [row.user_id, row.at]));
+        return (await listUsers(accountId)).map((user) => ({ ...user, lastSavedAt: savedAt.get(user.id) ?? null }));
       },
 
       // 登録済みの人数より小さくしてもユーザーは消えない。新しい追加だけが止まる。
@@ -375,14 +437,29 @@ export function createStore(db, { now = () => Date.now() } = {}) {
         await setStatus("users", "user.status", accountId, userId, status);
       },
 
-      // 招待コードと合言葉は別々の方法で保護者に伝える。どちらも表示できるのはこの1回だけ。
+      // 招待コードと合言葉は別々の方法で保護者に伝える。招待コードを表示できるのはこの1回だけ。
+      // 合言葉は、共通の言葉を決めてあればそれを、なければ家庭ごとの数字を使う。
       async createInvite(accountId) {
         const account = await requireAccount(accountId);
         if (account.status !== "active") fail(403, "account_suspended");
-        const passphrase = newPassphrase();
+        const common = await getCommonPassphrase();
+        const passphrase = common ?? newPassphrase();
         const { id, code, expiresAt, statements } = await prepareCode(accountId, "invite", INVITE_LIFETIME, passphrase);
         await db.batch([...statements, audit(actor, "code.issue.invite", accountId, id)]);
-        return { code, passphrase, expiresAt };
+        return { code, passphrase, common: Boolean(common), expiresAt };
+      },
+
+      // 招待コードはそのままで、この家庭の合言葉だけを新しい数字に変える。
+      async randomizePassphrase(accountId, input) {
+        await requireAccount(accountId);
+        const code = readCode(input);
+        const passphrase = newPassphrase();
+        const row = await db.prepare(`UPDATE access_codes SET passphrase_hash = ?, attempts = 0
+          WHERE code_hash = ? AND account_id = ? AND kind = 'invite' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+          RETURNING id, expires_at`).bind(await hashPassphrase(code, passphrase), await hashToken(code), accountId, now()).first();
+        if (!row) fail(409, "invite_not_usable");
+        await audit(actor, "code.passphrase.invite", accountId, row.id).run();
+        return { passphrase, common: false, expiresAt: row.expires_at };
       },
 
       async revokeInvite(accountId) {
