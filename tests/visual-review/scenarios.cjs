@@ -1606,7 +1606,7 @@ module.exports = [
     const okInside=async()=>{
       await scene.locator("#ok").waitFor({timeout:5000});
       const [ok,box,text]=await Promise.all([scene.locator("#ok"),say,say.locator("span").first()].map(e=>e.boundingBox()));
-      assert.ok(ok.x>=text.x+text.width&&ok.x+ok.width<=box.x+box.width&&ok.y>=box.y&&ok.y+ok.height<=box.y+box.height,JSON.stringify({ok,box,text}));
+      assert.ok(ok.y+ok.height/2>text.y+text.height/2&&ok.x>=text.x+text.width&&ok.x+ok.width<=box.x+box.width&&ok.y>=box.y&&ok.y+ok.height<=box.y+box.height,JSON.stringify({ok,box,text}));
     };
     const top=async()=>{await page.reload();await page.locator("#start-screen.active").waitFor();await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});};
     const garage=()=>page.waitForFunction(()=>!document.querySelector("#garage-entry-movie")&&!document.querySelector("#fusion-lab-scene")&&document.querySelector("#collection-screen.active"),null,{timeout:45000});

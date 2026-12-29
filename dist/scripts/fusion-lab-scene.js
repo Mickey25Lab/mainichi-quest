@@ -20,6 +20,18 @@
     loading = null;
   const kept = [];
 
+  // The page font arrives in pieces, by letter and by weight: the small readings (700) could show
+  // before the words (800, 900). Settles when all three are there, or after limitMs.
+  function letters(text, limitMs) {
+    const plain = text.replace(/<[^>]*>/g, ""),
+      fonts = [700, 800, 900].map((weight) => `${weight} 16px "Noto Sans JP"`);
+    if (!document.fonts?.load || fonts.every((font) => document.fonts.check(font, plain))) return null;
+    return Promise.race([
+      Promise.allSettled(fonts.map((font) => document.fonts.load(font, plain))),
+      new Promise((resolve) => setTimeout(resolve, limitMs)),
+    ]);
+  }
+
   // Resolves true only when every picture, the styles and the letters are ready to draw.
   function preload() {
     loading ??= Promise.all([
@@ -41,6 +53,7 @@
         .load()
         .then((face) => document.fonts.add(face))
         .catch(() => {}),
+      letters("招待状しょうたいじょうが とどいたよ！カードを おしてね！エネルギーが たまってきたぞ！OK", 3000),
     ]).then(
       () => true,
       (error) => {
@@ -550,16 +563,28 @@
         const box = $("say");
         box.innerHTML = "<span>" + h + "</span>";
         show("say");
+        const words = box.firstChild,
+          late = letters(h, 1500);
+        if (late) {
+          words.style.visibility = "hidden";
+          late.then(() => {
+            words.style.visibility = "";
+            if (words.isConnected) fitWords(box);
+          });
+        }
+        fitWords(box);
+        $("dr").classList.add("tk");
+        clearTimeout(tid);
+        tid = setTimeout(() => $("dr").classList.remove("tk"), 1300);
+        for (let i = 0; i < 7; i++) tone(230 + Math.random() * 190, 0.07, { at: i * 0.085, w: "square", v: 0.035 });
+      };
+      const fitWords = (box) => {
         // Lines break only where the words say so; a wide font shrinks a little instead.
         box.style.setProperty("--fit", 1);
         const style = getComputedStyle(box),
           room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
           width = box.firstChild.offsetWidth;
         if (width > room) box.style.setProperty("--fit", (room / width) * 0.99);
-        $("dr").classList.add("tk");
-        clearTimeout(tid);
-        tid = setTimeout(() => $("dr").classList.remove("tk"), 1300);
-        for (let i = 0; i < 7; i++) tone(230 + Math.random() * 190, 0.07, { at: i * 0.085, w: "square", v: 0.035 });
       };
       // ロボットが足元から光になり、パイプを通ってマシーンへ入る
       const PIPE = [
@@ -833,6 +858,7 @@
         ],
         TOMORROW = AT(7) + "あしたの クエストから<br>はじめるのじゃ！",
         LOST = "とうめいに もどってしまったのう…。<br>だいじょうぶ！ また あつめるのじゃ！";
+      if (options.kind !== "charge") letters([...(first ? TALK.map(([words]) => words) : []), ...CHEER, TOMORROW, LOST].join(""), 9000);
       let lost = Boolean(options.lost);
       const rest = () => {
         C("say", "end", true);
@@ -842,9 +868,6 @@
         show("bk");
         // Whenever the way on is to leave, the words themselves carry the button.
         // It comes a little later, so that a tap on the words before does not leave.
-        const box = $("say"),
-          ok = $("ok");
-        ok.style.top = ((box.offsetTop + box.offsetHeight / 2) / $("s").clientHeight) * 100 + "%";
         kt = setTimeout(() => show("ok"), 600);
       };
       // 亜空間：クエスト達成のあと、クリスタルに光が1つ入る
