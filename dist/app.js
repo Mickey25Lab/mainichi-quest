@@ -791,7 +791,12 @@
       "incubator-purple": "QA：紫インキュベーター解放直前",
       "incubator-gold": "QA：金インキュベーター解放直前",
       "incubator-all": "QA：インキュベーター全3台解放済み",
-      "incubator-growth": "QA：インキュベーター孵化・合体直前"
+      "incubator-growth": "QA：インキュベーター孵化・合体直前",
+      "fusion-lab-invite": "QA：合体研究所の招待状が とどく",
+      "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
+      "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
+      "fusion-lab-6": "QA：合体研究所 光6 → ボーナスをもらう！（完成）",
+      "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
@@ -829,6 +834,15 @@
           return;
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
+        if (key.startsWith("fusion-lab-")) {
+          const today = japanDateKey(), charge = /[0-6]$/.test(key);
+          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
+            timeEnergy:{ balance:0, allocation:null, completed:[] }, ...(charge ? { dailyBonusScenario:{ date:today, questClaimDate:null } } : {}) });
+          if (!charge) { void openCollection({ showSessionMarkers:false, durationMs:300000 }); return; }
+          dailyBonusFlow = false;
+          endToModeSelect();
+          return;
+        }
         if (key.startsWith("incubator-")) {
           const preset = window.MQIncubator.qaScenario(key);
           profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress:preset.progress, incubator:preset.state, timeEnergy:{balance:0,allocation:null,completed:[]} });
@@ -919,22 +933,27 @@
   }
   function saveRewardProgress() {
     if (roundTransaction) return;
+    // The crystal light is saved together with the day's quest claim.
+    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
       if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
+      if (fusionLight) qaNext.fusionLab = fusionLight.state;
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
       profileStore.setActiveQaState(qaNext);
+      if (fusionLight) fusionLightToShow = fusionLight;
       incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
+    if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
@@ -1137,6 +1156,7 @@
     endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
+    if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
@@ -3828,6 +3848,7 @@
       profileStore.setDailyMission(mission);
     }
     questBonusSelecting = true;
+    if (window.MQFusionLab.normalize(savedFusionLab()).invited) void window.MQFusionLabScene.preload();
     void openPhonicsRewardSelection({ quest: true });
     return true;
   }
@@ -6395,10 +6416,10 @@
   // A browse session starts only after the entry movie and its fade.
   let garageEntryPending = null;
   let garageEntryBgmBlocked = false;
-  function playGarageEntryMovie(prepare, durationMs) {
+  function playGarageEntryMovie(prepare, durationMs, coverScene = null) {
     if (garageEntryPending) return garageEntryPending;
     garageEntryPending = (async()=>{
-      let unlockScene=null;
+      let unlockScene=null, invitation=null;
       try {
         const runId=state.runId;
         await playGarageEntryTransition(async()=>{
@@ -6406,14 +6427,19 @@
           // Prepare the entire notification before the garage is exposed, even
           // if the movie cannot play. A single in-stage layer owns scrim and panel.
           unlockScene=prepareIncubatorUnlock(runId);
+          // One notice at a time: the invitation waits for a later visit.
+          const inviting=unlockScene?null:prepareFusionInvitation();
           await prepare();
-        },{beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
+          invitation=await inviting;
+        },{coverScrim:coverScene,beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
+        coverScene?.remove();
         if(unlockScene)await announceIncubatorUnlock(runId,unlockScene);
+        if(invitation&&runId===state.runId)await runFusionScene(invitation);
         if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
         state.collectionDeadline=Date.now()+durationMs;
         updateCollectionClock();
         state.collectionTimerId=window.setInterval(updateCollectionClock,200);
-      }finally{unlockScene?.scrim.remove();garageEntryPending=null;}
+      }finally{coverScene?.remove();invitation?.remove();unlockScene?.scrim.remove();garageEntryPending=null;}
     })();
     return garageEntryPending;
   }
@@ -6562,8 +6588,8 @@
         events.forEach(type => window.removeEventListener(type, block, true));
       }
   }
-  function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs) {
-    if (garageEntryPending) return;
+  function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs, coverScene = null) {
+    if (garageEntryPending) { coverScene?.remove(); return; }
     return playGarageEntryMovie(() => {
       stopCollectionTimer();
       state.collectionClosing = false;
@@ -6624,7 +6650,7 @@
       });
       sizeCollectionStage();
       showScreen("collection-screen");
-    }, durationMs);
+    }, durationMs, coverScene);
   }
   let vehicleRequestHandoff = null;
   function finishDailyQuestBonusToCollection() {
@@ -6633,7 +6659,10 @@
       try { window.MQVehicleRequest.markPending(localStorage, vehicleRequestHandoff); } catch (error) { console.error("Vehicle request pending save failed", error); }
     }
     dailyBonusFlow = false;
-    openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs);
+    const light = fusionLightToShow;
+    fusionLightToShow = null;
+    if (!light) { openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs); return; }
+    void playFusionLight(light).then(scene => openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs, scene));
   }
   function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => openNormalCollectionAfterPhonicsReward()) {
     if (!Number.isInteger(vehicleIndex)) return;
@@ -6827,6 +6856,81 @@
   function refreshIncubatorButton() {
     const button = $("incubator-room-button");
     if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
+    refreshFusionLabButton();
+  }
+  // MQ-80: fusion lab. The rules are in fusion-lab.js, the drawing in fusion-lab-scene.js.
+  let fusionLightToShow = null;
+  let fusionLabOpening = false;
+  function savedFusionLab() {
+    return qaProgressModeEnabled() ? profileStore.getActiveQaState().fusionLab : profileStore.getFusionLab();
+  }
+  function saveFusionLab(value) {
+    if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), fusionLab:value });
+    else profileStore.setFusionLab(value);
+    refreshFusionLabButton();
+  }
+  function refreshFusionLabButton() {
+    const button = $("fusion-lab-button");
+    if (button) button.hidden = !window.MQFusionLab.normalize(savedFusionLab()).invited || state.collectionMode !== "browse";
+  }
+  function fusionLabLevel() {
+    if (qaProgressModeEnabled()) return profileStore.getActiveQaState().fusionLabLevel || 0;
+    return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
+  }
+  function mountFusionScene(options, parent = $("app")) {
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+  }
+  async function runFusionScene(scene) {
+    setBackgroundMusicDucked(true);
+    try { await scene.begin(); await scene.fadeOut(); }
+    catch (error) { console.error("Fusion lab scene stopped", error); }
+    finally { scene.remove(); setBackgroundMusicDucked(false); }
+  }
+  // If the pictures are not ready in time, the invitation simply comes on the next visit.
+  async function prepareFusionInvitation() {
+    if (!window.MQFusionLab.canInvite(savedFusionLab(), fusionLabLevel())) return null;
+    if (!await window.MQFusionLabScene.ready(6000)) return null;
+    const profileId = profileStore.getActiveProfileId();
+    return mountFusionScene({ kind:"invite", lights:0, onInvited() {
+      if (profileId === profileStore.getActiveProfileId()) saveFusionLab(window.MQFusionLab.invite());
+    } });
+  }
+  // Later visits are part of the garage: its clock keeps running and stays on show,
+  // so the scene sits inside the garage stage, below the clock and the exit question.
+  let fusionLabVisit = null;
+  function closeFusionLabVisit() {
+    const visit = fusionLabVisit;
+    fusionLabVisit = null;
+    $("collection-screen").classList.remove("is-fusion-lab");
+    visit?.remove();
+  }
+  async function openFusionLab() {
+    const open = () => !state.collectionClosing && state.collectionMode === "browse" && !capsuleSelecting
+      && activeScreenId() === "collection-screen" && Date.now() < state.collectionDeadline;
+    const saved = window.MQFusionLab.normalize(savedFusionLab());
+    const runId = state.runId;
+    if (fusionLabOpening || fusionLabVisit || !saved.invited || !open()) return;
+    fusionLabOpening = true;
+    try {
+      if (!await window.MQFusionLabScene.ready(10000) || runId !== state.runId || !open()) return;
+      const today = japanDateKey(), shown = window.MQFusionLab.view(saved, today);
+      cancelCollectionDrag({ restore:true });
+      $("collection-screen").classList.add("is-fusion-lab");
+      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, onExit:exitCollection, onArrived() {
+        if (shown.lost) saveFusionLab(window.MQFusionLab.acknowledgeLoss(saved, today));
+      } }, $("collection-stage"));
+      await runFusionScene(fusionLabVisit);
+    } finally { fusionLabOpening = false; closeFusionLabVisit(); }
+  }
+  // The light is already saved, so a picture that cannot load only skips the scene.
+  async function playFusionLight({ from }) {
+    if (!await window.MQFusionLabScene.ready(4000)) return null;
+    const scene = mountFusionScene({ kind:"charge", lights:from });
+    setBackgroundMusicDucked(true);
+    try { await scene.begin(); }
+    catch (error) { console.error("Fusion lab scene stopped", error); }
+    finally { setBackgroundMusicDucked(false); }
+    return scene; // It covers the bonus screen until the garage movie starts.
   }
   let incubatorViewed = null;
   function setIncubatorRoomVisible(visible) {
@@ -7053,6 +7157,7 @@
   }
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
+    if(event.target.closest("#fusion-lab-button"))void openFusionLab();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
     if(event.target.closest("#incubator-room-exit")&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
