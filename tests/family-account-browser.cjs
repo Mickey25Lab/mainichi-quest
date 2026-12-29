@@ -232,25 +232,78 @@ test("別の端末の追加、復旧コードの作り直し、ほかの端末�
   assert.deepEqual([...first.errors, ...second.errors], []);
 });
 
-test("前からの記録がある端末では、登録を進めず、記録も変えない", async (t) => {
+test("前からの記録を選んで引き継ぎ、失敗してもやり直せる", async (t) => {
   const page = await openDevice(t, "");
   await page.locator("#profile-setup-overlay").waitFor();
   await ready(page);
   await page.fill("#profile-setup-name", "まえから");
   await page.click("#profile-setup-form button[type=submit]");
   await page.locator("#start-screen.active").waitFor();
-  await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(Array.from({ length: 20 }, (_, i) => (
-    { discovered: i < 5, friendship: i < 5 ? 5 : 0, friendly: i < 5, stage: i < 5 ? 2 : 1, energy: i < 5 ? 7 : 0, masterMedal: false }))));
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    store.setRewardProgress(Array.from({ length: 20 }, (_, i) => (
+      { discovered: i < 5, friendship: i < 5 ? 5 : 0, friendly: i < 5, stage: i < 5 ? 2 : 1, energy: i < 5 ? 7 : 0, masterMedal: false })));
+    store.createProfile("つかわない", { initialModeIds: ["counting1"] });
+  });
   await page.reload(); // アプリが2回目の起動で行う初期設定を済ませる
   await page.locator("#start-screen.active").waitFor();
-  const before = await records(page);
+  const list = async () => players(await storage(page)).map(({ updatedAt, progress: { recentVehicles, ...progress }, ...rest }) => ({ ...rest, progress }));
+  const [old, unused] = await list();
+  const active = (await storage(page))["warizan-robot:active-profile-id-v1"];
+  const profile = async (name) => (await list()).find((item) => item.displayName === name);
   await page.goto(`${baseUrl}/?family=1`);
   await ready(page);
   assert.equal(await page.locator("#family-overlay").isVisible(), false);
+
+  const home = await newFamily();
   await openManager(page);
-  await title(page, "この端末には学習の記録があります");
-  await press(page, "もどる");
-  assert.deepEqual(await records(page), before);
+  await enterInvite(page, home.invite);
+  await title(page, "復旧コードをメモしてください");
+  await press(page, "次へ");
+  await title(page, "この端末の記録を引き継ぐ");
+  await shot(page, "adopt-1");
+  const row = (name) => page.locator(".family-row", { hasText: name });
+  await row("まえから").getByRole("button", { name: "引き継ぐ" }).click();
+  await title(page, "まえからさんの登録");
+  assert.equal(await page.inputValue("#family-nickname"), "まえから");
+  await page.fill("#family-nickname", "そら");
+  await press(page, "女の子");
+  await page.getByLabel("生まれた年", { exact: true }).selectOption("2020");
+  await page.getByLabel("生まれた月", { exact: true }).selectOption("4");
+  await shot(page, "adopt-2");
+
+  // 登録はできたが、記録を写す前に通信が切れた。
+  await page.route("**/save", (route) => route.abort());
+  await press(page, "登録して引き継ぐ");
+  await title(page, "まだ引き継げていません");
+  await shot(page, "adopt-4");
+  assert.deepEqual(await profile("まえから"), old);
+  await press(page, "あとで");
+  await page.reload();
+  await page.locator("#start-screen.active").waitFor();
+  await ready(page);
+  assert.deepEqual(await profile("まえから"), old);
+  assert.equal(players(await storage(page)).length, 2, "引き継ぐ途中の子に、新しい記録を作らない");
+
+  await page.unroute("**/save");
+  await openManager(page);
+  await title(page, "この端末の記録を引き継ぐ");
+  await row("まえから").getByRole("button", { name: "引き継ぐ" }).click();
+  await title(page, "引き継ぎました");
+  await row("そら").getByText("引き継ぎ済み").waitFor();
+  await shot(page, "adopt-3");
+  assert.equal((await family.getAccount(home.id)).users.length, 1, "二重に登録しない");
+  await play(page);
+
+  assert.deepEqual(await profile("そら"), { ...old, displayName: "そら" });
+  assert.deepEqual(await profile("つかわない"), unused);
+  assert.equal((await storage(page))["warizan-robot:active-profile-id-v1"], active);
+  assert.equal((await cloudSave(home)).points, old.pointLedger?.total ?? 0);
+  await openManager(page);
+  await title(page, "おうちのアカウント");
+  await page.locator(".family-row", { hasText: "最後の保存：今日" }).waitFor();
+  await page.getByRole("button", { name: "この端末の前からの記録を引き継ぐ" }).waitFor();
+  assert.deepEqual(page.errors, []);
 });
 
 test("別の家庭の記録がある端末では、混ざらないように止める", async (t) => {

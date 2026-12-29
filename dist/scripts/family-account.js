@@ -8,6 +8,7 @@
   if (!isTestHost || new URLSearchParams(search).get("family") !== "1") return;
 
   const LINKS_KEY = "mq-family:links-v1";
+  const ADOPTING_KEY = "mq-family:adopting-v1";
   const GENDERS = [["boy", "男の子"], ["girl", "女の子"], ["no_answer", "回答しない"]];
   const MESSAGES = {
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
@@ -17,7 +18,9 @@
     invalid_birth: "生まれた年と月を選んでください。",
     user_limit_reached: "登録できる人数がいっぱいです。",
     user_suspended: "このお子さまは、いま利用できません。お問い合わせください。",
-    not_configured: "この環境では、まだ使えません。"
+    not_configured: "この環境では、まだ使えません。",
+    paused: "開発者ツールで記録を差し替えている間は、引き継げません。",
+    adopt_mismatch: "保存した記録が、この端末の記録と一致しませんでした。お問い合わせください。"
   };
   const OFFLINE = "通信できませんでした。\nインターネットの接続を確かめて、もう一度お試しください。";
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
@@ -117,11 +120,15 @@
     const profileId = Object.hasOwn(readLinks(), userId) ? readLinks()[userId] : null;
     return profileStore.listProfiles().find((profile) => profile.profileId === profileId) ?? null;
   };
-  // この家庭の子どもと対応していない記録があるか。あれば混ざらないように、新しい登録を進めない。
+  // 別の家庭の記録があるか。あれば混ざらないように、新しい登録を進めない。
   function hasOtherRecords() {
-    const links = readLinks();
-    const known = new Set((account?.users ?? []).map((user) => links[user.id]));
-    return profileStore.hasLegacyChildData() || profileStore.listProfiles().some((profile) => !known.has(profile.profileId));
+    const known = new Set((account?.users ?? []).map((user) => user.id));
+    return profileStore.hasLegacyChildData() || linkedUserIds().some((userId) => !known.has(userId));
+  }
+  // 家庭アカウントができる前からの、まだどの子どもとも対応していない記録。
+  function unlinkedProfiles() {
+    const linked = new Set(Object.values(readLinks()));
+    return profileStore.listProfiles().filter((profile) => !linked.has(profile.profileId));
   }
 
   const sync = window.MQFamilySync.createFamilySync({
@@ -144,7 +151,7 @@
 
   // --- 画面 ---
   function welcome(message = "") {
-    if (profileStore.listProfiles().length && Object.keys(readLinks()).length === 0 || profileStore.hasLegacyChildData()) { otherRecords(); return; }
+    if (profileStore.hasLegacyChildData()) { otherRecords(); return; }
     show("マイクエへ ようこそ", ({ button, submit, error }) => {
       const code = codeInput({ autocapitalize: "characters" });
       const passphrase = codeInput({ autocapitalize: "none" });
@@ -207,6 +214,7 @@
 
   function afterLogin() {
     if (hasOtherRecords()) otherRecords();
+    else if (unlinkedProfiles().length) adoptList();
     else if (account.users.some(canMoveHere)) chooseChildren();
     else if (account.users.length) registered();
     else childForm(null, registered);
@@ -221,9 +229,56 @@
     ]);
   }
 
-  function childForm(user, done) {
-    show(user ? "お子さまの情報を変更" : "お子さまの登録", ({ button, submit, error }) => {
-      const nickname = h("input", { autocomplete: "off", maxLength: 24, value: user?.nickname ?? "" });
+  // --- 前からの記録の引き継ぎ（MinatoとSumireの記録を1回だけ移すためのもの。終わったら、sync.adopt と一緒に外す） ---
+  // 登録した後に通信が切れても、同じ子を二重に登録しないように、引き継ぐ途中の組み合わせを書き留める。
+  const readAdopting = () => JSON.parse(window.localStorage.getItem(ADOPTING_KEY) ?? "{}");
+  const saveAdopting = (value) => window.localStorage.setItem(ADOPTING_KEY, JSON.stringify(value));
+
+  function adoptList(done = false) {
+    const waiting = unlinkedProfiles();
+    const level = (profile) => window.MiqueLevelSystem.levelAt(profile.pointLedger?.total);
+    const count = (profile) => (profile.progress.rewardProgressPhase1 ?? []).filter((item) => item?.discovered).length;
+    show(done ? "引き継ぎました" : "この端末の記録を引き継ぐ", ({ button, submit, error }) => [
+      lead(done ? "この端末の記録と、保存した記録が\n同じことを確かめました。" : "この端末に、これまでの記録があります。\n消さずに、そのまま続きから遊べます。"),
+      ...profileStore.listProfiles().map((profile) => h("div", { class: "family-row family-row-wide" },
+        h("span", {}, profile.displayName, h("small", {}, `レベル ${level(profile)} ・ のりもの ${count(profile)}台`)),
+        waiting.some((item) => item.profileId === profile.profileId)
+          ? button("action", "引き継ぐ", () => {
+            const user = account.users.find((item) => item.id === readAdopting()[profile.profileId]);
+            return user ? adopt(user, profile) : childForm(null, () => adoptList(), profile);
+          })
+          : h("span", { class: "family-done" }, "✓ 引き継ぎ済み"))),
+      waiting.length ? hint("使っていない記録は、引き継がなくて大丈夫です。この端末にそのまま残ります。") : null,
+      error,
+      linkedUserIds().length ? submit("マイクエをはじめる", startPlaying) : button("sub family-back", "あとで", close)
+    ]);
+  }
+
+  async function adopt(user, profile) {
+    try {
+      await sync.adopt(user.id, profile.profileId, (profileId) => saveLinks({ ...readLinks(), [user.id]: profileId }));
+    } catch (cause) {
+      if (["signed_out", "unauthenticated"].includes(cause.code)) throw cause;
+      show("まだ引き継げていません", ({ button, submit, error }) => [
+        lead(`${MESSAGES[cause.code] ?? OFFLINE}\nこの端末の記録は、そのまま残っています。`),
+        error,
+        submit("もう一度ためす", () => adopt(user, profile)),
+        button("sub family-back", "あとで", close)
+      ]);
+      return;
+    }
+    const { [profile.profileId]: finished, ...rest } = readAdopting();
+    saveAdopting(rest);
+    profileStore.setDisplayName(profile.profileId, user.nickname);
+    needsReload = true;
+    await loadAccount().catch(() => {});
+    adoptList(true);
+  }
+
+  // adopting は、引き継ぐ記録。登録した後、そのまま引き継ぎに進む。
+  function childForm(user, done, adopting = null) {
+    show(adopting ? `${adopting.displayName}さんの登録` : user ? "お子さまの情報を変更" : "お子さまの登録", ({ button, submit, error }) => {
+      const nickname = h("input", { autocomplete: "off", maxLength: 24, value: (adopting?.displayName ?? user?.nickname) || "" });
       let gender = user?.gender ?? null; // 最初は選ばず、保護者に選んでもらう。
       const choices = GENDERS.map(([value, text]) => h("button", {
         type: "button", "aria-pressed": String(value === gender),
@@ -247,15 +302,21 @@
         h("div", { class: "family-pair" }, year, month),
         hint("日にち・住所・電話番号・学校名・写真などの登録は不要です。"),
         error,
-        submit(user ? "保存する" : "登録する", async () => {
+        submit(adopting ? "登録して引き継ぐ" : user ? "保存する" : "登録する", async () => {
           const input = { nickname: nickname.value, gender, birthYear: Number(year.value), birthMonth: Number(month.value) };
-          await api(user ? "PATCH" : "POST", user ? `users/${user.id}` : "users", input);
+          const { user: saved } = await api(user ? "PATCH" : "POST", user ? `users/${user.id}` : "users", input);
+          if (adopting) {
+            saveAdopting({ ...readAdopting(), [adopting.profileId]: saved.id });
+            await loadAccount().catch(() => {});
+            await adopt(saved, adopting);
+            return;
+          }
           await loadAccount();
           const profile = user && linkedProfile(user.id);
           if (profile) { profileStore.setDisplayName(profile.profileId, input.nickname); needsReload = true; }
           done();
         }),
-        user || account.users.length ? button("sub", "もどる", done) : null
+        adopting || user || account.users.length ? button("sub", "もどる", done) : null
       ];
     });
   }
@@ -306,7 +367,8 @@
   // この端末で遊ぶ子に、端末内プロフィールを1つだけ用意する。クラウドに記録があれば、その続きから始める。
   async function preparePlayers(chosen = new Set()) {
     if (hasOtherRecords()) { otherRecords(); return null; }
-    const users = account.users.filter((user) => chosen.has(user.id)
+    const adopting = Object.values(readAdopting()); // 引き継ぐ途中の子には、新しい記録を作らない。
+    const users = account.users.filter((user) => !adopting.includes(user.id)).filter((user) => chosen.has(user.id)
       || canPlayHere(user) && (!linkedProfile(user.id) || sync.status(user.id).moved));
     const activeBefore = profileStore.getActiveProfileId();
     for (const user of users) {
@@ -330,6 +392,7 @@
       return;
     }
     if (hasOtherRecords()) { otherRecords(); return; }
+    if (unlinkedProfiles().length && !linkedUserIds().length) { adoptList(); return; }
     await saveAll();
     manage();
   }
@@ -373,6 +436,7 @@
         h("div", { class: "family-row family-number" },
           h("span", {}, "おうち番号　", h("b", {}, account.number), h("small", {}, "お問い合わせのときに、この番号をお知らせください")), copyButton(button, account.number)),
         ...childList(button, (user) => `番号 ${user.number} ・ ${saveText(user)}`, true),
+        unlinkedProfiles().length ? button("sub", "この端末の前からの記録を引き継ぐ", () => adoptList()) : null,
         account.users.some(canMoveHere) ? button("sub", "この端末で遊ぶお子さまを選ぶ", () => chooseChildren(manage)) : null,
         h("div", { class: "family-label" }, "端末と復旧"),
         row("端末の買い替え・変更", "新しい端末で、続きから遊べます", "コードを出す", async () => deviceCode(await api("POST", "device-codes"))),

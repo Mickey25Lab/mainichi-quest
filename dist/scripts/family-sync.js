@@ -8,6 +8,7 @@
   "use strict";
   const STATE_KEY = "mq-family:sync-v1";
   const BACKUP_PREFIX = "mq-family:backup-v1:";
+  const ADOPT_BACKUP_PREFIX = "mq-family:adopt-backup-v1:";
   const DOLCH_PARTS = ["", ".part2", ".part3"];
   const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
   const STOPS = ["save_conflict", "save_decreased"];
@@ -48,8 +49,7 @@
     }
 
     // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、のりものの希望）も含める。
-    function snapshot(userId, from = storage, fromStore = store) {
-      const profileId = readLinks()[userId];
+    function snapshot(userId, from = storage, fromStore = store, profileId = readLinks()[userId]) {
       const profile = fromStore.listProfiles().find((item) => item.profileId === profileId);
       if (!profile) return null;
       delete profile.displayName;
@@ -162,7 +162,33 @@
       return next;
     }
 
+    // 前からこの端末にある記録を、その子の記録としてクラウドに写す。端末の記録は変えない。
+    // クラウドから読み直し、別の端末でも同じ記録に戻せると確かめてから、子どもと対応させる。
+    async function adoptProfile(userId, profileId, link) {
+      const profile = snapshot(userId, storage, store, profileId);
+      if (!profile) throw new Error("profile not found");
+      if (isPaused(profileId)) throw Object.assign(new Error("paused"), { code: "paused" });
+      const backupKey = ADOPT_BACKUP_PREFIX + profileId;
+      if (storage.getItem(backupKey) === null) {
+        const stored = parse(storage.getItem(store.keys.profiles)).profiles.find((item) => item?.profileId === profileId);
+        storage.setItem(backupKey, JSON.stringify({ savedAt: now(), profile: { ...stored, deviceRecords: profile.deviceRecords } }));
+      }
+      const { save: existing } = await api("POST", `users/${userId}/device`, {});
+      await api("PUT", `users/${userId}/save`, { baseVersion: existing?.version ?? 0, profile });
+      const { save } = await api("GET", `users/${userId}/save`);
+      const memory = memoryStorage();
+      const memoryStore = createStore(memory);
+      restore(save.profile, memory, memoryStore, "-");
+      const expected = JSON.stringify(profile);
+      if (JSON.stringify(save.profile) !== expected || JSON.stringify(snapshot(userId, memory, memoryStore, profileId)) !== expected) {
+        throw Object.assign(new Error("adopted record differs"), { code: "adopt_mismatch" });
+      }
+      link(profileId);
+      accept(userId, save, marks(profile));
+    }
+
     return {
+      adopt: (userId, profileId, link) => exclusive(() => adoptProfile(userId, profileId, link)),
       save: (userId) => exclusive(() => saveUser(userId)),
       setMoved,
       status(userId) {
