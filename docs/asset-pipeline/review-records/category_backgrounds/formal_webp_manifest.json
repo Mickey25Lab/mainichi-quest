@@ -106,12 +106,12 @@
         1400,
         1050
       ],
-      "adopted_at": "2026-12-28",
-      "png_bytes": 4104785,
-      "png_sha256": "b5de5deb2782a635b200f688eed59b0cb28d5f44ac2c19a5618d8c026fdf5767",
-      "webp_bytes": 148914,
-      "webp_sha256": "e0c347919cc8c890e365e67b593556f5622673d4453ee2285c0437260c3c0765",
-      "dist_sha256": "e0c347919cc8c890e365e67b593556f5622673d4453ee2285c0437260c3c0765"
+      "adopted_at": "2026-12-29",
+      "png_bytes": 4119460,
+      "png_sha256": "b21b4b5091fc68598c0d3ae8cae2936ca5af0605b2bafe83ad81619462666686",
+      "webp_bytes": 149956,
+      "webp_sha256": "819aa4c43ebd384f205bc6633e98d964d73f6675c3118f902d821a79dc455bae",
+      "dist_sha256": "819aa4c43ebd384f205bc6633e98d964d73f6675c3118f902d821a79dc455bae"
     },
     {
       "name": "12_beast_02_jungle_collection_background",
