@@ -474,7 +474,7 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   const date = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileId = store.getActiveProfileId();
-    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3"];
+    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","english-talk-part1"];
     const dailyTargetCounts = Object.fromEntries([...modes,"dolch-basic-test"].map((mode) => [mode,mode === "normal" ? 1 : 0]));
     store.setProfileLearningSettings(profileId,{...store.getProfileLearningSettings(profileId),dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
@@ -661,7 +661,16 @@ test("えいごで おはなし runs untouched to the vehicle searchlight and le
  const page=await context.newPage(),errors=watchErrors(page);
  await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,600,800,1000,2500,3500,4000].includes(ms)?5:ms===5000||ms===10000?300:ms,...rest);});
  await createInitialProfile(page,"おはなし");
+ // このモードの設定がまだない、前から使っている子ども。
+ await page.evaluate(()=>{
+  const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId(),settings=store.getProfileLearningSettings(id);
+  delete settings.enabledModes["english-talk-part1"];delete settings.dailyTargetCounts["english-talk-part1"];
+  store.setProfileLearningSettings(id,settings);
+ });
+ await page.reload();
  await page.locator("#start-button").click();
+ await page.locator("#mode-select-screen.active").waitFor();
+ assert.equal(await page.locator("#mode-select-dolch-part3").isVisible(),true);
  assert.equal(await page.locator("#mode-select-english-talk-part1").isVisible(),false,"off until a parent turns it on");
  const rewards=()=>page.evaluate(()=>JSON.stringify(window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()));
  await page.evaluate(()=>{
