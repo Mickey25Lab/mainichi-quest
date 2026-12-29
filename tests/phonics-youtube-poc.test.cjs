@@ -295,7 +295,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
     assert.match(css, /phonics-scan-darkness/);
   assert.match(css, /phonics-scan-showcase/);
   assert.match(app, /function runPhonicsCrossScan\([^)]*\)[\s\S]*randomPhonicsRewardVehicleIndex\(\)[\s\S]*scanPause\(290\)[\s\S]*is-revealed/);
-  assert.match(app, /function openNormalCollectionAfterPhonicsReward\(durationMs = normalCollectionDurationMs\)/);
+  assert.match(app, /function openNormalCollectionAfterPhonicsReward\(durationMs = normalCollectionDurationMs[,)]/);
   assert.match(app, /const normalCollectionDurationMs = 60000;/);
   assert.match(app, /playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)/);
   assert.match(app, /function normalizedMissionTarget\(settings, modeId\) \{[\s\S]*return parentModeSetting\(settings, modeId\)\.target;[\s\S]*\}/);
