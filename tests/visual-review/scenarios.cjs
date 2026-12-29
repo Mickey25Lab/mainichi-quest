@@ -1460,6 +1460,23 @@ module.exports = [
     await page.locator(".incubator-chamber").first().click();
     await page.locator(".incubator-picker").waitFor();
     await snap("picker");
+    // MQ-74: "つかいかた" explains this incubator with its own number and keeps the picker open.
+    if(await page.locator(".incubator-guide-button").count()){
+      const guide=page.locator("dialog.incubator-tutorial[open]");
+      for(const [slot,rate] of [[0,10],[1,20],[2,30]]){
+        if(slot)await page.locator(".incubator-chamber").nth(slot).click();
+        await page.locator(".incubator-guide-button").click();
+        await guide.waitFor();
+        assert.equal(await guide.locator("h2").textContent(),rate+"%のエネルギーが たまるよ！");
+        assert.match(await guide.locator("p").innerText(),new RegExp("^"+rate+"％[\\s\\S]*100ゲット[\\s\\S]*「"+rate+"エネルギー」"));
+        await snap("guide-"+rate);
+        await guide.locator("button").click();
+        await guide.waitFor({state:"detached"});
+        assert.equal(await page.locator(".incubator-picker").count(),1);
+        await page.locator(".incubator-picker-close").click();
+      }
+      await page.locator(".incubator-chamber").first().click();
+    }
     if(await page.locator("#incubator-room-exit").count()){
       const geom=await page.evaluate(()=>{const r=id=>document.querySelector(id).getBoundingClientRect();const a=r("#incubator-room-back"),b=r(".incubator-picker-close"),c=r("#incubator-room-exit");return {dx:Math.abs(a.left-b.left),dy:Math.abs(a.top-b.top),dw:Math.abs(a.width-b.width),dh:Math.abs(a.height-b.height),exitTop:document.querySelector("#incubator-room-exit").contains(document.elementFromPoint(c.left+c.width/2,c.top+c.height/2))};});
       assert.ok(geom.dx<2&&geom.dy<2&&geom.dw<2&&geom.dh<2&&geom.exitTop,JSON.stringify(geom));

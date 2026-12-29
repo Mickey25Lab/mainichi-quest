@@ -6903,35 +6903,42 @@
     }
     return true;
   }
+  // Shared by the first tap on an incubator and the "つかいかた" button of its picker (MQ-74).
+  // The collection clock stops while the guide is open and resumes with the same time left.
+  async function playIncubatorTutorial(rate, firstTime) {
+    if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive||$("incubator-room").hidden)return false;
+    const runId=state.runId, profileId=profileStore.getActiveProfileId();
+    const remaining=Math.max(0,state.collectionDeadline-Date.now());
+    stopCollectionTimer();
+    incubatorTutorialActive=true;
+    try {
+      if(!await showIncubatorTutorial(runId,rate,firstTime))return false;
+      if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return false;
+      if(firstTime)persistIncubatorState({...incubatorState(),tutorialPending:false});
+    }finally{
+      incubatorTutorialActive=false;
+      if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
+        state.collectionDeadline=Date.now()+remaining;
+        updateCollectionClock();
+        if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
+    return runId===state.runId&&!state.collectionClosing&&!$("incubator-room").hidden;
+  }
   async function openIncubatorPicker(index) {
     if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive)return;
     const model=incubatorState(), room=$("incubator-room");
     if(index>=model.unlocked)return;
-    if(model.tutorialPending){
-      const runId=state.runId, profileId=profileStore.getActiveProfileId();
-      const remaining=Math.max(0,state.collectionDeadline-Date.now());
-      stopCollectionTimer();
-      incubatorTutorialActive=true;
-      try {
-        if(!await showIncubatorTutorial(runId))return;
-        if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
-        persistIncubatorState({...incubatorState(),tutorialPending:false});
-      }finally{
-        incubatorTutorialActive=false;
-        if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
-          state.collectionDeadline=Date.now()+remaining;
-          updateCollectionClock();
-          if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
-        }
-      }
-      if(runId!==state.runId||state.collectionClosing||room.hidden)return;
-    }
+    const rate=window.MQIncubator.slots[index].rate;
+    if(model.tutorialPending&&!await playIncubatorTutorial(rate,true))return;
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
-    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
+    const heading=document.createElement("h3");heading.textContent=rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
     const back=$("incubator-room-back");
     const close=back.cloneNode(true);close.removeAttribute("id");close.className="collection-back-icon incubator-picker-close";close.setAttribute("aria-label","インキュベータールームへもどる");
     close.onclick=()=>panel.remove();panel.append(close);
+    const guide=document.createElement("button");guide.type="button";guide.className="incubator-guide-button";guide.textContent="つかいかた";
+    guide.onclick=()=>void playIncubatorTutorial(rate,false);panel.append(guide);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
     const pick=async target=>{
@@ -6999,13 +7006,17 @@
       }
     }
   }
-  async function showIncubatorTutorial(runId) {
+  // The first tap explains how to use the room first. "つかいかた" opens only the page about this incubator.
+  async function showIncubatorTutorial(runId, rate, firstTime) {
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
-      dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      if(firstTime){
+        setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+        dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
+      }
+      setIncubatorDialog(dialog,rate+"%のエネルギーが たまるよ！",rate+"％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「"+rate+"エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      if(!dialog.open)dialog.showModal();
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
