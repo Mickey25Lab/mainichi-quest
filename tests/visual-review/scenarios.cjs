@@ -7,6 +7,8 @@ async function start(page, url) {
     await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
   }
   await page.locator("#start-screen.active").waitFor();
+  // 合体研究所の招待状は受け取りずみにする。高レベルの合成データで、ほかの画面の撮影を止めないため。
+  await page.evaluate(() => window.MQFusionLab && window.MQProfileStorage.createProfileStorage(localStorage).setFusionLab(window.MQFusionLab.invite()));
 }
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
@@ -1438,5 +1440,81 @@ module.exports = [
     await page.locator("#energy-progress .energy-value").waitFor();
     await page.waitForTimeout(1500);
     await snap("play");
+  }}
+  ,{id:"fusion-lab", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.evaluate(()=>Boolean(window.MQFusionLab))){await snap("not-available");return;} // 変更前の版
+    // 合成した端末データだけを使う。レベル10以上・クエスト完了ずみの子ども。
+    const seed=lab=>page.evaluate(lab=>{ // インキュベーターも解放ずみにして、右上のマークの並びを見る。
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      const day=offset=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date(Date.now()+offset*86400000));
+      const progress=Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:120,masterMedal:true}));
+      store.commitRewardProgressWithPoints(progress);
+      store.setDailyMission({date:day(0),completedCounts:Object.fromEntries([...document.querySelectorAll(".mode-select-choice[data-mode]")].map(e=>[e.dataset.mode,10])),questRewardLevel:10});
+      if(lab)store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
+      if(lab)store.setFusionLab({invited:true,lights:lab.lights,lastLightDate:lab.lights?day(lab.day):null});
+      else store.setFusionLab(null);
+      const key="warizan-robot:profiles-v1",registry=JSON.parse(localStorage.getItem(key));
+      const own=registry.profiles.find(p=>p.profileId===store.getActiveProfileId());
+      own.progress.questBonusClaimDate=null;own.progress.topCollectionLastUsedJst=null;own.levelAcknowledged=window.MiqueLevelSystem.levelAt(own.pointLedger.total);own.energyCapsuleAwardedLevel=own.levelAcknowledged;
+      localStorage.setItem(key,JSON.stringify(registry));
+    },lab);
+    const lab=()=>page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getFusionLab());
+    const scene=page.locator("#fusion-lab-scene"),say=scene.locator("#say");
+    const press=async target=>{await target.waitFor({timeout:20000});const b=await target.boundingBox();await page.mouse.click(b.x+b.width/2,b.y+b.height/2);};
+    const tapCard=async()=>{
+      await scene.locator("#hint").waitFor();
+      await snap(await scene.locator("#bk").isVisible()?"card-again":"card");
+      const b=await scene.locator("#c").boundingBox();
+      for(let i=0;i<63;i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await page.waitForTimeout(3000);await snap("warp");
+      await say.waitFor({timeout:20000});await page.waitForTimeout(1200);
+    };
+    const top=async()=>{await page.reload();await page.locator("#start-screen.active").waitFor();await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});};
+    const garage=()=>page.waitForFunction(()=>!document.querySelector("#garage-entry-movie")&&!document.querySelector("#fusion-lab-scene")&&document.querySelector("#collection-screen.active"),null,{timeout:45000});
+
+    // 1. レベル10以上の子どもがコレクションを開くと、招待状が届く。
+    await seed(null);await top();
+    await press(page.locator("#top-collection-button"));
+    await scene.locator("#env").waitFor({timeout:45000});await page.waitForTimeout(2400);await snap("invitation");
+    assert.equal((await lab())?.invited,undefined,"not invited until the professor has explained");
+    await press(scene.locator("#env"));await tapCard();await snap("professor");
+    for(let step=1;step<7;step++){
+      await press(say);
+      if(step===2)await page.waitForFunction(()=>!document.querySelector("#fusion-lab-scene").shadowRoot.querySelector("#say.end"),null,{timeout:20000});
+      await page.waitForTimeout(step===5?2300:900);
+      if([1,3,6].includes(step))await snap("talk-"+step);
+    }
+    await press(say);await scene.locator("#bk").waitFor();await page.waitForTimeout(900);await snap("lab-0");
+    assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
+    await press(scene.locator("#bk"));await garage();
+    await page.locator("#fusion-lab-button").waitFor();await page.waitForTimeout(500);await snap("garage-button");
+
+    // 2. クエスト達成のボーナスを受け取ると、光が1つふえてからガレージへ進む。
+    await seed({lights:3,day:-1});await top();
+    await press(page.locator("#start-button"));await press(page.locator("#quest-bonus-continue"));
+    await page.locator("#collection-screen.is-quest-reward-select").waitFor();
+    await press(page.locator('#collection-grid .collection-card[data-vehicle="0"]'));
+    await press(page.locator("#phonics-grow-accept"));
+    await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-4");
+    assert.equal((await lab()).lights,4);
+    assert.match(await scene.locator("#st1").innerText(),/3日/);
+    await press(scene.locator("#go"));await garage();
+
+    // 3. 右上のマークから入ると、連打とワープを通り、今の光と残り時間が保たれる。
+    await page.locator("#fusion-lab-button").waitFor();
+    const before=Number(await page.locator("#collection-seconds").textContent());
+    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-4");
+    assert.match(await say.innerText(),/はんぶん/);
+    await press(scene.locator("#bk"));await garage();
+    assert.ok(Math.abs(Number(await page.locator("#collection-seconds").textContent())-before)<=10,"the garage clock stops inside the lab");
+
+    // 4. 1日休むと、光は消えている。
+    await seed({lights:4,day:-2});await top();
+    await press(page.locator("#top-collection-button"));await garage();
+    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-lost");
+    assert.match(await say.innerText(),/とうめいに/);
+    assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
   }}
 ];

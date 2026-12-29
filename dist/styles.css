@@ -6525,9 +6525,9 @@ html.mq-viewport-landscape-pinned body {
 .collection-category-scene .collection-nav-chevron,
 #collection-detail-screen .detail-nav-chevron { z-index:10001; }
 /* Incubator: stays within the garage screen so the existing timer is shared. */
-#incubator-room-button{border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
-#incubator-room-button img{width:100%;height:100%;object-fit:contain}
-#incubator-room[hidden],#incubator-room-button[hidden]{display:none!important}
+:is(#incubator-room-button,#fusion-lab-button){border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
+:is(#incubator-room-button,#fusion-lab-button) img{width:100%;height:100%;object-fit:contain}
+#incubator-room[hidden],#incubator-room-button[hidden],#fusion-lab-button[hidden]{display:none!important}
 #incubator-room{position:absolute;inset:0;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
 #incubator-room header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #incubator-room h2{margin:0;font-size:clamp(18px,3vw,38px);text-shadow:0 2px 5px #000}
@@ -6547,8 +6547,8 @@ html.mq-viewport-landscape-pinned body {
 
 /* The facility shares the collection screen's reference-stage coordinates and clock. */
 .collection-screen.is-capsule-select .collection-item-button,
-.collection-screen.is-capsule-select #incubator-room-button,
-.collection-stage.is-category-view #incubator-room-button{display:none!important}
+.collection-screen.is-capsule-select :is(#incubator-room-button,#fusion-lab-button),
+.collection-stage.is-category-view :is(#incubator-room-button,#fusion-lab-button){display:none!important}
 .incubator-clock{font-size:30px;font-weight:900;color:#fff1a0;white-space:nowrap;text-shadow:0 2px 5px #000}
 .incubator-clock strong{font-size:1.5em}
 .incubator-choose{min-width:160px;font-size:25px!important;font-weight:900}
@@ -6812,7 +6812,7 @@ html.mq-viewport-landscape-pinned body {
    Red x = leave the collection. Navy return arrow = one screen back, always left of the x. */
 :is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon,
 :is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon,
-#collection-stage :is(#collection-item-button,#incubator-room-button) {
+#collection-stage :is(#collection-item-button,#incubator-room-button,#fusion-lab-button) {
   position:absolute;
   top:28px;
   box-sizing:border-box;
@@ -6839,6 +6839,9 @@ html.mq-viewport-landscape-pinned body {
 /* Three 65px slots from the right edge, 12px apart: x, return arrow or items, incubator. */
 #collection-stage #collection-item-button { right:105px; }
 #collection-stage #incubator-room-button { right:182px; }
+/* The fusion lab takes the next slot, or the incubator's while that is still locked. */
+#collection-stage #fusion-lab-button { right:259px; }
+#collection-stage #incubator-room-button[hidden] + #fusion-lab-button { right:182px; }
 :is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon {
   right:28px;
   border:2px solid #ffc0b7;

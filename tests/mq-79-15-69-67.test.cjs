@@ -15,13 +15,15 @@ test("MQ-67: one live count used for visual, accessible and dialog display",()=>
 });
 test("MQ-79/MQ-67/MQ-118: top-right controls share one size with 12px clearance",()=>{
   const block=css.slice(css.indexOf("/* MQ-118:"));
-  const geometry=block.match(/#collection-stage :is\(#collection-item-button,#incubator-room-button\) \{([^}]*)\}/)[1];
+  const geometry=block.match(/#collection-stage :is\(#collection-item-button,#incubator-room-button,#fusion-lab-button\) \{([^}]*)\}/)[1];
   for(const side of ["width","height"])for(const limit of ["","min-","max-"])assert.match(geometry,new RegExp("[\\s;]"+limit+side+":65px;"));
   const right=selector=>Number(block.match(new RegExp(selector+" \\{[^}]*?right:(\\d+)px;"))[1]);
   const exit=right("\\.mq-info-exit\\)\\.collection-close-icon"),back=right("\\.incubator-picker-close\\)\\.collection-back-icon");
   const items=right("#collection-stage #collection-item-button"),incubator=right("#collection-stage #incubator-room-button");
   assert.equal(items-exit-65,12);
   assert.equal(incubator-items-65,12);
+  assert.equal(right("#collection-stage #fusion-lab-button")-incubator-65,12);
+  assert.equal(right("#collection-stage #incubator-room-button\\[hidden\\] \\+ #fusion-lab-button"),incubator,"no gap while the incubator is locked");
   assert.equal(back,items,"the return arrow and the item icon share one slot");
   assert.ok(items-5>exit+65,"the count badge must not touch the exit button");
   assert.match(css,/#collection-item-count \{[\s\S]*?pointer-events:none/);
