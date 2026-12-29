@@ -93,3 +93,17 @@ jobs:
                 await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body });
               }
             }
+
+      # 新しいジョブを増やさず、この集計のついでにJiraを更新する。PRのコードは取得しない。
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      # 鍵の期限切れに気づけるよう、定期実行のときだけ失敗として知らせる。
+      - name: Sync open PRs to Jira
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: node .github/scripts/sync-jira-status.mjs open
