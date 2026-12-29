@@ -474,8 +474,8 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   const date = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileId = store.getActiveProfileId();
-    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","dolch-basic-test","dolch-part2-test","dolch-part3-test"];
-    const dailyTargetCounts = Object.fromEntries(modes.map((mode) => [mode,mode === "normal" ? 1 : 0]));
+    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3"];
+    const dailyTargetCounts = Object.fromEntries([...modes,"dolch-basic-test"].map((mode) => [mode,mode === "normal" ? 1 : 0]));
     store.setProfileLearningSettings(profileId,{...store.getProfileLearningSettings(profileId),dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
@@ -523,6 +523,9 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage();
+ // まねする時間（2秒）と声の間を縮め、声は鳴らさずに終わらせる。
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600,500].includes(ms)?5:ms,...rest);});
+ const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){setTimeout(()=>on.onend?.(),5);}};});
  const errors=watchErrors(page);
  await createInitialProfile(page,"ことばテスト");
  await page.evaluate(()=>{
@@ -530,15 +533,25 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
   const profileId=store.getActiveProfileId();
   const settings=store.getProfileLearningSettings(profileId);
   const allModes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
-  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic-test","dolch-part2-test","dolch-part3-test"].includes(id)?1:0]));
+  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic","dolch-part2","dolch-part3"].includes(id)?1:0]));
   store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
+  // 3回まねし終えた状態にして、テストまで進める。
+  for(const part of ["",".part2",".part3"])localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(profileId)+part,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:3}}));
  });
  await page.reload();
+ await quietVoice();
+ const imitateThenTest=async button=>{
+  await button.click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  assert.equal(await page.locator("#word-lesson-word").isVisible(),true);
+  assert.equal(await page.locator("#word-lesson-meaning").isVisible(),true);
+  await page.locator("#word-lesson-action",{hasText:"はじめる"}).click();
+ };
  await page.locator("#start-button").click();
  await page.locator("#mode-select-screen.active").waitFor();
- const firstButton=page.locator("#mode-select-dolch-test");
- const secondButton=page.locator("#mode-select-dolch-part2-test");
- const thirdButton=page.locator("#mode-select-dolch-part3-test");
+ const firstButton=page.locator("#mode-select-dolch-basic");
+ const secondButton=page.locator("#mode-select-dolch-part2");
+ const thirdButton=page.locator("#mode-select-dolch-part3");
  assert.equal(await firstButton.isVisible(),true,"Part 1 choice visible when enabled");
  assert.equal(await firstButton.isEnabled(),true,"Part 1 choice enabled before today's test");
  assert.equal(await secondButton.isEnabled(),true,"Part 2 choice enabled before today\'s test");
@@ -553,11 +566,11 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
    first:bounds("#dolch-test-board .dt-card"),
    progress:bounds("#dolch-test-progress").width,
    progressFrame:bounds("#dolch-test-screen .progress-badge"),
-   timeFrame:bounds("#dolch-test-screen .elapsed-time"),
+   closeFrame:bounds("#dolch-test-quit"),
    count:document.querySelectorAll("#dolch-test-board .dt-card").length
   };
  });
- await firstButton.click();
+ await imitateThenTest(firstButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part1");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 12");
@@ -566,7 +579,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  await page.locator("#dolch-test-quit").click();
  await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await secondButton.click();
+ await imitateThenTest(secondButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part2");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 16");
@@ -575,7 +588,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  await page.locator("#dolch-test-quit").click();
  await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await thirdButton.click();
+ await imitateThenTest(thirdButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part3");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 20");
@@ -590,8 +603,53 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  assert.ok(near(first.first.width,third.first.width),"card width identical");
  assert.ok(near(first.first.height,third.first.height),`card height identical: Part 1 ${first.first.height}, Part 3 ${third.first.height}`);
  assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
- assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
+ assert.ok(near(first.white.right,first.closeFrame.right),"white right matches the × right");
  assert.deepEqual(errors,[]);
+});
+
+// 4回目：まねする → テスト → 間違えた言葉 → 乗り物を選ぶ光（サーチライト）の案内まで、ボタンを押さなくても進む。
+test("round four of えいごのことば reaches the vehicle searchlight, and so does the Preview jump button",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ for(const jump of [false,true]){
+  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+  const page=await context.newPage(),errors=watchErrors(page);
+  await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600].includes(ms)?5:ms===5000||ms===10000?300:ms,...rest);});
+  await createInitialProfile(page,"ことばテスト");
+  const key=await page.evaluate(jump=>{
+   const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+   const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+   store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="dolch-basic"?1:0]))});
+   const key="mq.dolch-test.v1."+encodeURIComponent(id);
+   localStorage.setItem(key,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:jump?0:3}}));
+   return key;
+  },jump);
+  await page.reload();
+  await page.evaluate(jump=>{
+   window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){window.saidWord=word;setTimeout(()=>on.onend?.(),5);}};
+   document.querySelector("#app-version").classList.toggle("is-preview",jump);
+  },jump);
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-dolch-basic").click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  if(jump)await page.locator("#word-lesson-jump").click();
+  else assert.equal(await page.locator("#word-lesson-jump").isVisible(),false);
+  await page.locator("#dolch-test-screen.active").waitFor();
+  const card=word=>page.locator('#dolch-test-board .dt-card[data-word="'+word+'"]'),settled=()=>page.locator(".dt-card-mark").waitFor({state:"detached"});
+  for(let i=0;i<12;i++){
+   const word=await page.evaluate(()=>window.saidWord);
+   if(!i){await page.locator('#dolch-test-board .dt-card:not([data-word="'+word+'"])').first().click();await settled();}
+   await card(word).click();await page.locator("#dolch-test-word").waitFor();
+   await card(word).click();await settled();
+  }
+  await page.locator("#word-lesson-screen.active").waitFor();
+  await page.locator("#phonics-reward-intro-continue").click();
+  await page.locator("#collection-screen.is-phonics-scanning").waitFor({state:"attached",timeout:20000});
+  const saved=await page.evaluate(key=>({lesson:JSON.parse(localStorage.getItem(key)),mission:window.MQProfileStorage.createProfileStorage(localStorage).getDailyMission().completedCounts["dolch-basic"]}),key);
+  assert.deepEqual([saved.lesson.lesson.rounds,saved.lesson.runs.length,saved.mission],jump?[0,0,1]:[4,1,1]);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }
 });
 
 test("one PIN opens hatched buddy arithmetic directly", async (t) => {

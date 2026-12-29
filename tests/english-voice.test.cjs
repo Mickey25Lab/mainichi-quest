@@ -93,6 +93,39 @@ test("a prepared word plays its recording at once and never uses device speech",
   assert.equal(h.fetched.length, 1, "the recording is reused");
 });
 
+test("the Japanese meaning has its own recording and a Japanese device voice as fallback", async () => {
+  const h = harness();
+  h.voice.speak("CAT", { japanese: "猫" });
+  await flush();
+  assert.deepEqual(h.fetched, ["./assets/audio/japanese/cat.mp3"]);
+  assert.equal(h.played.length, 1);
+  h.net.ok = false;
+  h.voice.speak("DOG", { japanese: "犬" });
+  await flush();
+  assert.deepEqual([h.spoken[0].text, h.spoken[0].lang], ["犬", "ja-JP"]);
+});
+
+test("every part word has a Japanese recording, and none is unused", () => {
+  const list = Object.keys(JSON.parse(read("config/japanese-voice/list.json")));
+  const lessons = read("dist/scripts/phonics-words.js").matchAll(/\{word:"([A-Z]+)",label:"[^"]+",meaning/g);
+  assert.deepEqual([...new Set([...lessons].map(m => m[1].toLowerCase()))].sort(), [...list].sort());
+  const recorded = fs.readdirSync(path.join(root, "dist/assets/audio/japanese")).map(f => f.replace(/\.mp3$/, ""));
+  assert.deepEqual(recorded.sort(), [...list].sort());
+});
+
+test("a near-silent sound keeps the output open only while a lesson asks for it", () => {
+  const h = harness();
+  h.ctx.sampleRate = 100;
+  h.ctx.createBuffer = (_, length) => ({ getChannelData: () => new Float32Array(length) });
+  h.voice.keepOpen(true);
+  h.voice.keepOpen(true);
+  assert.deepEqual([h.played.length, h.played[0].loop], [1, true]);
+  h.voice.stop();
+  assert.ok(!h.played[0].stopped, "stopping a word leaves the output open");
+  h.voice.keepOpen(false);
+  assert.equal(h.played[0].stopped, true);
+});
+
 test("a word that is still loading plays as soon as it arrives", async () => {
   const h = harness({ state: "suspended" });
   h.voice.speak("DOG");

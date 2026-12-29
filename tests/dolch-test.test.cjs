@@ -8,18 +8,13 @@ const lesson = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/phonics-w
 const source = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.js"),"utf8");
 const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.css"),"utf8");
 
-test("new Dolch test is independent, and existing 10-question lesson remains unchanged",()=>{
-  assert.match(app,/id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words"/);
-  assert.match(app,/startDolchTestMode/);
-  assert.match(app,/\$\("mode-select-dolch-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-basic-test"\)\)/, "Part 1 must pass mode ID, not PointerEvent");
-  assert.match(app,/\$\("mode-select-dolch-part3-test"\)\.addEventListener\("click", \(\) => startDolchTestMode\("dolch-part3-test"\)\)/);
-  assert.match(app,/beginDailyMissionAttempt\(modeId\)/);
-  assert.match(app,/completeDailyMissionRound\(modeId\);openPhonicsRewardSelection\(\)/);
-  assert.match(html,/data-mode="dolch-basic-test"/);
+test("reading and test are one mode per part, with no separate test entry",()=>{
+  assert.match(app,/id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words"/);
+  assert.match(app,/\$\("mode-select-dolch-basic"\)\.addEventListener\("click", \(\) => startWordLessonMode\("dolch-basic"\)\)/, "must pass mode ID, not PointerEvent");
+  assert.doesNotMatch(app,/id:"dolch-[a-z0-9]+-test"/);
+  assert.doesNotMatch(html,/data-mode="dolch-[a-z0-9]+-test"/);
   assert.match(html,/scripts\/dolch-test\.js/);
-  assert.match(html,/scripts\/dolch-test\.css/);
-  assert.match(lesson,/mode === "dolch-basic" \? basicVocabulary/);
-  assert.match(lesson,/shuffle\(wordPool\)\.slice\(0,10\)/);
+  assert.match(html,/scripts\/word-lesson\.js/);
   assert.match(lesson,/getBasicVocabulary: \(\) => basicVocabulary\.map/);
 });
 
@@ -75,17 +70,18 @@ test("3x4 Part 1 layout has Part 3-sized cards and shared board",()=>{
   assert.match(css,/\.dt-card img\{flex:none;width:75px/);
   assert.match(css,/\.dt-stage \.dt-word\{[^}]*width:calc\(\(1180px - 24px - 27px\) \/ 4\)/);
   assert.match(css,/#dolch-test-replay\{[^}]*width:280px/);
-  assert.match(css,/#dolch-test-replay\{position:absolute;right:calc\(58px \+ var\(--play-quit-width\)\);bottom:44px;/);
+  assert.match(css,/#dolch-test-replay\{position:absolute;left:50%;bottom:58px;/);
   assert.match(source,/class="elapsed-time" id="dolch-test-time"/);
   assert.match(css,/#dolch-test-screen \.topbar\{position:absolute;z-index:7;top:14px;left:42px;right:42px;height:60\.8px\}/);
   assert.match(css,/#dolch-test-screen \.progress-badge\{left:0;width:166px;height:60\.8px\}/);
-  assert.match(css,/#dolch-test-screen \.elapsed-time\{right:0;height:60\.8px\}/);
+  assert.match(css,/#dolch-test-screen \.elapsed-time\{right:81px;height:60\.8px\}/);
 });
 
 
 test("Part 1 and Part 3 wait for exact fonts and complete meaning artwork before displaying",()=>{
-  assert.match(app,/const fontReady = window\.MQDolchTest\.start\(/);
-  assert.match(app,/await fontReady;\s*if \(requestId !== visualRequestId\) return;\s*showScreen\("dolch-test-screen"\)/);
+  const wordLesson = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/word-lesson.js"),"utf8");
+  assert.match(wordLesson,/const ready = window\.MQDolchTest\.start\(/);
+  assert.match(wordLesson,/ready\.then\(\(\) => \{ if \(lesson === mine && mine\.stage === "test"\) mine\.show\("dolch-test-screen"\)/);
   assert.match(source,/await window\.MQPhonicsWords\.alphabetFontsReady/);
   for(const text of ['700 60px "Andika"','700 26px "Jost"','800 29px "Noto Sans JP"','600 11px "Noto Sans JP"'])assert.ok(source.includes(text));
   assert.match(source,/image\.decode\?image\.decode\(\)/);

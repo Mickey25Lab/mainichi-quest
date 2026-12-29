@@ -32,13 +32,11 @@ test("Part 2 uses the same 4x4 grid card dimensions and unified test controls",(
  assert.match(engine,/meaningReady:prepareMeaning\(vocab\)/);
  assert.match(engine,/return prepareEnglishFonts\(vocab\)/);
 });
-test("Part 2 is offered between Parts 1 and 3, with independent parent mode controls",()=>{
- const one=html.indexOf('id="mode-select-dolch-test"');
- const two=html.indexOf('id="mode-select-dolch-part2-test"');
- const three=html.indexOf('id="mode-select-dolch-part3-test"');
+test("Part 2 is offered between Parts 1 and 3",()=>{
+ const one=html.indexOf('id="mode-select-dolch-basic"');
+ const two=html.indexOf('id="mode-select-dolch-part2"');
+ const three=html.indexOf('id="mode-select-dolch-part3"');
  assert.ok(one>0&&one<two&&two<three);
- assert.match(app,/id:"dolch-part2-test", label:"えいごのことばテスト", detail:"パート２　きほんの名詞　16 words"/);
- assert.match(app,/startDolchTestMode\("dolch-part2-test"\)/);
- assert.match(app,/modeId === "dolch-part2-test" \? "part2"/);
- assert.match(app,/modeId === "dolch-part2-test" \|\| modeId === "dolch-part3-test"/);
+ assert.match(app,/id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words"/);
+ assert.match(app,/startWordLessonMode\("dolch-part2"\)/);
 });
