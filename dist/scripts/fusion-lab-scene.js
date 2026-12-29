@@ -11,7 +11,7 @@
 <div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img src="./assets/collection/03_super_robot/20_airplane_super_robot.webp" alt=""></div><div class="rb" id="rr"><img src="./assets/collection/03_super_robot/02_fire_engine_super_robot.webp" alt=""></div><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img src="./assets/fusion_lab/crystal_0.webp" alt=""><img src="./assets/fusion_lab/crystal_1.webp" alt=""><img src="./assets/fusion_lab/crystal_2.webp" alt=""><img src="./assets/fusion_lab/crystal_3.webp" alt=""><img src="./assets/fusion_lab/crystal_4.webp" alt=""><img src="./assets/fusion_lab/crystal_5.webp" alt=""><img src="./assets/fusion_lab/crystal_6.webp" alt=""><img src="./assets/fusion_lab/crystal_7.webp" alt=""><i></i></div><b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b><b class="st" style="left:46%;top:84%;animation-delay:1.5s"></b></div></div>
 <div id="sub" hidden><div id="sb"></div><div id="sh"></div><div id="sr"></div><canvas id="sv" width="1200" height="900"></canvas><div id="sw"><div id="sg"></div></div><div id="stx"><p id="st1"></p><p id="st2"></p></div></div>
 <div id="dr" hidden><div><img id="pf" src="./assets/fusion_lab/professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button>
-<button id="go" hidden aria-label="つぎへ"></button><button id="bk" hidden aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></div><div id="fl"></div>`;
+<button id="go" hidden aria-label="つぎへ"></button><button id="ex" hidden aria-label="コレクションを見るのをやめる"></button><button id="bk" hidden aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></div><div id="fl"></div>`;
   const CSS_URL = "./scripts/fusion-lab-scene.css",
     FONT_URL = "./assets/fusion_lab/reggae-one-subset.woff2";
   const BACKDROPS = ["room", "room_light", "space", "space_shards"].map((name) => `./assets/fusion_lab/${name}.webp`);
@@ -78,6 +78,7 @@
       resolve = done;
     });
     if (options.kind === "charge") $("bg").className = "clear";
+    if (options.kind === "visit") $("s").classList.add("visit");
     play();
     return {
       host,
@@ -120,6 +121,15 @@
           return null;
         }
       };
+      // One shared output, so that leaving in the middle of the warp also ends its sound.
+      let out = null;
+      const speaker = (ac) => {
+        if (!out) {
+          out = ac.createGain();
+          out.connect(ac.destination);
+        }
+        return out;
+      };
       const tone = (f, d, o = {}) => {
         const ac = sound();
         if (!ac) return;
@@ -132,7 +142,7 @@
         a.gain.setValueAtTime(0.0001, t);
         a.gain.exponentialRampToValueAtTime(o.v || 0.16, t + (o.up || 0.015));
         a.gain.exponentialRampToValueAtTime(0.0001, t + d);
-        s.connect(a).connect(ac.destination);
+        s.connect(a).connect(speaker(ac));
         s.start(t);
         s.stop(t + d + 0.05);
       };
@@ -155,7 +165,7 @@
         a.gain.setValueAtTime(0.001, t);
         a.gain.exponentialRampToValueAtTime(v, t + up);
         a.gain.exponentialRampToValueAtTime(0.001, t + d);
-        s.connect(q).connect(a).connect(ac.destination);
+        s.connect(q).connect(a).connect(speaker(ac));
         s.start();
       };
       const S = Array.from({ length: 260 }, (_, i) => ({
@@ -305,7 +315,7 @@
         if (alive) requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
-      const NEED = [3, 5, 7, 9, 11, 13, 15],
+      const NEED = first ? [3, 5, 7, 9, 11, 13, 15] : [1, 2, 3, 4, 5, 6, 7],
         TITLE = { env: R("招待状", "しょうたいじょう") + "が とどいたよ！", card: "カードを おしてね！", en: "エネルギーが たまってきたぞ！" };
       let li = 0,
         n = 0,
@@ -324,7 +334,7 @@
         c.className = "rise";
         hide("say", "dr", "env", "lab", "sub");
         show("c");
-        if (!first) show("bk");
+        if (!first) show("bk", "ex");
         clearTimeout(ht);
         ht = setTimeout(() => {
           if (mode === "card" && !busy) {
@@ -418,17 +428,18 @@
       });
       const launch = async () => {
         busy = true;
-        hide("hint", "t", "bk");
+        hide("hint", "t");
         $("bg").className = "dark";
         tone(65, 0.9, { to: 520, w: "sawtooth", v: 0.12, up: 0.6 });
         const iv = setInterval(() => {
           shake = 8;
           burst(12, K[(Math.random() * 7) | 0], 1.2);
         }, 70);
-        await wait(750);
+        await wait(first ? 750 : 450);
         clearInterval(iv);
+        if (left) return;
         shake = 0;
-        const D = 5,
+        const D = first ? 5 : 2,
           v = $("v");
         sparks = [];
         g.globalCompositeOperation = "source-over";
@@ -446,10 +457,12 @@
         await wait(700);
         hide("c");
         await wait(D * 1000 - 960);
+        if (left) return;
         const F = $("fl").style;
         F.transition = "opacity .22s";
         F.opacity = 1;
         await wait(260);
+        if (left) return;
         mode = "lab";
         t0 = performance.now();
         g.clearRect(0, 0, W, H);
@@ -529,13 +542,20 @@
               }
             },
           ],
-          ["でも、" + DAY(1) + "でも " + R("休", "やす") + "むと、クリスタルは<br>とうめいに もどってしまう。がんばるんじゃぞ！", () => gem(0)],
+          ["でも、" + DAY(1) + "でも " + R("休", "やす") + "むと、<br>クリスタルは とうめいに もどってしまう。<br>がんばるんじゃぞ！", () => gem(0)],
         ];
       let said = !first,
         tid;
       const speak = (h) => {
-        $("say").innerHTML = "<span>" + h + "</span>";
+        const box = $("say");
+        box.innerHTML = "<span>" + h + "</span>";
         show("say");
+        // Lines break only where the words say so; a wide font shrinks a little instead.
+        box.style.setProperty("--fit", 1);
+        const style = getComputedStyle(box),
+          room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          width = box.firstChild.offsetWidth;
+        if (width > room) box.style.setProperty("--fit", (room / width) * 0.99);
         $("dr").classList.add("tk");
         clearTimeout(tid);
         tid = setTimeout(() => $("dr").classList.remove("tk"), 1300);
@@ -809,7 +829,7 @@
           AT(3) + "はんぶんを こえたぞ！<br>きみなら できるのじゃ！",
           AT(2) + "もうすこしで " + IRO + "じゃ！<br>あと ひといきじゃ！",
           AT(1) + "つぎで かんせいじゃ！<br>さいごまで がんばるのじゃ！",
-          R("完成", "かんせい") + "じゃ！ よく がんばったのう！<br>マシーンの じゅんびが できるまで、たいせつに もっておくのじゃ！",
+          R("完成", "かんせい") + "じゃ！ よく がんばったのう！<br>マシーンの じゅんびが できるまで、<br>たいせつに もっておくのじゃ！",
         ],
         TOMORROW = AT(7) + "あしたの クエストから<br>はじめるのじゃ！",
         LOST = "とうめいに もどってしまったのう…。<br>だいじょうぶ！ また あつめるのじゃ！";
@@ -1029,10 +1049,12 @@
       $("say").onclick = () => {
         if (!busy && !said) talk();
       };
-      let timer = 0;
+      let timer = 0,
+        left = false;
       const done = () => {
-        if (busy) return;
-        busy = true;
+        if (left) return;
+        left = true;
+        out?.gain.setTargetAtTime(0, out.context.currentTime, 0.12);
         clearTimeout(timer);
         clearTimeout(ht);
         clearTimeout(kt);
@@ -1040,10 +1062,12 @@
       };
       $("go").onclick = done;
       $("bk").onclick = done;
+      $("ex").onclick = () => options.onExit?.();
       hide("env", "lab");
       gem(options.lights);
       stop = () => {
         alive = false;
+        done();
         clearTimeout(timer);
         clearTimeout(ht);
         clearTimeout(kt);

@@ -6842,6 +6842,10 @@ html.mq-viewport-landscape-pinned body {
 /* The fusion lab takes the next slot, or the incubator's while that is still locked. */
 #collection-stage #fusion-lab-button { right:259px; }
 #collection-stage #incubator-room-button[hidden] + #fusion-lab-button { right:182px; }
+/* Below the exit question (1020) and the clock (1030). */
+#collection-stage > #fusion-lab-scene { z-index:1010!important; }
+/* The category tabs are outside the stage and would open a page behind the lab. */
+.collection-screen.is-fusion-lab .collection-categories { visibility:hidden; }
 :is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon {
   right:28px;
   border:2px solid #ffc0b7;

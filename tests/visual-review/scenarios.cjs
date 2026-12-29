@@ -1467,8 +1467,9 @@ module.exports = [
       await scene.locator("#hint").waitFor();
       await snap(await scene.locator("#bk").isVisible()?"card-again":"card");
       const b=await scene.locator("#c").boundingBox();
-      for(let i=0;i<63;i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
-      await page.waitForTimeout(3000);await snap("warp");
+      const again=await scene.locator("#ex").isVisible();
+      for(let i=0;i<(again?28:63);i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await page.waitForTimeout(again?1300:3000);await snap(again?"warp-again":"warp");
       await say.waitFor({timeout:20000});await page.waitForTimeout(1200);
     };
     const top=async()=>{await page.reload();await page.locator("#start-screen.active").waitFor();await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});};
@@ -1502,13 +1503,26 @@ module.exports = [
     assert.match(await scene.locator("#st1").innerText(),/3日/);
     await press(scene.locator("#go"));await garage();
 
-    // 3. 右上のマークから入ると、連打とワープを通り、今の光と残り時間が保たれる。
+    // 3. 右上のマークから入ると、短い連打とワープを通る。ガレージの時計は進み続け、×と戻るも出続ける。
     await page.locator("#fusion-lab-button").waitFor();
     const before=Number(await page.locator("#collection-seconds").textContent());
     await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-4");
     assert.match(await say.innerText(),/はんぶん/);
+    // 時計は研究所の上に見えていて、言葉の箱と重ならない。
+    const clock=await page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)").boundingBox(),box=await say.boundingBox();
+    assert.ok(clock.y>=box.y+box.height,JSON.stringify({clock,box}));
+    assert.equal(await page.evaluate(()=>{const e=document.querySelector("#collection-seconds").parentElement,r=e.getBoundingClientRect();e.style.pointerEvents="auto";const hit=e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));e.style.pointerEvents="";return hit;}),true);
+    assert.equal(await page.locator("#collection-screen .collection-categories").first().isVisible(),false);
+    // 表示は10秒きざみなので、研究所にいるまま次の数字になるのを待つ。
+    await page.waitForFunction(before=>Number(document.querySelector("#collection-seconds").textContent)<before,before,{timeout:12000});
     await press(scene.locator("#bk"));await garage();
-    assert.ok(Math.abs(Number(await page.locator("#collection-seconds").textContent())-before)<=10,"the garage clock stops inside the lab");
+    assert.equal(await page.locator("#collection-screen .collection-categories").first().isVisible(),true);
+    // 研究所から直接やめられる。「まだみる」なら研究所に残る。
+    await press(page.locator("#fusion-lab-button"));await tapCard();
+    await press(scene.locator("#ex"));await page.locator("#collection-exit-no").waitFor();await snap("exit-question");
+    await press(page.locator("#collection-exit-no"));assert.equal(await say.isVisible(),true);
+    await press(scene.locator("#ex"));await press(page.locator("#collection-exit-yes"));
+    await scene.waitFor({state:"detached",timeout:20000});
 
     // 4. 1日休むと、光は消えている。
     await seed({lights:4,day:-2});await top();
@@ -1516,5 +1530,15 @@ module.exports = [
     await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-lost");
     assert.match(await say.innerText(),/とうめいに/);
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
+    // 5. 研究所にいる間に時間が来たら、そのまま終わりの案内が出る。
+    await page.locator("#time-up").waitFor({timeout:70000});await snap("time-up");
+    await page.locator("#mode-select-screen.active").waitFor({timeout:20000});
+    assert.equal(await scene.count(),0);
+
+    // 6. 完成した日の言葉は3行に収まる。
+    await seed({lights:7,day:-1});await top();
+    await press(page.locator("#top-collection-button"));await garage();
+    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-7");
+    assert.equal(await say.evaluate(e=>Math.round(e.firstChild.offsetHeight/parseFloat(getComputedStyle(e).lineHeight))),3);
   }}
 ];

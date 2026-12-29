@@ -1152,6 +1152,7 @@
     endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
+    if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
@@ -6870,8 +6871,8 @@
     if (qaProgressModeEnabled()) return profileStore.getActiveQaState().fusionLabLevel || 0;
     return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
-  function mountFusionScene(options) {
-    return window.MQFusionLabScene.mount($("app"), { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+  function mountFusionScene(options, parent = $("app")) {
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
   }
   async function runFusionScene(scene) {
     setBackgroundMusicDucked(true);
@@ -6888,28 +6889,32 @@
       if (profileId === profileStore.getActiveProfileId()) saveFusionLab(window.MQFusionLab.invite());
     } });
   }
-  // The garage clock stops for the taps and the warp, and goes on after the return.
+  // Later visits are part of the garage: its clock keeps running and stays on show,
+  // so the scene sits inside the garage stage, below the clock and the exit question.
+  let fusionLabVisit = null;
+  function closeFusionLabVisit() {
+    const visit = fusionLabVisit;
+    fusionLabVisit = null;
+    $("collection-screen").classList.remove("is-fusion-lab");
+    visit?.remove();
+  }
   async function openFusionLab() {
-    if (fusionLabOpening || state.collectionClosing || state.collectionMode !== "browse" || capsuleSelecting) return;
+    const open = () => !state.collectionClosing && state.collectionMode === "browse" && !capsuleSelecting
+      && activeScreenId() === "collection-screen" && Date.now() < state.collectionDeadline;
     const saved = window.MQFusionLab.normalize(savedFusionLab());
-    const runId = state.runId, remaining = state.collectionDeadline - Date.now();
-    if (!saved.invited || remaining <= 0) return;
+    const runId = state.runId;
+    if (fusionLabOpening || fusionLabVisit || !saved.invited || !open()) return;
     fusionLabOpening = true;
-    stopCollectionTimer();
     try {
-      if (!await window.MQFusionLabScene.ready(10000) || runId !== state.runId) return;
+      if (!await window.MQFusionLabScene.ready(10000) || runId !== state.runId || !open()) return;
       const today = japanDateKey(), shown = window.MQFusionLab.view(saved, today);
-      await runFusionScene(mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, onArrived() {
+      cancelCollectionDrag({ restore:true });
+      $("collection-screen").classList.add("is-fusion-lab");
+      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, onExit:exitCollection, onArrived() {
         if (shown.lost) saveFusionLab(window.MQFusionLab.acknowledgeLoss(saved, today));
-      } }));
-    } finally {
-      fusionLabOpening = false;
-      if (runId === state.runId && !state.collectionClosing) {
-        state.collectionDeadline = Date.now() + remaining;
-        updateCollectionClock();
-        if (state.collectionTimerId === null) state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
-      }
-    }
+      } }, $("collection-stage"));
+      await runFusionScene(fusionLabVisit);
+    } finally { fusionLabOpening = false; closeFusionLabVisit(); }
   }
   // The light is already saved, so a picture that cannot load only skips the scene.
   async function playFusionLight({ from }) {

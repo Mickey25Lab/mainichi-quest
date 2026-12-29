@@ -5,7 +5,6 @@
   z-index: 2147483000;
   display: grid;
   place-items: center;
-  
   overflow: hidden;
   color-scheme: dark;
   touch-action: none;
@@ -21,7 +20,6 @@
   user-select: none;
 }
 #s {
-  
   position: relative;
   width: calc(100 * var(--u));
   height: calc(75 * var(--u));
@@ -397,7 +395,7 @@ h1 {
   line-height: 1.9;
   text-align: left;
   border: 0.18em solid #ffcf3f;
-  font-size: 1.12em;
+  font-size: calc(1.12em * var(--fit, 1));
   font-weight: 800;
 }
 #say::after {
@@ -427,7 +425,22 @@ h1 {
 #rm {
   inset: 0;
   background: url(../assets/fusion_lab/room.webp) 0 0/100% 100%;
-  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 43.9% 31.69%, 56.1% 31.69%, 62.2% 45.78%, 56.1% 59.87%, 43.9% 59.87%, 37.8% 45.78%, 43.9% 31.69%, 0 0);
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
+    43.9% 31.69%,
+    56.1% 31.69%,
+    62.2% 45.78%,
+    56.1% 59.87%,
+    43.9% 59.87%,
+    37.8% 45.78%,
+    43.9% 31.69%,
+    0 0
+  );
 }
 #door {
   left: 37.8%;
@@ -690,8 +703,17 @@ h1 {
   left: 24%;
 }
 #say {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+#say span {
+  display: inline-block;
+}
+#say.end {
+  padding-right: 1.2em;
+}
+/* The garage clock stays visible under the words. */
+.visit #say {
+  bottom: 8%;
 }
 #sub {
   z-index: 2;
@@ -822,13 +844,14 @@ h1 {
     scale: 0.4;
   }
 }
-#bk {
+#bk,
+#ex {
   right: 7.5%;
   top: 2.67%;
   width: 4.64%;
   height: 6.19%;
   padding: 0;
-  z-index: 8;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -837,10 +860,29 @@ h1 {
   background: linear-gradient(#214e80, #0c294f);
   box-shadow: 0 0.14em 0 #06152c;
 }
+#ex {
+  right: 2%;
+  border-color: #ffc0b7;
+  background: linear-gradient(#ce4a3b, #8b221d);
+  box-shadow: 0 0.14em 0 #47110e;
+}
+#ex::before,
+#ex::after {
+  content: "";
+  position: absolute;
+  width: 42%;
+  height: 0.1em;
+  border-radius: 1em;
+  background: #fff;
+  rotate: 45deg;
+}
+#ex::after {
+  rotate: -45deg;
+}
 #bk::after {
   content: "";
   position: absolute;
-  inset: -0.5em;
+  inset: -0.18em;
 }
 #bk svg {
   width: 56%;
