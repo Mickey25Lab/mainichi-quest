@@ -6900,9 +6900,9 @@ html.mq-viewport-landscape-pinned body {
 .card-mode-medals img { width:26px; height:26px; filter:drop-shadow(0 1px 1px rgba(90,35,0,.9)); }
 .phonics-scan-showcase .is-phonics-art-only .card-mode-medals { display:none; }
 
-/* MQ-74: reopen the guide of this incubator from its picker, opposite the return and exit buttons. */
+/* MQ-74: reopen the guide of this incubator from its picker, just left of the return button. */
 #incubator-room .incubator-guide-button{
-  position:absolute;left:12px;top:12px;z-index:1;height:65px;padding:0 24px;box-sizing:border-box;
+  position:absolute;right:163px;top:9px;z-index:1;height:65px;padding:0 24px;box-sizing:border-box;
   border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#2878b8,#123769);box-shadow:0 5px 0 #06152c;
   color:#fff;font-size:28px;font-weight:900;white-space:nowrap;touch-action:manipulation;
 }
