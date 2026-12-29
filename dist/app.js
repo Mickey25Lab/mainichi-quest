@@ -1629,11 +1629,11 @@
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
   // sampleRounds（終えた回数）は確認用（QA）。記録もミッションの達成も残さない。
-  // Previewでは、×の横のボタンからも4回目を試せる。終わるとクエスト選択に戻る。
+  // jumped はPreviewの×の横のボタンで4回目に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
   const wordLessonParts = Object.freeze({ "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" });
-  function startWordLessonMode(modeId, sampleRounds = null, returnTo = "start-screen") {
-    const qa = sampleRounds !== null;
-    if (!qa) {
+  function startWordLessonMode(modeId, sampleRounds = null, jumped = false) {
+    const sample = sampleRounds !== null, qa = sample && !jumped;
+    if (!sample) {
       if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
       if (!acceptQuestStart(modeId)) return;
       beginDailyMissionAttempt(modeId);
@@ -1644,18 +1644,15 @@
       part:wordLessonParts[modeId],
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
-      record:!qa,
+      record:!sample,
       sampleRounds:sampleRounds || 0,
-      onJump:$("app-version").classList.contains("is-preview") ? () => {
-        cancelDailyMissionAttempt();
-        startWordLessonMode(modeId, 3, "mode-select-screen");
-      } : null,
+      onJump:$("app-version").classList.contains("is-preview") ? () => startWordLessonMode(modeId, 3, !qa) : null,
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
       onComplete:() => {
-        if (qa) { renderModeSelectMission(); showFixedScreenWhenReady(returnTo); return; }
+        if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
@@ -1663,7 +1660,7 @@
       onQuit:() => {
         cancelDailyMissionAttempt();
         renderModeSelectMission();
-        showFixedScreenWhenReady(qa ? returnTo : "mode-select-screen");
+        showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
       }
     });
     void preloadDecodedImage(backgroundPath)

@@ -14,3 +14,5 @@
 2. 候補を作る：`/tmp/voice-gen/bin/python scripts/japanese-voice/generate.py`
 3. 選ぶ：`/tmp/voice-check/bin/python scripts/japanese-voice/select.py`。不合格だけ `--ids … --first-take 4` で作り直す。
 4. 声の高さの動きが標準語のアクセントと違う候補（「カエル」が「帰る」に聞こえるなど）は、ほかの候補のMP3に差し替える。自然さは機械で判定できないので、最後はKimiに聞いてもらう。
+
+「カエル」は、「カエル！」と感嘆符を付けて作った声にした（Kimi決定、2026-12-29）。言い方がおかしい言葉だけ、この方法で作り直す。

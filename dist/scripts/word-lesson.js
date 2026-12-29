@@ -10,6 +10,8 @@
   const passRate = .9, passSecondsPerWord = 15;
   // 声の間は英会話モード（MQ-22、Kimi決定）に合わせる。最初の声は、端末の音声出力が起きるまで待つ。
   const wakeMs = 1200, leadMs = 600, meaningMs = 500, repeatMs = 600, imitateMs = 2000;
+  // 押されなくても先へ進むまでの時間（Kimi決定、2026-12-29）。
+  const testAutoMs = 5000, missedAutoMs = 10000;
   const get = id => document.getElementById(id);
   const vocabularyFor = part => part === "part3" ? window.MQPhonicsWords.getPart3Vocabulary()
     : part === "part2" ? window.MQPhonicsWords.getPart2Vocabulary() : window.MQPhonicsWords.getBasicVocabulary();
@@ -63,7 +65,8 @@
     return node;
   }
   // 「まねしてね」は、最初の英語と日本語が終わり、1回目の声が始まるときに出す（Kimi決定、2026-12-29）。
-  // 次の言葉に移るまでは出したままにする。子どもの番だけ、しゃべっている顔の口が動く。
+  // 次の言葉に移るまでは出したままにする。4回目からは最初の英語と日本語がないので、ずっと出す。
+  // 子どもの番だけ、しゃべっている顔の口が動く。
   function showGuide(on) { get("word-lesson-guide").className = "word-lesson-guide" + (on ? "" : " is-waiting"); }
   function childTurn(on) { get("word-lesson-cue").className = "word-lesson-cue" + (on ? " is-turn" : ""); }
   function showAction(label) {
@@ -122,10 +125,12 @@
     }, delay);
   }
   // まず英語、日本語の意味の順に聞かせる。その後、英語をまねする時間をくり返す。
+  // 4回目からは意味を覚えているので、すぐにまねする（Kimi決定、2026-12-29）。
   function present(delay) {
     round.done = 0;
     renderDots();
-    showGuide(false);
+    showGuide(lesson.plan.testing);
+    if (lesson.plan.testing) { repeat(delay, 1); return; }
     say(delay, present, null, {}, () =>
       say(meaningMs, present, null, { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
   }
@@ -170,10 +175,15 @@
     get("word-lesson-ready").hidden = false;
     get("word-lesson-track-fill").style.width = "100%";
     showAction("はじめる");
+    armTest();
+  }
+  // 別のアプリを見ている間は、テストを始めない。
+  function armTest() {
+    later(() => { if (document.hidden) armTest(); else pressAction(); }, testAutoMs);
   }
   function pressAction() {
     if (round?.state === "held") round.redo(wakeMs);
-    else if (round?.state === "ready") { round = null; startTest(); }
+    else if (round?.state === "ready") { silence(); round = null; startTest(); }
   }
   function startTest() {
     const mine = lesson;
@@ -186,7 +196,8 @@
         if (state === "passed") updateLesson(saved => { saved.passedOn = saved.passedOn || mine.today; });
         return {
           message:state === "passed" ? "ごうかく！" : state === "almost" ? "つぎの日も できたら ごうかく！" : "",
-          action:mine.missed.length ? "まちがえた ことばを まねする" : ""
+          action:mine.missed.length ? "まちがえた ことばを まねする" : "",
+          autoMs:mine.missed.length ? missedAutoMs : 0
         };
       },
       onComplete() {
@@ -225,10 +236,12 @@
   function pause() {
     if (lesson?.stage === "test") { window.MQDolchTest.pause(); return; }
     if (round?.state === "playing") { hold(); round.state = "paused"; showAction(""); }
+    else if (round?.state === "ready") silence();
   }
   function resume() {
     if (lesson?.stage === "test") { window.MQDolchTest.resume(); return; }
     if (round?.state === "paused") round.redo(leadMs);
+    else if (round?.state === "ready") armTest();
   }
   async function prepareArtwork(words) {
     const fonts = document.fonts;

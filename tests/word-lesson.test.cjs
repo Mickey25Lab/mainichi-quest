@@ -70,7 +70,7 @@ function harness({ store = {}, failVoice = false } = {}) {
     now = end;
   }
   return {
-    get, run, flush, spoken, order, open, shown, listeners, counts, control, api:window.MQWordLesson,
+    get, run, flush, document, spoken, order, open, shown, listeners, counts, control, api:window.MQWordLesson,
     history:() => JSON.parse(storage.get(KEY) || "null"),
     async begin(today, extra = {}) {
       spoken.length = order.length = 0;
@@ -79,6 +79,10 @@ function harness({ store = {}, failVoice = false } = {}) {
         onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => counts.asked++, ...extra
       });
       window.MQWordLesson.begin();
+    },
+    // 4回目からの、まねし終えて「はじめる」が出るところまで。押さなければ自動でテストに移る。
+    async toReady() {
+      for (let i = 0; i < 3000 && (get("word-lesson-action").hidden || get("word-lesson-action").textContent !== "はじめる"); i++) await run(100);
     },
     // 途中の音声を待たずに答える。wrong の言葉だけ、英語を1回まちがえる。
     async takeTest(wrong = []) {
@@ -94,7 +98,7 @@ function harness({ store = {}, failVoice = false } = {}) {
 }
 const roundsOf = rounds => ({ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds } }) });
 const WHOLE_LESSON = 300000;
-// 最初に1回聞かせるお手本と、その後のまねする回数。
+// 3回目までは、最初に1回聞かせるお手本と、その後のまねする回数。4回目からはまねする分だけ。
 const heardFor = (word, repeats) => Array(repeats + 1).fill(word);
 const litDots = h => h.get("word-lesson-dots").children.filter(dot => dot.className === "is-done").length;
 
@@ -115,7 +119,7 @@ test("two rounds a day reach the test on the second day", async () => {
   for (const day of ["d1", "d1", "d2"]) { await h.begin(day); await h.run(WHOLE_LESSON); }
   assert.equal(h.counts.complete, 3);
   await h.begin("d2");
-  await h.run(WHOLE_LESSON);
+  await h.toReady();
   assert.equal(h.get("word-lesson-action").textContent, "はじめる", "the fourth round has the test");
 });
 
@@ -149,8 +153,8 @@ test("each word is heard in English and Japanese first, and each dot lights as i
 test("from round four: once each, then the test, then only the missed words; next time those get three", async () => {
   const h = harness({ store:roundsOf(3) });
   await h.begin("d4");
-  await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, 1)), "once each");
+  await h.toReady();
+  assert.deepEqual([...h.spoken], WORDS, "once each, with no first listen");
   assert.equal(h.get("word-lesson-action").textContent, "はじめる");
   assert.equal(h.counts.complete, 0);
   h.get("word-lesson-action").click();
@@ -164,17 +168,17 @@ test("from round four: once each, then the test, then only the missed words; nex
   h.get("dolch-test-finish").click();
   assert.equal(h.shown.at(-1), "word-lesson-screen");
   await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], [...heardFor("CC", 3), ...heardFor("HH", 3)]);
+  assert.deepEqual([...h.spoken], ["CC", "CC", "CC", "HH", "HH", "HH"]);
   assert.equal(h.counts.complete, 1);
   await h.begin("d5");
-  await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, ["CC", "HH"].includes(word) ? 3 : 1)));
+  await h.toReady();
+  assert.deepEqual([...h.spoken], WORDS.flatMap(word => Array(["CC", "HH"].includes(word) ? 3 : 1).fill(word)));
 });
 
 test("passing takes two good tests on different days", async () => {
   const h = harness({ store:roundsOf(3) });
   const day = async name => {
-    await h.begin(name); await h.run(WHOLE_LESSON);
+    await h.begin(name); await h.toReady();
     h.get("word-lesson-action").click(); await h.flush();
     await h.takeTest();
     const message = h.get("dolch-test-message").textContent;
@@ -231,7 +235,7 @@ test("asking to quit pauses; quitting saves nothing", async () => {
 test("quitting during the test stops both parts once", async () => {
   const h = harness({ store:roundsOf(3) });
   await h.begin("d4");
-  await h.run(WHOLE_LESSON);
+  await h.toReady();
   h.get("word-lesson-action").click();
   await h.flush();
   h.api.quit();
@@ -267,18 +271,67 @@ test("the check-only jump button appears only when asked for, and restarts at ro
   await h.run(3000);
   h.get("word-lesson-jump").click();
   await restarted;
-  await h.run(WHOLE_LESSON);
+  await h.toReady();
   assert.equal(h.get("word-lesson-action").textContent, "はじめる");
-  assert.deepEqual([h.spoken.length, h.counts.quit, h.counts.complete, h.history()], [24, 0, 0, null]);
+  assert.deepEqual([h.spoken.length, h.counts.quit, h.counts.complete, h.history()], [12, 0, 0, null]);
   assert.match(app, /onJump:\$\("app-version"\)\.classList\.contains\("is-preview"\) \?/, "never shown in production");
-  assert.match(app, /startWordLessonMode\(modeId, 3, "mode-select-screen"\)/);
+  assert.match(app, /startWordLessonMode\(modeId, 3, !qa\)/);
+});
+
+test("from round four まねしてね is on from the first moment, with no Japanese", async () => {
+  const h = harness({ store:roundsOf(3) });
+  await h.begin("d4");
+  assert.doesNotMatch(h.get("word-lesson-guide").className, /is-waiting/);
+  assert.equal(litDots(h), 0);
+  await h.run(1300);
+  assert.deepEqual([[...h.order], litDots(h)], [["AA"], 1]);
+  await h.run(3200);
+  assert.deepEqual([...h.order], ["AA", "BB"]);
+});
+
+test("はじめる moves on by itself after five seconds, but not while asking to quit or in another app", async () => {
+  const h = harness({ store:roundsOf(3) });
+  await h.begin("d4");
+  await h.toReady();
+  await h.run(4500);
+  assert.ok(!h.shown.includes("dolch-test-screen"));
+  h.api.pause();
+  await h.run(60000);
+  assert.ok(!h.shown.includes("dolch-test-screen"), "waits while the question is open");
+  h.api.resume();
+  h.document.hidden = true;
+  await h.run(20000);
+  assert.ok(!h.shown.includes("dolch-test-screen"), "waits while the app is hidden");
+  h.document.hidden = false;
+  await h.run(5100);
+  assert.equal(h.shown.at(-1), "dolch-test-screen");
+});
+
+test("the missed words start by themselves after ten seconds; a perfect result waits", async () => {
+  const h = harness({ store:roundsOf(3) });
+  const toResult = async (day, wrong) => { await h.begin(day); await h.toReady(); h.get("word-lesson-action").click(); await h.flush(); await h.takeTest(wrong); };
+  await toResult("d4", ["CC"]);
+  await h.run(9000);
+  h.api.pause();
+  await h.run(60000);
+  assert.equal(h.shown.at(-1), "dolch-test-screen", "waits while the question is open");
+  h.api.resume();
+  await h.run(9900);
+  assert.equal(h.shown.at(-1), "dolch-test-screen");
+  await h.run(200);
+  assert.equal(h.shown.at(-1), "word-lesson-screen");
+  await h.run(20000);
+  assert.equal(h.counts.complete, 1);
+  await toResult("d5", []);
+  await h.run(60000);
+  assert.equal(h.counts.complete, 1, "のりものをそだてる waits for the child");
 });
 
 test("the QA sample keeps no record", async () => {
   const h = harness();
   await h.begin("d1", { record:false, sampleRounds:3 });
-  await h.run(WHOLE_LESSON);
-  assert.equal(h.spoken.length, 24);
+  await h.toReady();
+  assert.equal(h.spoken.length, 12);
   h.get("word-lesson-action").click();
   await h.flush();
   await h.takeTest(["AA"]);

@@ -607,6 +607,51 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  assert.deepEqual(errors,[]);
 });
 
+// 4回目：まねする → テスト → 間違えた言葉 → 乗り物を選ぶ光（サーチライト）の案内まで、ボタンを押さなくても進む。
+test("round four of えいごのことば reaches the vehicle searchlight, and so does the Preview jump button",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ for(const jump of [false,true]){
+  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+  const page=await context.newPage(),errors=watchErrors(page);
+  await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600].includes(ms)?5:ms===5000||ms===10000?300:ms,...rest);});
+  await createInitialProfile(page,"ことばテスト");
+  const key=await page.evaluate(jump=>{
+   const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+   const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+   store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="dolch-basic"?1:0]))});
+   const key="mq.dolch-test.v1."+encodeURIComponent(id);
+   localStorage.setItem(key,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:jump?0:3}}));
+   return key;
+  },jump);
+  await page.reload();
+  await page.evaluate(jump=>{
+   window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){window.saidWord=word;setTimeout(()=>on.onend?.(),5);}};
+   document.querySelector("#app-version").classList.toggle("is-preview",jump);
+  },jump);
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-dolch-basic").click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  if(jump)await page.locator("#word-lesson-jump").click();
+  else assert.equal(await page.locator("#word-lesson-jump").isVisible(),false);
+  await page.locator("#dolch-test-screen.active").waitFor();
+  const card=word=>page.locator('#dolch-test-board .dt-card[data-word="'+word+'"]'),settled=()=>page.locator(".dt-card-mark").waitFor({state:"detached"});
+  for(let i=0;i<12;i++){
+   const word=await page.evaluate(()=>window.saidWord);
+   if(!i){await page.locator('#dolch-test-board .dt-card:not([data-word="'+word+'"])').first().click();await settled();}
+   await card(word).click();await page.locator("#dolch-test-word").waitFor();
+   await card(word).click();await settled();
+  }
+  await page.locator("#word-lesson-screen.active").waitFor();
+  await page.locator("#phonics-reward-intro-continue").click();
+  await page.locator("#collection-screen.is-phonics-scanning").waitFor({state:"attached",timeout:20000});
+  const saved=await page.evaluate(key=>({lesson:JSON.parse(localStorage.getItem(key)),mission:window.MQProfileStorage.createProfileStorage(localStorage).getDailyMission().completedCounts["dolch-basic"]}),key);
+  assert.deepEqual([saved.lesson.lesson.rounds,saved.lesson.runs.length,saved.mission],jump?[0,0,1]:[4,1,1]);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }
+});
+
 test("one PIN opens hatched buddy arithmetic directly", async (t) => {
   const browser = await chromium.launch({ headless:true, ...(browserExecutable ? { executablePath:browserExecutable } : {}) });
   t.after(() => browser.close());

@@ -55,8 +55,11 @@ function prepareMeaning(vocab){
 }
 // While the quit confirmation is open (pausedAt set) the elapsed time stands still.
 function elapsedSeconds(){return Math.floor(((state.pausedAt||Date.now())-state.started)/1000);}
-function pause(){if(state&&!state.pausedAt)state.pausedAt=Date.now();}
-function resume(){if(!state||!state.pausedAt)return;state.started+=Date.now()-state.pausedAt;state.pausedAt=0;clock();}
+function pause(){if(!state||state.pausedAt)return;state.pausedAt=Date.now();if(state.phase==="result")clearTimeout(stepTimer);}
+function resume(){if(!state||!state.pausedAt)return;state.started+=Date.now()-state.pausedAt;state.pausedAt=0;if(state.phase==="result")armFinish();else clock();}
+// 結果画面のボタンが押されないときは、autoMs 後に自動で進む。確認中と、別のアプリを見ている間は進まない。
+function armFinish(){clearTimeout(stepTimer);stepTimer=0;if(state?.autoMs)stepTimer=setTimeout(()=>{if(document.hidden)armFinish();else pressFinish();},state.autoMs);}
+function pressFinish(){if(!state||state.phase!=="result")return;const callback=state.onComplete;stop();state=null;callback();}
 function clock(){if(!state)return;let t=elapsedSeconds();$("dolch-test-time").textContent=(t>=60?Math.floor(t/60)+"分"+t%60+"秒":t+"秒");}
 function render(){
  if(!state)return;
@@ -125,7 +128,7 @@ function persist(){
  return run;
 }
 function finish(){
- stop();const run=persist(),extra=state.onResult?.(run)||{};state.phase="result";render();
+ stop();const run=persist(),extra=state.onResult?.(run)||{};state.phase="result";state.autoMs=extra.autoMs||0;render();armFinish();
  $("dolch-test-message").textContent=extra.message||"";$("dolch-test-message").hidden=!extra.message;
  $("dolch-test-finish").textContent=extra.action||"のりものをそだてる";
  $("dolch-test-summary").hidden=false;
@@ -163,6 +166,6 @@ const screen=document.createElement("section");screen.id="dolch-test-screen";scr
 screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><h2>テストけっか</h2><p id="dolch-test-message" class="dt-message" hidden></p><p>えいご　<span id="dolch-test-score-spelling"></span></p><p>いみ　<span id="dolch-test-score-meaning"></span></p><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="lesson-close collection-close-icon" id="dolch-test-quit" type="button" aria-label="やめる"><span aria-hidden="true"></span></button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';
 document.getElementById("app").append(screen);
 $("dolch-test-replay").addEventListener("click",replay);$("dolch-test-quit").addEventListener("click",requestQuit);
-$("dolch-test-finish").addEventListener("click",()=>{if(!state||state.phase!=="result")return;const callback=state.onComplete;stop();state=null;callback();});
+$("dolch-test-finish").addEventListener("click",pressFinish);
 window.MQDolchTest=Object.freeze({start,quit,pause,resume,readHistory,historyKey});
 })();
