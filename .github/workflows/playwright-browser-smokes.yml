@@ -90,6 +90,7 @@ jobs:
             tests/phonics-youtube-poc.test.cjs \
             tests/reward-collection-card-navigation.test.cjs \
             tests/vehicle-rarity-draw.test.cjs \
+            tests/word-lesson.test.cjs \
             tests/wrong-answer-review.test.cjs
       - name: Test critical-PR classifier
         if: steps.changes.outputs.docs_only != 'true'
