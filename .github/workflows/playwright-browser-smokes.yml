@@ -85,6 +85,7 @@ jobs:
             tests/dolch-part3.test.cjs \
             tests/dolch-test-behavior.test.cjs \
             tests/energy-stage-requirements.test.cjs \
+            tests/english-talk.test.cjs \
             tests/english-voice.test.cjs \
             tests/garage-entry-movie.test.cjs \
             tests/phonics-youtube-poc.test.cjs \

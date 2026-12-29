@@ -86,5 +86,9 @@
   {"id": "ready", "text": "Ready."},
   {"id": "happy", "text": "Happy."},
   {"id": "okay", "text": "Okay.", "same": ["ok"]},
-  {"id": "scared", "text": "Scared.", "clearEnd": true}
+  {"id": "scared", "text": "Scared.", "clearEnd": true},
+  {"id": "good-job", "text": "Good job!", "clearEnd": true},
+  {"id": "great", "text": "Great!", "clearEnd": true},
+  {"id": "you-did-it", "text": "You did it!", "clearEnd": true},
+  {"id": "nice-work", "text": "Nice work!", "clearEnd": true}
 ]

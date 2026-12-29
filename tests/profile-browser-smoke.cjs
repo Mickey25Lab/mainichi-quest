@@ -653,6 +653,37 @@ test("round four of えいごのことば reaches the vehicle searchlight, and s
  }));
 });
 
+// 英会話モード（MQ-22）：何も押さなくても最後まで進み、乗り物を選ぶ光（サーチライト）に着く。獲得の記録は変えない。
+test("えいごで おはなし runs untouched to the vehicle searchlight and leaves the owned vehicles as they were",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+ const page=await context.newPage(),errors=watchErrors(page);
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,600,800,1000,2500,3500,4000].includes(ms)?5:ms===5000||ms===10000?300:ms,...rest);});
+ await createInitialProfile(page,"おはなし");
+ await page.locator("#start-button").click();
+ assert.equal(await page.locator("#mode-select-english-talk-part1").isVisible(),false,"off until a parent turns it on");
+ const rewards=()=>page.evaluate(()=>JSON.stringify(window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()));
+ await page.evaluate(()=>{
+  const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+  const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+  store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="english-talk-part1"?1:0]))});
+  store.setRewardProgress(Array.from({length:20},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
+ });
+ await page.reload();
+ await page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();setTimeout(()=>on.onend?.(),5);}};});
+ const before=await rewards();
+ await page.locator("#start-button").click();
+ await page.locator("#mode-select-english-talk-part1").click();
+ await page.locator("#english-talk-screen.active .et-is-done").waitFor({timeout:20000});
+ assert.match(await page.locator(".et-cheer img").getAttribute("src"),/19_helicopter_vehicle/);
+ assert.equal(await rewards(),before);
+ await page.locator("#phonics-reward-intro-continue").click();
+ await page.locator("#collection-screen.is-phonics-scanning").waitFor({state:"attached",timeout:20000});
+ assert.equal(await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getDailyMission().completedCounts["english-talk-part1"]),1);
+ assert.deepEqual(errors,[]);
+});
+
 test("one PIN opens hatched buddy arithmetic directly", async (t) => {
   const browser = await chromium.launch({ headless:true, ...(browserExecutable ? { executablePath:browserExecutable } : {}) });
   t.after(() => browser.close());
