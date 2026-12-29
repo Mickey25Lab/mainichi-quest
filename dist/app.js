@@ -524,7 +524,8 @@
       if (gauge) gauge.paint(gauge.initial + delta);
       else hearts.forEach((heart, i) => heart.classList.toggle("is-filled",
         i >= 5 - Math.min(5, progress.friendship + delta)));
-      if (gauge ? gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
+      // MQ-135: a Beast gauge has no acquisition after it, so it never sparkles.
+      if (gauge ? !isFused(progress) && gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
     };
     const clock = makeTimeEnergyHourglass();
     clock.classList.add("time-energy-discharge");
@@ -4441,6 +4442,8 @@
       judge({ quotient:Number(state.quotientInput), remainder:Number(state.remainderInput), usedRemainder:true }); return;
     }
     if (model.history.length >= model.slots) return;
+    // MQ-134: a zero before the first quotient digit is not written; it skips the slot like the arrow key.
+    if (number === "0" && model.history.length < model.slots - String(state.current.quotient).length && !model.quotientDigits) { skipLongDivisionSlot(); return; }
     model.remainderUnused=false; model.cells[model.history.length]=number; model.history.push({kind:"digit", value:number}); model.quotientDigits += 1;
     if (longDivisionCompleteQuotient()) model.phase="remainder";
     renderLongDivision();
@@ -8138,6 +8141,8 @@
     const panel = source.cloneNode(true);
     panel.removeAttribute("id");
     panel.removeAttribute("hidden");
+    // MQ-135: the play gauge keeps its sparkle until the next question; never copy it here.
+    panel.classList.remove("is-gauge-full");
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     if (progress.friendly) {
       const needed = requiredEnergyForProgress(progress);
