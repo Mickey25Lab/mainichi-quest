@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check-app-version-bump:
     name: Check unchanged PR version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v6
