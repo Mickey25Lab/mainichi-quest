@@ -30,12 +30,10 @@
     Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z" }),
     Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z" }),
     Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　12 words" }),
-    Object.freeze({ id:"dolch-part2", label:"えいごのことばをよもう", detail:"パート２　きほんの名詞　16 words" }),
-    Object.freeze({ id:"dolch-part3", label:"えいごのことばをよもう", detail:"パート３　きほんの名詞　20 words" }),
-    Object.freeze({ id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words" }),
-    Object.freeze({ id:"dolch-part2-test", label:"えいごのことばテスト", detail:"パート２　きほんの名詞　16 words" }),
-    Object.freeze({ id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words" })
+    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words" }),
+    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words" }),
+    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words" }),
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1" })
   ]);
   const parentEnergyLevels = Object.freeze([
     Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
@@ -43,7 +41,7 @@
     Object.freeze({ id:"medium", label:"中" }),
     Object.freeze({ id:"large", label:"大" })
   ]);
-  const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "dolch-test-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
+  const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "word-lesson-screen", "dolch-test-screen", "english-talk-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
   const fanfareSoundPaths = ["./assets/audio/correct-grand-fanfare.wav", "./assets/audio/correct-arcade-celebration.wav", "./assets/audio/correct-applause-cheer.wav"];
   const startSoundPath = "./assets/audio/warizan-start-powerup.wav";
   const startKeyVisualPath = "./assets/ui/top/top_key_visual.webp";
@@ -362,25 +360,13 @@
       } : {})
     };
   }
-  // TEMPORARY: the only pre-existing Beast is a delivery truck whose player had
-  // 13 energy. Seed its new gauge once; the saved field prevents a second run.
-  // Remove after the device shows it. fusionEnergy:300 is never changed.
-  function seedLegacyBeastEnergy(progress) {
-    const truck = progress[3];
-    if (!isFused(truck) || truck.beastEnergy !== undefined) return false;
-    truck.beastEnergy = 13;
-    return true;
-  }
   function loadRewardProgress() {
     incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
       const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) {
-        state.rewardProgress = saved.map(normalizeVehicleProgress);
-        if (!qaProgressModeEnabled() && seedLegacyBeastEnergy(state.rewardProgress)) profileStore.setRewardProgress(state.rewardProgress);
-      }
+      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
       else {
         const legacyCollection = profileStore.getCollectionStages();
         if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
@@ -773,6 +759,17 @@
       } catch (error) { console.error(error); setAdminActionStatus("投票データを出力できませんでした。"); }
     });
     menu.append(exportVotes);
+    for (const [sample, label] of [[{ rounds:0 }, "1回目（3回ずつまねする）"], [{ rounds:3 }, "4回目（1回ずつまねして、テスト）"], [{ rounds:3, testFirstOn:"sample" }, "テストから始める段階"]]) {
+      const words = document.createElement("button");
+      words.type = "button";
+      words.textContent = "QA：えいごのことば パート3 " + label;
+      words.addEventListener("click", () => {
+        if (menu.hidden) return;
+        closeAdminPanel();
+        startWordLessonMode("dolch-part3", sample);
+      });
+      menu.append(words);
+    }
 
     const scenarios = {
       "vehicle-request": "QA：のりものリクエスト・ランキング",
@@ -1595,7 +1592,8 @@
     if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
     else completePhonicsYoutubeAndLeave();
   }
-  function startPhonicsWordMode(modeId = "phonics-words") {
+  function startPhonicsWordMode() {
+    const modeId = "phonics-words";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
@@ -1618,7 +1616,6 @@
         schedulePlayStageSize("phonics-words");
       });
     const readingFontsReady = window.MQPhonicsWords.start({
-      mode:modeId,
       onComplete: () => {
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
@@ -1631,31 +1628,94 @@
       }
     });
   }
-  function startDolchTestMode(modeId = "dolch-basic-test") {
-    const part = modeId === "dolch-part3-test" ? "part3" : modeId === "dolch-part2-test" ? "part2" : "part1";
+  // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
+  // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
+  // jumped はPreviewの×の横のボタンで先の段階に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
+  const wordLessonParts = Object.freeze({ "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" });
+  function startWordLessonMode(modeId, sample = null, jumped = false) {
+    const qa = Boolean(sample) && !jumped;
+    if (!sample) {
+      if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+      if (!acceptQuestStart(modeId)) return;
+      beginDailyMissionAttempt(modeId);
+    }
+    const requestId = ++visualRequestId;
+    const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const artworkReady = window.MQWordLesson.start({
+      part:wordLessonParts[modeId],
+      profileId:profileStore.getActiveProfileId(),
+      today:japanDateKey(),
+      sample,
+      onJump:$("app-version").classList.contains("is-preview") ? (target) => startWordLessonMode(modeId, target, !qa) : null,
+      show:(screenId) => {
+        showScreen(screenId);
+        schedulePlayStageSize(screenId);
+      },
+      onComplete:() => {
+        if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
+        completeDailyMissionRound(modeId);
+        openPhonicsRewardSelection();
+      },
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQWordLesson),
+      onQuit:() => {
+        cancelDailyMissionAttempt();
+        renderModeSelectMission();
+        showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
+      }
+    });
+    void preloadDecodedImage(backgroundPath)
+      .then(() => Promise.all(["word-lesson-background", "dolch-test-background"].map((id) => decodeImageElement($(id), backgroundPath))))
+      .then(async () => {
+        await artworkReady;
+        if (requestId === visualRequestId) window.MQWordLesson.begin();
+      })
+      .catch((error) => {
+        console.warn("Word lesson background failed", error);
+        if (requestId === visualRequestId) window.MQWordLesson.quit();
+      });
+  }
+  // 最後の画面で応援する絵。獲得済みの乗り物とバディから選ぶ。読むだけで、記録は変えない。
+  // 1台もないときは、起動画面と同じ3台から選ぶ。
+  function englishTalkFriends() {
+    const owned = vehicles.map((_, index) => index).filter((index) => vehicleProgress(index).discovered);
+    if (!owned.length) return [0, 1, 2].map(vehicleArtworkPath);
+    return [...owned.map(vehicleArtworkPath), ...owned.filter((index) => vehicleProgress(index).hatched).map((index) => window.BuddyHatch.get(index).src)];
+  }
+  // えいごで おはなし（MQ-22）：問いかけ・まね・おはなしは english-talk.js が続けて進める。
+  function startEnglishTalkMode() {
+    const modeId = "english-talk-part1";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
-    const background = $("dolch-test-background");
-    void preloadDecodedImage(backgroundPath).then(() => decodeImageElement(background, backgroundPath)).then(async loaded => {
-      if (loaded === false || requestId !== visualRequestId) return;
-      await fontReady;
-      if (requestId !== visualRequestId) return;
-      showScreen("dolch-test-screen");
-      schedulePlayStageSize("dolch-test");
-    }).catch(error => {
-      console.warn("Dolch test background failed",error);
-      if (requestId === visualRequestId) window.MQDolchTest.quit();
+    const artworkReady = window.MQEnglishTalk.start({
+      friends:englishTalkFriends(),
+      show:(screenId) => {
+        showScreen(screenId);
+        schedulePlayStageSize(screenId);
+      },
+      onComplete:() => {
+        completeDailyMissionRound(modeId);
+        openPhonicsRewardSelection();
+      },
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQEnglishTalk),
+      onQuit:() => {
+        cancelDailyMissionAttempt();
+        renderModeSelectMission();
+        showFixedScreenWhenReady("mode-select-screen");
+      }
     });
-    const fontReady = window.MQDolchTest.start({
-      part,
-      profileId:profileStore.getActiveProfileId(),
-      onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
-      onQuitRequest:() => openLessonQuitConfirmation(window.MQDolchTest),
-      onQuit:() => {cancelDailyMissionAttempt();renderModeSelectMission();showFixedScreenWhenReady("mode-select-screen");}
-    });
+    void preloadDecodedImage(backgroundPath)
+      .then(() => decodeImageElement($("english-talk-background"), backgroundPath))
+      .then(async () => {
+        await artworkReady;
+        if (requestId === visualRequestId) window.MQEnglishTalk.begin();
+      })
+      .catch((error) => {
+        console.warn("English talk background failed", error);
+        if (requestId === visualRequestId) window.MQEnglishTalk.quit();
+      });
   }
   function completePhonicsYoutubeAndLeave() {
     if (phonicsYoutube.activeModeId) completeDailyMissionRound(phonicsYoutube.activeModeId);
@@ -1685,7 +1745,7 @@
       document.querySelector(".collection-detail-stage")?.style.setProperty("--stage-scale-inverse", String(scale > 0 ? 1 / scale : 1));
       $("play-stage").style.setProperty("--stage-scale", String(scale));
       $("phonics-intro-stage")?.style.setProperty("--stage-scale", String(scale));
-      document.querySelector(".phonics-words-stage")?.style.setProperty("--stage-scale", String(scale));
+      document.querySelectorAll(".phonics-words-stage").forEach((stage) => stage.style.setProperty("--stage-scale", String(scale)));
       document.querySelector(".dt-stage")?.style.setProperty("--stage-scale", String(scale));
       $("phonics-youtube-stage")?.style.setProperty("--stage-scale", String(scale));
     }
@@ -8879,7 +8939,15 @@
     document.querySelector("[data-admin-pin-digit]")?.focus();
   }
 
+  // 「よもう」と「テスト」は1つにまとめた。どちらかの回数が設定されていれば引き継ぐ（MQ-77）。
+  const mergedModeIds = Object.freeze({ "dolch-basic":"dolch-basic-test", "dolch-part2":"dolch-part2-test", "dolch-part3":"dolch-part3-test" });
   function parentModeSetting(settings, modeId) {
+    const own = storedModeSetting(settings, modeId);
+    if (!mergedModeIds[modeId]) return own;
+    const target = Math.max(own.target, storedModeSetting(settings, mergedModeIds[modeId]).target);
+    return { ...own, enabled:target > 0, target };
+  }
+  function storedModeSetting(settings, modeId) {
     const legacyPhonicsSetting = modeId.startsWith("phonics-part-")
       && settings.dailyTargetCounts?.[modeId] === undefined
       && settings.enabledModes?.[modeId] === undefined;
@@ -8889,7 +8957,7 @@
     const rawTarget = Number(settings.dailyTargetCounts?.[settingsKey]);
     const hasStoredTarget = Number.isInteger(rawTarget);
     // Newly introduced modes must not silently add a daily requirement to existing children.
-    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test")
+    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test" || modeId === "english-talk-part1")
       && settings.enabledModes?.[settingsKey] === undefined;
     const target = hasStoredTarget
       ? Math.max(0, Math.min(9, rawTarget))
@@ -8962,7 +9030,8 @@
       name.append(strong);
       if (mode.detail) {
         const small = document.createElement("small");
-        small.textContent = mode.detail;
+        const graduated = wordLessonParts[mode.id] && window.MQWordLesson.isGraduated(parentSettingsProfileId, wordLessonParts[mode.id]);
+        small.textContent = mode.detail + (graduated ? "　そつぎょう！" : "");
         name.append(small);
       }
 
@@ -9035,9 +9104,11 @@
     const settings = parentDraftForProfile(parentSettingsProfileId);
     const current = parentModeSetting(settings, modeId);
     const next = updater(current);
-    settings.enabledModes[modeId] = next.target > 0;
-    settings.energyMultipliers[modeId] = next.energy;
-    settings.dailyTargetCounts[modeId] = next.target;
+    for (const id of [modeId, mergedModeIds[modeId]].filter(Boolean)) {
+      settings.enabledModes[id] = next.target > 0;
+      settings.energyMultipliers[id] = next.energy;
+      settings.dailyTargetCounts[id] = next.target;
+    }
     renderParentModeSettings();
   }
 
@@ -9060,6 +9131,9 @@
     for (const mode of parentModeDefinitions) {
       settings.dailyTargetCounts[mode.id] = 0;
       settings.enabledModes[mode.id] = false;
+      if (!mergedModeIds[mode.id]) continue;
+      settings.dailyTargetCounts[mergedModeIds[mode.id]] = 0;
+      settings.enabledModes[mergedModeIds[mode.id]] = false;
     }
     renderParentModeSettings();
   }
@@ -9334,8 +9408,9 @@
     // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
     ++visualRequestId;
     closeLessonQuitConfirmation();
-    if (activeScreenId() === "dolch-test-screen") window.MQDolchTest?.quit();
+    if (["word-lesson-screen", "dolch-test-screen"].includes(activeScreenId())) window.MQWordLesson?.quit();
     if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
+    if (activeScreenId() === "english-talk-screen") window.MQEnglishTalk?.quit();
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;
     clearPhonicsIntroTimer();
@@ -9401,7 +9476,7 @@
     scheduleViewportOrientationRecovery("visualViewport.resize");
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
-  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
+  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startWordLessonMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startWordLessonMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startWordLessonMode("dolch-part3")); $("mode-select-english-talk-part1").addEventListener("click", startEnglishTalkMode); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
   $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
   $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();

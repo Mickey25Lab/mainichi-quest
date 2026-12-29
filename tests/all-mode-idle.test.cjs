@@ -19,8 +19,9 @@ test("mode timeout cancels lesson playback and routes to TOP with BGM silent", (
   const section = app.split("function checkAllModeIdleTimeout() {")[1].split("window.setInterval(checkAllModeIdleTimeout")[0];
   for (const required of [
     "++visualRequestId",
-    "window.MQDolchTest?.quit()",
+    "window.MQWordLesson?.quit()",
     "window.MQPhonicsWords?.quit()",
+    "window.MQEnglishTalk?.quit()",
     "stopAndDestroyPhonicsYoutube()",
     "clearPhonicsIntroTimer()",
     "clearPhonicsCountdown()",

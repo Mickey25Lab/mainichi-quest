@@ -1,0 +1,191 @@
+// えいごで おはなし（MQ-22）：音の順番、自動で進む時間、中断と再開、保存しないことを確かめる。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const root = path.resolve(__dirname, "../dist"), read = file => fs.readFileSync(path.join(root, file), "utf8");
+const app = read("app.js"), art = read("scripts/english-talk-art.js"), source = read("scripts/english-talk.js");
+
+function harness({ friends = ["a.webp"] } = {}) {
+  const els = new Map(), timers = new Map(), listeners = {}, spoken = [], open = [], shown = [];
+  const counts = { complete:0, quit:0, asked:0 }, control = { fail:0 };
+  let id = 0, now = 0, voice = null, prepared = [];
+  class El {
+    constructor() { Object.assign(this, { handlers:{}, dataset:{}, hidden:false, textContent:"", innerHTML:"", list:new Set() });
+      this.style = { setProperty() {} };
+      this.classList = { add:x => this.list.add(x), remove:x => this.list.delete(x), contains:x => this.list.has(x), toggle:(x, on) => on ? this.list.add(x) : this.list.delete(x) }; }
+    append() {} querySelectorAll() { return [new El(), new El(), new El()]; } querySelector() { return null; }
+    setAttribute() {} addEventListener(name, fn) { this.handlers[name] = fn; } decode() { return Promise.resolve(); }
+    click() { this.handlers.click?.(); }
+  }
+  const window = {
+    setTimeout:(fn, ms) => { timers.set(++id, { fn, at:now + ms }); return id; }, clearTimeout:key => timers.delete(key),
+    addEventListener:(name, fn) => { listeners[name] = fn; },
+    MQPhonicsWords:{ prepareReadingFonts:() => Promise.resolve() },
+    MQEnglishVoice:{
+      keepOpen:on => open.push(on), prepare:clips => { prepared = [...clips]; }, stop() { timers.delete(voice); voice = null; },
+      speak(text, on) {
+        this.stop();
+        spoken.push([on.clip, now]);
+        if (control.fail) { control.fail--; on.onerror(); return; }
+        on.onstart();
+        voice = window.setTimeout(() => { voice = null; on.onend(); }, 1000);
+      }
+    }
+  };
+  const get = key => { if (!els.has(key)) els.set(key, new El()); return els.get(key); };
+  const document = { hidden:false, getElementById:get, createElement:() => new El(), addEventListener:(name, fn) => { listeners[name] = fn; } };
+  // localStorage を渡さないので、保存しようとすると失敗する。
+  const sandbox = { window, document, navigator:{}, console, Image:El, Date:{ now:() => now } };
+  vm.createContext(sandbox);
+  vm.runInContext(art, sandbox);
+  vm.runInContext(source, sandbox);
+  const api = window.MQEnglishTalk;
+  return {
+    api, get, spoken, open, shown, counts, control, listeners, document, prepared:() => prepared, clips:() => spoken.map(x => x[0]),
+    begin() {
+      api.start({ friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); } });
+      api.begin();
+    },
+    run(ms) {
+      const end = now + ms;
+      for (;;) {
+        const next = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+        if (!next) break;
+        now = next[1].at; timers.delete(next[0]); next[1].fn();
+      }
+      now = end;
+    },
+    until(clip) { for (let i = 0; i < 4000 && spoken.at(-1)?.[0] !== clip; i++) this.run(100); assert.equal(spoken.at(-1)?.[0], clip); }
+  };
+}
+const kinds = steps => Array.from(steps, step => step.clip || step.label || step.ms);
+
+test("each answer is heard in English and Japanese, then imitated twice; other answers get the same practice", () => {
+  const { api } = harness();
+  const once = ["english/hello-boy", "きみの ばん！", 300];
+  assert.deepEqual(kinds(api.build("answer", 0, [0])), [600, "english/hello-boy", 500, "talk/hello-boy", 600, ...once, ...once, 800]);
+  const steps = kinds(api.build("answer", 2, [0, 0, 1]));
+  for (const [clip, times] of [["im-good", 3], ["im-great", 3], ["not-so-good", 3]]) assert.equal(steps.filter(x => x === "english/" + clip + "-boy").length, times, clip);
+  assert.ok(steps.indexOf("english/im-good-boy") < steps.indexOf("talk/n-all") && steps.indexOf("talk/n-all") < steps.indexOf("english/im-great-boy"));
+});
+
+test("in the conversation the child answers, hears the right pronunciation and says it again", () => {
+  const { api } = harness();
+  const steps = api.build("talk", 0, [0, 0, 2]), names = kinds(steps);
+  assert.deepEqual(names.slice(0, 8), ["talk/n-talk", 800, "english/hello", 600, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
+  assert.equal(names.filter(x => x === "まねしてみよう！").length, 4);
+  assert.deepEqual(Array.from(steps.filter(x => x.label).slice(0, 2), x => x.ms), [4000, 2500]);
+  const from = names.indexOf("english/how-are-you"), to = names.indexOf("english/nice-to-meet-you");
+  assert.deepEqual(names.slice(from + 3, to), ["english/not-so-good-boy", "まねしてみよう！", 800, "talk/n-more",
+    800, "english/im-great-boy", 500, "talk/im-great-boy", 800, "english/im-good-boy", 500, "talk/im-good-boy", 3500]);
+});
+
+test("without any tap the lesson starts, picks the leftmost answer, and completes once", () => {
+  const h = harness();
+  h.begin();
+  assert.deepEqual(h.shown, ["english-talk-screen"]);
+  h.run(4900);
+  assert.equal(h.spoken.length, 0);
+  h.run(200);
+  assert.equal(h.clips()[0], "english/hello", "starts after 5 seconds");
+  h.until("talk/n-choose");
+  h.run(1000 + 9900);
+  assert.equal(h.clips().at(-1), "talk/n-choose");
+  h.run(1000);
+  assert.equal(h.clips().at(-1), "english/im-great-boy", "leftmost after 10 seconds");
+  h.until("english/nice-to-meet-you-too-boy");
+  for (let i = 0; i < 2000 && !/^english\/(good-job|great|you-did-it|nice-work)$/.test(h.clips().at(-1)); i++) h.run(100);
+  h.run(9700);
+  assert.equal(h.counts.complete, 0);
+  h.run(400);
+  assert.deepEqual([h.counts.complete, h.counts.quit, h.open.at(-1)], [1, 0, false], "finishes 10 seconds after the last screen appears");
+  h.run(60000);
+  assert.equal(h.counts.complete, 1);
+});
+
+test("the first sound waits for the audio output to wake even when start is tapped at once", () => {
+  const h = harness();
+  h.begin();
+  h.get("english-talk-start").click();
+  h.run(1100);
+  assert.equal(h.spoken.length, 0);
+  h.run(200);
+  assert.equal(h.clips()[0], "english/hello");
+});
+
+test("nothing advances while the quit dialog is open or another app is in front", () => {
+  const h = harness();
+  h.begin();
+  h.get("english-talk-quit").click();
+  h.run(60000);
+  assert.equal(h.spoken.length, 0, "home waits");
+  h.api.resume();
+  h.run(5100);
+  h.until("english/hello-boy");
+  const heard = h.spoken.length;
+  h.document.hidden = true; h.listeners.visibilitychange();
+  h.run(60000);
+  assert.equal(h.spoken.length, heard);
+  h.document.hidden = false; h.listeners.visibilitychange();
+  assert.deepEqual([h.get("english-talk-action").hidden, h.get("english-talk-action").textContent], [false, "つづける"]);
+  h.get("english-talk-action").click();
+  h.run(1300);
+  assert.equal(h.clips().at(-1), "english/hello-boy", "repeats the interrupted sound");
+  assert.equal(h.get("english-talk-action").hidden, true);
+  h.get("english-talk-quit").click();
+  h.api.resume(); h.api.quit();
+  h.run(60000);
+  assert.deepEqual([h.counts.quit, h.counts.complete, h.open.at(-1)], [1, 0, false]);
+});
+
+test("a silent recording asks for one tap and then never blocks the lesson", () => {
+  const h = harness();
+  h.begin();
+  h.control.fail = 2;
+  h.run(5100);
+  assert.equal(h.get("english-talk-action").hidden, false);
+  h.get("english-talk-action").click();
+  h.run(1200 + 1400 + 500);
+  assert.equal(h.clips().at(-1), "talk/hello", "moves on after the second failure");
+});
+
+test("the back arrow returns to the start of the question, then to the one before", () => {
+  const h = harness(), back = () => h.get("english-talk-back").click();
+  h.begin();
+  h.run(5100);
+  assert.equal(h.get("english-talk-back").hidden, true, "hidden on the first question");
+  h.until("english/good-morning-boy");
+  back(); h.run(10);
+  assert.equal(h.clips().at(-1), "english/good-morning");
+  back(); h.run(10);
+  assert.equal(h.clips().at(-1), "english/hello");
+  h.until("talk/n-more");
+  back(); h.run(10);
+  assert.equal(h.clips().at(-1), "english/good-morning", "previous conversation");
+});
+
+test("every sound and picture is shipped, prepared in advance, and none is unused", () => {
+  const h = harness(), used = new Set();
+  h.begin();
+  const praises = ["good-job", "great", "you-did-it", "nice-work"].map(p => [p, "", ""]);
+  for (let q = 0; q < 4; q++) for (const screen of ["choose", "answer"]) h.api.build(screen, q).forEach(s => s.clip && used.add(s.clip));
+  h.api.build("talk").forEach(s => s.clip && used.add(s.clip));
+  for (const clip of used) assert.ok(h.prepared().includes(clip), clip);
+  for (const praise of praises) h.api.build("done", 0, [], praise).forEach(s => s.clip && used.add(s.clip));
+  for (const clip of used) assert.ok(fs.statSync(path.join(root, "assets/audio", clip + ".mp3")).size > 3000, clip);
+  assert.deepEqual(fs.readdirSync(path.join(root, "assets/audio/talk")).map(f => "talk/" + f.replace(".mp3", "")).sort(), [...used].filter(x => x.startsWith("talk/")).sort());
+  const icons = new Set([...source.matchAll(/(?:icon:|"(?:happy|smile|sad)", )"([a-z]+)"/g)].map(m => m[1]));
+  assert.deepEqual(fs.readdirSync(path.join(root, "assets/ui/english-talk")).map(f => f.replace(".svg", "")).sort(), [...icons].sort());
+});
+
+test("the mode is off for existing children, never writes save data, and leads to the vehicle selection", () => {
+  assert.match(app, /id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1"/);
+  assert.match(app, /const newModeUnconfigured = .*modeId === "english-talk-part1"\)/);
+  assert.doesNotMatch(source, /localStorage|ProfileStorage/);
+  const start = app.split("function startEnglishTalkMode() {")[1].split("function completePhonicsYoutubeAndLeave")[0];
+  assert.match(start, /completeDailyMissionRound\(modeId\);\s+openPhonicsRewardSelection\(\);/);
+  const friends = app.split("function englishTalkFriends() {")[1].split("\n  }")[0];
+  assert.doesNotMatch(friends, /vehicleProgress\([^)]*\)\.\w+\s*=[^=]|state\./);
+});
