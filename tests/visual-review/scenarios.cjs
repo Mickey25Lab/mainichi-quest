@@ -1251,7 +1251,7 @@ module.exports = [
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300})));
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300,beastEnergy:13})));
     });
     await page.reload();
     await page.locator("#start-screen.active").waitFor();
