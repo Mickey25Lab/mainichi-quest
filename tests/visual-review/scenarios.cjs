@@ -122,6 +122,42 @@ module.exports = [
     if(await page.evaluate(()=>!!window.MQCharge))assert.equal(await page.evaluate(()=>window.legacyHandoffSeen),false);
     await snap("collection-handoff");
   }},
+  // MQ-140: every form on the bonus screen. The final frame is held by reduced motion.
+  {id:"charge-forms", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.route("**/app.js", async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewCharge={open:openPhonicsRewardSelection,show:showChargeScene};})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    const base={discovered:true,friendship:5,friendly:true,stage:2,energy:10,masterMedal:false};
+    const medal={...base,stage:5,masterMedal:true};
+    const forms={vehicle:base,robot:{...base,stage:3},super:{...base,stage:4},equipped:{...base,stage:5},medal,
+      egg:{...medal,egg:true},buddy:{...medal,egg:true,hatched:true,energy:200,fusionEnergy:80},
+      beast:{...medal,egg:true,hatched:true,energy:200,fusionEnergy:300,beastEnergy:200}};
+    for(const [name,form] of Object.entries(forms)){
+      await page.evaluate(form=>window.MQProfileStorage.createProfileStorage(localStorage)
+        .setRewardProgress(Array.from({length:20},()=>form)),form);
+      await page.reload();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+      await page.evaluate(()=>window.reviewCharge.open());
+      await page.locator("#phonics-reward-intro-continue").waitFor();
+      // The concrete mixer (8) carries the tallest equipment.
+      for(const index of ["equipped","medal"].includes(name)?[0,8]:[0]){
+        await page.evaluate(index=>{
+          document.querySelector("#phonics-reward-intro").hidden=true;
+          document.querySelector("#phonics-scan-showcase")?.remove();
+          window.reviewCharge.show(document.querySelector('.collection-card[data-vehicle="'+index+'"]'),index,{energy:19,friendship:5},"quest");
+        },index);
+        await page.waitForFunction(()=>document.querySelector("#phonics-scan-showcase")?.dataset.done==="true");
+        assert.ok(await page.locator("#phonics-scan-showcase canvas").isVisible());
+        await snap(name+(index?"-tall":""));
+      }
+    }
+  }},
   {id:"acquisition", video:true, async run({page,url,snap}) {
     // Test-only access in the isolated local response. No progress writes.
     await page.route("**/app.js",async route=>{

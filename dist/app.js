@@ -535,11 +535,15 @@
     const egg = target.querySelector(".card-egg");
     const art = egg || target.querySelector(".card-vehicle");
     const form = progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage));
+    // MQ-140: with or without equipment the robot itself is one size. "foot" is where the feet are in the picture.
+    const large = egg ? null : isFused(progress) ? { size:.76, foot:.937 }
+      : form === 4 ? { size:.74, foot:.932 } : form === 5 ? { size:.74 * equippedSuperRobotEyeScale, foot:.927 } : null;
     try {
       await window.MQCharge({
         kind, amount, label: gauge ? String(gain) : "♥" + gain,
         art: art?.src || answerArtworkPath(vehicleIndex, form),
-        artHeight: egg ? .43 : [0, 0, .435, .41, .55, .43][form],
+        artHeight: egg ? .43 : [0, 0, .435, .41][form], large,
+        medalPath: progress.masterMedal && !egg && !isFused(progress) ? masterMedalArtworkPath(vehicleIndex) : null,
         logoPath: vehicleLogoTitlePath(vehicleIndex), holder, clock, paint,
         getAudio: audioContext, stageScaleFor
       });
