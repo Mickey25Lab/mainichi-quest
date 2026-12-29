@@ -8,9 +8,9 @@
 <div id="ks"><i></i><b style="left:88%;top:8%;--s:1.5;--t:0s"></b><b style="left:52%;top:56%;--s:1;--t:.14s"></b><b style="left:10%;top:82%;--s:.8;--t:.26s"></b></div>
 <button id="c" hidden aria-label="れんだしてワープする"><div id="card"><div class="h l"><i></i></div><div class="h r"><i></i></div><svg id="dc" viewBox="0 0 700 457"><g fill="none" stroke="#ffd766"><circle cx="350" cy="168" r="68" stroke-width="6" fill="#0b0620" fill-opacity=".45"/><circle cx="350" cy="168" r="78" stroke-width="3" stroke-dasharray="22 11"/><path stroke-width="4" d="M62 133h130l28 20h48M62 179h94l22 17h98M638 133H508l-28 20h-48M638 179h-94l-22 17h-98"/><path stroke-width="3" opacity=".6" d="M62 156h60M638 156h-60"/></g><g fill="#fff3c2" stroke="#8a5a0c" stroke-width="3"><circle cx="62" cy="133" r="7"/><circle cx="62" cy="179" r="7"/><circle cx="638" cy="133" r="7"/><circle cx="638" cy="179" r="7"/></g></svg><svg id="z" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M60 0 46 52 57 46 41 100" fill="none" stroke="#fff" stroke-width="5" vector-effect="non-scaling-stroke"/></svg><img id="em" src="./assets/ui/collection/garage_icons/icon_fusion_lab.webp" alt=""><div id="ti"><img src="./assets/fusion_lab/invitation_title.webp" alt="合体研究所への招待状"></div><div id="fr"></div><div id="lp"></div></div></button>
 <svg id="hint" hidden viewBox="0 0 150 110"><path d="M52 5h46v48h32L75 105 20 53h32Z" fill="#ffe23b" stroke="#8a3b00" stroke-width="8" stroke-linejoin="round"/></svg>
-<div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img src="./assets/collection/03_super_robot/20_airplane_super_robot.webp" alt=""></div><div class="rb" id="rr"><img src="./assets/collection/03_super_robot/02_fire_engine_super_robot.webp" alt=""></div><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img src="./assets/fusion_lab/crystal_0.webp" alt=""><img src="./assets/fusion_lab/crystal_1.webp" alt=""><img src="./assets/fusion_lab/crystal_2.webp" alt=""><img src="./assets/fusion_lab/crystal_3.webp" alt=""><img src="./assets/fusion_lab/crystal_4.webp" alt=""><img src="./assets/fusion_lab/crystal_5.webp" alt=""><img src="./assets/fusion_lab/crystal_6.webp" alt=""><img src="./assets/fusion_lab/crystal_7.webp" alt=""><i></i></div><b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b><b class="st" style="left:46%;top:84%;animation-delay:1.5s"></b></div></div>
-<div id="sub" hidden><div id="sb"></div><div id="sh"></div><div id="sr"></div><canvas id="sv" width="1200" height="900"></canvas><div id="sw"><div id="sg"></div></div><div id="stx"><p id="st1"></p><p id="st2"></p></div></div>
-<div id="dr" hidden><div><img id="pf" src="./assets/fusion_lab/professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button>
+<div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img src="./assets/collection/03_super_robot/01_patrol_car_super_robot.webp" alt=""></div><div class="rb" id="rr"><img src="./assets/collection/03_super_robot/02_fire_engine_super_robot.webp" alt=""></div><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img src="./assets/fusion_lab/crystal_0.webp" alt=""><img src="./assets/fusion_lab/crystal_1.webp" alt=""><img src="./assets/fusion_lab/crystal_2.webp" alt=""><img src="./assets/fusion_lab/crystal_3.webp" alt=""><img src="./assets/fusion_lab/crystal_4.webp" alt=""><img src="./assets/fusion_lab/crystal_5.webp" alt=""><img src="./assets/fusion_lab/crystal_6.webp" alt=""><img src="./assets/fusion_lab/crystal_7.webp" alt=""><i></i></div><b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b><b class="st" style="left:46%;top:84%;animation-delay:1.5s"></b></div></div>
+<div id="sub" hidden><div id="sb"></div><div id="sh"></div><div id="sr"></div><div id="sw"><div id="sg"></div></div><canvas id="sv" width="1200" height="900"></canvas><div id="stx"><p id="st1"></p><p id="st2"></p></div></div>
+<div id="dr" hidden><div><img id="pf" src="./assets/fusion_lab/professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button><button id="ok" hidden>OK</button>
 <button id="go" hidden aria-label="つぎへ"></button><button id="ex" hidden aria-label="コレクションを見るのをやめる"></button><button id="bk" hidden aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></div><div id="fl"></div>`;
   const CSS_URL = "./scripts/fusion-lab-scene.css",
     FONT_URL = "./assets/fusion_lab/reggae-one-subset.woff2";
@@ -630,7 +630,7 @@
                 b = box[s],
                 X = (x) => (s ? x : 1200 - x),
                 cut = b.y + b.h * (0.97 - 0.94 * p);
-              e.style.filter = `brightness(${1 + Math.min(1, t / 0.35) * 0.9 + p * 1.6}) drop-shadow(0 0 .7em ${col[s]})`;
+              e.style.filter = `brightness(${1.08 + p * 0.4}) drop-shadow(0 0 .3em ${col[s]})`;
               e.style.clipPath = `inset(-5% -5% ${3 + 94 * p}% -5%)`;
               if (p >= 1) e.style.opacity = 0;
               const cx = b.x + b.w / 2;
@@ -670,10 +670,10 @@
               // カプセルの中の光の柱
               const col_ = Math.max(0, Math.min(1, (t - 0.5) / 0.5)) * Math.max(0, Math.min(1, (D + 0.75 - t) / 0.4));
               if (col_) {
-                v.globalAlpha = col_ * 0.55;
+                v.globalAlpha = col_ * 0.3;
                 const q = v.createLinearGradient(X(1033) - 62, 0, X(1033) + 62, 0);
                 q.addColorStop(0, col[s] + "00");
-                q.addColorStop(0.5, "#fff");
+                q.addColorStop(0.5, col[s]);
                 q.addColorStop(1, col[s] + "00");
                 v.fillStyle = q;
                 v.fillRect(X(1033) - 62, 325, 124, Math.max(0, cut - 325 + 10));
@@ -836,9 +836,16 @@
       let lost = Boolean(options.lost);
       const rest = () => {
         C("say", "end", true);
+        C("say", "ask", true);
         speak(lost ? LOST : !lit && options.doneToday ? TOMORROW : CHEER[lit]);
         (first ? options.onInvited : options.onArrived)?.();
         show("bk");
+        // Whenever the way on is to leave, the words themselves carry the button.
+        // It comes a little later, so that a tap on the words before does not leave.
+        const box = $("say"),
+          ok = $("ok");
+        ok.style.top = ((box.offsetTop + box.offsetHeight / 2) / $("s").clientHeight) * 100 + "%";
+        kt = setTimeout(() => show("ok"), 600);
       };
       // 亜空間：クエスト達成のあと、クリスタルに光が1つ入る
       const SG = GI.map((x) => {
@@ -880,7 +887,9 @@
           const a = q.a + q.r * 1.1,
             x = cx + Math.cos(a) * q.r * 820,
             y = cy + Math.sin(a) * q.r * 700;
-          v.globalAlpha = Math.min(1, q.r * 3) * 0.75;
+          // The lights fly in front of the crystal; the stars stay clear of it.
+          if (q.r < 0.2) continue;
+          v.globalAlpha = Math.min(1, (q.r - 0.2) * 3) * 0.75;
           v.fillStyle = "#dfe4ff";
           v.beginPath();
           v.arc(x, y, q.z * (0.5 + q.r), 0, 7);
@@ -1062,6 +1071,7 @@
       };
       $("go").onclick = done;
       $("bk").onclick = done;
+      $("ok").onclick = done;
       $("ex").onclick = () => options.onExit?.();
       hide("env", "lab");
       gem(options.lights);

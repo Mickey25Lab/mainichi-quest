@@ -1602,6 +1602,12 @@ module.exports = [
       await page.waitForTimeout(again?1300:3000);await snap(again?"warp-again":"warp");
       await say.waitFor({timeout:20000});await page.waitForTimeout(1200);
     };
+    // 博士の言葉のあとに戻るときは、いつも吹き出しの中にOKがあり、文字と重ならない。
+    const okInside=async()=>{
+      await scene.locator("#ok").waitFor({timeout:5000});
+      const [ok,box,text]=await Promise.all([scene.locator("#ok"),say,say.locator("span").first()].map(e=>e.boundingBox()));
+      assert.ok(ok.x>=text.x+text.width&&ok.x+ok.width<=box.x+box.width&&ok.y>=box.y&&ok.y+ok.height<=box.y+box.height,JSON.stringify({ok,box,text}));
+    };
     const top=async()=>{await page.reload();await page.locator("#start-screen.active").waitFor();await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});};
     const garage=()=>page.waitForFunction(()=>!document.querySelector("#garage-entry-movie")&&!document.querySelector("#fusion-lab-scene")&&document.querySelector("#collection-screen.active"),null,{timeout:45000});
 
@@ -1617,9 +1623,9 @@ module.exports = [
       await page.waitForTimeout(step===5?2300:900);
       if([1,3,6].includes(step))await snap("talk-"+step);
     }
-    await press(say);await scene.locator("#bk").waitFor();await page.waitForTimeout(900);await snap("lab-0");
+    await press(say);await okInside();await page.waitForTimeout(400);await snap("lab-0");
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
-    await press(scene.locator("#bk"));await garage();
+    await press(scene.locator("#ok"));await garage();
     await page.locator("#fusion-lab-button").waitFor();await page.waitForTimeout(500);await snap("garage-button");
 
     // 2. クエスト達成のボーナスを受け取ると、光が1つふえてからガレージへ進む。
@@ -1628,6 +1634,7 @@ module.exports = [
     await page.locator("#collection-screen.is-quest-reward-select").waitFor();
     await press(page.locator('#collection-grid .collection-card[data-vehicle="0"]'));
     await press(page.locator("#phonics-grow-accept"));
+    await scene.locator("#sub").waitFor({timeout:45000});await page.waitForTimeout(2300);await snap("light-flying");
     await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-4");
     assert.equal((await lab()).lights,4);
     assert.match(await scene.locator("#st1").innerText(),/3日/);
@@ -1636,7 +1643,7 @@ module.exports = [
     // 3. 右上のマークから入ると、短い連打とワープを通る。ガレージの時計は進み続け、×と戻るも出続ける。
     await page.locator("#fusion-lab-button").waitFor();
     const before=Number(await page.locator("#collection-seconds").textContent());
-    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-4");
+    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-4");
     assert.match(await say.innerText(),/はんぶん/);
     // 時計は研究所の上に見えていて、言葉の箱と重ならない。
     const clock=await page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)").boundingBox(),box=await say.boundingBox();
@@ -1657,7 +1664,7 @@ module.exports = [
     // 4. 1日休むと、光は消えている。
     await seed({lights:4,day:-2});await top();
     await press(page.locator("#top-collection-button"));await garage();
-    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-lost");
+    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-lost");
     assert.match(await say.innerText(),/とうめいに/);
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
     // 5. 研究所にいる間に時間が来たら、そのまま終わりの案内が出る。
@@ -1668,7 +1675,8 @@ module.exports = [
     // 6. 完成した日の言葉は3行に収まる。
     await seed({lights:7,day:-1});await top();
     await press(page.locator("#top-collection-button"));await garage();
-    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-7");
+    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-7");
     assert.equal(await say.evaluate(e=>Math.round(e.firstChild.offsetHeight/parseFloat(getComputedStyle(e).lineHeight))),3);
+    await press(scene.locator("#ok"));await garage();
   }}
 ];
