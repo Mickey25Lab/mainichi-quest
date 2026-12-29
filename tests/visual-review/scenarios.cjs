@@ -1105,6 +1105,39 @@ module.exports = [
     await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
     assert.equal(await page.locator("#detail-mode-switch").isVisible(),true);
   }},
+  // MQ-14: every equipped super robot, weapons included, stays inside the vehicle detail picture.
+  {id:"super-robot-detail", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:0,masterMedal:false})));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator('#collection-grid [data-vehicle="0"]').click();
+    for(let shown=0;shown<20;shown++){
+      const box=await page.waitForFunction(seen=>{
+        const image=document.getElementById("detail-super-art"),match=image.src.match(/\/(\d\d)_\w+_super_robot_equipped\.webp/);
+        if(!match||seen===image.src||!image.complete||!image.naturalWidth||document.getElementById("detail-evolution-layout").style.visibility==="hidden")return null;
+        const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
+        const context=canvas.getContext("2d");context.drawImage(image,0,0,256,256);
+        const data=context.getImageData(0,0,256,256).data;let left=256,top=256,right=0,bottom=0;
+        for(let i=3;i<data.length;i+=4)if(data[i]>16){const n=(i-3)/4,x=n%256,y=n>>8;left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);}
+        // The square art is letterboxed at the bottom centre of its scaled box.
+        const r=image.getBoundingClientRect(),side=Math.min(r.width,r.height),x=r.left+(r.width-side)/2,y=r.bottom-side,p=document.getElementById("detail-picture").getBoundingClientRect(),u=p.width/1400;
+        return {src:image.src,id:match[1],edges:[(x+left/256*side-p.left)/u,(y+top/256*side-p.top)/u,(p.right-x-right/256*side)/u,(p.bottom-y-bottom/256*side)/u].map(Math.round)};
+      },page.lastRobot||null).then(handle=>handle.jsonValue());
+      page.lastRobot=box.src;
+      assert.ok(box.edges.every(edge=>edge>=0),"robot "+box.id+" is cut off: "+box.edges);
+      if(["01","05"].includes(box.id))await snap("robot-"+box.id);
+      await page.locator("#detail-next").click();
+    }
+  }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -1460,6 +1493,26 @@ module.exports = [
     await page.locator(".incubator-chamber").first().click();
     await page.locator(".incubator-picker").waitFor();
     await snap("picker");
+    // MQ-74: "つかいかた" explains this incubator with its own number and keeps the picker open.
+    if(await page.locator(".incubator-guide-button").count()){
+      const guide=page.locator("dialog.incubator-tutorial[open]");
+      for(const [slot,rate] of [[0,10],[1,20],[2,30]]){
+        if(slot)await page.locator(".incubator-chamber").nth(slot).click();
+        await page.locator(".incubator-guide-button").click();
+        await guide.waitFor();
+        assert.match(await guide.locator("h2").innerText(),/セットしよう！/);
+        if(!slot)await snap("guide-set");
+        await guide.locator("button").click();
+        assert.equal(await guide.locator("h2").textContent(),rate+"%のエネルギーが たまるよ！");
+        assert.match(await guide.locator("p").innerText(),new RegExp("^"+rate+"％[\\s\\S]*100ゲット[\\s\\S]*「"+rate+"エネルギー」"));
+        await snap("guide-"+rate);
+        await guide.locator("button").click();
+        await guide.waitFor({state:"detached"});
+        assert.equal(await page.locator(".incubator-picker").count(),1);
+        await page.locator(".incubator-picker-close").click();
+      }
+      await page.locator(".incubator-chamber").first().click();
+    }
     if(await page.locator("#incubator-room-exit").count()){
       const geom=await page.evaluate(()=>{const r=id=>document.querySelector(id).getBoundingClientRect();const a=r("#incubator-room-back"),b=r(".incubator-picker-close"),c=r("#incubator-room-exit");return {dx:Math.abs(a.left-b.left),dy:Math.abs(a.top-b.top),dw:Math.abs(a.width-b.width),dh:Math.abs(a.height-b.height),exitTop:document.querySelector("#incubator-room-exit").contains(document.elementFromPoint(c.left+c.width/2,c.top+c.height/2))};});
       assert.ok(geom.dx<2&&geom.dy<2&&geom.dw<2&&geom.dh<2&&geom.exitTop,JSON.stringify(geom));
