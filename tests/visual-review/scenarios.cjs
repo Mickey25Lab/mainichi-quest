@@ -1467,6 +1467,9 @@ module.exports = [
         if(slot)await page.locator(".incubator-chamber").nth(slot).click();
         await page.locator(".incubator-guide-button").click();
         await guide.waitFor();
+        assert.match(await guide.locator("h2").innerText(),/セットしよう！/);
+        if(!slot)await snap("guide-set");
+        await guide.locator("button").click();
         assert.equal(await guide.locator("h2").textContent(),rate+"%のエネルギーが たまるよ！");
         assert.match(await guide.locator("p").innerText(),new RegExp("^"+rate+"％[\\s\\S]*100ゲット[\\s\\S]*「"+rate+"エネルギー」"));
         await snap("guide-"+rate);

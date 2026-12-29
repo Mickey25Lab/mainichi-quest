@@ -6912,7 +6912,7 @@
     stopCollectionTimer();
     incubatorTutorialActive=true;
     try {
-      if(!await showIncubatorTutorial(runId,rate,firstTime))return false;
+      if(!await showIncubatorTutorial(runId,rate))return false;
       if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return false;
       if(firstTime)persistIncubatorState({...incubatorState(),tutorialPending:false});
     }finally{
@@ -7006,17 +7006,14 @@
       }
     }
   }
-  // The first tap explains how to use the room first. "つかいかた" opens only the page about this incubator.
-  async function showIncubatorTutorial(runId, rate, firstTime) {
+  // Two pages: what setting an egg or buddy does, then what this incubator's own percentage means.
+  async function showIncubatorTutorial(runId, rate) {
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      if(firstTime){
-        setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
-        dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      }
+      setIncubatorDialog(dialog,"<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディをセットしよう！","いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
       setIncubatorDialog(dialog,rate+"%のエネルギーが たまるよ！",rate+"％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「"+rate+"エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
-      if(!dialog.open)dialog.showModal();
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
