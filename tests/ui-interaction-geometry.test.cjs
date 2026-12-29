@@ -9,6 +9,8 @@ const root = path.resolve(__dirname, "../dist");
 const out = path.resolve(__dirname, "../audit-results/ui-scale");
 const sizes = [[1400, 1050], [1024, 768], [768, 1024], [1280, 720]];
 const measurements = [];
+// MQ-13: every summary part, in 1400x1050 stage units. Must be identical on every device.
+let summaryLayout = null;
 
 function rectangle(r) {
   return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -64,6 +66,20 @@ function checkControl(name, rect) {
       const exit = rectangle(await page.locator("#collection-exit").boundingBox());
       checkControl("collection exit", exit);
       measurements.push({ viewport, screen: "collection", stage: collection, control: exit, source: "real navigation" });
+      const layout = await page.evaluate(() => {
+        const stage = document.querySelector("#collection-stage").getBoundingClientRect();
+        const scale = stage.width / 1400;
+        const parts = [...document.querySelectorAll("#collection-grid, #collection-grid .collection-card, #collection-grid .card-vehicle, #collection-grid .name-band-text, #collection-exit, .collection-screen-nav:not(.collection-categories-detail) .category-button")];
+        return parts.filter(node => node.getClientRects().length).map(node => {
+          const r = node.getBoundingClientRect();
+          return [(r.left - stage.left) / scale, (r.top - stage.top) / scale, r.width / scale, r.height / scale];
+        });
+      });
+      assert.ok(layout.length > 40, "collection summary parts were not measured");
+      summaryLayout ??= layout;
+      assert.equal(layout.length, summaryLayout.length);
+      layout.forEach((part, i) => part.forEach((value, axis) =>
+        assert.ok(Math.abs(value - summaryLayout[i][axis]) < 1.5, "collection summary scale differs at " + viewport.join("x") + ": " + JSON.stringify([i, part, summaryLayout[i]]))));
       await context.close();
     }
   } finally {
