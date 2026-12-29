@@ -787,7 +787,7 @@ module.exports = [
           if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
           return wait(fn,5);
         }
-        return wait(fn,[300,500,600,800,1000,3500].includes(ms)?5:ms,...rest);
+        return wait(fn,[300,500,600,800,1000,2000,3500].includes(ms)?5:ms,...rest);
       };});
     const open=async rewards=>{
       await page.evaluate(rewards=>{

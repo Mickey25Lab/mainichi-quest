@@ -62,13 +62,30 @@ function harness({ friends = ["a.webp"] } = {}) {
 }
 const kinds = steps => Array.from(steps, step => step.clip || step.label || step.ms);
 
-test("each answer is heard in English and Japanese, then imitated twice; other answers get the same practice", () => {
+test("each answer is heard once in Japanese, then in English and imitated three times; other answers get the same practice", () => {
   const { api } = harness();
   const once = ["english/hello-boy", "きみの ばん！", 300];
-  assert.deepEqual(kinds(api.build("answer", 0, [0])), [600, "english/hello-boy", 500, "talk/hello-boy", 600, ...once, ...once, 800]);
+  assert.deepEqual(kinds(api.build("answer", 0, [0])), ["talk/hello-boy", 600, ...once, ...once, ...once, 800]);
   const steps = kinds(api.build("answer", 2, [0, 0, 1]));
   for (const [clip, times] of [["im-good", 3], ["im-great", 3], ["not-so-good", 3]]) assert.equal(steps.filter(x => x === "english/" + clip + "-boy").length, times, clip);
+  assert.equal(steps[0], 600, "a short pause after a card is tapped");
   assert.ok(steps.indexOf("english/im-good-boy") < steps.indexOf("talk/n-all") && steps.indexOf("talk/n-all") < steps.indexOf("english/im-great-boy"));
+});
+
+test("Japanese never starts right after English, so it cannot cover a child who repeats at once", () => {
+  const { api } = harness();
+  assert.deepEqual(kinds(api.build("choose", 0)), ["talk/hello", 600, "english/hello", 2000]);
+  assert.deepEqual(kinds(api.build("choose", 2)), ["talk/how-are-you", 600, "english/how-are-you", 2000, "talk/n-choose"]);
+  for (const [screen, indexes] of [["choose", [0, 1, 2, 3]], ["talk", [0]]]) for (const index of indexes) for (const picked of [0, 1, 2]) {
+    const picks = [0, 0, picked, 0];
+    // 問いかけと答えの画面は続けて進むので、つなげて調べる。
+    const steps = Array.from(screen === "choose" ? [...api.build("choose", index, picks), ...api.build("answer", index, picks)] : api.build(screen, index, picks));
+    let quiet = Infinity;
+    for (const step of steps) {
+      if (step.kind.endsWith("-ja")) assert.ok(quiet >= 2000, `${screen} ${index} ${step.clip} after ${quiet}ms`);
+      if (step.clip) quiet = step.kind.endsWith("-ja") ? Infinity : 0; else quiet += step.ms;
+    }
+  }
 });
 
 test("in the conversation the child answers, hears the right pronunciation and says it again", () => {
@@ -79,7 +96,7 @@ test("in the conversation the child answers, hears the right pronunciation and s
   assert.deepEqual(Array.from(steps.filter(x => x.label).slice(0, 2), x => x.ms), [4000, 2500]);
   const from = names.indexOf("english/how-are-you"), to = names.indexOf("english/nice-to-meet-you");
   assert.deepEqual(names.slice(from + 3, to), ["english/not-so-good-boy", "まねしてみよう！", 800, "talk/n-more",
-    800, "english/im-great-boy", 500, "talk/im-great-boy", 800, "english/im-good-boy", 500, "talk/im-good-boy", 3500]);
+    800, "talk/im-great-boy", 600, "english/im-great-boy", 2000, "talk/im-good-boy", 600, "english/im-good-boy", 3500]);
 });
 
 test("without any tap the lesson starts, picks the leftmost answer, and completes once", () => {
@@ -89,12 +106,12 @@ test("without any tap the lesson starts, picks the leftmost answer, and complete
   h.run(4900);
   assert.equal(h.spoken.length, 0);
   h.run(200);
-  assert.equal(h.clips()[0], "english/hello", "starts after 5 seconds");
+  assert.equal(h.clips()[0], "talk/hello", "starts after 5 seconds");
   h.until("talk/n-choose");
   h.run(1000 + 9900);
   assert.equal(h.clips().at(-1), "talk/n-choose");
   h.run(1000);
-  assert.equal(h.clips().at(-1), "english/im-great-boy", "leftmost after 10 seconds");
+  assert.equal(h.clips().at(-1), "talk/im-great-boy", "leftmost after 10 seconds");
   h.until("english/nice-to-meet-you-too-boy");
   for (let i = 0; i < 2000 && !/^english\/(good-job|great|you-did-it|nice-work)$/.test(h.clips().at(-1)); i++) h.run(100);
   h.run(9700);
@@ -112,7 +129,7 @@ test("the first sound waits for the audio output to wake even when start is tapp
   h.run(1100);
   assert.equal(h.spoken.length, 0);
   h.run(200);
-  assert.equal(h.clips()[0], "english/hello");
+  assert.equal(h.clips()[0], "talk/hello");
 });
 
 test("nothing advances while the quit dialog is open or another app is in front", () => {
@@ -147,8 +164,8 @@ test("a silent recording asks for one tap and then never blocks the lesson", () 
   h.run(5100);
   assert.equal(h.get("english-talk-action").hidden, false);
   h.get("english-talk-action").click();
-  h.run(1200 + 1400 + 500);
-  assert.equal(h.clips().at(-1), "talk/hello", "moves on after the second failure");
+  h.run(1200 + 1400 + 600);
+  assert.equal(h.clips().at(-1), "english/hello", "moves on after the second failure");
 });
 
 test("the back arrow returns to the start of the question, then to the one before", () => {
@@ -158,9 +175,9 @@ test("the back arrow returns to the start of the question, then to the one befor
   assert.equal(h.get("english-talk-back").hidden, true, "hidden on the first question");
   h.until("english/good-morning-boy");
   back(); h.run(10);
-  assert.equal(h.clips().at(-1), "english/good-morning");
+  assert.equal(h.clips().at(-1), "talk/good-morning");
   back(); h.run(10);
-  assert.equal(h.clips().at(-1), "english/hello");
+  assert.equal(h.clips().at(-1), "talk/hello");
   h.until("talk/n-more");
   back(); h.run(10);
   assert.equal(h.clips().at(-1), "english/good-morning", "previous conversation");

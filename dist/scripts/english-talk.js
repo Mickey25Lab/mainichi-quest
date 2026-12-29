@@ -27,12 +27,13 @@
   /* ---- 間の長さ（ミリ秒）と回数 ---- */
   const waits = {
     enja:500, jaen:600, ask:600, card:800, after:3500,
+    echo:2000,   // 英語を聞いた子どもが、すぐ声に出せる間。次の日本語と重ねない
     wait:2500,   // まねする時間
     repeat:300,  // まねした後
     think:4000,  // 「おはなし」で答える時間
     breath:1000  // 「おはなし」でまねした後。まねする時間と合わせて3.5秒にする
   };
-  const repeats = 2;
+  const repeats = 3;
   const wakeMs = 1200;                          // 端末の音声出力が起きるまで、最初の声を待たせる
   const auto = { home:5000, choose:10000, done:10000 }; // 押されなくても進むまでの時間
   const voiceMs = 1400;                         // ゲージの計算に使う、声1つのおよその長さ
@@ -46,7 +47,8 @@
   const boyJa = (a, on, more) => ({ kind:"boy-ja", clip:"talk/" + a.id + "-boy", japanese:a.ja, on, ...more });
   const gap = (key, on, more) => ({ kind:"gap", ms:waits[key], on, ...more });
   const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"きみの ばん！", on, ...more });
-  const practice = (a, on) => [boy(a, on), gap("enja", on), boyJa(a, on), gap("jaen", on),
+  // 英語の後は、いつも子どもが声に出す番。日本語は先に1回だけ聞かせる（Kimi決定、2026-12-30）。
+  const practice = (a, on) => [boyJa(a, on), gap("jaen", on),
     Array.from({ length:repeats }, () => [boy(a, on), child(on), gap("repeat", on)])];
   // 答えがいくつもあるときの、カードの並び。選んだ答えが先。
   const order = (q, picked) => [picked, ...q.answers.keys()].filter((x, i, list) => list.indexOf(x) === i);
@@ -58,17 +60,17 @@
       child(i, { label:"まねしてみよう！", stage:"said", card:picked })];
     if (q.answers.length === 1) return [own, gap("breath", i, { stage:"said" })];
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
-      order(q, picked).slice(1).map(card => {
+      order(q, picked).slice(1).map((card, at) => {
         const more = { stage:"all", card };
-        return [gap("card", i, { stage:"all" }), boy(q.answers[card], i, more), gap("enja", i, more), boyJa(q.answers[card], i, more)];
+        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), gap("jaen", i, more), boy(q.answers[card], i, more)];
       }), gap("after", i, { stage:"all" })];
   }
   function build(screen, index = 0, picks = [], praise = praises[0]) {
     const q = lesson[index], picked = picks[index] || 0;
     const steps = {
       home:() => [],
-      choose:() => [teacher(q, "q"), gap("enja"), teacherJa(q, "q"), q.answers.length > 1 ? [gap("jaen"), guide("n-choose")] : []],
-      answer:() => [gap("ask"), practice(q.answers[picked], picked),
+      choose:() => [teacherJa(q, "q"), gap("jaen"), teacher(q, "q"), gap("echo"), q.answers.length > 1 ? guide("n-choose") : []],
+      answer:() => [q.answers.length > 1 ? gap("ask") : [], practice(q.answers[picked], picked),
         q.answers.length > 1 ? [gap("card"), guide("n-all"), order(q, picked).slice(1).map(i => [gap("card"), practice(q.answers[i], i)])].flat(9).map(step => ({ ...step, others:true })) : [],
         gap("card")],
       talk:() => [guide("n-talk"), gap("card", 0), lesson.map((item, i) => conversation(item, i, picks[i] || 0))],
