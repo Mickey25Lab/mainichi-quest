@@ -147,13 +147,13 @@
     if (profileStore.listProfiles().length && Object.keys(readLinks()).length === 0 || profileStore.hasLegacyChildData()) { otherRecords(); return; }
     show("マイクエへ ようこそ", ({ button, submit, error }) => {
       const code = codeInput({ autocapitalize: "characters" });
-      const passphrase = codeInput({ inputMode: "numeric" });
+      const passphrase = codeInput({ autocapitalize: "none" });
       error.textContent = message;
       return [
         lead("おうちの方が入力してください。\nお渡しした「招待コード」と「合言葉」を使います。"),
         ...field("family-code", "招待コード", code),
+        ...field("family-passphrase", "合言葉", passphrase),
         hint("大文字・小文字の区別や、ハイフンは気にしなくて大丈夫です。"),
-        ...field("family-passphrase", "合言葉（数字6けた）", passphrase),
         error,
         submit("次へ", () => redeem({ code: code.value, passphrase: passphrase.value })),
         button("sub", "ほかのコードを使う（復旧・買い替え）", () => otherCode()),
