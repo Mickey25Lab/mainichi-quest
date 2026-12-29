@@ -245,6 +245,80 @@ module.exports = [
       }
     }
   }})),
+  // MQ-135: the vehicle detail must not replay the sparkle of a gauge that was full in the last question.
+  {id:"detail-gauge", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewState=state;window.reviewDetail=openVehicleDetail;})();")});
+    });
+    for(const [name,seed] of [["energy",{friendship:5,friendly:true,energy:29}],["friendship",{friendship:4,friendly:false,energy:0}]]){
+      // A fresh profile each time: a finished mode cannot be started again on the same day.
+      await start(page,url);
+      await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
+        .setRewardProgress(Array.from({length:20},()=>({discovered:true,stage:2,masterMedal:false,...seed}))),seed);
+      await page.reload();
+      await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
+      if(await page.locator("#level-up-overlay").isVisible())await page.locator("#level-up-close").click();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-normal").click();
+      await page.locator("#play-screen.active").waitFor({timeout:30000});
+      await page.waitForFunction(()=>window.reviewState.current&&!window.reviewState.transitioning,null,{timeout:30000});
+      await page.evaluate(()=>{window.reviewState.initialIndex=window.reviewState.questions.length-1;});
+      const [,a,b]=(await page.locator("#problem-card").innerText()).match(/(\d+)\s*÷\s*(\d+)/).map(Number);
+      for(const d of String(Math.floor(a/b)))await page.locator('.number-key[data-number="'+d+'"]').click();
+      if(a%b===0)await page.locator("#no-remainder-key").click();
+      else {await page.locator("#remainder-key").click();await page.locator('.number-key[data-number="'+a%b+'"]').click();}
+      // The real sparkle still plays before the acquisition.
+      await page.locator("#vehicle-progress-ui .is-gauge-full").waitFor({timeout:15000});
+      await page.waitForFunction(()=>!document.querySelector("#play-screen").classList.contains("active"),null,{timeout:45000});
+      await page.evaluate(()=>window.reviewDetail(0));
+      await page.locator("#collection-detail-screen.active #detail-progress-ui > *").waitFor();
+      await page.waitForTimeout(1200);
+      const sparkling=await page.locator("#detail-progress-ui .is-gauge-full").count();
+      console.log("MQ-135",name,sparkling);
+      if(!process.env.REVIEW_BASE)assert.equal(sparkling,0);
+      await snap(name);
+      await page.evaluate(()=>localStorage.clear());
+    }
+  }},
+  // MQ-134: a zero before the first quotient digit skips the slot; a zero inside the quotient is written.
+  {id:"long-division-zero", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await page.route("**/app.js",async route=>{
+      const response=await route.fetch();
+      await route.fulfill({response,body:(await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewState=state;window.reviewDivision=setupLongDivision;})();")});
+    });
+    await start(page,url);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-long-division").click();
+    await page.locator("#play-screen.active").waitFor({timeout:30000});
+    await page.waitForFunction(()=>window.reviewState.current&&!window.reviewState.transitioning,null,{timeout:30000});
+    const ask=(dividend,divisor)=>page.evaluate(q=>{Object.assign(window.reviewState.current,q);window.reviewDivision(window.reviewState.current);},
+      {dividend,divisor,quotient:Math.floor(dividend/divisor),remainder:dividend%divisor});
+    const press=n=>page.locator('.number-key[data-number="'+n+'"]').click();
+    const slots=()=>page.locator("#long-division-slots .long-division-slot").evaluateAll(all=>all.map(e=>
+      (e.classList.contains("is-skipped-or-unused")?"skip":e.textContent||"-")+(e.classList.contains("is-active")?"*":"")).join(" "));
+    await ask(912,3);
+    await press(0);assert.equal(await slots(),"0 -* -","a zero where a digit is needed is written as before");
+    await page.locator("#clear-key").click();
+    for(const n of [3,0,4])await press(n);
+    assert.equal(await slots(),"3 0 4");
+    await ask(618,9);
+    await press(0);
+    assert.equal(await slots(),"skip -* -");
+    await snap("skipped");
+    await page.locator("#clear-key").click();assert.equal(await slots(),"-* - -");
+    await page.locator("#long-division-skip-key").click();assert.equal(await slots(),"skip -* -");
+    await ask(424,6);
+    for(const n of [0,7,0])await press(n);
+    assert.equal(await slots(),"skip 7 0");
+    await snap("inside-zero");
+    await press(4);
+    await page.waitForFunction(()=>document.querySelector("#question-answer-card").classList.contains("correct"));
+    await snap("correct");
+    assert.equal(await page.locator("#long-division-skip-key").count(),1);
+  }},
   // MQ-125: the rarity badge in every acquisition scene, longest name (four stars) included.
   {id:"rarity-badge", video:true, async run({page,url,snap}) {
     await page.route("**/app.js",async route=>{
@@ -607,7 +681,10 @@ module.exports = [
       // 英語 → 日本語 → 1回目のまね、の順に進める。
       await page.waitForFunction(()=>window.reviewSaid===1);
       await snap(part+"-listen");
-      for(const said of [2,3]){await page.evaluate(()=>window.reviewEnd());await page.waitForFunction(n=>window.reviewSaid===n,said);}
+      for(const said of [2,3]){
+        await page.evaluate(()=>window.reviewEnd());await page.waitForFunction(n=>window.reviewSaid===n,said);
+        if(said===2)await snap(part+"-meaning");
+      }
       await page.evaluate(()=>window.reviewEnd());
       await page.locator(".word-lesson-cue.is-turn").waitFor();
       await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});

@@ -71,6 +71,8 @@
   // 次の言葉に移るまでは出したままにする。最初の英語と日本語がない言葉では、ずっと出す。
   // 子どもの番だけ、しゃべっている顔の口が動く。
   function showGuide(on) { get("word-lesson-guide").className = "word-lesson-guide" + (on ? "" : " is-waiting"); }
+  // 日本語の意味は、日本語の声が始まるときに出す。日本語の声がない言葉では、最初から出す（MQ-138）。
+  function showMeaning(on) { get("word-lesson-meaning").className = on ? "" : "is-waiting"; }
   function childTurn(on) { get("word-lesson-cue").className = "word-lesson-cue" + (on ? " is-turn" : ""); }
   function showAction(label) {
     get("word-lesson-action").textContent = label || "";
@@ -135,9 +137,10 @@
     round.done = 0;
     renderDots();
     showGuide(!round.intro);
+    showMeaning(!round.intro);
     if (!round.intro) { repeat(delay, 1); return; }
     say(delay, present, null, {}, () =>
-      say(meaningMs, present, null, { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
+      say(meaningMs, present, () => showMeaning(true), { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
   }
   function repeat(delay, count) {
     say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); showGuide(true); }, {}, () => {

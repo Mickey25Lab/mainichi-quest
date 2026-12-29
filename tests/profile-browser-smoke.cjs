@@ -525,7 +525,7 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  const page=await context.newPage();
  // まねする時間（2秒）と声の間を縮め、声は鳴らさずに終わらせる。
  await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600,500].includes(ms)?5:ms,...rest);});
- const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){setTimeout(()=>on.onend?.(),5);}};});
+ const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){const end=()=>window.holdVoice?setTimeout(end,20):on.onend?.();setTimeout(end,5);}};});
  const errors=watchErrors(page);
  await createInitialProfile(page,"ことばテスト");
  await page.evaluate(()=>{
@@ -541,10 +541,13 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  await page.reload();
  await quietVoice();
  const imitateThenTest=async button=>{
+  // 確認が終わるまで声を止め、短くした間のうちに次の画面へ進まないようにする。
+  await page.evaluate(()=>{window.holdVoice=true;});
   await button.click();
   await page.locator("#word-lesson-screen.active").waitFor();
   assert.equal(await page.locator("#word-lesson-word").isVisible(),true);
   assert.equal(await page.locator("#word-lesson-meaning").isVisible(),true);
+  await page.evaluate(()=>{window.holdVoice=false;});
   await page.locator("#word-lesson-action",{hasText:"はじめる"}).click();
  };
  await page.locator("#start-button").click();
