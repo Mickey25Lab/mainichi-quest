@@ -1,0 +1,133 @@
+// MQ-155 (step 5): the background music at work. The real music code from
+// dist/app.js runs on the stand-in page and device (tests/page-lifecycle-helper.cjs)
+// with a stand-in for the browser's sound output: it plays nothing, and keeps
+// what the app asked of it (which file loops, how the volume is faded, when
+// the output is suspended or resumed). Music files are "fetched" from memory.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { loadPageLifecycle, plain } = require("./page-lifecycle-helper.cjs");
+
+// The browser's sound output.
+//   resume … what ctx.resume() does: "ok" (sound runs), "blocked" (the browser never answers,
+//            as before a user gesture) or "ignored" (it answers, but sound stays suspended)
+//   loads  … "auto" (a music file arrives at once) or "manual" (when the test calls deliver())
+function makeSound({ resume = "ok", loads = "auto", initialState = "running" } = {}) {
+  const sound = { resume, loads, contexts:[], sources:[], gains:[], oscillators:[], fetched:[], waitingLoads:[], audioElements:[] };
+  class Level {
+    constructor(value) { this.value = value; this.changes = []; }
+    setValueAtTime(value, time) { this.changes.push(["set", value, time]); this.value = value; }
+    linearRampToValueAtTime(value, time) { this.changes.push(["ramp", value, time]); }
+    exponentialRampToValueAtTime(value, time) { this.changes.push(["exponential", value, time]); }
+    setTargetAtTime(value, time, constant) { this.changes.push(["target", value, time, constant]); }
+    cancelScheduledValues(time) { this.changes.push(["cancel", time]); }
+  }
+  const node = (extra) => ({ connectedTo:[], connect(target) { this.connectedTo.push(target); return target; }, disconnect() { this.disconnected = true; }, ...extra });
+  class AudioContext {
+    constructor() {
+      Object.assign(this, { state:initialState, currentTime:2, destination:node({ name:"speakers" }), listeners:[], resumeCalls:0, suspendCalls:0 });
+      sound.contexts.push(this);
+    }
+    addEventListener(type, handler) { if (type === "statechange") this.listeners.push(handler); }
+    // The browser changes the state of the output and tells the page.
+    become(state) { this.state = state; this.listeners.forEach((handler) => handler({ type:"statechange" })); }
+    resume() {
+      this.resumeCalls += 1;
+      if (sound.resume === "blocked") return new Promise(() => {});
+      if (sound.resume === "ok") this.become("running");
+      return Promise.resolve();
+    }
+    suspend() { this.suspendCalls += 1; this.become("suspended"); return Promise.resolve(); }
+    createGain() { const gain = node({ gain:new Level(1) }); sound.gains.push(gain); return gain; }
+    createDynamicsCompressor() { return node({ threshold:new Level(0), ratio:new Level(1) }); }
+    createOscillator() {
+      const oscillator = node({ type:"sine", frequency:new Level(440), start(time) { this.startedAt = time; }, stop(time) { this.stoppedAt = time; } });
+      sound.oscillators.push(oscillator);
+      return oscillator;
+    }
+    createBufferSource() {
+      const source = node({ buffer:null, loop:false, started:false, stopped:false, start(when, offset) { this.started = true; this.offset = offset; }, stop() { this.stopped = true; } });
+      sound.sources.push(source);
+      return source;
+    }
+    decodeAudioData(file, resolve) {
+      const samples = new Float32Array(1200).fill(0.5);
+      resolve({ file:file.file, duration:120, sampleRate:10, length:1200, numberOfChannels:1, getChannelData:() => samples });
+    }
+  }
+  const fetch = (url) => {
+    sound.fetched.push(url);
+    const response = { ok:true, arrayBuffer:async () => ({ file:path.basename(url) }) };
+    return sound.loads === "auto" ? Promise.resolve(response) : new Promise((resolve) => sound.waitingLoads.push(() => resolve(response)));
+  };
+  // The app must never fall back to a plain <audio> element for the music.
+  class Audio { constructor(...args) { sound.audioElements.push(args); } }
+  return { ...sound, sound, AudioContext, fetch, Audio };
+}
+
+// What showScreen does besides choosing the music belongs to other tests.
+const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer", "closeFusionLabVisit", "setRewardScreenInputLock", "cancelCollectionDrag", "clearRewardCurtain",
+  "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
+  "recordBgmDiagnostic", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError"];
+
+// options: resume, loads, initialState (see makeSound), store (saved text), entries (more names whose real code runs),
+//          started: false to leave the app before the point where startup lets the music load.
+// The body receives the page (see loadPageLifecycle) plus what is needed to follow the music.
+function loadBgm({ resume, loads, initialState, store = {}, entries = [], started = true } = {}, body) {
+  const resolved = () => Promise.resolve();
+  return loadPageLifecycle({
+    entries:["showScreen", "preloadAfterStartup", "suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "stopBackgroundMusic",
+      "setBackgroundMusicDucked", "loadBgmEnabledPreference", ...entries],
+    stop:besideTheMusic,
+    startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference"],
+    store,
+    globals:(device) => {
+      const made = makeSound({ resume, loads, initialState });
+      Object.assign(device.window, { AudioContext:made.AudioContext });
+      return { fetch:made.fetch, Audio:made.Audio, gameInitialized:false, preloadImage:resolved, loadModeSelectFonts:resolved, loadDeferredScreenImages:resolved,
+        readAheadQuestionBackgrounds:resolved, loadCharacterInfoEntries:resolved, preloadStartSound() {}, withTimeout:(promise) => promise, __sound:made.sound };
+    }
+  }, async (page) => {
+    const sound = page.context.__sound;
+    // The lesson screens are not in index.html: the lesson scripts add them to the page when they load.
+    for (const id of plain(page.get("screens"))) {
+      if (page.document.getElementById(id)) continue;
+      const element = page.document.createElement("section");
+      element.id = id; element.className = "screen";
+      page.document.getElementById("app").append(element);
+    }
+    // Lets everything that was waiting on a promise go on.
+    const settle = async () => { for (let round = 0; round < 6; round += 1) await new Promise((resolve) => setImmediate(resolve)); };
+    const context = () => { assert.equal(sound.contexts.length, 1, "the app uses one sound output"); return sound.contexts[0]; };
+    // The music's own volume control (made once, the first time music starts).
+    const musicGain = () => page.get("state").bgmGain;
+    const music = {
+      sound, settle, context, gain:musicGain,
+      // The files that are sounding now.
+      playing:() => sound.sources.filter((source) => source.started && !source.stopped).map((source) => source.buffer.file),
+      sources:() => sound.sources.filter((source) => source.started),
+      // A point in time on the sound output's own clock, `seconds` from now.
+      in:(seconds) => context().currentTime + seconds,
+      // The last fade asked of the music volume: ["ramp", level, time].
+      lastFade:() => musicGain().gain.changes.filter((change) => change[0] === "ramp").at(-1),
+      fades:() => musicGain().gain.changes.filter((change) => change[0] === "ramp"),
+      // The volume a track is played at, from the app's own table.
+      volume:(group) => page.get("bgmConfig").tracks[group].normalVolume,
+      file:(group) => path.basename(page.get("bgmConfig").tracks[group].filePath),
+      // The waiting music files arrive.
+      async deliver() { sound.waitingLoads.splice(0).forEach((arrive) => arrive()); await settle(); },
+      // The app shows a screen, as its own navigation does.
+      async show(screenId) { page.get("showScreen")(screenId); await settle(); },
+      // The page goes to the background / comes back, as the browser reports it.
+      hide() { page.document.hidden = true; page.fireDocument("visibilitychange"); },
+      async unhide() { page.document.hidden = false; page.fireDocument("visibilitychange"); await settle(); }
+    };
+    if (started) {
+      page.get("showScreen")("start-screen");
+      await page.get("preloadAfterStartup")();
+      await settle();
+    }
+    return body({ ...page, ...music, music });
+  });
+}
+
+module.exports = { loadBgm, makeSound };
