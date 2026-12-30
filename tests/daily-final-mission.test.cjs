@@ -1,16 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const vm = require("node:vm");
 const { loadModeRuntime, loadModeSelect } = require("./mode-select-helper.cjs");
-const { plain } = require("./app-runtime-helper.cjs");
-const app = fs.readFileSync(require("node:path").join(__dirname, "../dist/app.js"), "utf8");
-const first = app.indexOf("  function dailyMissionCompletionTransition(");
-const last = app.indexOf("  function completeDailyMissionRound(", first);
-assert.ok(first >= 0 && last > first);
-const sandbox = vm.createContext({});
-vm.runInContext(app.slice(first,last), sandbox);
-const detect = (items, mode) => vm.runInContext("dailyMissionCompletionTransition(" + JSON.stringify(items) + "," + JSON.stringify(mode) + ")", sandbox);
+const { runApp, plain } = require("./app-runtime-helper.cjs");
+const { loadRewardFlow, metVehicle, friendVehicle } = require("./reward-flow-helper.cjs");
+const detect = (items, mode) => runApp({ take:["dailyMissionCompletionTransition"], page:false }, (app) => {
+  app.context.__items = JSON.stringify(items);
+  app.context.__mode = mode;
+  return app.get("dailyMissionCompletionTransition(JSON.parse(__items), __mode)");
+});
 test("final incomplete target is detected exactly once", () => {
   assert.equal(detect([{id:"normal",remaining:1},{id:"counting1",remaining:0}], "normal"), true);
   assert.equal(detect([{id:"normal",remaining:0},{id:"counting1",remaining:0}], "normal"), false);
@@ -145,13 +143,80 @@ test("parent can set every mode to zero without persisting before Save", () => {
   });
 });
 
-test("quest reward quantity and timer fallback remain separate from phonics", () => {
-  assert.match(app, /if \(questBonusSelecting\) return \{ friendship:5, energy:9 \+ \(/);
-  assert.match(app, /function startQuestBonusTimer\(\) \{[^]*?questBonusDeadline = Date\.now\(\) \+ 30000/);
-  assert.match(app, /const displayed = remaining <= 10 \? remaining : Math\.ceil\(remaining \/ 10\) \* 10/);
-  assert.match(app, /const candidates = collectionDisplayOrder\.filter\(index => vehicleProgress\(index\)\.discovered\)/);
-  assert.match(app, /Math\.floor\(Math\.random\(\) \* candidates\.length\)/);
-  assert.match(app, /const amounts ?= ?phonicsGrowthAmounts\(\)/);
+// MQ-155 (step 6): the quest bonus, from the choice of a vehicle to what is saved,
+// with the real profile store (tests/reward-flow-helper.cjs). The garage's own
+// look, the charge animation and the way back to the garage are recorders.
+const garageParts = ["renderCollectionGrid", "setCollectionCategory", "prepareCollectionCategoryTabs", "sizeCollectionStage", "preloadCollectionVehicleArtwork", "openNormalCollectionAfterPhonicsReward", "playFusionLight"];
+const today = "2026-01-15";
+// random … what Math.random answers; level … the level the reward was fixed at when the last quest was done
+function questBonus({ saved, random = 0, level = null }, body) {
+  return loadRewardFlow({
+    saved, spies:garageParts, entries:["beginDailyBonusFlow", "selectDailyBonusVehicle", "applyPhonicsRewardGrowth", "phonicsGrowthAmounts"],
+    globals:() => { const math = Object.create(Math); math.random = () => random; return { Math:math }; }
+  }, async (flow) => {
+    const { store, document, events } = flow;
+    store.setProfileLearningSettings(store.getActiveProfileId(), onlyThese({ normal:1 }));
+    store.setDailyMission({ date:today, completedCounts:{ normal:1 }, ...(level ? { questRewardLevel:level } : {}) });
+    for (let index = 0; index < 20; index += 1) { const card = document.createElement("button"); card.className = "collection-card"; card.dataset.vehicle = String(index); document.getElementById("collection-grid").append(card); }
+    // The charge runs until the test ends it.
+    const charges = [];
+    flow.window.MQCharge = (asked) => new Promise((resolve) => { charges.push({ ...asked, end:resolve }); });
+    const start = async () => { flow.get("beginDailyBonusFlow")(); await flow.settle(); events.length = 0; };
+    const commits = () => flow.names().filter((name) => name === "commitRewardProgressWithPoints").length;
+    const searching = () => document.getElementById("phonics-cross-scan") !== null;
+    return body({ ...flow, charges, start, commits, searching, seconds:() => flow.el("collection-seconds").textContent, choose:(index) => flow.get("selectDailyBonusVehicle")(index) });
+  });
+}
+
+test("quest reward quantity and timer fallback remain separate from phonics", async () => {
+  const saved = { 2:friendVehicle(5), 5:friendVehicle(5), 9:friendVehicle(5) };
+  // Left alone for 30 seconds, the bonus goes to one of the vehicles the child has met.
+  for (const [random, chosen] of [[0, 2], [0.5, 5], [0.999999, 9]]) {
+    await questBonus({ saved, random, level:3 }, async (bonus) => {
+      await bonus.start();
+      const shown = [bonus.seconds()];
+      for (let second = 1; second < 30; second += 1) {
+        await bonus.pass(1000);
+        shown.push(bonus.seconds());
+        assert.equal(bonus.searching(), false);
+      }
+      // In steps of ten, then every second.
+      assert.deepEqual(shown.map(Number), [30, ...Array(9).fill(30), ...Array(10).fill(20), 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+      assert.deepEqual(bonus.charges, []);
+      await bonus.pass(1000);
+      assert.deepEqual([bonus.charges.length, bonus.searching()], [1, false], "straight to the charge, without the searchlight");
+      assert.deepEqual([bonus.charges[0].kind, bonus.charges[0].amount], ["quest", 12]);
+      bonus.charges[0].end();
+      await bonus.pass(100);
+      const { progress } = bonus.onDisk();
+      assert.deepEqual([2, 5, 9].map((index) => progress[index].energy), [2, 5, 9].map((index) => index === chosen ? 12 : 0));
+    });
+  }
+  // Nothing met yet: the app introduces the first vehicle, so the bonus is never lost.
+  await questBonus({ saved:{} }, async (bonus) => {
+    await bonus.start();
+    await bonus.pass(30000);
+    bonus.charges[0].end();
+    await bonus.pass(100);
+    assert.deepEqual(bonus.onDisk().progress.map((entry) => entry.discovered), Array.from({ length:20 }, (_, index) => index === 0));
+    assert.equal(bonus.onDisk().progress[0].friendly, true);
+    assert.equal(bonus.store.getQuestBonusClaimDate(), today);
+  });
+  // The quest gives 9 and the level; a phonics video gives its own fixed amounts.
+  await questBonus({ saved }, async (bonus) => {
+    const amounts = () => plain(bonus.get("phonicsGrowthAmounts")());
+    const video = bonus.get("phonicsYoutube");
+    assert.deepEqual(amounts(), { friendship:5, energy:15 });
+    video.rewardAlmostZero = true;
+    assert.deepEqual(amounts(), { friendship:1, energy:5 });
+    bonus.get("applyPhonicsRewardGrowth")(2);
+    assert.equal(bonus.onDisk().progress[2].energy, 5);
+    assert.equal(bonus.store.getQuestBonusClaimDate(), null, "a video does not use up the quest bonus");
+    // Without a level fixed at the last quest, today's level counts.
+    await bonus.start();
+    const points = bonus.onDisk().points;
+    assert.deepEqual(amounts(), { friendship:5, energy:9 + bonus.get("levelSystem").levelAt(points) });
+  });
 });
 
 test("tablet-only ruby and highest-priority quest action styles remain scoped", () => {
@@ -161,13 +226,43 @@ test("tablet-only ruby and highest-priority quest action styles remain scoped", 
   assert.match(styles, /#quest-bonus-continue:not\(\[hidden\]\) \{[\s\S]*?z-index:10001 !important/);
 });
 
-test("quest chosen vehicle reuses shared spotlight zoom and charging", () => {
-  const select = app.slice(app.indexOf("function selectDailyBonusVehicle("), app.indexOf("function selectTimeEnergyVehicleOnTimeout("));
-  assert.match(select, /if \(questBonusSelecting\) \{[^]*?const amounts = phonicsGrowthAmounts\(\);\s*void animateSelectedVehicleCharge\(vehicleIndex, amounts, \(\) => applyPhonicsRewardGrowth\(vehicleIndex,/);
-  // A timed-out choice enters the same charge flow, without a searchlight.
-  const timer = app.slice(app.indexOf("function updateQuestBonusTimer("), app.indexOf("function startQuestBonusTimer("));
-  assert.match(timer, /selectDailyBonusVehicle\(/);
-  assert.doesNotMatch(timer, /runPhonicsCrossScan/);
+test("quest chosen vehicle reuses shared spotlight zoom and charging", async () => {
+  await questBonus({ saved:{ 2:friendVehicle(3), 5:friendVehicle(5) }, level:4 }, async (bonus) => {
+    await bonus.start();
+    await bonus.pass(3000);
+    bonus.choose(7);
+    await bonus.settle();
+    assert.equal(bonus.charges.length, 0, "a vehicle not met yet cannot be chosen");
+    bonus.choose(2);
+    await bonus.settle();
+    assert.deepEqual([bonus.charges.length, bonus.charges[0].kind, bonus.charges[0].amount, bonus.searching()], [1, "quest", 13, false]);
+    assert.ok(bonus.document.getElementById("phonics-reward-scrim"), "the garage is dimmed around it");
+    // While it charges nothing is saved, no other choice counts and the 30 seconds have stopped.
+    const shown = bonus.seconds();
+    bonus.choose(5);
+    await bonus.pass(40000);
+    assert.equal(bonus.seconds(), shown);
+    assert.deepEqual([bonus.charges.length, bonus.commits(), bonus.onDisk().progress[2].energy], [1, 0, 0]);
+    bonus.charges[0].end();
+    await bonus.pass(100);
+    // The energy that was shown is stored, together with today's claim, in one write.
+    assert.deepEqual([bonus.commits(), bonus.onDisk().progress[2].energy, bonus.onDisk().progress[5].energy, bonus.store.getQuestBonusClaimDate()], [1, 13, 0, today]);
+    assert.deepEqual(bonus.spies.openNormalCollectionAfterPhonicsReward.calls.map((call) => call[0]), [120000], "then two minutes in the garage");
+    await bonus.pass(40000);
+    bonus.choose(5);
+    await bonus.settle();
+    assert.deepEqual([bonus.charges.length, bonus.commits()], [1, 1]);
+  });
+  // A vehicle that is not a friend yet gets its hearts, and becomes one.
+  await questBonus({ saved:{ 2:metVehicle(1) } }, async (bonus) => {
+    await bonus.start();
+    bonus.choose(2);
+    await bonus.settle();
+    assert.equal(bonus.charges[0].label, "♥5");
+    bonus.charges[0].end();
+    await bonus.pass(100);
+    assert.deepEqual([bonus.onDisk().progress[2], bonus.onDisk().history.map((entry) => entry.acquisitionType)], [friendVehicle(2), ["friendship_complete"]]);
+  });
 });
 
 test("quest button visibility is based on daily completion and active profile claim, not animations", () => {
