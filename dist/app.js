@@ -2121,9 +2121,36 @@
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
   }
-  function preloadNormalQuestionBackgrounds() {
-    vehicles.filter((vehicle) => vehicle.rarity === "normal")
-      .forEach((vehicle) => preloadDecodedImage(playBackgroundPath(vehicle.index), "low").catch(() => {}));
+  // MQ-1: images that the first screen does not need wait until the startup
+  // loader has finished, then load one at a time. A screen that needs one of
+  // them sooner still gets it at once through preloadDecodedImage.
+  const stagedImageQueue = [];
+  const stagedPlayBackgroundLimit = 20;
+  let stagedImageLoading = false;
+  function afterStartupLoader(callback) {
+    if ($("startup-loader")?.hidden !== false) callback();
+    else window.addEventListener("mique-startup-finished", callback, { once:true });
+  }
+  function runStagedImageQueue() {
+    if (stagedImageLoading) return;
+    let path = stagedImageQueue.shift();
+    while (path && hasPreloadedImage(path)) path = stagedImageQueue.shift();
+    if (!path) return;
+    stagedImageLoading = true;
+    preloadDecodedImage(path, "low").catch(() => {}).then(() => { stagedImageLoading = false; runStagedImageQueue(); });
+  }
+  function queueStagedImages(paths) {
+    paths.forEach((path) => { if (path && !hasPreloadedImage(path) && !stagedImageQueue.includes(path)) stagedImageQueue.push(path); });
+    afterStartupLoader(runStagedImageQueue);
+  }
+  // The next vehicle is only known when it is drawn, and its background is
+  // loaded at that moment. These are a head start for likely draws, capped so
+  // the amount does not grow with the number of vehicles.
+  function stagedPlayBackgroundPaths() {
+    const recent = new Set(state.recentVehicleHistory);
+    return vehicles.filter((vehicle) => vehicle.rarity === "normal" && !recent.has(vehicle.index))
+      .slice(0, stagedPlayBackgroundLimit)
+      .map((vehicle) => playBackgroundPath(vehicle.index));
   }
   function preloadRemainingVehicleArtwork() {
     vehicles.forEach((vehicle) => {
@@ -2214,9 +2241,12 @@
     return shuffled;
   }
   function preloadImages() {
-    [startKeyVisualPath, topBackgroundPath, topStartButtonPath, topCollectionButtonPath, topCollectionUsedButtonPath, modeSelectPath, discoveryBubblePath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp"].forEach((path) => preloadDecodedImage(path).catch(() => {}));
-    rewardBackplates.slice(1).forEach((file) => preloadDecodedImage(`./assets/ui/reward_popup/${file}`, "low").catch(() => {}));
-    preloadNormalQuestionBackgrounds();
+    [startKeyVisualPath, topStartButtonPath, topCollectionButtonPath, topCollectionUsedButtonPath].forEach((path) => preloadDecodedImage(path).catch(() => {}));
+    queueStagedImages([
+      modeSelectPath, topBackgroundPath, discoveryBubblePath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp",
+      ...rewardBackplates.slice(1).map((file) => `./assets/ui/reward_popup/${file}`),
+      ...stagedPlayBackgroundPaths()
+    ]);
   }
   let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
@@ -9502,7 +9532,9 @@
   setupBgmDiagnostics();
   state.bgmEnabled = loadBgmEnabledPreference();
   updateBgmToggleButton();
-  syncBackgroundMusicForActiveScreen();
+  // MQ-1: the top-screen BGM is downloaded once the startup loader has
+  // finished. Nobody can tap before that, so it still starts on the first tap.
+  afterStartupLoader(syncBackgroundMusicForActiveScreen);
   updateVersionLabelWithPreviewMetadata();
   beginProfileExperience();
   window.setInterval(updateTopCollectionButton, 60000);
