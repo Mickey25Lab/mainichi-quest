@@ -20,7 +20,14 @@
   function rememberGenders(storage, genders) {
     const before = readGenders(storage);
     if (Object.entries(genders).every(([id, gender]) => before[id] === gender)) return false;
-    storage.setItem(GENDERS_KEY, JSON.stringify({ schemaVersion: 1, genders: { ...before, ...genders } }));
+    const value = JSON.stringify({ schemaVersion: 1, genders: { ...before, ...genders } });
+    try {
+      storage.setItem(GENDERS_KEY, value);
+    } catch (error) {
+      // MQ-154：保存の失敗を記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
+      try { globalThis.MQProfileStorage?.recordSaveFailure?.({ operation: "rememberGenders", target: "avatar", key: GENDERS_KEY, value, error, storage }); } catch (_) {}
+      throw error;
+    }
     return true;
   }
   // 女の子はすみれ。男の子、「回答しない」、未登録はミナト（Kimi決定 2026-12-30）。

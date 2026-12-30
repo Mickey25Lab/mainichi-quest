@@ -353,6 +353,58 @@ test("前からの記録を選んで引き継ぎ、失敗してもやり直せ�
   assert.deepEqual(page.errors, []);
 });
 
+// MQ-154：子どもと端末内プロフィールの対応を保存できないときも、画面の動きは変えず、失敗だけを記録する。
+test("対応の保存に失敗すると、これまでどおり「まだ引き継げていません」になり、失敗が記録される (MQ-154)", async (t) => {
+  const page = await openDevice(t, "");
+  await page.locator("#profile-setup-overlay").waitFor();
+  await ready(page);
+  await page.fill("#profile-setup-name", "まえから");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  await page.goto(`${baseUrl}/?family=1`);
+  await ready(page);
+  const before = players(await storage(page));
+  const home = await newFamily();
+  await openManager(page);
+  await enterInvite(page, home.invite);
+  await title(page, "復旧コードをメモしてください");
+  await press(page, "次へ");
+  await title(page, "この端末の記録を引き継ぐ");
+  await page.locator(".family-row", { hasText: "まえから" }).getByRole("button", { name: "引き継ぐ" }).click();
+  await title(page, "まえからさんの登録");
+  await page.fill("#family-nickname", "そら");
+  await press(page, "女の子");
+  await page.getByLabel("生まれた年", { exact: true }).selectOption("2020");
+  await page.getByLabel("生まれた月", { exact: true }).selectOption("4");
+  await page.evaluate(() => {
+    const originalSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "mq-family:links-v1") throw new DOMException(`Setting the value of '${key}' exceeded the quota.`, "QuotaExceededError");
+      return originalSet.call(this, key, value);
+    };
+    window.restoreSetItem = () => { Storage.prototype.setItem = originalSet; };
+  });
+  await press(page, "登録して引き継ぐ");
+  await title(page, "まだ引き継げていません");
+  const records = await page.evaluate(() => window.MQProfileStorage.getSaveFailureDiagnostics());
+  assert.deepEqual(records.map((entry) => [entry.operation, entry.target, entry.errorName]), [["saveLinks", "familyAccount", "QuotaExceededError"]]);
+  const data = await storage(page);
+  assert.equal(data["mq-family:links-v1"], undefined, "対応は保存されていない");
+  assert.deepEqual(JSON.parse(data["mq-001:save-failure-diagnostics-v1"]), records, "控えにも同じ記録が残る");
+  const [user] = (await family.getAccount(home.id)).users;
+  for (const word of ["まえから", "そら", "mq-family:", before[0].profileId, user.id]) assert.ok(!JSON.stringify(records).includes(word), `記録に「${word}」を書かない`);
+  assert.equal(players(data)[0].displayName, "まえから", "端末の記録は変わらない");
+
+  // 保存できるようになれば、これまでどおり、やり直して引き継げる。
+  await page.evaluate(() => window.restoreSetItem());
+  await press(page, "もう一度ためす");
+  await title(page, "引き継ぎました");
+  assert.equal((await family.getAccount(home.id)).users.length, 1, "二重に登録しない");
+  assert.deepEqual(JSON.parse((await storage(page))["mq-family:links-v1"]).links, { [user.id]: before[0].profileId });
+  assert.ok(!JSON.stringify(await saves.getSave(home.id, user.id)).includes("save-failure"), "失敗の記録はクラウドへ送らない");
+  assert.deepEqual(page.errors, []);
+});
+
 // プレイヤー機能ができる前からの端末。古い形式の記録は、最初のプレイヤーへ引き継いだ後も、復旧用に残してある。
 const LEGACY_COLLECTION_KEY = "warizan-robot:vehicle-collection-v1";
 const legacyCollection = JSON.stringify(Array.from({ length: 20 }, (_, i) => (i < 4 ? 3 : 0)));

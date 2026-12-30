@@ -7,8 +7,10 @@ function warningText(remaining){return remaining>0&&remaining<=20?`あと${remai
 function displaySeconds(seconds){return seconds<=10?seconds:Math.ceil(seconds/10)*10;}
 const hiragana=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const pendingKey="maique:vehicle-request-pending-v1";
+// MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
+function save(storage,operation,storageKey,value){try{storage.setItem(storageKey,value);}catch(error){try{root.MQProfileStorage?.recordSaveFailure?.({operation,target:"vehicleRequest",key:storageKey,value,error,storage});}catch(_){}throw error;}}
 function pending(storage){const rows=JSON.parse(storage.getItem(pendingKey)||"[]");if(!Array.isArray(rows))throw Error("Invalid pending store");return rows;}
-function markPending(storage,{profileId,date}){if(!profileId)return;const rows=pending(storage).filter(r=>r.profileId!==profileId);storage.setItem(pendingKey,JSON.stringify([...rows,{profileId,date}]));}
+function markPending(storage,{profileId,date}){if(!profileId)return;const rows=pending(storage).filter(r=>r.profileId!==profileId);save(storage,"markPending",pendingKey,JSON.stringify([...rows,{profileId,date}]));}
 function hasPending(storage,profileId,date){return pending(storage).some(r=>r.profileId===profileId&&r.date===date)&&!read(storage).some(r=>r.profileId===profileId&&r.date===date);}
 const ids=new Set(master.map(x=>x.id));
 const groups=[...new Set(master.map(x=>x.group))];
@@ -16,7 +18,7 @@ function read(storage){const raw=storage.getItem(key);if(raw===null)return [];co
 function record(storage,{profileId,date,selected,skip=false,now=new Date()}){
  if(!profileId||!/^\d{4}-\d{2}-\d{2}$/.test(date)||(!skip&&(!Array.isArray(selected)||selected.length<1||selected.length>maxSelections||new Set(selected).size!==selected.length||selected.some(id=>!ids.has(id)))))return false;
  const rows=read(storage);if(rows.some(r=>r.profileId===profileId&&r.date===date))return false;
- storage.setItem(key,JSON.stringify([...rows,{profileId,date,selected:skip?[]:[...selected],skip,at:now.toISOString()}]));return true;
+ save(storage,"record",key,JSON.stringify([...rows,{profileId,date,selected:skip?[]:[...selected],skip,at:now.toISOString()}]));return true;
 }
 function ranking(rows){const counts=new Map();for(const row of rows)for(const id of new Set(row.selected||[]))if(ids.has(id))counts.set(id,(counts.get(id)||0)+1);
  let prev=-1,rank=0;return master.filter(x=>counts.has(x.id)).map(x=>({...x,votes:counts.get(x.id)})).sort((a,b)=>b.votes-a.votes).slice(0,10).map((x,i)=>{if(x.votes!==prev)rank=i+1;prev=x.votes;return {...x,rank};});}
