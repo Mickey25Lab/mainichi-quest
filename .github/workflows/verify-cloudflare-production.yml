@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test-verifier:
@@ -45,3 +46,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/verify-cloudflare-production.mjs
+      # 本番への反映を確認できたときだけ、Jiraに版数とSHAを記録する。
+      - name: Record released PRs in Jira
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: node .github/scripts/sync-jira-status.mjs released
