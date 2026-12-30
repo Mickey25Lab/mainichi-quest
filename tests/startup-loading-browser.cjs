@@ -73,3 +73,31 @@ test("a stalled picture does not keep the app on the startup screen", async (t) 
   await page.locator("#start-button").click();
   await page.locator("#mode-select-screen.active").waitFor({ timeout:15000 });
 });
+
+// On an iPad the page is shrunk to fit, and stays small, when it is larger than the screen even for a moment.
+test("the page is never larger than the screen while styles.css is on its way", async (t) => {
+  const page = await openRegistered(t);
+  await page.setViewportSize({ width:1194, height:834 });
+  await page.route("**/styles.css", async (route) => { await new Promise((resolve) => setTimeout(resolve, 2000)); await route.continue(); });
+  await page.addInitScript(() => {
+    window.pageSizes = [];
+    const sample = () => {
+      const root = document.documentElement;
+      if (root) window.pageSizes.push({ width:root.scrollWidth, height:root.scrollHeight, styled:!root.classList.contains("mq-startup-unstyled") });
+      if (!window.startupFinished) setTimeout(sample, 50);
+    };
+    window.addEventListener("mique-startup-finished", () => { window.startupFinished = true; });
+    sample();
+  });
+  await page.goto(baseUrl, { waitUntil:"commit" });
+  await opened(page);
+  const sizes = await page.evaluate(() => window.pageSizes);
+  assert.ok(sizes.filter((size) => !size.styled).length >= 10, "the test must observe the time before styles.css arrives");
+  assert.ok(sizes.some((size) => size.styled), "the mark is removed once styles.css has arrived");
+  const tooLarge = sizes.filter((size) => size.width > 1194 || size.height > 834);
+  assert.deepEqual(tooLarge.slice(0, 3), [], "the page must fit the screen at every moment of startup");
+  // After startup the top screen is laid out by styles.css as before.
+  const top = await page.evaluate(() => { const box = document.getElementById("start-screen").getBoundingClientRect(); return [box.width, box.height, getComputedStyle(document.getElementById("app")).position]; });
+  assert.deepEqual(top.slice(0, 2), [1194, 834]);
+  assert.notEqual(top[2], "fixed", "the startup-only rule no longer applies");
+});
