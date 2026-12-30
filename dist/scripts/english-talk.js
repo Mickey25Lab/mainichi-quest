@@ -26,52 +26,56 @@
 
   /* ---- 間の長さ（ミリ秒）と回数 ---- */
   const waits = {
-    enja:500, jaen:600, ask:600, card:800, after:3500,
+    enja:500, jaen:600, ask:800, card:800, after:3500,
+    pick:500,    // カードを押してから、男の子の声まで
+    echo:2000,   // 英語を聞いた子どもが、すぐ声に出せる間。次の日本語と重ねない
     wait:2500,   // まねする時間
     repeat:300,  // まねした後
     think:4000,  // 「おはなし」で答える時間
     breath:1000  // 「おはなし」でまねした後。まねする時間と合わせて3.5秒にする
   };
-  const repeats = 2;
+  const repeats = 3;
   const wakeMs = 1200;                          // 端末の音声出力が起きるまで、最初の声を待たせる
   const auto = { home:5000, choose:10000, done:10000 }; // 押されなくても進むまでの時間
   const voiceMs = 1400;                         // ゲージの計算に使う、声1つのおよその長さ
 
   /* ---- 音と場面の並び ---- */
   // kind：teacher＝先生の英語、boy＝男の子の英語、teacher-ja／boy-ja＝日本語、child＝子どもの番、gap＝間。on は光らせる場所。
-  const teacher = (q, on) => ({ kind:"teacher", clip:"english/" + q.id, text:q.en, on });
+  const teacher = (q, on, more) => ({ kind:"teacher", clip:"english/" + q.id, text:q.en, on, ...more });
   const teacherJa = (q, on) => ({ kind:"teacher-ja", clip:"talk/" + q.id, japanese:q.ja, on });
   const guide = (id, on, more) => ({ kind:"teacher-ja", clip:"talk/" + id, japanese:guides[id], on, ...more });
   const boy = (a, on, more) => ({ kind:"boy", clip:"english/" + a.id + "-boy", text:a.en, on, ...more });
   const boyJa = (a, on, more) => ({ kind:"boy-ja", clip:"talk/" + a.id + "-boy", japanese:a.ja, on, ...more });
   const gap = (key, on, more) => ({ kind:"gap", ms:waits[key], on, ...more });
   const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"きみの ばん！", on, ...more });
-  const practice = (a, on) => [boy(a, on), gap("enja", on), boyJa(a, on), gap("jaen", on),
+  // 英語の後は、いつも子どもが声に出す番。日本語は先に1回だけ聞かせる（Kimi決定、2026-12-30）。
+  const practice = (a, on) => [boyJa(a, on), gap("jaen", on),
     Array.from({ length:repeats }, () => [boy(a, on), child(on), gap("repeat", on)])];
   // 答えがいくつもあるときの、カードの並び。選んだ答えが先。
   const order = (q, picked) => [picked, ...q.answers.keys()].filter((x, i, list) => list.indexOf(x) === i);
-  // 「おはなし」の1つ分。stage：ask＝答える番、said＝男の子が答えた後、all＝ほかの答えも並べる。
+  // 「おはなし」の1つ分。stage：blank＝案内中、teacher＝先生だけ、ask＝答える番、said＝男の子が答えた後、all＝ほかの答えも並べる。
+  // 先生が言い終えてから0.8秒は先生だけを見せ、男の子の吹き出しと答える番を同時に出す（Kimi決定、2026-12-30）。
   // 正しい発音を聞いた後に、もう一度まねする（Kimi決定、2026-12-29）。
   function conversation(q, i, picked) {
     const a = q.answers[picked];
-    const own = [teacher(q, i), gap("ask", i), child(i, { ms:waits.think, stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
+    const own = [teacher(q, i, { stage:"teacher" }), gap("ask", i, { stage:"teacher" }), child(i, { ms:waits.think, stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
       child(i, { label:"まねしてみよう！", stage:"said", card:picked })];
     if (q.answers.length === 1) return [own, gap("breath", i, { stage:"said" })];
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
-      order(q, picked).slice(1).map(card => {
+      order(q, picked).slice(1).map((card, at) => {
         const more = { stage:"all", card };
-        return [gap("card", i, { stage:"all" }), boy(q.answers[card], i, more), gap("enja", i, more), boyJa(q.answers[card], i, more)];
+        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), gap("jaen", i, more), boy(q.answers[card], i, more)];
       }), gap("after", i, { stage:"all" })];
   }
   function build(screen, index = 0, picks = [], praise = praises[0]) {
     const q = lesson[index], picked = picks[index] || 0;
     const steps = {
       home:() => [],
-      choose:() => [teacher(q, "q"), gap("enja"), teacherJa(q, "q"), q.answers.length > 1 ? [gap("jaen"), guide("n-choose")] : []],
-      answer:() => [gap("ask"), practice(q.answers[picked], picked),
+      choose:() => [teacherJa(q, "q"), gap("jaen"), teacher(q, "q"), gap("echo"), q.answers.length > 1 ? guide("n-choose") : []],
+      answer:() => [q.answers.length > 1 ? gap("pick") : [], practice(q.answers[picked], picked),
         q.answers.length > 1 ? [gap("card"), guide("n-all"), order(q, picked).slice(1).map(i => [gap("card"), practice(q.answers[i], i)])].flat(9).map(step => ({ ...step, others:true })) : [],
         gap("card")],
-      talk:() => [guide("n-talk"), gap("card", 0), lesson.map((item, i) => conversation(item, i, picks[i] || 0))],
+      talk:() => [guide("n-talk"), gap("card", 0, { stage:"blank" }), lesson.map((item, i) => conversation(item, i, picks[i] || 0))],
       done:() => [{ kind:"teacher", clip:"english/" + praise[0], text:praise[1] }, gap("enja"), { kind:"teacher-ja", clip:"talk/" + praise[0], japanese:praise[2] }]
     }[screen]();
     return steps.flat(9);
@@ -135,9 +139,8 @@
     silence();
     run.picks[run.index] = index;
     Object.assign(run, { screen:"answer", steps:build("answer", run.index, run.picks), at:0 });
-    get("english-talk-row").classList.remove("is-asking");
     if (lesson[run.index].answers.length > 1) all(".et-answer")[index].classList.add("is-mine");
-    showButtons();
+    show(null);
     play();
   }
   // 音の並びが終わったとき。
@@ -149,7 +152,7 @@
     show(null);
     run.state = "waiting";
     showButtons();
-    if (screen === "choose") { get("english-talk-row").classList.add("is-asking"); arm(); }
+    if (screen === "choose") arm();
   }
   // 押されなくても進める。選ばなければ一番左の答え。残りの時間は画面に出さない。
   function arm() {
@@ -216,8 +219,8 @@
       get("english-talk-start").addEventListener("click", startLesson);
     } else if (screen === "choose") {
       body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="et-en">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${english(a.en)}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
-      // カードは、答えを選ぶときだけ反応する。ほかのときは押しても何も起きない。
-      all(".et-answer").forEach((button, i) => button.addEventListener("click", () => { if (run?.screen === "choose" && run.state === "waiting") pick(i); }));
+      // カードは、答えを選ぶときだけ反応する。ほかのときは押しても何も起きない。先生の案内の途中で押したら、案内を切って進む。
+      all(".et-answer").forEach((button, i) => button.addEventListener("click", () => { if (canPick()) pick(i); }));
     } else if (screen === "talk") body("talk", `<div id="english-talk-duel"></div>`);
     else {
       body("done", `<h1><span class="et-en">${english(run.praise[1])}</span><span>${run.praise[2]}</span></h1><div class="et-cheer" id="english-talk-cheer"><u></u><img src="${run.friend.src}" alt="">${Array.from({ length:6 }, (_, i) => `<i style="--angle:${i * 36 - 180}deg"></i>`).join("")}</div><div class="et-list">${lesson.map((item, i) => { const a = item.answers[run.picks[i] || 0]; return `<div>${icon(a.icon)}<span><span class="et-en">${english(item.en)}</span><span class="et-en">${english(a.en)}</span></span></div>`; }).join("")}</div>${Array.from({ length:26 }, (_, i) => `<span class="et-confetti" style="left:${(i * 41) % 100}%;background:${["#ff7a62", "#ffc21f", "#3f97e8", "#58c48a"][i % 4]};animation-duration:${3 + (i % 5) * .6}s;animation-delay:-${(i % 7) * .5}s"></span>`).join("")}`);
@@ -225,19 +228,22 @@
     }
     show(null);
   }
-  // 「おはなし」の絵。先生の案内中（blank）は、どちらの吹き出しも空にする。
+  // 先に話す先生だけを見せ、英語を言い終えたら、答えのカードを出す（Kimi決定、2026-12-30）。
+  const asked = () => run.at > run.steps.findIndex(step => step.kind === "teacher");
+  const canPick = () => run?.screen === "choose" && lesson[run.index].answers.length > 1 && ["playing", "waiting"].includes(run.state) && asked();
+  // 「おはなし」の絵。吹き出しは、話す順に出す。先生の案内中（blank）はどちらも出さず、先生の番（teacher）は先生だけ。
   function drawDuel(i, stage) {
     const key = i + stage;
     if (run.duel === key) return;
-    const fresh = run.duel[0] !== String(i), q = lesson[i], picked = run.picks[i] || 0, a = q.answers[picked], blank = stage === "blank";
+    const q = lesson[i], picked = run.picks[i] || 0, a = q.answers[picked], blank = stage === "blank", quiet = blank || stage === "teacher";
     run.duel = key;
     const long = text => "et-en" + (text.length > 16 ? " is-long" : "");
     const cards = q.answers.length > 1 && (stage === "said" || stage === "all") ? order(q, picked).slice(0, stage === "all" ? undefined : 1) : [];
     const card = (n, place) => { const x = q.answers[n]; return `<div class="et-option ${stage === "all" && !place ? "is-still" : ""}" data-card="${n}">${portrait(x)}<span><span class="et-en">${english(x.en)}</span><span class="et-ja">${x.ja}</span></span></div>`; };
-    get("english-talk-duel").innerHTML = `<div class="et-bubble et-down et-left ${fresh ? "is-new" : ""}" data-on="q">${blank ? "" : `<div class="${long(q.en)}">${english(q.en)}</div><div class="et-ja">${q.ja}</div>`}</div>`
-      + (cards.length ? "" : `<div class="et-bubble et-down et-right ${stage === "said" ? "is-new" : ""}" data-on="a">${blank ? "" : (stage === "said" ? `<div class="${long(a.en)}">${english(a.en)}</div>` : `<div class="et-question">？</div>`) + `<div class="et-ja">${a.ja}</div>`}</div>`)
+    get("english-talk-duel").innerHTML = (blank ? "" : `<div class="et-bubble et-down et-left ${stage === "teacher" ? "is-new" : ""}" data-on="q"><div class="${long(q.en)}">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div>`)
+      + (quiet || cards.length ? "" : `<div class="et-bubble et-down et-right is-new" data-on="a">${stage === "said" ? `<div class="${long(a.en)}">${english(a.en)}</div>` : `<div class="et-question">？</div>`}<div class="et-ja">${a.ja}</div></div>`)
       + `<div class="et-who et-left">${face("teacher", "smile")}</div>`
-      + (stage === "all" ? "" : `<div class="et-who et-right">${face("boy", blank ? "smile" : a.mood)}${blank ? "" : `<b>${icon(a.icon)}</b>`}</div>`)
+      + (stage === "all" ? "" : `<div class="et-who et-right">${face("boy", quiet ? "smile" : a.mood)}${quiet ? "" : `<b>${icon(a.icon)}</b>`}</div>`)
       + (cards.length ? `<div class="et-options">${cards.map(card).join("")}</div>` : "");
   }
   // 進みぐあいは、数字のないゲージで見せる。戻る矢印を押したときだけ短くなる。
@@ -269,6 +275,10 @@
       const now = step || run.steps[run.at];
       if (now) drawDuel(typeof now.on === "number" ? now.on : 0, typeof now.on === "number" ? now.stage || "ask" : "blank");
       all(".et-option").forEach(node => node.classList.toggle("is-lit", step?.card !== undefined && node.dataset.card === String(step.card)));
+    }
+    if (screen === "choose" || screen === "answer") {
+      get("english-talk-row").classList.toggle("is-hidden", screen === "choose" && !asked());
+      get("english-talk-row").classList.toggle("is-asking", canPick());
     }
     const on = talk ? { teacher:"q", boy:"a", child:"a" }[kind] : step?.on;
     const practicing = screen === "answer" && typeof on === "number";

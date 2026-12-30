@@ -787,7 +787,7 @@ module.exports = [
           if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
           return wait(fn,5);
         }
-        return wait(fn,[300,500,600,800,1000,3500].includes(ms)?5:ms,...rest);
+        return wait(fn,[300,500,600,800,1000,2000,3500].includes(ms)?5:ms,...rest);
       };});
     const open=async rewards=>{
       await page.evaluate(rewards=>{
@@ -831,6 +831,7 @@ module.exports = [
     await until("talk/im-good-boy","other-answers");
     await until("english/nice-to-meet-you","long-question");
     await until("talk/n-talk","talk-guide");
+    await until("english/hello","talk-question");
     await until("きみの ばん！","talk-answer");
     await until("まねしてみよう！","talk-imitate");
     await until("talk/n-more","talk-card");
