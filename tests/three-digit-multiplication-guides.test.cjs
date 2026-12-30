@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModeSelect, startOf } = require("./mode-select-helper.cjs");
+const { loadModeSelect, startOf, questionSourceOf, missionTargets } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -30,8 +30,15 @@ test("guided 3x2 uses five unique questions and the guided 2x2 digit restriction
 });
 
 test("guided 3x2 is wired into the shared worksheet and parent mode settings", () => {
-  assert.match(app, /state\.mode === "multiplication3x2" \? makeThreeDigitGuidedMultiplicationQuestions\(\)/);
-  assert.match(app, /modeId === "multiplication3x2"/);
+  // MQ-155: a round really takes its questions from the 3-digit maker, and the
+  // mode is off for a child whose saved settings never mention it.
+  assert.deepEqual(questionSourceOf("multiplication3x2"), ["makeThreeDigitGuidedMultiplicationQuestions"]);
+  for (const existing of [{}, { dailyTargetCounts:{ multiplication2x2:2 }, enabledModes:{ normal:true } }]) {
+    const targets = missionTargets(existing);
+    assert.equal(targets.parent.multiplication3x2, 0);
+    assert.equal(targets.child.multiplication3x2, 0);
+  }
+  assert.equal(missionTargets({ dailyTargetCounts:{ multiplication3x2:2 } }).child.multiplication3x2, 2);
   assert.equal(startOf("multiplication3x2"), "game");
   const buttons = loadModeSelect().markup;
   assert.match(buttons, /id="mode-select-multiplication-3x2"/);
@@ -40,5 +47,6 @@ test("guided 3x2 is wired into the shared worksheet and parent mode settings", (
   assert.match(css, /\.multiplication-2x2-operation-guide\[data-stage="tens"\]::before/);
   assert.match(css, /\.multiplication-2x2-panel\.is-three-digit \.multiplication-2x2-operator \{ grid-column:2; \}/);
   assert.ok(buttons.indexOf('id="mode-select-multiplication-2x2-zero"') < buttons.indexOf('id="mode-select-multiplication-3x2"'));
-  assert.ok(app.indexOf('id:"multiplication2x2-zero"') < app.indexOf('id:"multiplication3x2"'));
+  const order = loadModeSelect().definitions.map((mode) => mode.id);
+  assert.ok(order.indexOf("multiplication2x2-zero") >= 0 && order.indexOf("multiplication2x2-zero") < order.indexOf("multiplication3x2"));
 });

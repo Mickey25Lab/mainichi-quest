@@ -2,7 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { loadModeSelect, loadModeKinds } = require("./mode-select-helper.cjs");
+const { loadModeSelect, loadModeKinds, tapStarts, questionSourceOf } = require("./mode-select-helper.cjs");
+const { runStartupUntil } = require("./app-runtime-helper.cjs");
 
 // MQ-147: the mode-select buttons are generated from parentModeDefinitions.
 // This pins the generated markup to the buttons that were hand-written in
@@ -61,28 +62,40 @@ test("the generated buttons are identical to the hand-written ones they replaced
 });
 
 test("index.html no longer hand-writes the buttons and app.js fills the list before any other use", () => {
+  // The page as shipped: an empty list and no hand-written button (fixed HTML, nothing to run).
   assert.match(html, /<div class="mode-select-list" id="mode-select-list"><\/div>/);
   assert.doesNotMatch(html, /mode-select-choice/);
-  const fill = app.indexOf('$("mode-select-list").innerHTML = modeSelectButtonsMarkup(parentModeDefinitions);');
-  assert.ok(fill >= 0);
-  const table = app.indexOf("const parentModeDefinitions = Object.freeze([");
-  assert.ok(table > 0 && table < fill);
-  assert.doesNotMatch(app.slice(0, table).replace(/^\s*\/\/.*$/gm, ""), /mode-select-|querySelector/, "nothing may look up the buttons before they are made");
-  assert.doesNotMatch(app.slice(table, fill), /querySelector|getElementById|\$\(/, "the list is filled right after the table");
+  // MQ-155: run app.js from its first statement on the shipped page until the list is filled.
+  const filled = runStartupUntil((app) => app.document.getElementById("mode-select-list").children.length > 0);
+  // Filling the list is the very first thing app.js does with the page, so
+  // nothing can have looked up a button before it was made. (The check above
+  // looks up the same list, so it adds no other entry.)
+  assert.deepEqual([...new Set(filled.lookups.map((lookup) => lookup.join(" ")))], ["getElementById mode-select-list"]);
+  const list = filled.document.getElementById("mode-select-list");
+  const { definitions } = loadModeSelect();
+  assert.deepEqual(list.children.map((button) => button.id), definitions.map((mode) => "mode-select-" + mode.button));
+  assert.deepEqual(list.children.map((button) => button.dataset.mode), definitions.map((mode) => mode.id));
+  assert.ok(list.children.every((button) => button.tagName === "BUTTON" && button.classList.contains("mode-select-choice")));
 });
 
 test("every mode starts through a launcher named in the table", () => {
-  const { definitions, launcherKeys, launchersSource } = loadModeSelect();
+  const { definitions, launcherKeys } = loadModeSelect();
   for (const mode of definitions) assert.ok(launcherKeys.includes(mode.start), `${mode.id}: unknown start "${mode.start}"`);
   assert.deepEqual([...new Set(definitions.map((mode) => mode.start))].sort(), [...launcherKeys].sort(), "no unused launcher");
-  assert.match(app, /parentModeDefinitions\.forEach\(\(mode\) => \$\("mode-select-" \+ mode\.button\)\.addEventListener\("click", \(\) => modeLaunchers\[mode\.start\]\(mode\)\)\);/);
-  // Launchers receive the table entry, never the click event (a PointerEvent
-  // passed as the mode id once broke the word lessons).
-  assert.match(launchersSource, /"game": \(mode\) => startGameFromGesture\(mode\.id\)/);
-  assert.match(launchersSource, /"phonics-video": \(mode\) => showPhonicsIntro\(mode\.phonicsLesson, mode\.id\)/);
-  assert.match(launchersSource, /"phonics-words": \(\) => startPhonicsWordMode\(\)/);
-  assert.match(launchersSource, /"word-lesson": \(mode\) => startWordLessonMode\(mode\.id\)/);
-  assert.match(launchersSource, /"english-talk": \(\) => startEnglishTalkMode\(\)/);
+  // MQ-155: tap every button on the stand-in page and see what really starts.
+  // A launcher gets the table entry, never the click event (a PointerEvent
+  // passed as the mode id once broke the word lessons), so the arguments are
+  // compared exactly.
+  for (const mode of definitions) {
+    const expected = {
+      "game":["startGameFromGesture", mode.id],
+      "phonics-video":["showPhonicsIntro", mode.phonicsLesson, mode.id],
+      "phonics-words":["startPhonicsWordMode"],
+      "word-lesson":["startWordLessonMode", mode.id],
+      "english-talk":["startEnglishTalkMode"]
+    }[mode.start];
+    assert.deepEqual(tapStarts(mode.id), expected, `${mode.id}: what a tap starts`);
+  }
   const starts = Object.fromEntries(definitions.map((mode) => [mode.id, mode.phonicsLesson ? `${mode.start}:${mode.phonicsLesson}` : mode.start]));
   assert.deepEqual(starts, {
     numbercards:"game", counting1:"game", counting2:"game", addition1:"game", addition2:"game", subtraction1:"game", subtraction2:"game", subtraction:"game",
@@ -132,6 +145,23 @@ test("an id that is not a mode matches no kind", () => {
   for (const mode of loadModeKinds(["", "phonics", "dolch-basic-test", "constructor", "toString", "__proto__"])) {
     assert.deepEqual(mode, { id:mode.id, play:null, column:false, column2x2:false, counting:false, horizontal:false, wordLessonPart:null });
   }
+});
+
+// MQ-155: which question maker a round of each game mode really uses. This is
+// what the per-mode comparisons in beginRound decide.
+test("a round of each game mode takes its questions from that mode's maker", () => {
+  const { definitions } = loadModeSelect();
+  const sources = Object.fromEntries(definitions.filter((mode) => mode.start === "game").map((mode) => [mode.id, questionSourceOf(mode.id)]));
+  assert.deepEqual(sources, {
+    numbercards:["makeNumberCardQuestions"], counting1:["makeCountingQuestions", 5], counting2:["makeCountingQuestions", 10],
+    addition1:["makeBasicArithmeticQuestions", "addition1"], addition2:["makeBasicArithmeticQuestions", "addition2"],
+    subtraction1:["makeBasicArithmeticQuestions", "subtraction1"], subtraction2:["makeBasicArithmeticQuestions", "subtraction2"],
+    subtraction:["makeSubtractionQuestions"], multiplication:["makeMultiplicationQuestions"],
+    multiplication2x2:["makeTwoDigitMultiplicationQuestions", false, false],
+    "multiplication2x2-unguided":["makeTwoDigitMultiplicationQuestions", true, false],
+    "multiplication2x2-zero":["makeTwoDigitMultiplicationQuestions", false, true],
+    multiplication3x2:["makeThreeDigitGuidedMultiplicationQuestions"], normal:["makeQuestions"], longdivision:["makeLongDivisionQuestions"]
+  });
 });
 
 test("app.js no longer lists the mode ids of a kind by hand", () => {

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModeSelect } = require("./mode-select-helper.cjs");
+const { loadModeSelect, shownModes } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -155,15 +155,20 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
 
 test("mode selection and parent settings share the same definitions, with no duplicate 14-word label", () => {
   const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
-  const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-  assert.match(app, /id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words"/);
-  assert.match(app, /const modeById = new Map\(parentModeDefinitions\.map\(mode => \[mode\.id, mode\]\)\)/);
-  assert.match(app, /detail\.textContent = definition\.detail/);
-  assert.match(app, /title\.textContent = definition\.label/);
-  const choiceNames = [...loadModeSelect().markup.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
-  const definitions = app.slice(app.indexOf("const parentModeDefinitions ="), app.indexOf("]);", app.indexOf("const parentModeDefinitions =")));
-  const modeCount = [...definitions.matchAll(/Object\.freeze\(\{ id:/g)].length;
-  assert.equal(choiceNames.length, modeCount, "every child mode title should be sourced from parentModeDefinitions");
+  // MQ-155: turn every mode on and read the names the child really sees. Each
+  // button's title and detail must be the table's label and detail, and the
+  // buttons carry no name of their own before the table is applied.
+  const { definitions, markup } = loadModeSelect();
+  const shown = shownModes({ dailyTargetCounts:Object.fromEntries(definitions.map(mode => [mode.id, 1])) });
+  assert.deepEqual([shown["dolch-basic"].title, shown["dolch-basic"].detail], ["えいごのことば", "パート１　きほんの名詞　12 words"]);
+  for (const mode of definitions) {
+    assert.equal(shown[mode.id].hidden, false, mode.id);
+    assert.equal(shown[mode.id].title, mode.label, mode.id + ": title");
+    assert.equal(shown[mode.id].detail, mode.detail, mode.id + ": detail");
+    assert.equal(shown[mode.id].nameText, mode.label + mode.detail, mode.id + ": nothing else is shown as the name");
+  }
+  const choiceNames = [...markup.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
+  assert.equal(choiceNames.length, definitions.length, "every child mode title should be sourced from parentModeDefinitions");
   assert.ok(choiceNames.every(m => m[1] === ""), "no hardcoded child mode title is permitted");
   assert.doesNotMatch(html, /14 words/);
 });
