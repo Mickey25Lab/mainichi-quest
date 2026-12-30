@@ -17,14 +17,14 @@ test("background suspension owns a single cancellable timer", async () => {
     page.fire("pagehide", { persisted:false });
     assert.deepEqual(page.waiting(), [40]);
     page.run(39);
-    assert.equal(page.context().suspendCalls, 0);
+    assert.equal(page.output().suspendCalls, 0);
     page.run(1);
-    assert.equal(page.context().suspendCalls, 1);
+    assert.equal(page.output().suspendCalls, 1);
     assert.deepEqual(page.waiting(), []);
     // An output that is already suspended is not suspended again.
     page.fire("blur");
     page.run(40);
-    assert.equal(page.context().suspendCalls, 1);
+    assert.equal(page.output().suspendCalls, 1);
   });
   // Coming back before the delay is over cancels the suspension.
   await loadBgm({}, async (page) => {
@@ -33,7 +33,7 @@ test("background suspension owns a single cancellable timer", async () => {
     await page.unhide();
     assert.deepEqual(page.waiting(), []);
     page.run(1000);
-    assert.equal(page.context().suspendCalls, 0);
+    assert.equal(page.output().suspendCalls, 0);
     assert.deepEqual(page.playing(), [page.file("heroic")]);
   });
   await loadBgm({}, async (page) => {
@@ -42,21 +42,21 @@ test("background suspension owns a single cancellable timer", async () => {
     await page.settle();
     assert.deepEqual(page.waiting(), []);
     page.run(1000);
-    assert.equal(page.context().suspendCalls, 0);
+    assert.equal(page.output().suspendCalls, 0);
   });
   // A hidden page suspends only if it is still hidden when the delay is over…
   await loadBgm({}, async (page) => {
     page.hide();
     page.document.hidden = false;
     page.run(100);
-    assert.equal(page.context().suspendCalls, 0);
+    assert.equal(page.output().suspendCalls, 0);
   });
   // …while blur and pagehide suspend although the page still counts as visible.
   await loadBgm({}, async (page) => {
     page.fire("blur");
     assert.equal(page.document.hidden, false);
     page.run(40);
-    assert.equal(page.context().suspendCalls, 1);
+    assert.equal(page.output().suspendCalls, 1);
   });
 });
 
@@ -72,7 +72,7 @@ test("iOS handoff preserves existing fade timings and transition cancellation", 
       assert.deepEqual(page.lastFade(), ["ramp", 0.0001, page.in(handoff.fade)], name + ": the music fades out");
       assert.deepEqual(page.waiting(), [handoff.delay], name + ": then the output is suspended");
       page.run(handoff.delay);
-      assert.equal(page.context().state, "suspended", name);
+      assert.equal(page.output().state, "suspended", name);
       // The source is faded, never stopped: an abrupt stop clicks on iOS.
       assert.deepEqual(page.playing(), [page.file("heroic")], name);
     });
@@ -109,9 +109,9 @@ test("foreground restoration is shared by resume and AudioContext running events
       const comeBack = async () => { if (back === "visible") await page.unhide(); else { page.document.hidden = false; page.fire(back, {}); await page.settle(); } };
       page.hide();
       page.run(100);
-      assert.equal(page.context().state, "suspended");
+      assert.equal(page.output().state, "suspended");
       await comeBack();
-      assert.equal(page.context().state, "running", back);
+      assert.equal(page.output().state, "running", back);
       assert.deepEqual(page.lastFade(), ["ramp", page.volume("heroic"), page.in(0.06)], back + ": the volume comes back");
       // The same source keeps playing: resuming never stops or replaces it.
       assert.deepEqual(page.playing(), [page.file("heroic")], back);
@@ -129,7 +129,7 @@ test("foreground restoration is shared by resume and AudioContext running events
     page.fire("focus");
     await page.settle();
     assert.equal(page.fades().length, fadesWhileAway, "no volume change while the output is suspended");
-    page.context().become("running");
+    page.output().become("running");
     assert.deepEqual(page.lastFade(), ["ramp", page.volume("heroic"), page.in(0.06)]);
     assert.equal(page.fades().length, fadesWhileAway + 1);
   });
@@ -138,7 +138,7 @@ test("foreground restoration is shared by resume and AudioContext running events
     page.hide();
     page.run(100);
     const fadesWhileAway = page.fades().length;
-    page.context().become("running");
+    page.output().become("running");
     assert.equal(page.fades().length, fadesWhileAway);
   });
   // The screen changed while the app was away: on return the music is the one of the screen on display.
@@ -158,18 +158,18 @@ test("foreground restoration is shared by resume and AudioContext running events
 test("user gestures remain able to retry suspended AudioContext resume", async () => {
   await loadBgm({ resume:"blocked", initialState:"suspended" }, async (page) => {
     // The browser has not answered the first resume. Every further gesture asks again.
-    assert.equal(page.context().resumeCalls, 0, "nothing asks for sound before a gesture");
+    assert.equal(page.output().resumeCalls, 0, "nothing asks for sound before a gesture");
     page.fire("pointerdown");
-    assert.equal(page.context().resumeCalls, 1);
+    assert.equal(page.output().resumeCalls, 1);
     page.fire("touchstart");
-    assert.equal(page.context().resumeCalls, 2);
+    assert.equal(page.output().resumeCalls, 2);
     page.fire("pointerdown");
-    assert.equal(page.context().resumeCalls, 3);
+    assert.equal(page.output().resumeCalls, 3);
     // Once the browser allows it, the music is heard.
     page.sound.resume = "ok";
     page.fire("touchstart");
     await page.settle();
-    assert.equal(page.context().state, "running");
+    assert.equal(page.output().state, "running");
     assert.deepEqual(page.playing(), [page.file("heroic")]);
   });
 });
@@ -218,7 +218,7 @@ test("screen transitions share invalidation without changing fade time", async (
     page.fire("blur");
     await page.show("collection-screen");
     page.run(20);
-    assert.equal(page.context().suspendCalls, 0);
+    assert.equal(page.output().suspendCalls, 0);
     page.run(480);
     await page.settle();
     assert.deepEqual(page.playing(), [page.file("heroic")], "nothing is stopped during the handoff");

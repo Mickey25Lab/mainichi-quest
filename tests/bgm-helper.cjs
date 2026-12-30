@@ -10,9 +10,11 @@ const { loadPageLifecycle, plain } = require("./page-lifecycle-helper.cjs");
 // The browser's sound output.
 //   resume … what ctx.resume() does: "ok" (sound runs), "blocked" (the browser never answers,
 //            as before a user gesture) or "ignored" (it answers, but sound stays suspended)
-//   loads  … "auto" (a music file arrives at once) or "manual" (when the test calls deliver())
-function makeSound({ resume = "ok", loads = "auto", initialState = "running" } = {}) {
-  const sound = { resume, loads, contexts:[], sources:[], gains:[], oscillators:[], fetched:[], waitingLoads:[], audioElements:[] };
+//   loads  … "auto" (a music file arrives at once), "manual" (when the test calls deliver())
+//            or "fail" (the network refuses)
+//   seconds … how long every sound file is
+function makeSound({ resume = "ok", loads = "auto", initialState = "running", seconds = 120 } = {}) {
+  const sound = { resume, loads, seconds, contexts:[], sources:[], gains:[], oscillators:[], fetched:[], waitingLoads:[], audioElements:[] };
   class Level {
     constructor(value) { this.value = value; this.changes = []; }
     setValueAtTime(value, time) { this.changes.push(["set", value, time]); this.value = value; }
@@ -50,12 +52,14 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running" } =
       return source;
     }
     decodeAudioData(file, resolve) {
-      const samples = new Float32Array(1200).fill(0.5);
-      resolve({ file:file.file, duration:120, sampleRate:10, length:1200, numberOfChannels:1, getChannelData:() => samples });
+      // A file that is loud from its first sample to its last.
+      const samples = new Float32Array(sound.seconds * 10).fill(0.5);
+      resolve({ file:file.file, duration:sound.seconds, sampleRate:10, length:samples.length, numberOfChannels:1, getChannelData:() => samples });
     }
   }
   const fetch = (url) => {
     sound.fetched.push(url);
+    if (sound.loads === "fail") return Promise.reject(new Error("offline"));
     const response = { ok:true, arrayBuffer:async () => ({ file:path.basename(url) }) };
     return sound.loads === "auto" ? Promise.resolve(response) : new Promise((resolve) => sound.waitingLoads.push(() => resolve(response)));
   };
@@ -69,19 +73,19 @@ const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer"
   "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
   "recordBgmDiagnostic", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError"];
 
-// options: resume, loads, initialState (see makeSound), store (saved text), entries (more names whose real code runs),
+// options: resume, loads, initialState, seconds (see makeSound), store (saved text), entries (more names whose real code runs),
 //          started: false to leave the app before the point where startup lets the music load.
 // The body receives the page (see loadPageLifecycle) plus what is needed to follow the music.
-function loadBgm({ resume, loads, initialState, store = {}, entries = [], started = true } = {}, body) {
+function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [], started = true } = {}, body) {
   const resolved = () => Promise.resolve();
   return loadPageLifecycle({
     entries:["showScreen", "preloadAfterStartup", "suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "stopBackgroundMusic",
-      "setBackgroundMusicDucked", "loadBgmEnabledPreference", ...entries],
+      "setBackgroundMusicDucked", "loadBgmEnabledPreference", "allowAudioInSilentMode", "playFanfareSound", ...entries],
     stop:besideTheMusic,
     startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference"],
     store,
     globals:(device) => {
-      const made = makeSound({ resume, loads, initialState });
+      const made = makeSound({ resume, loads, initialState, seconds });
       Object.assign(device.window, { AudioContext:made.AudioContext });
       return { fetch:made.fetch, Audio:made.Audio, gameInitialized:false, preloadImage:resolved, loadModeSelectFonts:resolved, loadDeferredScreenImages:resolved,
         readAheadQuestionBackgrounds:resolved, loadCharacterInfoEntries:resolved, preloadStartSound() {}, withTimeout:(promise) => promise, __sound:made.sound };
@@ -97,16 +101,17 @@ function loadBgm({ resume, loads, initialState, store = {}, entries = [], starte
     }
     // Lets everything that was waiting on a promise go on.
     const settle = async () => { for (let round = 0; round < 6; round += 1) await new Promise((resolve) => setImmediate(resolve)); };
-    const context = () => { assert.equal(sound.contexts.length, 1, "the app uses one sound output"); return sound.contexts[0]; };
+    // The one sound output the app made.
+    const output = () => { assert.equal(sound.contexts.length, 1, "the app uses one sound output"); return sound.contexts[0]; };
     // The music's own volume control (made once, the first time music starts).
     const musicGain = () => page.get("state").bgmGain;
     const music = {
-      sound, settle, context, gain:musicGain,
+      sound, settle, output, gain:musicGain,
       // The files that are sounding now.
       playing:() => sound.sources.filter((source) => source.started && !source.stopped).map((source) => source.buffer.file),
       sources:() => sound.sources.filter((source) => source.started),
       // A point in time on the sound output's own clock, `seconds` from now.
-      in:(seconds) => context().currentTime + seconds,
+      in:(seconds) => output().currentTime + seconds,
       // The last fade asked of the music volume: ["ramp", level, time].
       lastFade:() => musicGain().gain.changes.filter((change) => change[0] === "ramp").at(-1),
       fades:() => musicGain().gain.changes.filter((change) => change[0] === "ramp"),
