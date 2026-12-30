@@ -102,7 +102,8 @@ module.exports = [
     for(const [name,person,level] of [["Minato","Minato",6],["すみれ","Sumire",48],["じゅんたろうくん","Minato",50]]){
       await seed(name,level);await open();await shown(person,level);
       assert.equal(await page.locator("#active-profile-name").innerText(),name);
-      assert.equal(await page.locator("#top-level-value").innerText(),`レベル ${level}`);
+      assert.equal(await page.locator("#top-level-value").textContent(),`Level ${level}`);
+      assert.equal(await page.evaluate(()=>document.fonts.check('30px "Mique Level"',"0123456789")),true);
       const label=await box("#active-profile-name"),button=await box("#profile-switch-button");
       assert.ok(label.left>=button.left&&label.right<=button.right,"name overflows the plate");
       await snap(`${person.toLowerCase()}-lv${level}`);

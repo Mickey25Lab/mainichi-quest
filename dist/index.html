@@ -15,7 +15,8 @@
   <title>マイクエ｜毎日クエスト</title>
   <!-- MQ-1: preload only fetches the stylesheet; it is applied below, so scripts are not blocked. -->
   <link rel="preload" as="style" href="./styles.css">
-  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v3.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v4.webp" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="./assets/ui/top/level-number.woff2" crossorigin>
   <link rel="preload" as="image" href="./assets/ui/top/top_button_start.webp">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_collection.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,13 +70,13 @@
   <main class="app" id="app">
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
-        <img src="./assets/ui/top/top_key_visual_v3.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
+        <img src="./assets/ui/top/top_key_visual_v4.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
         <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden></div>
         <div class="top-action-row">
           <div class="top-player-plate" id="top-player-plate" hidden>
-            <img src="./assets/ui/top/player_plate_black_gold.webp" width="842" height="468" decoding="async" alt="">
+            <img src="./assets/ui/top/player_plate_iron_b.webp" width="842" height="468" decoding="async" alt="">
             <button class="profile-switch-button" id="profile-switch-button" type="button"><strong id="active-profile-name"></strong></button>
-            <span class="top-level-value" id="top-level-value"></span>
+            <span class="top-level-value" id="top-level-value" lang="en" hidden>Level <b id="top-level-number"></b></span>
           </div>
           <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
             <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
@@ -774,9 +775,9 @@
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     // MQ-1: wait only for the pictures of the top screen.
     const preloadPaths = [
-      "./assets/ui/top/top_key_visual_v3.webp",
+      "./assets/ui/top/top_key_visual_v4.webp",
       "./assets/ui/top/top_button_start.webp",
-      "./assets/ui/top/player_plate_black_gold.webp"
+      "./assets/ui/top/player_plate_iron_b.webp"
     ];
     const assetTimeoutMs = 8000;
     let finished = false;

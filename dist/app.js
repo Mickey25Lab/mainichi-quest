@@ -44,7 +44,7 @@
   const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "word-lesson-screen", "dolch-test-screen", "english-talk-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
   const fanfareSoundPaths = ["./assets/audio/correct-grand-fanfare.wav", "./assets/audio/correct-arcade-celebration.wav", "./assets/audio/correct-applause-cheer.wav"];
   const startSoundPath = "./assets/audio/warizan-start-powerup.wav";
-  const startKeyVisualPath = "./assets/ui/top/top_key_visual_v3.webp";
+  const startKeyVisualPath = "./assets/ui/top/top_key_visual_v4.webp";
   const topBackgroundPath = "./assets/ui/top/top_background.webp";
   const topStartButtonPath = "./assets/ui/top/top_button_start.webp";
   const topCollectionButtonPath = "./assets/ui/top/top_button_collection.webp";
@@ -9081,7 +9081,8 @@
   function refreshTopLevel() {
     const profile = profileStore.getActiveProfile();
     const level = levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
-    $("top-level-value").textContent = profile ? `レベル ${level}` : "";
+    $("top-level-value").hidden = !profile;
+    $("top-level-number").textContent = profile ? String(level) : "";
     showTopAvatar(profile ? window.MQPlayerAvatar.personOf(profile, window.localStorage) : null, level);
   }
   function prepareLevelCelebration() {
