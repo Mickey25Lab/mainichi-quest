@@ -7363,3 +7363,6 @@ html.mq-viewport-landscape-pinned body {
 /* Level 50 has no next step: the total alone, in the middle of the column. */
 .player-detail-progress.is-complete .player-detail-points-label { top:140px; }
 .player-detail-progress.is-complete .player-detail-points { top:203px; }
+
+/* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
+:root { --mq-styles-complete:1; }

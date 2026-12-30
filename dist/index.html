@@ -42,15 +42,21 @@
   window.__startupStylesReady = new Promise((resolve) => {
     document.addEventListener("DOMContentLoaded", () => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const css = document.createElement("link");
-        css.rel = "stylesheet";
-        css.href = "./styles.css";
         let completed = false;
         const finish = () => { if (completed) return; completed = true; document.documentElement.classList.remove("mq-startup-unstyled"); resolve(); };
-        css.addEventListener("load", finish, {once:true});
-        css.addEventListener("error", finish, {once:true});
+        // The last rule of styles.css sets --mq-styles-complete. An old or cut-off copy does not have it: fetch once more from the network.
+        const complete = () => getComputedStyle(document.documentElement).getPropertyValue("--mq-styles-complete").trim() === "1";
+        const load = (href, retry) => {
+          const css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = href;
+          const settle = () => { if (retry && !complete()) load(`${href}${href.includes("?") ? "&" : "?"}retry=${Date.now()}`, false); else finish(); };
+          css.addEventListener("load", settle, {once:true});
+          css.addEventListener("error", settle, {once:true});
+          document.head.append(css);
+        };
+        load("./styles.css", true);
         setTimeout(finish, 8000);
-        document.head.append(css);
         const font = document.createElement("link");
         font.rel = "stylesheet";
         font.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=block";
