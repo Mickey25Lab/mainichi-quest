@@ -23,6 +23,33 @@
     rewardProgressPhase1: "warizan-robot:reward-progress-phase1-v1"
   });
 
+  // MQ-154：保存の失敗を記録する。画面には何も出さず、子どもの名前・学習の内容は書かない。
+  const SAVE_FAILURE_STORAGE_KEY = "mq-001:save-failure-diagnostics-v1";
+  const SAVE_FAILURE_LIMIT = 20;
+  let saveFailureDiagnostics = [];
+  function keepLastSaveFailures(list) {
+    return list.length > SAVE_FAILURE_LIMIT ? list.slice(-SAVE_FAILURE_LIMIT) : list;
+  }
+  function saveFailureEntry(operation, key, value, error, now) {
+    let ts = "";
+    try { ts = isoNow(now); } catch (_) { try { ts = new Date().toISOString(); } catch (_) {} }
+    const target = Object.keys(keys).find((name) => keys[name] === key) || "other";
+    let errorName = "Error";
+    let errorMessage = "";
+    try { errorName = String((error && error.name) || "Error").slice(0, 60); } catch (_) {}
+    try { errorMessage = String((error && error.message) || "").slice(0, 160); } catch (_) {}
+    return { ts, operation: String(operation || "unknown"), target, errorName, errorMessage, bytes: typeof value === "string" ? value.length : 0 };
+  }
+  function readStoredSaveFailures(storage) {
+    try {
+      const stored = JSON.parse(storage.getItem(SAVE_FAILURE_STORAGE_KEY) || "[]");
+      return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry === "object").slice(-SAVE_FAILURE_LIMIT) : [];
+    } catch (_) { return []; }
+  }
+  function getSaveFailureDiagnostics() {
+    return saveFailureDiagnostics.map((entry) => ({ ...entry }));
+  }
+
   function clone(value) {
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   }
@@ -261,8 +288,47 @@
       return keepUnknownFields(parsed, { schemaVersion: SCHEMA_VERSION, profiles });
     }
 
+    // MQ-154：このファイルの保存はすべてここを通る。失敗したら記録だけ残し、同じ例外をそのまま投げ直す。
+    let saveOperation = "";
+    let instanceSaveFailures = [];
+    function recordSaveFailure(key, value, error) {
+      try {
+        const entry = saveFailureEntry(saveOperation, key, value, error, now);
+        instanceSaveFailures = keepLastSaveFailures([...instanceSaveFailures, entry]);
+        saveFailureDiagnostics = keepLastSaveFailures([...saveFailureDiagnostics, entry]);
+        try { console.warn("[MQ] save failed", entry); } catch (_) {}
+        try { storage.setItem(SAVE_FAILURE_STORAGE_KEY, JSON.stringify(keepLastSaveFailures([...readStoredSaveFailures(storage), entry]))); } catch (_) {}
+      } catch (_) {}
+    }
+    function setStoredItem(key, value) {
+      try {
+        storage.setItem(key, value);
+      } catch (error) {
+        recordSaveFailure(key, value, error);
+        throw error;
+      }
+    }
+    function withSaveOperationNames(api) {
+      Object.keys(api).forEach((name) => {
+        const original = api[name];
+        if (typeof original !== "function") return;
+        api[name] = function (...args) {
+          const outer = saveOperation;
+          if (!outer) saveOperation = name;
+          try { return original.apply(this, args); } finally { saveOperation = outer; }
+        };
+      });
+      return api;
+    }
+    function getSaveFailureDiagnosticsForStorage() {
+      return instanceSaveFailures.map((entry) => ({ ...entry }));
+    }
+    function getStoredSaveFailureDiagnostics() {
+      return readStoredSaveFailures(storage);
+    }
+
     function writeRegistry(registry) {
-      storage.setItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
+      setStoredItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
     }
 
     function listProfiles() {
@@ -279,7 +345,7 @@
       if (existing) return existing;
       const first = readRegistry().profiles[0];
       if (!first) return null;
-      storage.setItem(keys.activeProfileId, first.profileId);
+      setStoredItem(keys.activeProfileId, first.profileId);
       return first.profileId;
     }
 
@@ -292,7 +358,7 @@
     function setActiveProfile(profileId) {
       const id = String(profileId || "");
       if (!readRegistry().profiles.some((profile) => profile.profileId === id)) throw new Error("profile not found");
-      storage.setItem(keys.activeProfileId, id);
+      setStoredItem(keys.activeProfileId, id);
       return id;
     }
 
@@ -375,7 +441,7 @@
       const registry = readRegistry();
       registry.profiles.push(profile);
       writeRegistry(registry);
-      storage.setItem(keys.activeProfileId, profile.profileId);
+      setStoredItem(keys.activeProfileId, profile.profileId);
       return clone(profile);
     }
 
@@ -398,14 +464,14 @@
           migratedAt: isoNow(now),
           copiedKeys
         };
-        storage.setItem(keys.migration, JSON.stringify(migration));
+        setStoredItem(keys.migration, JSON.stringify(migration));
         const migrationCheck = parseJson(storage.getItem(keys.migration));
         if (!migrationCheck?.migrationCompleted || migrationCheck.profileId !== profile.profileId) throw new Error("migration verification failed");
         return { profile: verified, migration: migrationCheck };
       } catch (error) {
         Object.entries(rawBefore).forEach(([name, value]) => {
           const key = keys[name];
-          if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+          if (value === null) storage.removeItem(key); else setStoredItem(key, value);
         });
         throw error;
       }
@@ -780,10 +846,10 @@
       if (!id) throw new Error("active profile is missing");
       const all = readQaState();
       all[id] = clone(value || {});
-      storage.setItem(keys.qaState, JSON.stringify(all));
+      setStoredItem(keys.qaState, JSON.stringify(all));
     }
 
-    return {
+    const api = withSaveOperationNames({
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
       listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
@@ -803,8 +869,11 @@
       getCollectionCategorySeen, setCollectionCategorySeen,
       getAcquisitionHistory, appendAcquisitionHistory,
       resetActiveProfileData, getActiveQaState, setActiveQaState
-    };
+    });
+    api.getSaveFailureDiagnostics = getSaveFailureDiagnosticsForStorage;
+    api.getStoredSaveFailureDiagnostics = getStoredSaveFailureDiagnostics;
+    return api;
   }
 
-  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION };
+  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });
