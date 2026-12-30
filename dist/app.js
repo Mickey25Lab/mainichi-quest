@@ -8394,17 +8394,26 @@
     showScreen("collection-detail-screen");
   }
   function detailShowsBeast(index) { return isFused(vehicleProgress(index)) && state.detailMode === "beast"; }
-  // Only the last stage changes. Decode its artwork first so nothing blinks.
+  // MQ-30: the robot and buddy merge into the beast (or split again) in under a second. The artwork is
+  // decoded during the first half and swapped under the flash; the last of several quick taps wins.
+  let detailFormSwitchId = 0;
   async function setDetailMode(mode) {
     const index = state.detailVehicleIndex;
     if (state.collectionClosing || mode === state.detailMode || !isFused(vehicleProgress(index))) return;
     cancelCharacterInfoTap();
     state.detailMode = mode;
     renderDetailModeSwitch(index);
+    const switchId = ++detailFormSwitchId;
+    const layout = $("detail-evolution-layout");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!still) layout.dataset.formSwitch = `${mode}-out`;
     const paths = mode === "beast" ? [beastPath(index)] : [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src];
-    await Promise.all(paths.map((path) => preloadDecodedImage(path).catch(() => null)));
-    if (index !== state.detailVehicleIndex || mode !== state.detailMode || activeScreenId() !== "collection-detail-screen") return;
-    renderVehicleDetail({ keepVisible:true });
+    await Promise.all([...paths.map((path) => preloadDecodedImage(path).catch(() => null)), new Promise((resolve) => window.setTimeout(resolve, still ? 0 : 380))]);
+    if (switchId !== detailFormSwitchId || index !== state.detailVehicleIndex || activeScreenId() !== "collection-detail-screen") return;
+    await renderVehicleDetail({ keepVisible:true });
+    if (switchId !== detailFormSwitchId || !layout.dataset.formSwitch) return;
+    layout.dataset.formSwitch = `${mode}-in`;
+    window.setTimeout(() => { if (switchId === detailFormSwitchId) delete layout.dataset.formSwitch; }, 480);
   }
   function renderDetailModeSwitch(index) {
     const group = $("detail-mode-switch");
@@ -8422,7 +8431,11 @@
     const layout = $("detail-evolution-layout");
     const logo = $("detail-vehicle-logo");
     const medalDisplay = $("detail-master-medal-display");
-    if (!keepVisible) medalDisplay.classList.remove("is-animated");
+    if (!keepVisible) {
+      medalDisplay.classList.remove("is-animated");
+      detailFormSwitchId += 1;
+      delete layout.dataset.formSwitch;
+    }
     renderDetailProgressUi(progress);
     renderDetailModeSwitch(vehicleIndex);
     const showsBeast = detailShowsBeast(vehicleIndex);
@@ -8446,7 +8459,7 @@
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;
-    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}`;
+    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}${progress.stage >= 3 ? " has-robot" : ""}${showsBeast ? " shows-beast" : ""}`;
     vehicleArt.alt = vehicle.nameJa;
     vehicleArt.className = `detail-character${progress.friendly ? "" : " is-grayscale"}`;
     robotArt.alt = `${vehicle.nameJa}のロボット`;
@@ -8509,6 +8522,10 @@
         if (requestId !== vehicleDetailRenderRequestId || vehicleIndex !== state.detailVehicleIndex) return;
         logo.style.visibility = "";
         layout.style.visibility = "";
+        // MQ-30: restart the relay from the vehicle on every open and form switch.
+        layout.classList.remove("is-animated");
+        void layout.offsetWidth;
+        layout.classList.add("is-animated");
         if (progress.masterMedal && !keepVisible) {
           medalDisplay.style.visibility = "";
           // Reset the shared 20-second medal animation on every detail open.

@@ -1216,6 +1216,87 @@ module.exports = [
     await shows("02_fire_engine_super_robot_equipped",true,"super-robot");
     assert.equal(await page.locator("#detail-mode-switch").isVisible(),true);
   }},
+  // MQ-30: the earned forms move in evolution order; silhouettes and grey vehicles stay still.
+  {id:"vehicle-detail-motion", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      const base={discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:120};
+      store.setRewardProgress(Array.from({length:20},(_,i)=>i===2?{discovered:true,friendship:5,friendly:true,stage:3,energy:10}
+        :i===3?{discovered:true,friendship:5,friendly:true,stage:2,energy:10}
+        :i===4?{discovered:true,friendship:2,friendly:false,stage:1,energy:0}
+        :i===5?{...base,fusionEnergy:300}:i===6?{...base,hatched:false,energy:300}:base));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    const moving=async()=>{
+      await page.locator("#collection-detail-screen .detail-evolution-layout.is-animated:not([data-form-switch])").waitFor();
+      return page.evaluate(()=>[...new Set(document.getAnimations()
+        // Older Chromium keeps listing an animation once paused by script, even after its style is gone.
+        .filter(a=>a.animationName===getComputedStyle(a.effect.target,a.effect.pseudoElement).animationName)
+        .map(a=>a.animationName).filter(name=>/^mq-(detail|egg|buddy|beast|super)-/.test(name||"")))].sort());
+    };
+    const vehicle="mq-detail-vehicle-sway",robot=["mq-detail-robot-dust","mq-detail-robot-jump"],top=["mq-super-summon-beam","mq-super-summon-charge"],beast=["mq-beast-flash","mq-beast-power","mq-beast-rays"],companion="mq-buddy-hop";
+    // Hold the relay at one moment for a still, then let it run again.
+    const at=async(time,name)=>{
+      await page.evaluate(time=>document.getAnimations().filter(a=>/^mq-(detail|egg|buddy|beast|super)-/.test(a.animationName||"")).forEach(a=>{a.pause();a.currentTime=time;}),time);
+      await snap(name);
+      await page.evaluate(()=>document.getAnimations().filter(a=>/^mq-(detail|egg|buddy|beast|super)-/.test(a.animationName||"")).forEach(a=>a.play()));
+    };
+    const next=async src=>{
+      await page.locator("#detail-next").click();
+      await page.waitForFunction(src=>document.getElementById("detail-vehicle-art").src.includes(src)&&document.querySelector("#detail-evolution-layout.is-animated")?.style.visibility==="",src);
+    };
+    await page.locator('#collection-grid [data-vehicle="1"]').click();
+    assert.deepEqual(await moving(),[companion,...robot,...top,vehicle].sort());
+    await page.waitForTimeout(7000);
+    await at(710,"vehicle");await at(2300,"robot-jump");await at(2690,"robot-dust");await at(3700,"super-robot");await at(6000,"buddy");
+    await next("/03_");
+    assert.deepEqual(await moving(),[...robot,vehicle].sort());
+    await at(2690,"two-up-dust");
+    await next("/04_");
+    assert.deepEqual(await moving(),[vehicle]);
+    await next("/05_");
+    assert.deepEqual(await moving(),[]);
+    await snap("grey-vehicle");
+    await next("/06_");
+    assert.deepEqual(await moving(),[...robot,...beast,vehicle].sort());
+    await at(3550,"beast-rays");await at(4060,"beast");
+    // Switching the form splits the beast into robot and buddy, then merges them again.
+    await page.evaluate(()=>{const layout=document.getElementById("detail-evolution-layout");window.formSteps=[];new MutationObserver(()=>window.formSteps.push(layout.dataset.formSwitch||"done")).observe(layout,{attributes:true,attributeFilter:["data-form-switch"]});});
+    const change=async mode=>{
+      await page.evaluate(()=>{window.formSteps.length=0;});
+      await page.locator('[data-detail-mode="'+mode+'"]').click();
+      await page.waitForFunction(()=>window.formSteps.includes("done"));
+      assert.deepEqual(await page.evaluate(()=>window.formSteps),[mode+"-out",mode+"-in","done"]);
+    };
+    await change("super-robot");
+    assert.deepEqual(await moving(),[companion,...robot,...top,vehicle].sort());
+    await change("beast");
+    assert.deepEqual(await moving(),[...robot,...beast,vehicle].sort());
+    await change("super-robot");
+    // Leaving in the middle of a change must not carry the effect to the next vehicle.
+    await page.locator('[data-detail-mode="beast"]').click();
+    await next("/07_");
+    assert.deepEqual(await moving(),["mq-egg-wobble",...robot,...top,vehicle].sort());
+    assert.equal(await page.locator("#detail-evolution-layout").getAttribute("data-form-switch"),null);
+    await at(5100,"egg");
+    // The buddy and beast lists use the same motions.
+    for(const [name,motions,time] of [["buddy",[companion],1600],["beast",beast,1350]]){
+      await page.locator("#detail-back").click();
+      await page.locator("#collection-screen.active").waitFor();
+      await page.locator('.collection-screen-nav:not(.collection-categories-detail) [data-category="'+name+'"]').click();
+      await page.locator("#collection-category-items:not(.is-art-loading) .collection-scene-item-"+name).first().waitFor();
+      assert.deepEqual([...new Set(await page.evaluate(()=>document.getAnimations().filter(a=>a.effect.target.closest(".collection-scene-item")).map(a=>a.animationName)))].sort(),motions);
+      await at(time,name+"-list");
+      if(name==="buddy"){await page.locator('.collection-screen-nav:not(.collection-categories-detail) [data-category="summary"]').click();await page.locator('#collection-grid [data-vehicle="6"]').click();await page.locator("#collection-detail-screen.active").waitFor();}
+    }
+  }},
   // MQ-14: every equipped super robot, weapons included, stays inside the vehicle detail picture.
   {id:"super-robot-detail", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -1240,8 +1321,11 @@ module.exports = [
         const data=context.getImageData(0,0,256,256).data;let left=256,top=256,right=0,bottom=0;
         for(let i=3;i<data.length;i+=4)if(data[i]>16){const n=(i-3)/4,x=n%256,y=n>>8;left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);}
         // The square art is letterboxed at the bottom centre of its scaled box.
+        // The light pillar of MQ-30 swells the robot for a moment; measure it at rest.
+        for(const motion of image.getAnimations())motion.cancel();
         const r=image.getBoundingClientRect(),side=Math.min(r.width,r.height),x=r.left+(r.width-side)/2,y=r.bottom-side,p=document.getElementById("detail-picture").getBoundingClientRect(),u=p.width/1400;
-        return {src:image.src,id:match[1],edges:[(x+left/256*side-p.left)/u,(y+top/256*side-p.top)/u,(p.right-x-right/256*side)/u,(p.bottom-y-bottom/256*side)/u].map(Math.round)};
+        const edges=[(x+left/256*side-p.left)/u,(y+top/256*side-p.top)/u,(p.right-x-right/256*side)/u,(p.bottom-y-bottom/256*side)/u].map(Math.round);
+        return {src:image.src,id:match[1],edges};
       },page.lastRobot||null).then(handle=>handle.jsonValue());
       page.lastRobot=box.src;
       assert.ok(box.edges.every(edge=>edge>=0),"robot "+box.id+" is cut off: "+box.edges);
