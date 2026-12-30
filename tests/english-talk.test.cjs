@@ -160,8 +160,10 @@ test("in the conversation speech bubbles appear one after another", () => {
   assert.deepEqual(bubbles(), [false, false]);
   h.until("english/hello");
   assert.deepEqual(bubbles(), [true, false]);
-  h.run(1000);
-  assert.deepEqual(bubbles(), [true, true]);
+  h.run(1700);
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, false], true], "time to take in the question");
+  h.run(200);
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, true], false], "the bubble and the child's turn start together");
   assert.match(duel(), /？/);
   h.until("english/good-morning");
   assert.deepEqual(bubbles(), [true, false], "the next question starts with the teacher again");

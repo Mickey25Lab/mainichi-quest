@@ -54,10 +54,11 @@
   // 答えがいくつもあるときの、カードの並び。選んだ答えが先。
   const order = (q, picked) => [picked, ...q.answers.keys()].filter((x, i, list) => list.indexOf(x) === i);
   // 「おはなし」の1つ分。stage：blank＝案内中、teacher＝先生だけ、ask＝答える番、said＝男の子が答えた後、all＝ほかの答えも並べる。
+  // 先生が言い終えてから0.8秒は先生だけを見せ、男の子の吹き出しと答える番を同時に出す（Kimi決定、2026-12-30）。
   // 正しい発音を聞いた後に、もう一度まねする（Kimi決定、2026-12-29）。
   function conversation(q, i, picked) {
     const a = q.answers[picked];
-    const own = [teacher(q, i, { stage:"teacher" }), gap("ask", i), child(i, { ms:waits.think, stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
+    const own = [teacher(q, i, { stage:"teacher" }), gap("ask", i, { stage:"teacher" }), child(i, { ms:waits.think, stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
       child(i, { label:"まねしてみよう！", stage:"said", card:picked })];
     if (q.answers.length === 1) return [own, gap("breath", i, { stage:"said" })];
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
