@@ -333,6 +333,16 @@ test("前からの記録を選んで引き継ぎ、失敗してもやり直せ�
   await play(page);
 
   assert.deepEqual(await profile("そら"), { ...old, displayName: "そら" });
+  // 「女の子」で登録したので、トップはすみれの姿になる（MQ-51）。通信できない時も変わらない。
+  await page.evaluate((id) => localStorage.setItem("warizan-robot:active-profile-id-v1", id), (await profile("そら")).profileId);
+  await page.route("**/api/**", (route) => route.abort());
+  await page.reload();
+  await ready(page);
+  await page.locator('#top-player-avatar[src*="/Sumire/"]').waitFor();
+  await page.unroute("**/api/**");
+  await page.evaluate((id) => localStorage.setItem("warizan-robot:active-profile-id-v1", id), active);
+  await page.reload();
+  await ready(page);
   assert.deepEqual(await profile("つかわない"), unused);
   assert.equal((await storage(page))["warizan-robot:active-profile-id-v1"], active);
   assert.equal((await cloudSave(home)).points, old.pointLedger?.total ?? 0);

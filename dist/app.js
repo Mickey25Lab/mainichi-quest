@@ -62,7 +62,7 @@
   const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "word-lesson-screen", "dolch-test-screen", "english-talk-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
   const fanfareSoundPaths = ["./assets/audio/correct-grand-fanfare.wav", "./assets/audio/correct-arcade-celebration.wav", "./assets/audio/correct-applause-cheer.wav"];
   const startSoundPath = "./assets/audio/warizan-start-powerup.wav";
-  const startKeyVisualPath = "./assets/ui/top/top_key_visual.webp";
+  const startKeyVisualPath = "./assets/ui/top/top_key_visual_v4.webp";
   const topBackgroundPath = "./assets/ui/top/top_background.webp";
   const topStartButtonPath = "./assets/ui/top/top_button_start.webp";
   const topCollectionButtonPath = "./assets/ui/top/top_button_collection.webp";
@@ -2533,7 +2533,8 @@
         if (/^[a-f0-9]{40}$/.test(String(release.commit || "")) &&
             /^\d+\.\d+\.\d+$/.test(String(release.version || "")) &&
             ["production", "preview"].includes(release.environment)) {
-          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""} | ${release.commit.slice(0, 7)}`;
+          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""}`;
+          $("app-commit").textContent = release.commit.slice(0, 7);
           versionLabel.classList.toggle("is-preview", release.environment === "preview");
           return;
         }
@@ -2548,7 +2549,8 @@
       if (metadata?.environment !== "preview") return;
       const branch = String(metadata.branch || "branch").slice(0, 15);
       const commit = String(metadata.shortCommit || metadata.commit || "").slice(0, 7);
-      versionLabel.textContent = `Version ${appVersion}_P_${branch}${commit ? `_${commit}` : ""}`;
+      versionLabel.textContent = `Version ${appVersion}_P_${branch}`;
+      $("app-commit").textContent = commit;
       versionLabel.classList.add("is-preview");
     } catch (_) {
       // GitHub Pages / local builds do not generate preview metadata.
@@ -9134,18 +9136,17 @@
   const levelSystem = window.MiqueLevelSystem;
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
+  const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
+  $("top-player-avatar").addEventListener("load", (event) => window.MQLevelUpNotice.place($("level-up-notice"), event.target));
+  // 名前・レベル・アバターは、いつも同じ選択中のプレイヤーから決める。
   function refreshTopLevel() {
-    const ledger = profileStore.getPointLedger();
-    const panel = $("top-level-panel");
-    panel.hidden = !ledger;
-    if (!ledger) return;
-    const currentLevel = levelSystem.levelAt(ledger.total);
-    $("top-level-value").textContent = `レベル${currentLevel}`;
-    $("top-level-title").innerHTML = levelSystem.titleHtml(currentLevel);
-    $("top-points-value").textContent = levelSystem.formatPoints(ledger.total);
-    $("top-next-level").textContent = currentLevel >= 50
-      ? "さいこうレベル！"
-      : `つぎのレベルまで あと${(levelSystem.requiredPoints(currentLevel + 1) - ledger.total).toLocaleString("ja-JP")}ポイント`;
+    const profile = profileStore.getActiveProfile();
+    const points = profileStore.getPointLedger()?.total || 0;
+    const level = levelSystem.levelAt(points);
+    $("top-level-value").hidden = !profile;
+    $("top-level-number").textContent = profile ? String(level) : "";
+    showTopAvatar(profile ? window.MQPlayerAvatar.personOf(profile, window.localStorage) : null, level);
+    window.MQLevelUpNotice.render($("level-up-notice"), profile ? levelSystem.remainingWhenNear(points) : null);
   }
   function prepareLevelCelebration() {
     refreshTopLevel();
@@ -9213,10 +9214,24 @@
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {
     const profile = profileStore.getActiveProfile();
-    const button = $("profile-switch-button");
-    button.hidden = !profile;
-    $("active-profile-name").textContent = profile?.displayName || "";
+    const name = profile?.displayName || "";
+    $("top-player-plate").hidden = !profile;
+    $("active-profile-name").textContent = name;
+    $("profile-switch-button").setAttribute("aria-label", `${name}　プレイヤーを切り替える`);
+    fitActiveProfileName();
   }
+  // 名前は必ず1行で全部見せる。長い時だけ、文字を小さくする。
+  function fitActiveProfileName() {
+    const name = $("active-profile-name");
+    name.style.fontSize = "";
+    const available = $("profile-switch-button").clientWidth - 24;
+    const width = name.offsetWidth;
+    if (available > 0 && width > available) name.style.fontSize = `${parseFloat(getComputedStyle(name).fontSize) * available / width}px`;
+  }
+  const fitTopTexts = () => { fitActiveProfileName(); window.MQLevelUpNotice.fit($("level-up-notice")); };
+  document.fonts?.ready.then(fitTopTexts);
+  document.fonts?.addEventListener?.("loadingdone", fitTopTexts);
+  window.addEventListener("resize", fitTopTexts);
   function renderProfileList() {
     const list = $("profile-list");
     const activeId = profileStore.getActiveProfileId();
@@ -9882,6 +9897,7 @@
   });
   const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
   window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
+  window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const name = $("profile-setup-name").value;

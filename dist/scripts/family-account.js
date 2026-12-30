@@ -117,7 +117,17 @@
     if (data?.schemaVersion !== 1 || !data.links || typeof data.links !== "object") throw new Error("family links are broken");
     return data.links;
   }
-  const saveLinks = (links) => window.localStorage.setItem(LINKS_KEY, JSON.stringify({ schemaVersion: 1, links }));
+  const saveLinks = (links) => {
+    window.localStorage.setItem(LINKS_KEY, JSON.stringify({ schemaVersion: 1, links }));
+    rememberGenders();
+  };
+  // トップのアバターを決めるため、この端末で遊ぶ子の性別を書き留める。
+  function rememberGenders() {
+    const links = readLinks();
+    const linked = (account?.users ?? []).filter((user) => Object.hasOwn(links, user.id));
+    const genders = Object.fromEntries(linked.map((user) => [links[user.id], user.gender]));
+    if (window.MQPlayerAvatar.rememberGenders(window.localStorage, genders)) window.MQRefreshTopPlayer();
+  }
   const linkedProfile = (userId) => {
     const profileId = Object.hasOwn(readLinks(), userId) ? readLinks()[userId] : null;
     return profileStore.listProfiles().find((profile) => profile.profileId === profileId) ?? null;
@@ -155,6 +165,7 @@
   async function loadAccount() {
     ({ account } = await api("GET", "account"));
     for (const user of account.users) if (linkedProfile(user.id) && user.device !== "here") sync.setMoved(user.id, true);
+    rememberGenders();
   }
   const canPlayHere = (user) => user.status === "active" && user.device === "here";
   const canMoveHere = (user) => user.status === "active" && user.device !== "here";
@@ -307,7 +318,7 @@
         hint("本名のフルネームは入れないでください。"),
         h("div", { class: "family-label" }, "性別"),
         h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
-        hint("選んだ性別に合わせてお子さまのアバターが決まります。「回答しない」は、おまかせになります。"),
+        hint("選んだ性別に合わせてお子さまのアバターが決まります。「回答しない」は、男の子のアバターになります。"),
         h("div", { class: "family-label" }, "生まれた年と月"),
         h("div", { class: "family-pair" }, year, month),
         hint("日にち・住所・電話番号・学校名・写真などの登録は不要です。"),
