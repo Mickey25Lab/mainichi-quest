@@ -148,6 +148,16 @@ module.exports = [
       await setPoints(name,total);await shown(person,level);await fits(`${person} ${level}`);await snap(`near-${person.toLowerCase()}-lv${level}`);
     }
     for(const points of [1234,12345]){await page.evaluate(points=>window.MQLevelUpNotice.render(document.getElementById("level-up-notice"),points),points);await fits(String(points));await snap(`near-digits-${points}`);}
+    // 吹き出しの字は、すべてアプリに入れた書体で出す（端末の書体に頼らない）。
+    assert.deepEqual(await page.evaluate(async()=>{
+      const el=document.getElementById("level-up-notice"),text=[...el.querySelectorAll("span")].flatMap(s=>[...s.childNodes]).filter(n=>n.nodeType===3).map(n=>n.data).join(""),missing=[];
+      for(const [family,chars] of [["Mique Notice Text",text],["Mique Notice Number","0123456789,"]]){
+        await document.fonts.load(`28px "${family}"`);const g=document.createElement("canvas").getContext("2d");
+        const draw=(c,font)=>{g.canvas.width=60;g.canvas.height=60;g.font=font;g.fillText(c,10,45);return g.canvas.toDataURL();};
+        for(const c of new Set(chars))if(draw(c,`28px "${family}",serif`)===draw(c,"28px serif"))missing.push(family+c);
+      }
+      return missing;
+    }),[]);
     // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に小さい開発者用を置く。
     const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),parent=await box("#parent-settings-button"),reload=await box("#top-reload-button"),version=await box("#app-version"),gear=await box("#admin-settings-button"),sha=await box("#app-commit"),a=await box("#top-player-avatar");
     assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);

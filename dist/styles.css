@@ -7035,6 +7035,9 @@ html.mq-viewport-landscape-pinned body {
   border-radius:50%;
   background:radial-gradient(closest-side,rgba(18,30,20,.55),rgba(18,30,20,0));
 }
+/* Only the letters used here, cut from M PLUS Rounded 1c Black and Baloo 2 ExtraBold (SIL OFL 1.1, see notice-*-OFL.txt). */
+@font-face { font-family:"Mique Notice Text"; src:url("./assets/ui/top/notice-text.woff2") format("woff2"); font-display:block; }
+@font-face { font-family:"Mique Notice Number"; src:url("./assets/ui/top/notice-number.woff2") format("woff2"); font-display:block; }
 /* Speech bubble above the avatar while the next level is near. The tail touches the top of the head (--head-top, set by level-up-notice.js). */
 .level-up-notice {
   position:absolute;
@@ -7051,7 +7054,7 @@ html.mq-viewport-landscape-pinned body {
   position:absolute;
   left:27px;
   right:27px;
-  top:9.8px;
+  top:12px;
   height:92.7px;
   margin:0;
   display:flex;
@@ -7059,11 +7062,13 @@ html.mq-viewport-landscape-pinned body {
   align-items:center;
   justify-content:center;
   color:#10194c;
-  font:900 28px/1.18 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+  font:400 28px/1.18 "Mique Notice Text","Hiragino Maru Gothic ProN",sans-serif;
+  letter-spacing:-.045em;
+  -webkit-text-stroke:1.1px currentColor;
 }
 .level-up-notice span { white-space:nowrap; margin-right:-.3em; font-size:32.3px; }
 .level-up-notice .level-up-notice-points { margin-right:0; font-size:28px; }
-.level-up-notice b { margin:0 .08em; color:#dc3d12; font-size:1.6em; line-height:.9; font-weight:900; }
+.level-up-notice b { margin:0 .05em; color:#dc3d12; font:400 2.2em/.72 "Mique Notice Number","Mique Notice Text",sans-serif; letter-spacing:0; -webkit-text-stroke:1.6px currentColor; }
 .top-action-row {
   position:absolute;
   left:64.8px;
