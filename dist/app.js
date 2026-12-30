@@ -382,18 +382,26 @@
       } : {})
     };
   }
+  // 保存済みの一覧を、この版の乗り物の台数にそろえる。台数が違っても、保存済みを捨てない。
+  // 短いとき（乗り物が増えた）は、足りない末尾を「まだ出会っていない」で補う。
+  // 長いとき（新しい版で保存したデータ）は、知っている範囲だけを使う。
+  // 知らない末尾は profile-storage.js が保存のたびに元のまま残す。
+  function isSavedVehicleList(saved) { return Array.isArray(saved) && saved.length > 0; }
+  function fitSavedVehicleList(saved, normalize) {
+    return Array.from({ length: vehicles.length }, (_, index) => normalize(saved[index]));
+  }
   function loadRewardProgress() {
     incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
-      const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
+      const saved = isSavedVehicleList(qaSaved) ? qaSaved : profileStore.getRewardProgress();
+      if (isSavedVehicleList(saved)) state.rewardProgress = fitSavedVehicleList(saved, normalizeVehicleProgress);
       else {
         const legacyCollection = profileStore.getCollectionStages();
-        if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
+        if (isSavedVehicleList(legacyCollection) && legacyCollection.some((value) => Number(value) > 0)) {
           const converted = window.MQProfileStorage.rewardProgressFromCollectionStages(legacyCollection);
-          state.rewardProgress = converted.map(normalizeVehicleProgress);
+          state.rewardProgress = fitSavedVehicleList(converted, normalizeVehicleProgress);
           profileStore.setRewardProgress(state.rewardProgress);
       const currentQa = profileStore.getActiveQaState();
       if (currentQa.timeEnergyRewardProgress) profileStore.setActiveQaState({ ...currentQa, timeEnergyRewardProgress:state.rewardProgress });
@@ -1016,7 +1024,7 @@
   function loadCollection() {
     try {
       const saved = profileStore.getCollectionStages();
-      if (Array.isArray(saved) && saved.length === 20) state.collection = saved.map((value) => Math.max(0, Math.min(5, Number(value) || 0)));
+      if (isSavedVehicleList(saved)) state.collection = fitSavedVehicleList(saved, (value) => Math.max(0, Math.min(5, Number(value) || 0)));
     } catch (_) {}
   }
   function saveCollection() {
