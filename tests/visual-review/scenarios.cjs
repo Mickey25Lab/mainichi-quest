@@ -1164,13 +1164,17 @@ module.exports = [
     await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
     const moving=async()=>{
       await page.locator("#collection-detail-screen .detail-evolution-layout.is-animated").waitFor();
-      return page.evaluate(()=>[...new Set(document.getAnimations().map(a=>a.animationName).filter(name=>name?.startsWith("mq-detail-")))].sort());
+      return page.evaluate(()=>[...new Set(document.getAnimations()
+        // Older Chromium keeps listing an animation once paused by script, even after its style is gone.
+        .filter(a=>a.animationName===getComputedStyle(a.effect.target,a.effect.pseudoElement).animationName)
+        .map(a=>a.animationName).filter(name=>name?.startsWith("mq-detail-")))].sort());
     };
     const vehicle="mq-detail-vehicle-turn",robot=["mq-detail-robot-dust","mq-detail-robot-turn"],top=["mq-detail-super-glow","mq-detail-super-turn"],companion="mq-detail-companion-turn";
     // Hold the relay at one moment for a still, then let it run again.
     const at=async(time,name)=>{
       await page.evaluate(time=>document.getAnimations().filter(a=>a.animationName?.startsWith("mq-detail-")).forEach(a=>{a.pause();a.currentTime=time;}),time);
       await snap(name);
+      await page.evaluate(()=>document.getAnimations().filter(a=>a.animationName?.startsWith("mq-detail-")).forEach(a=>a.play()));
     };
     const next=async src=>{
       await page.locator("#detail-next").click();
