@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const { loadModeSelect, startOf } = require("./mode-select-helper.cjs");
+const { loadModeSelect, startOf, shownModes } = require("./mode-select-helper.cjs");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
@@ -39,6 +39,8 @@ test("Part 2 is offered between Parts 1 and 3",()=>{
  const two=buttons.indexOf('id="mode-select-dolch-part2"');
  const three=buttons.indexOf('id="mode-select-dolch-part3"');
  assert.ok(one>0&&one<two&&two<three);
- assert.match(app,/id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words"/);
+ // MQ-155: the name the child really sees on the quest list.
+ const shown=shownModes({dailyTargetCounts:{"dolch-part2":1}})["dolch-part2"];
+ assert.deepEqual([shown.title,shown.detail,shown.hidden],["えいごのことば","パート２　きほんの名詞　16 words",false]);
  assert.equal(startOf("dolch-part2"),"word-lesson");
 });

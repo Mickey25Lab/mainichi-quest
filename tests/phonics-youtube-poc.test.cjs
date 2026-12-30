@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModeSelect, startOf } = require("./mode-select-helper.cjs");
+const { loadModeSelect, startOf, modeEntry, tapStarts, missionTargets, shownModes, loadModeRuntime } = require("./mode-select-helper.cjs");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -219,16 +219,18 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /pausePhonicsYoutubeForLifecycle/);
   assert.match(app, /parent-energy-unavailable/);
   assert.match(app, /energy\.className = "mode-select-energy energy-disabled"/);
+  // MQ-155: the names the child really sees on the quest list (table → screen).
+  const shownPhonics = Object.fromEntries(Object.entries(shownModes({ dailyTargetCounts:{ phonics:1 } })).map(([id, shown]) => [id, { title:shown.title, detail:shown.detail }]));
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-1" data-phonics-lesson="part-1"/);
-  assert.match(app, /id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F"/);
+  assert.deepEqual(shownPhonics["phonics-part-1"], { title:"フォニックス", detail:"パート1　A〜F" });
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-2" data-phonics-lesson="part-2"/);
-  assert.match(app, /id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K"/);
+  assert.deepEqual(shownPhonics["phonics-part-2"], { title:"フォニックス", detail:"パート2　G〜K" });
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-3" data-phonics-lesson="part-3"/);
-  assert.match(app, /id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P"/);
+  assert.deepEqual(shownPhonics["phonics-part-3"], { title:"フォニックス", detail:"パート3　L〜P" });
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-4" data-phonics-lesson="part-4"/);
-  assert.match(app, /id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U"/);
+  assert.deepEqual(shownPhonics["phonics-part-4"], { title:"フォニックス", detail:"パート4　Q〜U" });
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-5" data-phonics-lesson="part-5"/);
-  assert.match(app, /id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z"/);
+  assert.deepEqual(shownPhonics["phonics-part-5"], { title:"フォニックス", detail:"パート5　V〜Z" });
   assert.match(loadModeSelect().markup, /id="mode-select-phonics-part-2"[^<]*>\s*<span class="mode-select-name"><\/span><span class="mode-select-remaining"><\/span><span class="mode-select-energy"><\/span>/);
   assert.match(html, /id="phonics-intro-screen"/);
   assert.match(html, /3分の<ruby>動画<rt>どうが<\/rt><\/ruby>を見ながら、<\/span><br>[\s\S]*いっしょに<ruby>声<rt>こえ<\/rt><\/ruby>に出そう！/);
@@ -249,7 +251,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(html, /<ruby>手<rt>て<\/rt><\/ruby>と<ruby>口<rt>くち<\/rt><\/ruby>のうごきも、まねしてみよう！/);
   assert.match(html, /phonics_intro_gesture_child\.webp/);
   assert.match(html, /id="phonics-intro-start"[^>]*>ちょっとまってね<\/button>/);
-  assert.match(app, /"phonics-video": \(mode\) => showPhonicsIntro\(mode\.phonicsLesson, mode\.id\)/);
+  // MQ-155: a tap on a part opens the intro with that part's lesson and mode id.
+  assert.deepEqual(tapStarts("phonics-part-2"), ["showPhonicsIntro", "part-2", "phonics-part-2"]);
   assert.equal(startOf("phonics-part-2"), "phonics-video");
   assert.match(app, /introMinimumElapsed = true[\s\S]*updatePhonicsIntroReadyState\(\)/);
   assert.match(html, /id="phonics-countdown"[\s\S]*id="phonics-countdown-number">3/);
@@ -299,12 +302,24 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /function openNormalCollectionAfterPhonicsReward\(durationMs = normalCollectionDurationMs[,)]/);
   assert.match(app, /const normalCollectionDurationMs = 60000;/);
   assert.match(app, /playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)/);
-  assert.match(app, /function normalizedMissionTarget\(settings, modeId\) \{[\s\S]*return parentModeSetting\(settings, modeId\)\.target;[\s\S]*\}/);
-  assert.match(app, /const legacyPhonicsSetting = modeId\.startsWith\("phonics-part-"\)[\s\S]*const settingsKey = legacyPhonicsSetting \? "phonics" : modeId/);
-  assert.match(app, /id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" \}/);
-  assert.doesNotMatch(app, /id:"phonics-part-1"[^\n]*energyDisabled:true/);
-  assert.match(app, /id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" \}/);
-  assert.doesNotMatch(app, /id:"phonics-part-5"[^\n]*energyDisabled:true/);
+  // MQ-155: the child's quest list counts the same target the parent screen
+  // shows, including the old shared "phonics" setting for a part that has no
+  // setting of its own yet.
+  const phonicsParts = ["phonics-part-1", "phonics-part-2", "phonics-part-3", "phonics-part-4", "phonics-part-5"];
+  const targetsOf = (settings) => { const targets = missionTargets(settings); assert.deepEqual(targets.child, targets.parent); return targets.child; };
+  const legacy = targetsOf({ dailyTargetCounts:{ phonics:3, "phonics-part-2":0, "phonics-review":0 }, enabledModes:{ "phonics-part-4":true } });
+  assert.deepEqual(phonicsParts.map((id) => legacy[id]), [3, 0, 3, 1, 3], "own target, own on/off, or the shared setting");
+  assert.equal(legacy["phonics-review"], 0, "まとめ never uses the shared setting");
+  assert.deepEqual(phonicsParts.map((id) => targetsOf({ enabledModes:{ phonics:false } })[id]), [0, 0, 0, 0, 0], "shared OFF");
+  assert.deepEqual(phonicsParts.map((id) => targetsOf({})[id]), [1, 1, 1, 1, 1], "nothing saved");
+  assert.equal(targetsOf({ enabledModes:{ phonics:false } })["phonics-review"], 1);
+  assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" });
+  assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" });
+  // Phonics parts show an energy level on the quest list, not "なし".
+  const shownEnergy = shownModes({ dailyTargetCounts:{ phonics:1 }, energyMultipliers:{ "phonics-part-1":"large", "phonics-part-5":"small" } });
+  assert.match(shownEnergy["phonics-part-1"].energyClass, /^mode-select-energy energy-level-\d$/);
+  assert.match(shownEnergy["phonics-part-5"].energyClass, /^mode-select-energy energy-level-\d$/);
+  assert.notEqual(shownEnergy["phonics-part-1"].energyClass, shownEnergy["phonics-part-5"].energyClass);
   assert.doesNotMatch(html, /ためしてみる/);
   assert.match(html, /class="quit-button" id="phonics-youtube-back"[^>]*>やめる<\/button>/);
   assert.match(html, /class="phonics-youtube-end is-pending"[^>]*>動画を見たよ<\/button>/);
@@ -334,8 +349,17 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.doesNotMatch(prepareSection, /data-phonics-lesson/);
   assert.doesNotMatch(pocSection, /setVolume\?\.\(40\)/);
   assert.doesNotMatch(pocSection, /setReward|scaledEnergyGain/);
-  assert.match(pocSection, /activeModeId: null/);
-  assert.match(pocSection, /phonicsYoutube\.activeModeId = modeId/);
-  assert.match(pocSection, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*completeDailyMissionRound\(phonicsYoutube\.activeModeId\)[\s\S]*openPhonicsRewardSelection\(\)/);
+  // MQ-155: the video remembers which mode opened it, counts that mode when
+  // the child finishes, then opens the reward selection and forgets the mode.
+  loadModeRuntime({ real:["phonicsYoutube", "showPhonicsIntro", "completePhonicsYoutubeAndLeave"], spies:["openPhonicsRewardSelection", "stopAndDestroyPhonicsYoutube"], settings:{ dailyTargetCounts:{ "phonics-part-3":1 } } }, (runtime) => {
+    assert.equal(runtime.get("phonicsYoutube.activeModeId"), null);
+    runtime.get("showPhonicsIntro")("part-3", "phonics-part-3");
+    assert.equal(runtime.get("phonicsYoutube.activeModeId"), "phonics-part-3");
+    runtime.events.length = 0;
+    runtime.get("completePhonicsYoutubeAndLeave")();
+    assert.deepEqual(runtime.events.filter((event) => event[0] !== "stopAndDestroyPhonicsYoutube"), [["save-mission", { "phonics-part-3":1 }], ["openPhonicsRewardSelection"]], "counted first, then the reward selection");
+    assert.equal(runtime.spies.stopAndDestroyPhonicsYoutube.calls.length, 1);
+    assert.equal(runtime.get("phonicsYoutube.activeModeId"), null);
+  });
   assert.match(app, /phonics-youtube-end"\)\.addEventListener\("click", pressPhonicsYoutubeEnd\)/);
 });
