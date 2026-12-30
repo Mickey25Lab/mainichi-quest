@@ -289,6 +289,7 @@
   const rewardArtwork = [null, "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/05_equipment"];
   const rewardArtworkSuffix = [null, "vehicle", "robot", "super_robot", "equipment"];
   const imagePreparationTimeoutMs = 8000;
+  const backgroundReadAheadLimit = 20;
   const answerArtFolders = [null, "", "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/04_super_robot_equipped"];
   const answerArtSuffixes = [null, "", "vehicle", "robot", "super_robot", "super_robot_equipped"];
   const answerBubbleFiles = [null, null, "stage2_vehicle_speech_bubble.webp", "stage3_robot_speech_bubble.webp", "stage4_super_robot_speech_bubble.webp", "stage5_super_robot_equipped_speech_bubble.webp"];
@@ -1989,6 +1990,7 @@
   function decodeImageElement(element, path) {
     const decodeStartedAt = performance.now();
     recordVisualDiagnostic("element-decode-start", { path, kind: visualPathKind(path), elementId: element.id });
+    element.loading = "eager"; // decode() never settles for a lazy image on a hidden screen.
     element.src = path;
     let ready;
     if (typeof element.decode === "function") ready = element.decode();
@@ -2091,6 +2093,7 @@
     scene.classList.add("reward-complete-detail");
     scene.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
     scene.querySelectorAll("button").forEach((node) => node.remove());
+    scene.querySelectorAll("img").forEach((image) => { image.loading = "eager"; }); // Decoded before it is attached.
     scene.querySelector(".detail-background").src = playBackgroundPath(vehicleIndex);
     const logo = scene.querySelector(".detail-vehicle-logo");
     logo.hidden = false;
@@ -2121,9 +2124,15 @@
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
   }
-  function preloadNormalQuestionBackgrounds() {
-    vehicles.filter((vehicle) => vehicle.rarity === "normal")
-      .forEach((vehicle) => preloadDecodedImage(playBackgroundPath(vehicle.index), "low").catch(() => {}));
+  // MQ-1: one at a time, so the picture a child is waiting for is never queued behind a
+  // batch. A hit only saves a wait: preloadVehicleVisuals and preloadQuestionVisuals still
+  // load whatever this has not reached. The limit keeps traffic flat as vehicles are added.
+  async function readAheadQuestionBackgrounds() {
+    const paths = shuffle(vehicles.filter((vehicle) => vehicle.rarity === "normal"))
+      .map((vehicle) => playBackgroundPath(vehicle.index))
+      .filter((path) => !hasPreloadedImage(path))
+      .slice(0, backgroundReadAheadLimit);
+    for (const path of paths) await preloadImage(path, "low").catch(() => {});
   }
   function preloadRemainingVehicleArtwork() {
     vehicles.forEach((vehicle) => {
@@ -2149,6 +2158,13 @@
     });
     return Promise.all(artwork.map((path) => preloadDecodedImage(path).catch(() => null)));
   }
+  async function loadModeSelectFonts() {
+    if (!document.fonts) return;
+    await window.__modeFontStylesReady;
+    const sample = $("mode-select-screen").textContent;
+    await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
+    await document.fonts.ready;
+  }
   function showFixedScreenWhenReady(screenId, extraPaths = [], onShown = null) {
     const requestId = ++visualRequestId;
     const runId = state.runId;
@@ -2168,12 +2184,7 @@
       }
       if (screenId === "mode-select-screen") {
         await decodeImageElement($("mode-select-image"), modeSelectPath);
-        if (document.fonts) {
-          await window.__modeFontStylesReady;
-          const sample = $("mode-select-screen").textContent;
-          await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
-          await document.fonts.ready;
-        }
+        await loadModeSelectFonts();
       }
       if (screenId === "result-screen") await decodeImageElement($("result-background"), topBackgroundPath);
       if (requestId !== visualRequestId || runId !== state.runId) return false;
@@ -2213,10 +2224,35 @@
     }
     return shuffled;
   }
-  function preloadImages() {
-    [startKeyVisualPath, topBackgroundPath, topStartButtonPath, topCollectionButtonPath, topCollectionUsedButtonPath, modeSelectPath, discoveryBubblePath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp"].forEach((path) => preloadDecodedImage(path).catch(() => {}));
-    rewardBackplates.slice(1).forEach((file) => preloadDecodedImage(`./assets/ui/reward_popup/${file}`, "low").catch(() => {}));
-    preloadNormalQuestionBackgrounds();
+  // MQ-1: the startup screen loads only what the next screen shows. Everything else
+  // waits here until it has closed, in the order a child is likely to need it.
+  function startupScreenActive() { return $("startup-loader")?.hidden === false; }
+  function whenStartupFinished(callback) {
+    if (startupScreenActive()) window.addEventListener("mique-startup-finished", callback, { once:true });
+    else callback();
+  }
+  // Pictures of hidden screens are marked loading="lazy" in index.html. Load them one by
+  // one before their screen opens, so they do not pop in.
+  async function loadDeferredScreenImages() {
+    for (const image of document.querySelectorAll('img[loading="lazy"][src]')) {
+      image.loading = "eager";
+      await image.decode().catch(() => {});
+    }
+  }
+  // The music file is large. On a slow connection it must not delay the quest list for a
+  // child who taps はじめる at once, so it starts after what the first quest needs.
+  let backgroundMusicMayLoad = false;
+  async function preloadAfterStartup() {
+    const firstQuest = Promise.all([...[modeSelectPath, discoveryBubblePath].map((path) => preloadImage(path).catch(() => {})), loadModeSelectFonts()]);
+    await withTimeout(firstQuest, imagePreparationTimeoutMs, "First quest preparation").catch(() => {});
+    backgroundMusicMayLoad = true;
+    syncBackgroundMusicForActiveScreen();
+    preloadStartSound();
+    await loadDeferredScreenImages();
+    const paths = [topBackgroundPath, topCollectionButtonPath, topCollectionUsedButtonPath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp",
+      ...rewardBackplates.slice(1).map((file) => `./assets/ui/reward_popup/${file}`)];
+    for (const path of paths) await preloadImage(path, "low").catch(() => {});
+    await readAheadQuestionBackgrounds();
   }
   let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
@@ -8817,6 +8853,7 @@
     return (state.phase === "initial" || state.phase === "retry") && Boolean(state.current);
   }
   function startBackgroundMusic(group = state.desiredBgmGroup) {
+    if (!backgroundMusicMayLoad) return; // MQ-1: preloadAfterStartup starts the music.
     if (!canPlayBackgroundMusic(group)) return;
     if (state.bgmSource && state.bgmGroup === group) return;
     const requestId = ++state.bgmRequestId;
@@ -9450,8 +9487,6 @@
     state.previewQaInitialVehicleIndex = previewQaInitialVehicleIndex;
     setNeutralBackground();
     prepareInitialVehicle();
-    preloadImages();
-    preloadStartSound();
     updateTopCollectionButton();
     schedulePlayStageSize("initial");
   }
@@ -9505,6 +9540,7 @@
   syncBackgroundMusicForActiveScreen();
   updateVersionLabelWithPreviewMetadata();
   beginProfileExperience();
+  whenStartupFinished(() => { void preloadAfterStartup(); });
   window.setInterval(updateTopCollectionButton, 60000);
   window.setInterval(checkIdleBgmTimeout, 1000);
   // Shared five-minute, user-input-based timeout across every activity screen.
