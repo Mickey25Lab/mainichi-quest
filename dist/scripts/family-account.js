@@ -122,10 +122,18 @@
     const profileId = Object.hasOwn(readLinks(), userId) ? readLinks()[userId] : null;
     return profileStore.listProfiles().find((profile) => profile.profileId === profileId) ?? null;
   };
+  // プレイヤー機能ができる前の古い形式の記録のうち、まだこの端末のどのプレイヤーにも入っていないものがあるか。
+  // プレイヤーへ引き継ぎ済みの記録は、復旧用の写しとして残してあるだけなので、数えない（MQ-144）。
+  function hasUnclaimedLegacyRecords() {
+    if (!profileStore.hasLegacyChildData()) return false;
+    const migration = profileStore.getMigrationState();
+    return !(migration?.migrationCompleted === true
+      && profileStore.listProfiles().some((profile) => profile.profileId === migration.profileId));
+  }
   // 別の家庭の記録があるか。あれば混ざらないように、新しい登録を進めない。
   function hasOtherRecords() {
     const known = new Set((account?.users ?? []).map((user) => user.id));
-    return profileStore.hasLegacyChildData() || linkedUserIds().some((userId) => !known.has(userId));
+    return hasUnclaimedLegacyRecords() || linkedUserIds().some((userId) => !known.has(userId));
   }
   // 家庭アカウントができる前からの、まだどの子どもとも対応していない記録。
   function unlinkedProfiles() {
@@ -153,7 +161,7 @@
 
   // --- 画面 ---
   function welcome(message = "") {
-    if (profileStore.hasLegacyChildData()) { otherRecords(); return; }
+    if (hasUnclaimedLegacyRecords()) { otherRecords(); return; }
     show("マイクエへ ようこそ", ({ button, submit, error }) => {
       const code = codeInput({ autocapitalize: "characters" });
       const passphrase = codeInput({ autocapitalize: "none" });
