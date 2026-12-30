@@ -198,3 +198,47 @@ test("壊れた入力と大きすぎる入力を拒否する", async () => {
   assert.equal((await a.put(user, 0, { ...profile, big: "x".repeat(1_000_000) })).status, 413);
   assert.equal(await a.get(user), null);
 });
+
+// MQ-145：乗り物の台数が増えると、育成データの配列が長くなる。
+test("乗り物が増えて長くなった保存は減少と見なさず、短く切り詰められた保存は預かって止める", async () => {
+  const { db, family } = await setup();
+  const a = await family("A");
+  const user = await a.addUser("あ");
+  const vehicle = (i) => ({ discovered: i < 3, friendship: i < 3 ? 5 : 0, friendly: i < 3, stage: i < 3 ? 2 : 1, energy: 0, masterMedal: false });
+  const map = new Map();
+  const storage = createProfileStorage({
+    getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key)
+  });
+  storage.createProfile("テスト", { activate: true });
+  const save = (count) => {
+    const progress = Array.from({ length: count }, (_, i) => vehicle(i));
+    storage.initializePointLedger(progress);
+    storage.commitRewardProgressWithPoints(progress);
+    storage.setCollectionStages(progress.map((item) => (item.discovered ? 1 : 0)));
+    return storage.listProfiles()[0];
+  };
+
+  const twenty = save(20);
+  assert.equal((await a.put(user, 0, twenty)).body.save.version, 1);
+  // 新しい版：23台。ポイントも獲得履歴も同じで、配列だけが長い。
+  const grown = save(23);
+  assert.equal(grown.progress.rewardProgressPhase1.length, 23);
+  const result = await a.put(user, 1, grown);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.save.version, 2);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM held_saves").get().n, 0);
+  assert.deepEqual((await a.get(user)).profile.progress.rewardProgressPhase1, grown.progress.rewardProgressPhase1);
+
+  // 古い版が20台分だけを保存しても、端末の保存コードが末尾を残すので、長さは減らない。
+  const older = save(20);
+  assert.equal(older.progress.rewardProgressPhase1.length, 23);
+  assert.equal((await a.put(user, 2, { ...older, bestRecords: { bestTimeMs: 1234 } })).status, 200);
+
+  // 万一、末尾が切り落とされた保存が届いたら、上書きせずに預かる。
+  const truncated = { ...older, progress: { ...older.progress, rewardProgressPhase1: older.progress.rewardProgressPhase1.slice(0, 20) } };
+  const rejected = await a.put(user, 3, truncated);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.body.error, "save_decreased");
+  assert.equal((await a.get(user)).profile.progress.rewardProgressPhase1.length, 23);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM held_saves").get().n, 1);
+});
