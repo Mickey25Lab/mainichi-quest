@@ -7424,6 +7424,69 @@
     if (categoryView) {
       collectionCategoryBackgroundsInUse(normalizedCategory).forEach((path) => preloadDecodedImage(path).catch(() => null));
       renderCollectionCategoryScene(normalizedCategory);
+      void showCollectionGuide();
+    }
+  }
+  // MQ-58: once every 7 days, the first category list a child opens explains its three touches.
+  const collectionGuideIntervalDays = 7;
+  const collectionGuideShownThisLaunch = new Map();
+  let collectionGuideActive = false;
+  function collectionGuideDue() {
+    const key = profileStore.getActiveProfileId() + (qaProgressModeEnabled() ? ":qa" : "");
+    let last = collectionGuideShownThisLaunch.get(key) || null;
+    // Developer mode never writes to the child's record.
+    if (!last && !qaProgressModeEnabled()) try { last = profileStore.getCollectionGuideLastShownJst(); } catch (_) {}
+    const days = last ? (Date.parse(japanDateKey()) - Date.parse(last)) / 86400000 : NaN;
+    return !(days >= 0 && days < collectionGuideIntervalDays);
+  }
+  function rememberCollectionGuide() {
+    const today = japanDateKey(), qa = qaProgressModeEnabled();
+    collectionGuideShownThisLaunch.set(profileStore.getActiveProfileId() + (qa ? ":qa" : ""), today);
+    if (!qa) try { profileStore.setCollectionGuideLastShownJst(today); } catch (_) {}
+  }
+  function collectionGuideAllowed(runId, profileId) {
+    return runId === state.runId && profileId === profileStore.getActiveProfileId() && activeScreenId() === "collection-screen"
+      && state.collectionMode === "browse" && state.collectionCategory !== "summary" && !state.collectionClosing
+      && state.collectionTimerId !== null && Date.now() < state.collectionDeadline && !capsuleSelecting
+      && !characterInfoDialog && !collectionDrag && $("collection-exit-confirm").hidden;
+  }
+  async function showCollectionGuide() {
+    if (collectionGuideActive || state.collectionMode !== "browse" || !collectionGuideDue()) return;
+    if (qaProgressModeEnabled() && profileStore.getActiveQaState().garagePhoto) return;
+    collectionGuideActive = true;
+    const runId = state.runId, profileId = profileStore.getActiveProfileId();
+    const dialog = document.createElement("dialog");
+    dialog.className = "collection-guide";
+    dialog.setAttribute("aria-labelledby", "collection-guide-title");
+    const art = (path, name) => `<img class="${name}" alt="" src="${path}">`;
+    const hand = '<svg class="guide-hand" viewBox="-3 0 104 128" aria-hidden="true"><path d="M30 6c7 0 12 5 12 12v34l30 7c9 2 14 9 13 18l-4 26c-2 11-9 17-20 17H42c-8 0-13-3-18-9L4 86c-4-6-3-12 2-15 5-4 11-3 15 1l-3-3V18C18 11 23 6 30 6z"/></svg>';
+    const ring = '<i class="guide-ring"></i>';
+    dialog.innerHTML = `<h2 id="collection-guide-title">のりものを <b>さわって</b> みよう！</h2><div class="guide-cards">
+      <section class="is-tap"><h3>1かい タッチ</h3><div class="guide-art">${art(vehicleArtworkPath(0), "guide-main")}${ring}${hand}</div><p>せつめいが<br>よめるぞ！</p></section>
+      <section class="is-double"><h3>トントンと 2かい</h3><div class="guide-art">${art(vehicleArtworkPath(1), "guide-main")}${art(robotArtworkPath(1), "guide-after")}<svg class="guide-chevron" viewBox="0 0 40 44" aria-hidden="true"><path d="M4 4l14 18L4 40M20 4l14 18-14 18"/></svg>${ring}<i class="guide-ring is-outer"></i>${hand}</div><p>へんしんの ページに<br>いけるぞ！</p></section>
+      <section class="is-drag"><h3>ながおしして ひっぱる</h3><div class="guide-art">${art(vehicleArtworkPath(2), "guide-from")}${art(vehicleArtworkPath(2), "guide-main")}${art(vehicleArtworkPath(0), "guide-after")}<svg class="guide-path" viewBox="0 0 300 190" aria-hidden="true"><path class="guide-line" d="M62 168Q140 206 226 176"/><path class="guide-head" d="M216 160l24 11-19 19z"/></svg>${hand}</div><p>ばしょを<br>いれかえられるぞ！</p></section>
+    </div><button type="button">わかった！</button>`;
+    let remaining = null;
+    try {
+      await Promise.allSettled([...dialog.querySelectorAll("img")].map(image => image.decode()));
+      if (!collectionGuideAllowed(runId, profileId)) return;
+      cancelCharacterInfoTap();
+      // Reading the guide never uses up the child's viewing time.
+      remaining = state.collectionDeadline - Date.now();
+      stopCollectionTimer();
+      document.body.append(dialog);
+      dialog.showModal();
+      rememberCollectionGuide();
+      await waitIncubatorDialog(dialog);
+    } finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      collectionGuideActive = false;
+      if (remaining !== null && runId === state.runId && profileId === profileStore.getActiveProfileId() && !state.collectionClosing) {
+        state.collectionDeadline = Date.now() + remaining;
+        updateCollectionClock();
+        if (state.collectionTimerId === null) state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      }
     }
   }
   function collectionSceneSlots(rows, idKey) {

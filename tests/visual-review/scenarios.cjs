@@ -9,6 +9,8 @@ async function start(page, url) {
   await page.locator("#start-screen.active").waitFor();
   // 合体研究所の招待状は受け取りずみにする。高レベルの合成データで、ほかの画面の撮影を止めないため。
   await page.evaluate(() => window.MQFusionLab && window.MQProfileStorage.createProfileStorage(localStorage).setFusionLab(window.MQFusionLab.invite()));
+  // 週1回の操作説明（MQ-58）は collection-guide だけで確かめる。ほかの画面の操作と撮影を止めないため。
+  await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCollectionGuideLastShownJst?.(new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Tokyo"}).format()));
 }
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
@@ -995,6 +997,76 @@ module.exports = [
     await page.locator("#collection-screen.active").waitFor();
     await page.locator("#collection-exit").waitFor({state:"visible"});
     await snap("collection");
+  }},
+  // MQ-58: the weekly guide opens over the first category list, stops the clock, and stays away for 7 days.
+  {id:"collection-guide", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.evaluate(()=>"setCollectionGuideLastShownJst" in window.MQProfileStorage.createProfileStorage(localStorage))){await snap("before-guide","unavailable");return;}
+    const guide=page.locator("dialog.collection-guide[open]");
+    const open=async daysAgo=>{
+      await page.evaluate(daysAgo=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage);
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:i<8,friendship:i<5?5:1,friendly:i<5,stage:i<4?3:1})));
+        store.setTopCollectionLastUsedJst(null);
+        store.setCollectionGuideLastShownJst(daysAgo===null?null:new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(Date.now()-daysAgo*86400000));
+      },daysAgo);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    };
+    const tab=async c=>{await page.locator('.screen.active .category-button[data-category="'+c+'"]').click();await page.locator("#collection-category-items:not(.is-art-loading)").waitFor();};
+    const saved=()=>page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getCollectionGuideLastShownJst());
+    const today=await page.evaluate(()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format());
+
+    await open(null);
+    assert.equal(await guide.count(),0,"the garage top has different touches, so no guide there");
+    await tab("vehicle");
+    await guide.waitFor({timeout:10000});
+    assert.equal(await saved(),today);
+    const clipped=await guide.evaluate(d=>{
+      const box=d.getBoundingClientRect(),out=[];
+      if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight)out.push("dialog");
+      for(const e of d.querySelectorAll("h2,h3,p,button")){
+        const r=e.getBoundingClientRect(),p=(e.closest("section")||d).getBoundingClientRect();
+        if(e.scrollWidth>e.clientWidth+1||r.left<p.left-1||r.right>p.right+1||r.bottom>p.bottom+1)out.push(e.textContent);
+      }
+      return out;
+    });
+    assert.deepEqual(clipped,[]);
+    await snap("guide");
+    // Longer than the 10-second step of the displayed clock.
+    const clock=()=>page.locator("#collection-seconds").textContent();
+    const before=await clock();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(11000);
+    assert.equal(await guide.count(),1);
+    assert.equal(await clock(),before,"the viewing clock stops while the guide is open");
+    await guide.getByRole("button",{name:"わかった！"}).click();
+    await guide.waitFor({state:"detached"});
+    await page.waitForFunction(before=>document.querySelector("#collection-seconds").textContent!==before,before,{timeout:15000});
+
+    // What the guide says is what the list does.
+    const items=()=>page.evaluate(()=>[...document.querySelectorAll("#collection-category-items .collection-scene-item")].map(e=>{const r=e.getBoundingClientRect();return {id:e.dataset.vehicle,x:r.left+r.width/2,y:r.top+r.height*.6};}));
+    let at=await items();
+    await page.mouse.move(at[0].x,at[0].y);await page.mouse.down();await page.waitForTimeout(550);
+    await page.mouse.move(at[2].x,at[2].y,{steps:5});await page.mouse.up();await page.waitForTimeout(400);
+    assert.deepEqual((await items()).slice(0,3).map(i=>i.id),[at[2].id,at[1].id,at[0].id]);
+    await page.mouse.click(at[1].x,at[1].y);
+    await page.locator(".mq-character-info").waitFor();
+    await page.locator(".mq-info-close").click();
+    await page.locator(".mq-character-info").waitFor({state:"detached"});
+    await page.mouse.dblclick(at[1].x,at[1].y);
+    await page.locator("#collection-detail-screen.active").waitFor();
+    await tab("robot");await page.waitForTimeout(800);
+    assert.equal(await guide.count(),0,"only once");
+
+    await open(6);await tab("vehicle");await page.waitForTimeout(800);
+    assert.equal(await guide.count(),0,"not within 7 days");
+    await open(7);await tab("robot");
+    await guide.waitFor({timeout:10000});
   }},
   // MQ-35/36: buddy and beast lists, one background per page, only as many pages as are filled.
   {id:"collection-companions", async run({page,url,snap}) {
