@@ -36,4 +36,14 @@ function startOf(modeId) {
   return mode.start;
 }
 
-module.exports = { loadModeSelect, startOf };
+// MQ-152: the kind of each mode (which panel and input it uses) is looked up
+// from the table. This runs the real lookups from app.js for the given ids.
+function loadModeKinds(modeIds) {
+  const table = sourceBetween("const parentModeDefinitions = Object.freeze([", "\n  ]);") + "\n  ]);";
+  const lookups = sourceBetween("const modeDefinitionById = new Map(", "\n  const parentEnergyLevels");
+  const context = vm.createContext({ modeIds:JSON.stringify(modeIds) });
+  vm.runInContext(`${table}\n${lookups}\nthis.result = JSON.stringify(JSON.parse(modeIds).map((id) => ({ id, play:modePlayOf(id) ?? null, column:isColumnMode(id), column2x2:isColumn2x2Mode(id), counting:isCountingMode(id), horizontal:isHorizontalArithmeticMode(id), wordLessonPart:wordLessonPartOf(id) ?? null })));`, context);
+  return JSON.parse(context.result);
+}
+
+module.exports = { loadModeSelect, loadModeKinds, startOf };
