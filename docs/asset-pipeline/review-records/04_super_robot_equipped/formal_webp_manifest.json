@@ -1,23 +1,23 @@
 {
   "category": "04_super_robot_equipped",
   "status": "formal",
-  "generated_on": "2026-10-12",
+  "generated_on": "2026-12-30",
   "source_policy": "Each WebP is generated directly from the corresponding formal PNG.",
   "tool": {
     "name": "Pillow",
-    "version": "12.3.0",
+    "version": "13.0.0",
     "libwebp_version": "1.6.0"
   },
   "settings": {
     "format": "WebP",
     "lossless": false,
-    "quality": 50,
+    "quality": 70,
     "alpha_quality": 60,
     "method": 6,
     "resize": "LANCZOS",
     "size": [
-      768,
-      768
+      896,
+      896
     ],
     "transparency": "preserved",
     "metadata": "EXIF/ICC/XMP not written"
@@ -32,18 +32,18 @@
       "input_png_bytes": 953962,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/01_patrol_car_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/01_patrol_car_super_robot_equipped.webp",
-      "output_webp_sha256": "3f51298818e9c4cbc9bbb9cfa12c9a25dcf9495e61d0354a957a2337665a02f5",
-      "output_webp_bytes": 44910,
+      "output_webp_sha256": "28ed8296c2510e668a26c74fd40561110340f1779cb7a915616375e5bf233d53",
+      "output_webp_bytes": 64832,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        161,
-        173,
-        622,
-        713
+        187,
+        202,
+        726,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -57,18 +57,18 @@
       "input_png_bytes": 1086681,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/02_fire_engine_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/02_fire_engine_super_robot_equipped.webp",
-      "output_webp_sha256": "7374a44eff5ecad70830e2fcd2fb8f5117d5ece64c1b201f650b48eb48567c8d",
-      "output_webp_bytes": 47524,
+      "output_webp_sha256": "e500f585e9f08aacb2c82ad6d2f71a6ba432a2bf04ff7bd6ed08379dba5d8a87",
+      "output_webp_bytes": 69486,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        6,
-        121,
-        621,
-        713
+        7,
+        141,
+        724,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -82,18 +82,18 @@
       "input_png_bytes": 1082152,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/03_ambulance_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/03_ambulance_super_robot_equipped.webp",
-      "output_webp_sha256": "c2faa0f974fc4202179270d5cdbc47870cde10688a3c58d96c1b71416af30427",
-      "output_webp_bytes": 50414,
+      "output_webp_sha256": "59d977e849b8f943e4f1e9318f6765c52897491aaac7267cb5ba51edff9607c5",
+      "output_webp_bytes": 74010,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        130,
-        112,
-        618,
-        713
+        151,
+        131,
+        721,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -107,18 +107,18 @@
       "input_png_bytes": 923017,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/04_delivery_truck_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/04_delivery_truck_super_robot_equipped.webp",
-      "output_webp_sha256": "1ea8dd67475049f1a0ba4ec87484eb3a482f0af4df5fa94808f1cb532d7af55d",
-      "output_webp_bytes": 43162,
+      "output_webp_sha256": "5bc6443caea75006b2f416e36c3fd647f6f3b4463df933618a863c84786c09d8",
+      "output_webp_bytes": 62246,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        169,
-        133,
-        612,
-        713
+        197,
+        155,
+        714,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -132,18 +132,18 @@
       "input_png_bytes": 1208126,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/05_mail_van_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/05_mail_van_super_robot_equipped.webp",
-      "output_webp_sha256": "7e3b3240a595e627a4cb1b80657aafc7b19880d415c3a14294d12aee53f32f44",
-      "output_webp_bytes": 58392,
+      "output_webp_sha256": "da9b914a7b95143f8de11cf686305f83ae67ff83be40b922e9644d1816044e8b",
+      "output_webp_bytes": 85880,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        111,
-        124,
-        716,
-        713
+        129,
+        144,
+        835,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -157,18 +157,18 @@
       "input_png_bytes": 1086280,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/06_garbage_truck_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/06_garbage_truck_super_robot_equipped.webp",
-      "output_webp_sha256": "cbd1879f93ce25065fcf6e7e544ac996d0f2ba67ab56467c878ea17361ead1b7",
-      "output_webp_bytes": 51548,
+      "output_webp_sha256": "cd90910b3a64c543561c79fc8d46536e5589aa38ba56ede8a56d31f027b5fd1e",
+      "output_webp_bytes": 76066,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        127,
-        163,
-        623,
-        713
+        148,
+        190,
+        727,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -182,18 +182,18 @@
       "input_png_bytes": 1100735,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/07_tow_truck_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/07_tow_truck_super_robot_equipped.webp",
-      "output_webp_sha256": "d70cebce2c45cb889a4a6676f0c2e61bf5e2914061864e6f1fc13ee598cf178e",
-      "output_webp_bytes": 56100,
+      "output_webp_sha256": "d86d1725758da372b5457be57c99f14839892edbd53d410aa66f83abc30fbac5",
+      "output_webp_bytes": 82000,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        78,
-        155,
-        649,
-        713
+        91,
+        181,
+        757,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -207,18 +207,18 @@
       "input_png_bytes": 1275702,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/08_crane_truck_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/08_crane_truck_super_robot_equipped.webp",
-      "output_webp_sha256": "994fa89d9372fcb310c7d0ee71b95c90b4ba58169f9c812ee95c79cf2a7d023c",
-      "output_webp_bytes": 61326,
+      "output_webp_sha256": "9bcb0b099c3ce7e2b333aa6ffadc53aa3dd29e38e9f15d16c23e3d2e14aef242",
+      "output_webp_bytes": 89790,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        141,
-        73,
-        649,
-        713
+        164,
+        86,
+        758,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -232,18 +232,18 @@
       "input_png_bytes": 1452841,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/09_concrete_mixer_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/09_concrete_mixer_super_robot_equipped.webp",
-      "output_webp_sha256": "d8e95aba3ba909191452e56ecfefcdb9a218f6e1936f8dcc399ed01bd724652e",
-      "output_webp_bytes": 65254,
+      "output_webp_sha256": "f1698109edb92dbb42737e74522dfcf5b38567f93f0d4386768b618a5fbe9fde",
+      "output_webp_bytes": 96162,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        7,
+        8,
         1,
-        632,
-        713
+        738,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -257,18 +257,18 @@
       "input_png_bytes": 1259685,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/10_bulldozer_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/10_bulldozer_super_robot_equipped.webp",
-      "output_webp_sha256": "a405f47af2fc532773f93ad4436c3184b8b223fa15d640acc2347d9d4c271bd0",
-      "output_webp_bytes": 54754,
+      "output_webp_sha256": "d7ca97515b2612e4637d76498483b7d105429a7724866511b67a21c05f8032e0",
+      "output_webp_bytes": 81354,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        14,
-        56,
-        676,
-        713
+        17,
+        65,
+        789,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -282,18 +282,18 @@
       "input_png_bytes": 1134358,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/11_road_roller_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/11_road_roller_super_robot_equipped.webp",
-      "output_webp_sha256": "26c5611bd923a2ce215019b14b9758ec91cc86fcf82af7c6f89b0c3da3805773",
-      "output_webp_bytes": 45924,
+      "output_webp_sha256": "256769dfcdfa38fd09676d9ffc41ecd6658bfd4231e6f34962a11e27e6e165a5",
+      "output_webp_bytes": 68762,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        120,
-        140,
-        620,
-        713
+        141,
+        163,
+        723,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -307,18 +307,18 @@
       "input_png_bytes": 1199583,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/12_tank_lorry_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/12_tank_lorry_super_robot_equipped.webp",
-      "output_webp_sha256": "aafb13a29133b5615d70a91525fcdba1816dd075ca0f603f2b9ccbf98cede639",
-      "output_webp_bytes": 55332,
+      "output_webp_sha256": "7b439fe137c6d3ab020f14867b95ea1a54945f56291f9085426fb8cd30c8d0d2",
+      "output_webp_bytes": 82134,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        25,
-        146,
-        614,
-        713
+        29,
+        170,
+        716,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -332,18 +332,18 @@
       "input_png_bytes": 1213888,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/13_watering_truck_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/13_watering_truck_super_robot_equipped.webp",
-      "output_webp_sha256": "37caca3dbdd3fae8c74f0d1f0a8c5e2bc6cfe9d87cbc29c7bde5a3c8be386e54",
-      "output_webp_bytes": 58252,
+      "output_webp_sha256": "7b4cfb86676a4b97db68f1ddbcdd9f822437f553e916d6ba3b5d1561bb13ce52",
+      "output_webp_bytes": 85074,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        115,
-        74,
-        642,
-        713
+        134,
+        86,
+        748,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -357,18 +357,18 @@
       "input_png_bytes": 1288621,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/14_kindergarten_bus_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/14_kindergarten_bus_super_robot_equipped.webp",
-      "output_webp_sha256": "413e5ff62b1ece47a62def8411f80c4b9d2c7cfd6d173613e4f804a67e5d26e2",
-      "output_webp_bytes": 62102,
+      "output_webp_sha256": "60cffb5a9dda061f24a5cbeb78d00f2061a81df8e0244905772f5c9f1de08d5d",
+      "output_webp_bytes": 90578,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        41,
-        110,
-        677,
-        713
+        48,
+        128,
+        790,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -382,18 +382,18 @@
       "input_png_bytes": 1060003,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/15_sightseeing_bus_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/15_sightseeing_bus_super_robot_equipped.webp",
-      "output_webp_sha256": "7a59dafd66babffce77597738a32310e037da95c7d8aae276a3cbcdf563168ad",
-      "output_webp_bytes": 50524,
+      "output_webp_sha256": "29ea9fa9c956fc7b7e669e7c8dadedd4610235e6fb959e93401bab071d227048",
+      "output_webp_bytes": 74506,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        156,
-        166,
-        643,
-        713
+        182,
+        194,
+        751,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -407,18 +407,18 @@
       "input_png_bytes": 1140143,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/16_formula_racer_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/16_formula_racer_super_robot_equipped.webp",
-      "output_webp_sha256": "4a40fc01cb430b8399d47be4540094ffed0516a900b9ce0128b455d610636bc9",
-      "output_webp_bytes": 53886,
+      "output_webp_sha256": "cdbbcc2f1c3ef5e709f4e289828524ae0ffb53f46cc3080c48eb288c26b6d5b4",
+      "output_webp_bytes": 79150,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        69,
-        135,
-        643,
-        713
+        80,
+        158,
+        750,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -432,18 +432,18 @@
       "input_png_bytes": 1063839,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/17_racing_bike_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/17_racing_bike_super_robot_equipped.webp",
-      "output_webp_sha256": "1d773fbab22147274a6727fdf3c9f7a98d7537d44322daa7bf77906e5fbf82b8",
-      "output_webp_bytes": 50504,
+      "output_webp_sha256": "ac55d39e702cfc3fe97a0c8e366f741f650db1d747e031afd2645b82aeb8f89d",
+      "output_webp_bytes": 74380,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        94,
-        144,
-        619,
-        713
+        109,
+        168,
+        722,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -453,22 +453,22 @@
       "slug": "snowmobile",
       "name_ja": "スノーモービル",
       "input_png": "asset-source/collection/04_super_robot_equipped/png/18_snowmobile_super_robot_equipped.png",
-      "input_png_sha256": "9226ebf6ff9629c7b5093b6b5fe8bada395714ea3a88cf41113d1afa0697ace8",
-      "input_png_bytes": 1150736,
+      "input_png_sha256": "6df68a2fed59bd16e2c479796e5213c268066ef1ed1b7a8224486adb7017bf4c",
+      "input_png_bytes": 1157465,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/18_snowmobile_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/18_snowmobile_super_robot_equipped.webp",
-      "output_webp_sha256": "51f8fd488bc95628603c9f823aaded60e1473922db0c30a6af107e4fd4b66164",
-      "output_webp_bytes": 57046,
+      "output_webp_sha256": "1da4848cc0995c66b16662d48f2e7e783db52436cb7324cdd7d539c20f67291f",
+      "output_webp_bytes": 83414,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        141,
-        81,
-        631,
-        713
+        164,
+        95,
+        737,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -482,18 +482,18 @@
       "input_png_bytes": 1164664,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/19_helicopter_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/19_helicopter_super_robot_equipped.webp",
-      "output_webp_sha256": "544c8f610c0cb61231baa533b221a9f09d465bd64f0c7b086873411665b44e7c",
-      "output_webp_bytes": 54222,
+      "output_webp_sha256": "1539ab0a321e97c35fe1ab4fa81636bdfec2d0f2d345d2b229326b670545b7bf",
+      "output_webp_bytes": 79700,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        73,
-        84,
-        668,
-        713
+        85,
+        98,
+        780,
+        832
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -503,22 +503,22 @@
       "slug": "airplane",
       "name_ja": "飛行機",
       "input_png": "asset-source/collection/04_super_robot_equipped/png/20_airplane_super_robot_equipped.png",
-      "input_png_sha256": "f8bce479be3b0d6f367d86c32e739460a21cb6b27a02f7bf252579c806498cbf",
-      "input_png_bytes": 1110474,
+      "input_png_sha256": "74d0e471b5b267db6b35cffa69b3ca7368292d4d954e9e07677ee8d7a73528e5",
+      "input_png_bytes": 1034084,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/20_airplane_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/20_airplane_super_robot_equipped.webp",
-      "output_webp_sha256": "73115e3b6f450c7199fd04014da8f85aca31ac3ac0f491f9d179f2ee26e646e7",
-      "output_webp_bytes": 53114,
+      "output_webp_sha256": "a708f73083d5afd3b7052a7e28ca95a39b317f6879425060f21a989ee362ec1d",
+      "output_webp_bytes": 72350,
       "decoded_size": [
-        768,
-        768
+        896,
+        896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        54,
-        122,
-        627,
-        713
+        66,
+        145,
+        729,
+        830
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -526,7 +526,7 @@
   ],
   "summary": {
     "count": 20,
-    "total_webp_bytes": 1074290,
+    "total_webp_bytes": 1571874,
     "asset_source_dist_sha256_matches": 20
   }
 }
