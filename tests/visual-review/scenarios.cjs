@@ -115,6 +115,16 @@ module.exports = [
       assert.ok(label.left>=button.left&&label.right<=button.right,"name overflows the plate");
       await snap(`${person.toLowerCase()}-lv${level}`);
     }
+    // 書体の読み込みの合図が来ない端末（iPad）でも、短い名前を小さくしない。長い名前だけを枠に収める。
+    await page.addInitScript(()=>{document.fonts.addEventListener=()=>{};});
+    for(const [name,small] of [["ぱぱ",false],["じゅんたろうくん",true]]){
+      await seed(name,1);await open();
+      await page.waitForFunction(small=>{
+        const label=document.getElementById("active-profile-name"),size=parseFloat(getComputedStyle(label).fontSize);
+        return small?size>20&&size<36&&label.offsetWidth<=document.getElementById("profile-switch-button").clientWidth-23:size===36.7;
+      },small,{timeout:3000});
+      await snap(`name-without-font-event-${small?"long":"short"}`);
+    }
     // まばたき：目のまわりだけを重ねて描き、終わったら元の絵に戻す。
     for(const [name,person,level] of [["Minato","Minato",19],["すみれ","Sumire",48]]){
       await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());await shown(person,level);
