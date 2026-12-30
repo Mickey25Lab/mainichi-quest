@@ -1,4 +1,4 @@
-// コレクション上部のプレイヤー（プレート、アバター、見出し）と、プレートを押すと開くプレイヤー詳細（MQ-142）。
+// コレクション上部のプレイヤー（プレート、アバター、見出し）と、プレートかアバターを押すと開くプレイヤー詳細（MQ-142）。
 // 見た目の数値は styles.css、レベルとポイントの計算は level-system.js、姿の決め方は player-avatar.js が持つ。
 (function (root) {
   "use strict";
@@ -89,6 +89,7 @@
       if (next) {
         $("player-detail-remaining").textContent = next.remaining.toLocaleString("ja-JP");
         $("player-detail-next-level").textContent = `Level ${next.level}！`;
+        $("player-detail-goal").textContent = next.goal.toLocaleString("ja-JP");
         $("player-detail-gauge").style.setProperty("--fill", String(next.ratio));
         $("player-detail-gauge").setAttribute("aria-valuenow", String(Math.floor(next.ratio * 100)));
       }
@@ -120,6 +121,7 @@
     avatar.addEventListener("load", () => { sides = visibleSides(avatar); placeHeader(); });
     front.addEventListener("load", startBlink);
     plate.addEventListener("click", open);
+    avatar.addEventListener("click", open); // 読み上げとキーボードには、同じ働きのプレートを使う
     closeButton.addEventListener("click", () => close({ focus: true }));
     dialog.addEventListener("keydown", (event) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close({ focus: true }); }

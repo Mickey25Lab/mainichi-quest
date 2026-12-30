@@ -99,11 +99,11 @@ test("次のレベルまで80%以上の時だけ、残りのポイントを返�
 });
 
 test("次のレベルまでの残りと進みは、到達ポイントの定義から計算する（MQ-142）",()=>{
-  assert.deepEqual(levels.progress(20850),{level:15,next:{level:16,remaining:450,ratio:.775}});
-  assert.deepEqual(levels.progress(19300).next,{level:16,remaining:2000,ratio:0}); // 到達した直後
+  assert.deepEqual(levels.progress(20850),{level:15,next:{level:16,goal:21300,remaining:450,ratio:.775}});
+  assert.deepEqual(levels.progress(19300).next,{level:16,goal:21300,remaining:2000,ratio:0}); // 到達した直後
   assert.equal(levels.progress(21299).next.remaining,1);
-  assert.deepEqual(levels.progress(21300),{level:16,next:{level:17,remaining:2000,ratio:0}});
-  assert.deepEqual(levels.progress(undefined),{level:1,next:{level:2,remaining:100,ratio:0}});
+  assert.deepEqual(levels.progress(21300),{level:16,next:{level:17,goal:23300,remaining:2000,ratio:0}});
+  assert.deepEqual(levels.progress(undefined),{level:1,next:{level:2,goal:100,remaining:100,ratio:0}});
   assert.equal(levels.progress(89299).level,49);
   for(const points of [89300,1e7])assert.deepEqual(levels.progress(points),{level:50,next:null});
   // 到達ポイントが欠けている、または順番がおかしい時は、割合を出さない。

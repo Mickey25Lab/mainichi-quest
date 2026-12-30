@@ -1505,7 +1505,10 @@ module.exports = [
     await seed(20850,false,"じょうたろう");await open();
     await checkHeader();await snap("header-lv15");
     await plate.click();await avatarsReady();
-    assert.deepEqual(await text(["player-detail-level","player-detail-name","player-detail-points","player-detail-remaining","player-detail-next-level"]),["Level 15","じょうたろう","20,850","450","Level 16！"]);
+    assert.deepEqual(await text(["player-detail-level","player-detail-name","player-detail-points","player-detail-remaining","player-detail-next-level","player-detail-goal"]),["Level 15","じょうたろう","20,850","450","Level 16！","21,300"]);
+    // 目標の数字は、ゲージの右端の下に置く。
+    const goal=await page.evaluate(()=>{const range=document.createRange();range.selectNodeContents(document.getElementById("player-detail-goal"));const text=range.getBoundingClientRect(),gauge=document.getElementById("player-detail-gauge").getBoundingClientRect();return {right:(gauge.right-text.right)/gauge.width,below:text.top>=gauge.bottom-1,left:(text.left-gauge.left)/gauge.width};});
+    assert.ok(goal.below&&goal.right>=0&&goal.right<.03&&goal.left>.6,JSON.stringify(goal));
     const fill=await page.locator("#player-detail-gauge").evaluate(e=>parseFloat(getComputedStyle(e,"::before").width)/(e.clientWidth-4));
     assert.ok(Math.abs(fill-.775)<.01,String(fill));
 // 残り時間は触っても反応しない表示なので、重なりの順番で確かめる。
@@ -1518,6 +1521,12 @@ module.exports = [
     await sheet.waitFor({state:"hidden"});
     assert.equal(await page.locator("#collection-exit-confirm").isVisible(),false);
     assert.ok(await page.locator("#collection-grid").isVisible());
+    // 上部のアバターを押しても開く。足元の下の余白は、カードの邪魔をしない。
+    await page.locator("#collection-player-avatar").click();
+    await sheet.waitFor();
+    await page.locator("#player-detail-back-button").click();
+    await sheet.waitFor({state:"hidden"});
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll("#collection-grid .collection-card")].slice(0,5).every(e=>{const r=e.getBoundingClientRect();return [.1,.3,.5,.7,.9].every(x=>e.contains(document.elementFromPoint(r.left+r.width*x,r.top+3)));})),"アバターがカードにかぶっている");
     // 一覧とカプセルの乗り物選びでは、専用の見出しだけにする。
     await page.locator('.collection-screen-nav:not(.collection-categories-detail) [data-category="vehicle"]').click();
     assert.equal(await plate.isVisible(),false);
