@@ -5,8 +5,10 @@ function requiredPoints(level){if(!Number.isInteger(level)||level<1||level>50)th
 function levelAt(points){const total=Math.max(0,Math.floor(Number(points)||0));for(let level=50;level>=1;level--)if(total>=requiredPoints(level))return level;return 1;}
 // 次のレベルまでの進みが80%以上の時だけ、残りのポイントを返す。それ以外と最高レベルは null。
 function remainingWhenNear(points){const total=Math.max(0,Math.floor(Number(points)||0)),level=levelAt(total);if(level>=50)return null;const from=requiredPoints(level),to=requiredPoints(level+1);return (total-from)*100>=(to-from)*80?to-total:null;}
+// 今のレベルと、次のレベルまでの残り・進み（0〜1）。最高レベルと、到達ポイントが正しくない時は next を null にする。
+function progress(points,required=requiredPoints){const total=Math.max(0,Math.floor(Number(points)||0)),level=levelAt(total);if(level>=50)return {level,next:null};const from=required(level),to=required(level+1);if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return {level,next:null};return {level,next:{level:level+1,remaining:Math.max(0,to-total),ratio:Math.min(1,Math.max(0,(total-from)/(to-from)))}};}
 function formatPoints(points){const n=Math.max(0,Math.floor(Number(points)||0));return n>=10000?`${Math.floor(n/10000)}万${n%10000?String(n%10000):""}`:`${n}`;}
 function title(level){return titles[level-1].replace(/（[^）]*）/g,"");}
 function titleHtml(level){return titles[level-1].replace(/([一-龯々ヶ]+[ぁ-ん]*)（([^）]+)）/g,"<ruby>$1<rt>$2</rt></ruby>");}
-return Object.freeze({thresholds,titles,requiredPoints,levelAt,remainingWhenNear,formatPoints,title,titleHtml});
+return Object.freeze({thresholds,titles,requiredPoints,levelAt,remainingWhenNear,progress,formatPoints,title,titleHtml});
 });

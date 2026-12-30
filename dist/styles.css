@@ -7188,3 +7188,115 @@ html.mq-viewport-landscape-pinned body {
 .start-screen .top-developer-tools .admin-settings-button { width:30px; height:30px; min-width:30px; line-height:28px; font-size:17px; }
 .start-screen .top-developer-tools .start-version,
 .start-screen .top-developer-tools .start-version.is-preview { font-size:12px; font-weight:400; opacity:.78; text-shadow:0 1px 2px rgba(0,0,0,.8); }
+
+/* MQ-142: the player in the garage header, on the 1400x1050 canvas. Shown only with the player's own title;
+   vehicle choices and category lists keep their own headers. scripts/collection-player.js places the avatar and title. */
+.collection-player-plate,.collection-player-avatar { display:none; }
+.collection-stage:not(.is-category-view) .collection-header.has-player .collection-player-plate {
+  position:absolute;
+  left:27px;
+  top:21px;
+  display:block;
+  width:294px;
+  height:88px;
+  padding:0;
+  border:0;
+  border-radius:16px;
+  background:none;
+  box-shadow:none;
+  color:#fff;
+  cursor:pointer;
+}
+/* The picture has a clear margin; the button covers only the metal, so cards below stay tappable. */
+.collection-player-plate > img { position:absolute; left:-4.5px; top:-27.1px; width:303px; height:143.3px; max-width:none; pointer-events:none; }
+.collection-player-plate:active > img { filter:brightness(1.2); }
+.collection-player-plate:focus-visible { outline:3px solid #ffdf66; outline-offset:2px; }
+.collection-player-slot { position:absolute; left:19.5px; width:255px; height:36px; display:flex; align-items:center; justify-content:center; line-height:1; }
+.collection-player-slot b,.player-detail [data-fit-width] { flex:none; width:max-content; white-space:nowrap; transform-origin:center; font-weight:700; }
+.collection-player-level { top:7px; color:#ffdf66; font-size:31px; }
+.collection-player-rank { top:44px; color:#fff; font-size:22.5px; }
+.collection-stage:not(.is-category-view) .collection-header.has-player .collection-player-avatar:not([hidden]) {
+  position:absolute;
+  left:386px;
+  top:-14px;
+  display:block;
+  width:110px;
+  height:157px;
+  pointer-events:none;
+}
+.collection-header.has-player #collection-header-title {
+  left:var(--collection-title-left, 50%);
+  width:max-content;
+  white-space:nowrap;
+  transform:scaleX(var(--collection-title-scale, 1));
+  transform-origin:left center;
+}
+
+/* The player sheet follows the approved 1536x1067 sample, converted to canvas pixels. */
+.player-detail { position:absolute; z-index:80; inset:0; color:#fff; background:rgba(2,9,32,.65); }
+.player-detail[hidden] { display:none; }
+/* The tabs lie outside the stage: dim them alike and keep them from opening a page behind the sheet. */
+.collection-screen:has(#player-detail:not([hidden])) .collection-categories { filter:brightness(.4); pointer-events:none; }
+.player-detail-card { position:absolute; left:142px; top:156.5px; width:1116px; height:737px; }
+.player-detail-card p,.player-detail-card h3 { margin:0; }
+.player-detail-frame { position:absolute; inset:0; width:100%; height:100%; }
+.player-detail-heading { position:absolute; left:124px; top:42px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
+.player-detail-heading > div { display:flex; align-items:baseline; gap:86px; line-height:1.15; }
+#player-detail-level { color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:51px; }
+#player-detail-rank { font-size:44px; }
+#player-detail-rank rt { font-size:.36em; letter-spacing:.1em; }
+.player-detail-card::before,.player-detail-card::after,.player-detail-next::before { content:""; position:absolute; z-index:1; background:#254e76; }
+.player-detail-card::before { left:65px; top:139px; width:986px; height:2px; }
+.player-detail-card::after { left:604px; top:184px; width:2px; height:462px; }
+#player-detail-back-button.collection-back-icon {
+  position:absolute;
+  left:1000px;
+  top:46px;
+  box-sizing:border-box;
+  width:65px;
+  height:65px;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:2px solid #a5eaff;
+  border-radius:12px;
+  color:#fff;
+  background:linear-gradient(#214e80,#0c294f);
+  box-shadow:0 5px 0 #06152c;
+  cursor:pointer;
+}
+.player-detail-name { position:absolute; left:80px; top:170px; width:500px; height:58px; display:flex; align-items:center; justify-content:center; font-size:39px; line-height:1.2; }
+.player-detail-avatar { position:absolute; top:229.5px; width:313px; height:442.6px; }
+.player-detail-avatar.is-front { left:45px; }
+.player-detail-avatar.is-back { left:306px; }
+.player-detail-avatar::before {
+  content:"";
+  position:absolute;
+  left:41px;
+  top:373px;
+  box-sizing:border-box;
+  width:212px;
+  height:40px;
+  border:3px solid #35c9f5;
+  border-radius:50%;
+  background:#0b4f8a;
+  box-shadow:0 4px 0 #0a5c94;
+}
+.player-detail-avatar.is-back::before { left:56px; }
+.player-detail-avatar :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
+.player-detail-avatar :is(img,canvas)[hidden] { display:none; }
+.player-detail-progress { position:absolute; left:605px; top:184px; width:451px; height:462px; text-align:center; font-weight:700; }
+.player-detail-progress p { position:absolute; left:30px; width:391px; display:flex; align-items:center; justify-content:center; line-height:1; white-space:nowrap; }
+.player-detail-progress .player-detail-points-label { top:22px; height:40px; color:#b9e6ff; font-size:32px; }
+.player-detail-progress .player-detail-points { top:85px; height:80px; font-family:Arial,Helvetica,sans-serif; font-size:69px; }
+.player-detail-next[hidden] { display:none; }
+.player-detail-next::before { left:37.5px; top:186px; width:376px; height:2px; }
+.player-detail-progress .player-detail-remaining { top:220px; height:76px; font-size:30px; }
+.player-detail-remaining strong { margin:0 .3em; color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:57px; }
+.player-detail-progress .player-detail-next-level { top:290px; height:80px; color:#ffdf66; font-size:60px; }
+.player-detail-gauge { position:absolute; left:37.5px; top:403px; box-sizing:border-box; width:376px; height:34px; padding:2px; overflow:hidden; border:2px solid #54789c; border-radius:17px; background:#04152b; }
+.player-detail-gauge::before { content:""; display:block; width:calc(var(--fill, 0) * 100%); height:100%; border-radius:13px; background:linear-gradient(#6ff7d0 0 22%,#36ecbc 34%); }
+/* Level 50 has no next step: the total alone, in the middle of the column. */
+.player-detail-progress.is-complete .player-detail-points-label { top:140px; }
+.player-detail-progress.is-complete .player-detail-points { top:203px; }
