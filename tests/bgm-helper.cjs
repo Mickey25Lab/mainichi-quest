@@ -72,7 +72,7 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running", se
 // What showScreen does besides choosing the music belongs to other tests.
 const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer", "closeFusionLabVisit", "setRewardScreenInputLock", "cancelCollectionDrag", "clearRewardCurtain",
   "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
-  "recordBgmDiagnostic", "setAdminActionStatus", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError"];
+  "recordBgmDiagnostic", "setAdminActionStatus", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError", "collectionPlayer"];
 
 // options: resume, loads, initialState, seconds (see makeSound), store (saved text), entries (more names whose real code runs),
 //          started: false to leave the app before the point where startup lets the music load,
@@ -90,7 +90,8 @@ function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [
       const made = makeSound({ resume, loads, initialState, seconds });
       Object.assign(device.window, { AudioContext:made.AudioContext });
       return { fetch:made.fetch, Audio:made.Audio, gameInitialized:false, preloadImage:resolved, loadModeSelectFonts:resolved, loadDeferredScreenImages:resolved,
-        readAheadQuestionBackgrounds:resolved, loadCharacterInfoEntries:resolved, preloadStartSound() {}, withTimeout:(promise) => promise, __sound:made.sound };
+        readAheadQuestionBackgrounds:resolved, loadCharacterInfoEntries:resolved, preloadStartSound() {}, withTimeout:(promise) => promise, __sound:made.sound,
+        collectionPlayer:{ close() {}, refresh() {}, setHeader() {} } };
     }
   }, async (page) => {
     const sound = page.context.__sound;
