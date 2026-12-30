@@ -207,6 +207,8 @@ const decode = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replac
 
 function createPage({ html = indexHtml, calls = [] } = {}) {
   const lookups = [];
+  const created = [];
+  const documentListeners = new Map();
   const makeText = (value) => ({ nodeType:3, value, parent:null });
 
   function makeElement(tagName) {
@@ -357,14 +359,21 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
     getElementById:(id) => { lookups.push(["getElementById", id]); const found = all().find((item) => item.attributes.get("id") === id); return found ? found.element : null; },
     querySelectorAll:(selector) => { lookups.push(["querySelectorAll", selector]); return select(all(), selector, null); },
     querySelector:(selector) => { lookups.push(["querySelector", selector]); return select(all(), selector, null)[0] || null; },
-    createElement:(tagName) => makeElement(tagName).element,
-    addEventListener() {}, removeEventListener() {}
+    // Elements the code makes are remembered (page.created), so a test can
+    // find one even when it was never put on the page.
+    createElement:(tagName) => { const element = makeElement(tagName).element; created.push(element); return element; },
+    addEventListener:(type, listener) => { if (!documentListeners.has(type)) documentListeners.set(type, []); documentListeners.get(type).push(listener); },
+    removeEventListener:(type, listener) => { documentListeners.set(type, (documentListeners.get(type) || []).filter((entry) => entry !== listener)); }
   };
+  // What the browser does when the child touches the page or presses a key:
+  // every listener the code put on the document for that event is called.
+  const fire = (type, event = {}) => { const listeners = [...(documentListeners.get(type) || [])]; listeners.forEach((listener) => listener.call(document, { type, target:document, preventDefault() {}, stopPropagation() {}, ...event })); return listeners.length; };
   const document = new Proxy(documentApi, {
     get(target, key) { if (key in target) return target[key]; if (typeof key === "symbol") return undefined; return makeDummy(`document.${key}`, calls); },
-    set() { return true; }
+    // A property a test or the code sets is kept (e.g. document.hidden = false).
+    set(target, key, value) { target[key] = value; return true; }
   });
-  return { document, lookups };
+  return { document, lookups, created, fire };
 }
 
 // ---------------------------------------------------------------------------
@@ -406,6 +415,10 @@ function runStartupUntil(done, limit = 40) {
 //             called again, and the body run again from a clean start, each
 //             time an unknown name is found; so make spies inside it.
 // page      … false to run without the stand-in page.
+// body      … what the test does with the running app. It may be async.
+// Timers never wait: window.setTimeout and window.setInterval only remember
+// what they were given (app.timers, app.intervals, app.tick). To move the
+// clock, supply your own Date in globals.
 // Every other name the code touches becomes a dummy (listed in app.autoNames).
 function runApp({ take = [], startup = [], globals = () => ({}), page = true } = {}, body = null) {
   const statements = [...new Set([...take.map(statementDeclaring), ...startup])].sort((a, b) => a.index - b.index);
@@ -418,6 +431,7 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
     const supplied = globals();
     const standIn = page ? createPage({ calls }) : null;
     const timers = [];
+    const intervals = [];
     const sandbox = {
       console:{ log() {}, info() {}, warn() {}, error() {}, debug() {} },
       ...(standIn ? { document:standIn.document } : {}),
@@ -428,7 +442,9 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
       sandbox.window = new Proxy({
         setTimeout:(callback, delay) => { timers.push({ callback, delay }); return timers.length; },
         clearTimeout:(id) => { if (timers[id - 1]) timers[id - 1].cancelled = true; },
-        setInterval:() => 0, clearInterval() {}, requestAnimationFrame:() => 0, cancelAnimationFrame() {},
+        setInterval:(callback, delay) => { intervals.push({ callback, delay }); return intervals.length; },
+        clearInterval:(id) => { if (intervals[id - 1]) intervals[id - 1].cancelled = true; },
+        requestAnimationFrame:() => 0, cancelAnimationFrame() {},
         document:sandbox.document,
         ...(supplied.windowProperties || {})
       }, {
@@ -439,22 +455,36 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
     delete sandbox.windowProperties;
     const context = vm.createContext(sandbox);
     const app = {
-      context, calls, autoNames, timers,
+      context, calls, autoNames, timers, intervals,
       lookups:standIn ? standIn.lookups : [],
       document:standIn ? standIn.document : null,
+      // Elements made with document.createElement, in the order they were made.
+      created:standIn ? standIn.created : [],
+      // fire("pointerdown") calls the listeners the code put on the document.
+      fire:standIn ? standIn.fire : () => 0,
+      // What the page does every `delay` milliseconds: calls the functions the
+      // code gave to window.setInterval with that delay (no real waiting).
+      tick:(delay) => { const due = intervals.filter((entry) => !entry.cancelled && entry.delay === delay); due.forEach((entry) => entry.callback()); return due.length; },
       // Reads a name (or any expression) as the app code sees it.
       get:(expression) => vm.runInContext(expression, context),
       // Calls made to a dummy, by its name.
       callsTo:(name) => calls.filter((call) => call[0] === name).map((call) => call.slice(1))
     };
-    try {
-      vm.runInContext(code, context, { filename:"dist/app.js (pieces)" });
-      const result = body ? body(app, supplied) : app;
-      return result;
-    } catch (error) {
+    const unknownName = (error) => {
       const missing = error && error.name === "ReferenceError" && /^([A-Za-z0-9_$]+) is not defined$/.exec(error.message);
       if (!missing || autoNames.includes(missing[1])) throw error;
       autoNames.push(missing[1]);
+    };
+    try {
+      vm.runInContext(code, context, { filename:"dist/app.js (pieces)" });
+      const result = body ? body(app, supplied) : app;
+      // An async body: an unknown name found while it waits starts it over, too.
+      if (result instanceof Promise) {
+        return result.catch((error) => { unknownName(error); return runApp({ take, startup, globals, page }, body); });
+      }
+      return result;
+    } catch (error) {
+      unknownName(error);
     }
   }
   throw new Error("too many unknown names: " + autoNames.join(", "));

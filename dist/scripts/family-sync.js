@@ -30,6 +30,16 @@
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
   }
 
+  // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
+  function setItem(to, operation, key, value) {
+    try {
+      to.setItem(key, value);
+    } catch (error) {
+      try { globalThis.MQProfileStorage?.recordSaveFailure?.({ operation, target: "familySync", key, value, error, storage: to }); } catch (_) {}
+      throw error;
+    }
+  }
+
   function memoryStorage() {
     const map = new Map();
     return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) };
@@ -45,7 +55,7 @@
     }
     const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, ...readState()[userId] });
     function setUserState(userId, value) {
-      storage.setItem(STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
+      setItem(storage, "setUserState", STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
 
     // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、のりものの希望）も含める。
@@ -67,12 +77,12 @@
       const { deviceRecords, ...rest } = profile;
       for (const part of DOLCH_PARTS) {
         const history = deviceRecords?.dolch?.[part || "part1"];
-        if (isObject(history)) to.setItem(dolchKey(profile.profileId, part), JSON.stringify(history));
+        if (isObject(history)) setItem(to, "restoreDolch", dolchKey(profile.profileId, part), JSON.stringify(history));
       }
       if (Array.isArray(deviceRecords?.vehicleRequests)) {
         const rows = parse(to.getItem(VEHICLE_REQUESTS_KEY)) ?? [];
         const others = rows.filter((row) => row?.profileId !== profile.profileId);
-        to.setItem(VEHICLE_REQUESTS_KEY, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
+        setItem(to, "restoreVehicleRequests", VEHICLE_REQUESTS_KEY, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
       }
       toStore.putProfile({ ...rest, displayName });
     }
@@ -172,7 +182,7 @@
       const backupKey = ADOPT_BACKUP_PREFIX + profileId;
       if (storage.getItem(backupKey) === null) {
         const stored = parse(storage.getItem(store.keys.profiles)).profiles.find((item) => item?.profileId === profileId);
-        storage.setItem(backupKey, JSON.stringify({ savedAt: now(), profile: { ...stored, deviceRecords: profile.deviceRecords } }));
+        setItem(storage, "adoptBackup", backupKey, JSON.stringify({ savedAt: now(), profile: { ...stored, deviceRecords: profile.deviceRecords } }));
       }
       const { save: existing } = await api("POST", `users/${userId}/device`, {});
       await api("PUT", `users/${userId}/save`, { baseVersion: existing?.version ?? 0, profile });
@@ -220,7 +230,7 @@
           return;
         }
         // 前にこの端末で遊んでいた記録は、置き換える前に控える。
-        if (before) storage.setItem(BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile: before }));
+        if (before) setItem(storage, "moveHereBackup", BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile: before }));
         restore(save.profile, storage, store, nickname);
         link(save.profile.profileId);
         accept(userId, save, marks(snapshot(userId)));
