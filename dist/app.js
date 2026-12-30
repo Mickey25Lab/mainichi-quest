@@ -9232,6 +9232,10 @@
   document.fonts?.ready.then(fitTopTexts);
   document.fonts?.addEventListener?.("loadingdone", fitTopTexts);
   window.addEventListener("resize", fitTopTexts);
+  // styles.css はこの処理より後に届く。届いてプレートの大きさが決まった時に、測り直す。
+  // 書体の読み込みの合図だけに頼ると、iPad では名前が小さいまま残る。
+  const topTextSizes = new ResizeObserver(fitTopTexts);
+  ["top-player-plate", "level-up-notice"].forEach((id) => topTextSizes.observe($(id)));
   function renderProfileList() {
     const list = $("profile-list");
     const activeId = profileStore.getActiveProfileId();
