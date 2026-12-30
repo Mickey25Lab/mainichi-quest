@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadModeSelect } = require("./mode-select-helper.cjs");
+const { loadModeSelect, shownModes, questionSourceOf } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -91,9 +91,11 @@ test("zero mode places a zero in lower multiplier only in questions 2 and 4", ()
   }
 });
 test("zero mode has a separate label and immediate correction for zero-only step", () => {
-  assert.match(app, /id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）"/);
+  // MQ-155: the name the child really sees, and where a round gets its questions.
+  const shown = shownModes({ dailyTargetCounts:{ "multiplication2x2-zero":1 } })["multiplication2x2-zero"];
+  assert.deepEqual([shown.title, shown.detail, shown.hidden], ["かけ算ひっ算", "2けた×2けた その3（2段目に0あり）", false]);
   assert.match(loadModeSelect().markup, /id="mode-select-multiplication-2x2-zero"/);
-  assert.match(app, /detail\.textContent = definition\.detail/);
+  assert.deepEqual(questionSourceOf("multiplication2x2-zero"), ["makeTwoDigitMultiplicationQuestions", false, true], "unguided:false, zero:true");
   assert.match(app, /state\.mode === "multiplication2x2-zero"/);
   assert.match(app, /String\(number\) !== "0"/);
   assert.match(app, /playTwoDigitRowCorrectEffect\(\{ holder: slot \}\)/);

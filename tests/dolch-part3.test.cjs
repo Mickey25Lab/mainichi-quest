@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const { loadModeSelect, startOf } = require("./mode-select-helper.cjs");
+const { loadModeSelect, startOf, shownModes } = require("./mode-select-helper.cjs");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
@@ -31,7 +31,9 @@ test("Part 3 has precisely the 20 approved, unique nouns and a scalable illustra
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-card img\{[^}]*object-fit:contain/);
 });
 test("Part 3 shares the updated 12-word Part 1 test engine and limits geometry changes to the card grid",()=>{
- assert.match(app,/id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words"/);
+ // MQ-155: the name the child really sees on the quest list.
+ const shown=shownModes({dailyTargetCounts:{"dolch-part3":1}})["dolch-part3"];
+ assert.deepEqual([shown.title,shown.detail,shown.hidden],["えいごのことば","パート３　きほんの名詞　20 words",false]);
  assert.match(loadModeSelect().markup,/id="mode-select-dolch-part3"[^>]*data-mode="dolch-part3"/);
  assert.equal(startOf("dolch-part3"),"word-lesson");
  assert.match(testJs,/const vocab=part==="part3"\?window.MQPhonicsWords.getPart3Vocabulary\(\):part==="part2"\?window.MQPhonicsWords.getPart2Vocabulary\(\):window.MQPhonicsWords.getBasicVocabulary\(\)/);
