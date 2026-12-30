@@ -6,8 +6,8 @@ Official production URL: https://mainichi-quest-63c.pages.dev/
 
 The numeric series was `0.3.x` until server-side saving went live, and is `0.4.x` from then on. The last version managed by the former GitHub Pages release mechanism is anchored at Git tag `mq-prod-v0.3.61`. Cloudflare versions use `0.3.(61 + N)` where N is the count of **first-parent commits on main since that anchor**, so each mainline release has a stable, increasing number. From the main commit that first added `.github/release-series/0.4.md`, versions use `0.4.M`: that commit is `0.4.0` and M counts first-parent commits after it. Retried deployments of the same main commit retain the same number. Other branches and commits do not affect this count.
 
-- Production: display `Version 0.3.62 | <commit7>` (example); numeric version plus the separately tracked deployed Git commit SHA.
-- Preview: display `Version 0.3.62_P | <commit7>` (example); take the numeric version from the current main while exposing the actual Preview commit separately. Preview commits do not advance the number.
+- Production: display `Version 0.3.62` (example) at the bottom right of the top screen and `<commit7>` next to the gear at the bottom left (MQ-51); numeric version plus the separately tracked deployed Git commit SHA.
+- Preview: display `Version 0.3.62_P` (example) and `<commit7>` in the same two places; take the numeric version from the current main while exposing the actual Preview commit separately. Preview commits do not advance the number.
 - `dist/release-meta.json`: generated at build time and contains `version`, `commit`, `branch`, `environment`, and `releaseCommit`. It must not be committed.
 - **Important**: this policy counts *all* mainline commits as releases, including documentation-only changes. It does not automate semantic MINOR or MAJOR upgrades. Changes of series require an explicitly designed and tested migration of the baseline, as was done for 0.4.
 

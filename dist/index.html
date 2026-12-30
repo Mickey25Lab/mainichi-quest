@@ -83,10 +83,14 @@
           </div>
         </div>
         <div class="top-footer-tools" aria-label="設定とバージョン">
-          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
-          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
-          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
           <p class="start-version" id="app-version" aria-label="アプリのバージョン"></p>
+          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
+          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
+        </div>
+        <!-- 開発者だけが使う。ユーザーに配る時は、この枠ごと外す。 -->
+        <div class="top-footer-tools top-developer-tools" aria-label="開発者向け">
+          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
+          <p class="start-version" id="app-commit" aria-label="コミット"></p>
         </div>
       </div>
     </section>

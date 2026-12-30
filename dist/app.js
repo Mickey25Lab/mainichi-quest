@@ -2506,7 +2506,8 @@
         if (/^[a-f0-9]{40}$/.test(String(release.commit || "")) &&
             /^\d+\.\d+\.\d+$/.test(String(release.version || "")) &&
             ["production", "preview"].includes(release.environment)) {
-          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""} | ${release.commit.slice(0, 7)}`;
+          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""}`;
+          $("app-commit").textContent = release.commit.slice(0, 7);
           versionLabel.classList.toggle("is-preview", release.environment === "preview");
           return;
         }
@@ -2521,7 +2522,8 @@
       if (metadata?.environment !== "preview") return;
       const branch = String(metadata.branch || "branch").slice(0, 15);
       const commit = String(metadata.shortCommit || metadata.commit || "").slice(0, 7);
-      versionLabel.textContent = `Version ${appVersion}_P_${branch}${commit ? `_${commit}` : ""}`;
+      versionLabel.textContent = `Version ${appVersion}_P_${branch}`;
+      $("app-commit").textContent = commit;
       versionLabel.classList.add("is-preview");
     } catch (_) {
       // GitHub Pages / local builds do not generate preview metadata.

@@ -112,11 +112,12 @@ module.exports = [
       await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());
       if(person==="Sumire"){await shown(person,level);await snap(`refresh-lv${level}`);}
     }
-    // 配置：プレートと白いパネルの中心をそろえ、下の小さなボタンとは重ねない。
-    const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),tools=await box(".top-footer-tools"),a=await box("#top-player-avatar");
+    // 配置：プレートと白いパネルの中心をそろえる。下は、右端に「おうちの人へ」、左端に開発者用を置き、上と間を空ける。
+    const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),parent=await box("#parent-settings-button"),reload=await box("#top-reload-button"),version=await box("#app-version"),dev=await box(".top-developer-tools"),a=await box("#top-player-avatar");
     assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);
-    assert.ok(Math.abs((p.top+p.bottom)/2-959)<2&&Math.abs((p.left+p.right)/2-242)<2&&Math.abs((a.left+a.right)/2-242)<2);
-    assert.ok(tools.top>=w.bottom&&tools.left>=p.right&&tools.bottom<=1086,JSON.stringify({p,w,tools}));
+    assert.ok(Math.abs((p.top+p.bottom)/2-913.5)<2&&Math.abs((p.left+p.right)/2-242)<2&&Math.abs((a.left+a.right)/2-242)<2);
+    assert.ok(Math.abs(parent.right-w.right)<2&&parent.left>reload.right&&reload.left>version.right&&version.left>dev.right,"footer order");
+    assert.ok(dev.left>=p.left&&dev.left-p.left<20&&parent.top-w.bottom>=20&&dev.top-p.bottom>=10&&parent.bottom<=1086,JSON.stringify({p,w,parent,dev}));
     // 名前だけを押せる。レベルとアバターは押しても何も起きない。
     const picker=page.locator("#profile-manager-overlay");
     for(const selector of ["#top-level-value",".top-player-avatar"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
