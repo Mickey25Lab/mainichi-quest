@@ -503,22 +503,22 @@
       "slug": "airplane",
       "name_ja": "飛行機",
       "input_png": "asset-source/collection/04_super_robot_equipped/png/20_airplane_super_robot_equipped.png",
-      "input_png_sha256": "f8bce479be3b0d6f367d86c32e739460a21cb6b27a02f7bf252579c806498cbf",
-      "input_png_bytes": 1110474,
+      "input_png_sha256": "74d0e471b5b267db6b35cffa69b3ca7368292d4d954e9e07677ee8d7a73528e5",
+      "input_png_bytes": 1034084,
       "output_webp": "asset-source/collection/04_super_robot_equipped/webp/20_airplane_super_robot_equipped.webp",
       "dist_webp": "dist/assets/collection/04_super_robot_equipped/20_airplane_super_robot_equipped.webp",
-      "output_webp_sha256": "0f6713c31d2a7357be7bf462a05e83f87d52dde387b2441903869c6391a8ff19",
-      "output_webp_bytes": 77730,
+      "output_webp_sha256": "a708f73083d5afd3b7052a7e28ca95a39b317f6879425060f21a989ee362ec1d",
+      "output_webp_bytes": 72350,
       "decoded_size": [
         896,
         896
       ],
       "decoded_mode": "RGBA",
       "alpha_bbox": [
-        63,
-        143,
-        732,
-        832
+        66,
+        145,
+        729,
+        830
       ],
       "metadata_keys": [],
       "asset_source_dist_byte_identical": true
@@ -526,7 +526,7 @@
   ],
   "summary": {
     "count": 20,
-    "total_webp_bytes": 1577254,
+    "total_webp_bytes": 1571874,
     "asset_source_dist_sha256_matches": 20
   }
 }

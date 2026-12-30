@@ -404,13 +404,13 @@
       "baseline_y": 1164,
       "bottom_margin": 90,
       "face_center_x": "626.7",
-      "bbox_x0": 88,
-      "bbox_y0": 200,
-      "bbox_x1": 1024,
-      "bbox_y1": 1164,
+      "bbox_x0": 92,
+      "bbox_y0": 204,
+      "bbox_x1": 1020,
+      "bbox_y1": 1161,
       "alpha_1_15_pixels": 0,
-      "sha256": "f8bce479be3b0d6f367d86c32e739460a21cb6b27a02f7bf252579c806498cbf",
-      "bytes": 1110474
+      "sha256": "74d0e471b5b267db6b35cffa69b3ca7368292d4d954e9e07677ee8d7a73528e5",
+      "bytes": 1034084
     }
   ]
 }
