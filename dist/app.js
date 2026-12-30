@@ -2158,12 +2158,19 @@
     });
     return Promise.all(artwork.map((path) => preloadDecodedImage(path).catch(() => null)));
   }
-  async function loadModeSelectFonts() {
-    if (!document.fonts) return;
-    await window.__modeFontStylesReady;
-    const sample = $("mode-select-screen").textContent;
-    await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
-    await document.fonts.ready;
+  // Some browsers never settle document.fonts.ready while a picture of the page is stalled, so
+  // the wait ends with one shared limit, counted from the first call (right after startup).
+  let modeSelectFontsTimedOut = null;
+  function loadModeSelectFonts() {
+    if (!document.fonts) return Promise.resolve();
+    modeSelectFontsTimedOut ??= new Promise((resolve) => window.setTimeout(resolve, imagePreparationTimeoutMs));
+    const loaded = (async () => {
+      await window.__modeFontStylesReady;
+      const sample = $("mode-select-screen").textContent;
+      await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
+      await document.fonts.ready;
+    })();
+    return Promise.race([loaded, modeSelectFontsTimedOut]);
   }
   function showFixedScreenWhenReady(screenId, extraPaths = [], onShown = null) {
     const requestId = ++visualRequestId;

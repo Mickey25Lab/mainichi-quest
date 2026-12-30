@@ -66,6 +66,8 @@ test("the startup screen loads the top screen and one vehicle; the rest follows 
 test("a stalled picture does not keep the app on the startup screen", async (t) => {
   const page = await openRegistered(t);
   await page.route("**/top_button_start.webp", () => {}); // Never answered.
+  // Older Chromium keeps document.fonts.ready pending in this state. Make every version behave that way.
+  await page.addInitScript(() => Object.defineProperty(document.fonts, "ready", { get:() => new Promise(() => {}) }));
   await page.goto(baseUrl, { waitUntil:"commit" });
   await opened(page);
   await page.locator("#start-button").click();
