@@ -29,7 +29,7 @@ if (environment === "production") {
   // Do not accidentally version another branch as a production release.
   git("merge-base", "--is-ancestor", releaseCommit, main);
 }
-const seriesStart = git("log", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A",
+const seriesStart = git("log", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--diff-filter=A",
   "--reverse", "--format=%H", `${anchor}..${releaseCommit}`, "--", seriesFile).split("\n")[0];
 const [base, start] = seriesStart ? [seriesVersion, seriesStart] : [baselineVersion, anchor];
 const offset = Number(git("rev-list", "--first-parent", "--count", `${start}..${releaseCommit}`));
