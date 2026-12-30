@@ -30,14 +30,17 @@
   function keepLastSaveFailures(list) {
     return list.length > SAVE_FAILURE_LIMIT ? list.slice(-SAVE_FAILURE_LIMIT) : list;
   }
-  function saveFailureEntry(operation, key, value, error, now) {
+  function saveFailureEntry(operation, target, value, error, now, hiddenKey) {
     let ts = "";
     try { ts = isoNow(now); } catch (_) { try { ts = new Date().toISOString(); } catch (_) {} }
-    const target = Object.keys(keys).find((name) => keys[name] === key) || "other";
     let errorName = "Error";
     let errorMessage = "";
     try { errorName = String((error && error.name) || "Error").slice(0, 60); } catch (_) {}
-    try { errorMessage = String((error && error.message) || "").slice(0, 160); } catch (_) {}
+    try {
+      errorMessage = String((error && error.message) || "");
+      if (typeof hiddenKey === "string" && hiddenKey) errorMessage = errorMessage.split(hiddenKey).join("[key]");
+      errorMessage = errorMessage.slice(0, 160);
+    } catch (_) { errorMessage = ""; }
     return { ts, operation: String(operation || "unknown"), target, errorName, errorMessage, bytes: typeof value === "string" ? value.length : 0 };
   }
   function readStoredSaveFailures(storage) {
@@ -48,6 +51,24 @@
   }
   function getSaveFailureDiagnostics() {
     return saveFailureDiagnostics.map((entry) => ({ ...entry }));
+  }
+  // 記録を一覧に足し、警告を1回出す。storage があれば、控えも保存する（失敗しても何もしない）。
+  function keepSaveFailure(entry, storage) {
+    saveFailureDiagnostics = keepLastSaveFailures([...saveFailureDiagnostics, entry]);
+    try { console.warn("[MQ] save failed", entry); } catch (_) {}
+    if (!storage) return;
+    try { storage.setItem(SAVE_FAILURE_STORAGE_KEY, JSON.stringify(keepLastSaveFailures([...readStoredSaveFailures(storage), entry]))); } catch (_) {}
+  }
+  // MQ-154：このファイルを通らない保存（英単語テストの履歴、のりもののリクエストなど）の失敗を、同じ一覧に記録する。
+  // 呼び出し元の動きは変えない。保存キーにはプロフィールIDが入ることがあるので、target には決まった名前だけを受け取り、
+  // ブラウザの説明文に入ったキーも消す。storage を渡さなければ、控えは保存しない。例外は投げない。
+  const isSaveFailureName = (value) => typeof value === "string" && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(value);
+  function recordSaveFailure(detail) {
+    try {
+      const { operation, target, key, value, error, storage } = detail || {};
+      const entry = saveFailureEntry(isSaveFailureName(operation) ? operation : "", isSaveFailureName(target) ? target : "other", value, error, null, key);
+      keepSaveFailure(entry, storage);
+    } catch (_) {}
   }
 
   function clone(value) {
@@ -310,11 +331,9 @@
     let instanceSaveFailures = [];
     function recordSaveFailure(key, value, error) {
       try {
-        const entry = saveFailureEntry(saveOperation, key, value, error, now);
+        const entry = saveFailureEntry(saveOperation, Object.keys(keys).find((name) => keys[name] === key) || "other", value, error, now);
         instanceSaveFailures = keepLastSaveFailures([...instanceSaveFailures, entry]);
-        saveFailureDiagnostics = keepLastSaveFailures([...saveFailureDiagnostics, entry]);
-        try { console.warn("[MQ] save failed", entry); } catch (_) {}
-        try { storage.setItem(SAVE_FAILURE_STORAGE_KEY, JSON.stringify(keepLastSaveFailures([...readStoredSaveFailures(storage), entry]))); } catch (_) {}
+        keepSaveFailure(entry, storage);
       } catch (_) {}
     }
     function setStoredItem(key, value) {
@@ -893,5 +912,5 @@
     return api;
   }
 
-  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
+  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });

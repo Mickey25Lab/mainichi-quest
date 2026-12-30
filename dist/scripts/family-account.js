@@ -117,8 +117,19 @@
     if (data?.schemaVersion !== 1 || !data.links || typeof data.links !== "object") throw new Error("family links are broken");
     return data.links;
   }
+  // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。
+  function setLocalItem(operation, key, value) {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+      storage.setItem(key, value);
+    } catch (error) {
+      try { window.MQProfileStorage?.recordSaveFailure?.({ operation, target: "familyAccount", key, value, error, storage }); } catch (_) {}
+      throw error;
+    }
+  }
   const saveLinks = (links) => {
-    window.localStorage.setItem(LINKS_KEY, JSON.stringify({ schemaVersion: 1, links }));
+    setLocalItem("saveLinks", LINKS_KEY, JSON.stringify({ schemaVersion: 1, links }));
     rememberGenders();
   };
   // トップのアバターを決めるため、この端末で遊ぶ子の性別を書き留める。
@@ -253,7 +264,7 @@
   // --- 前からの記録の引き継ぎ（MinatoとSumireの記録を1回だけ移すためのもの。終わったら、sync.adopt と一緒に外す） ---
   // 登録した後に通信が切れても、同じ子を二重に登録しないように、引き継ぐ途中の組み合わせを書き留める。
   const readAdopting = () => JSON.parse(window.localStorage.getItem(ADOPTING_KEY) ?? "{}");
-  const saveAdopting = (value) => window.localStorage.setItem(ADOPTING_KEY, JSON.stringify(value));
+  const saveAdopting = (value) => setLocalItem("saveAdopting", ADOPTING_KEY, JSON.stringify(value));
 
   function adoptList(done = false) {
     const waiting = unlinkedProfiles();
