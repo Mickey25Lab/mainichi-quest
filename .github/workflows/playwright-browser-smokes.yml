@@ -78,4 +78,4 @@ jobs:
         run: node --test tests/server/*.test.mjs tests/admin-browser.cjs
       - name: Run browser smoke suites
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test tests/bgm-browser-smoke.cjs tests/profile-browser-smoke.cjs tests/time-energy-browser-smoke.cjs tests/family-account-browser.cjs
+        run: node --test tests/bgm-browser-smoke.cjs tests/profile-browser-smoke.cjs tests/time-energy-browser-smoke.cjs tests/family-account-browser.cjs tests/startup-loading-browser.cjs
