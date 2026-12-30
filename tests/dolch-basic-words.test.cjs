@@ -186,7 +186,8 @@ test("every word picture is generated from scripts/word-pictures and has no back
   assert.deepEqual(fs.readdirSync(dir).sort(), Object.keys(pictures).map(word => word + ".svg").sort());
   for (const [word, svg] of Object.entries(pictures)) {
     assert.equal(fs.readFileSync(path.join(dir, word + ".svg"), "utf8"), svg, word + ": run node scripts/word-pictures/build.mjs");
-    assert.doesNotMatch(svg, /<rect[^>]*width="2[2-9]\d"[^>]*height="2[2-9]\d"/, word + " has no background");
+    // 景色を描くのは picnic だけ（Kimi決定、2026-12-30）。
+    if (word !== "picnic") assert.doesNotMatch(svg, /<rect[^>]*width="2[2-9]\d"[^>]*height="2[2-9]\d"/, word + " has no background");
   }
 });
 

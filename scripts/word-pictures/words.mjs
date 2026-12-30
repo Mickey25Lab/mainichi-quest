@@ -1,4 +1,4 @@
-// 言葉ごとの絵の形。座標は240×240。背景は入れない（Kimi決定、2026-12-30）。
+// 言葉ごとの絵の形。座標は240×240。背景は picnic のほかには入れない（Kimi決定、2026-12-30）。
 const SK='#f6c79f',HR='#4b3430';
 // 顔（中心120,64 / 高さ約95）。x,y,s で置く
 const at=(x,y,s,b)=>`<g transform="translate(${x} ${y}) scale(${s}) translate(-120 -64)">${b}</g>`;
@@ -156,9 +156,18 @@ nut:L=>{const{p,line,C,svg}=L;return svg(`<g transform="rotate(-24 90 100)">${p(
 pan:L=>{const{p,limb,line,C,svg}=L;return svg(limb('M160 82 L222 20','#4b3a3a',22)+line('M212 30 L219 23','#cfd8e4',7)+p(C(100,136,92,88),'#6a7488',{shade:'M20 190 Q110 230 190 130 V230 H20Z'})+p(C(100,134,74,70),'#343b4a')
  +line('M46 126 Q52 92 86 82','#8d99ad',8)+line('M102 79 Q108 78 114 80','#8d99ad',8));},
 pen:L=>{const{p,R,svg}=L,k='#2f6fd0';return svg(`<g transform="rotate(42 120 120)">${p('M104 196 H136 L124 234 Q120 240 116 234Z','#c3ccd8')+p(R(98,84,44,116,6),k,{hi:R(106,92,7,92,3)})+p('M98 16 Q98 -2 120 -2 Q142 -2 142 16 V90 H98Z',L.dark(k,.18),{hi:R(106,10,7,70,3)})+p(R(96,82,48,12,3),'#f5c542')+p(R(138,8,12,64,5),'#f5c542')}</g>`+L.line('M22 226 Q52 208 78 224 Q104 238 132 220',k,7));},
-picnic:L=>{const{p,line,limb,C,R,svg}=L;return svg(p('M36 160 H204 L236 226 H4Z','#e4504a',{inside:[0,1,2,3,4].map(i=>`<path d="M${52+i*36} 156 L${28+i*46} 230 H${48+i*46} L${68+i*36} 156Z" fill="#fff" opacity=".55"/>`).join('')+`<path d="M0 176 H240 V190 H0Z M0 206 H240 V218 H0Z" fill="#fff" opacity=".45"/>`})
- +line('M66 104 Q66 22 120 22 Q174 22 174 104','#9a6230',13)+p('M44 104 H196 L184 192 Q182 202 172 202 H68 Q58 202 56 192Z','#cf9550',{inside:line('M40 128 H200 M44 152 H196 M48 176 H192','#a56c30',5)+line('M76 100 L82 206 M104 100 V206 M136 100 V206 M164 100 L158 206','#a56c30',5)})
- +p('M60 98 L86 50 L112 98Z','#fff3d6',{inside:`<path d="M58 84 H116 V92 H58Z" fill="#5fbf4c"/>`})+p(C(142,84,23),'#e8433f',{hi:C(134,74,6,5)})+line('M142 62 Q144 54 152 50','#7a4a24',5)+p(R(36,94,168,20,9),'#dba561'));},
+picnic:L=>{const{p,line,C,R,svg}=L;
+ // かごだけだと basket に見えるため、これだけは芝生と木々の景色にする（Kimi決定、2026-12-30）
+ const tree=(x,y,z,c)=>`<g transform="translate(${x} ${y}) scale(${z})">`+p(R(-7,-34,14,40,3),'#94643c')+p('M0 -118 Q30 -122 34 -94 Q56 -84 46 -60 Q44 -34 14 -34 H-14 Q-44 -34 -46 -60 Q-56 -84 -34 -94 Q-30 -122 0 -118Z',c,{hi:C(-16,-96,11,7)})+`</g>`;
+ const scene='<rect x="0" y="0" width="240" height="240" rx="26" fill="#bfe6fb"/>'
+  +p('M0 112 Q60 84 128 104 Q190 88 240 106 V214 Q240 240 214 240 H26 Q0 240 0 214Z','#8ed06a')+tree(46,120,.8,'#3f9f45')+tree(112,112,.68,'#5fb84e')+tree(190,120,.86,'#46a84a');
+ const cloth='M56 142 H190 L228 220 H14Z';
+ const basket=line('M52 152 Q52 98 88 98 Q124 98 124 152','#9a6230',8)
+  +p('M56 146 L70 118 L88 146Z','#fff3d6',{inside:'<path d="M54 138 H90 V143 H54Z" fill="#5fbf4c"/>'})+p(C(104,138,13),'#e8433f',{hi:C(99,132,4,3)})
+  +p('M44 150 H132 L125 196 Q124 202 117 202 H59 Q52 202 51 196Z','#cf9550',{inside:line('M40 166 H136 M42 182 H134','#a56c30',3.5)+line('M66 148 L69 204 M88 148 V204 M110 148 L107 204','#a56c30',3.5)})+p(R(39,144,98,12,6),'#dba561');
+ const bottle=p(R(152,128,34,74,9),'#3f8fe0',{hi:R(158,138,5,52,2),inside:'<rect x="150" y="164" width="40" height="9" fill="#fff"/>'})+p(R(154,104,30,28,7),'#f4f6fb',{shade:R(172,102,14,32,0)})+p(R(150,124,38,9,4),'#2f6fb8');
+ const lunch=p('M158 214 L178 186 L200 214Z','#fff3d6',{inside:'<path d="M150 205 H206 V210 H150Z" fill="#5fbf4c"/>'})+p('M184 216 L202 188 L222 216Z','#fff3d6',{inside:'<path d="M180 207 H226 V212 H180Z" fill="#e8635a"/>'});
+ return svg(scene+p(cloth,'#e4504a',{inside:[0,1,2,3].map(i=>`<path d="M${70+i*34} 140 L${38+i*54} 222 H${64+i*54} L${86+i*34} 140Z" fill="#fff" opacity=".6"/>`).join('')+'<path d="M0 156 H240 V170 H0Z M0 188 H240 V204 H0Z" fill="#fff" opacity=".5"/>'})+`<g transform="translate(14 32) scale(.84)">${basket}</g>`+bottle+lunch);},
 pig:L=>{const{p,line,eye,C,svg}=L,k='#f7a8b8';return svg(p('M36 96 Q14 50 30 28 Q70 26 98 62Z','#ee8aa0')+p('M204 96 Q226 50 210 28 Q170 26 142 62Z','#ee8aa0')+p('M16 134 Q18 48 120 46 Q222 48 224 134 Q222 220 120 222 Q18 220 16 134Z',k,{shade:'M24 180 Q120 244 226 130 V230 H24Z',hi:C(86,70,24,9)})
  +eye(70,122,13)+eye(170,122,13)+p(C(120,156,45,34),'#ee7f98',{hi:C(100,134,14,5)})+`<ellipse cx="104" cy="156" rx="8" ry="13" fill="#a8405a"/><ellipse cx="136" cy="156" rx="8" ry="13" fill="#a8405a"/>`+line('M98 202 Q120 214 142 202','#a8405a',6)+`<ellipse cx="46" cy="156" rx="14" ry="9" fill="#ee6a86" opacity=".5"/><ellipse cx="194" cy="156" rx="14" ry="9" fill="#ee6a86" opacity=".5"/>`);},
 plant:L=>{const{p,line,R,svg}=L;return svg(line('M120 160 V70 M120 150 Q90 130 70 118 M120 150 Q150 130 170 118','#3a8a3e',7)+leaf(L,120,96,1.12,0)+leaf(L,112,142,1.1,-42,'#5fbf4c')+leaf(L,128,142,1.1,42,'#3f9f45')+leaf(L,108,152,1.05,-78)+leaf(L,132,152,1.05,78,'#5fbf4c')
