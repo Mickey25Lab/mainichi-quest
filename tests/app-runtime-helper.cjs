@@ -170,6 +170,32 @@ function startupStatementsUsing(...names) {
   return appStatements().filter((statement) => statement.kind === "statement" && names.every((name) => uses(statement.text, name)));
 }
 
+// Every top-level name of app.js that the code of the given names uses, and the
+// names those use in turn, without going past the names in `stop`. With this a
+// test names only where it starts and where it wants the real code to end; what
+// lies between may be renamed, split or merged freely.
+// `statements` (e.g. from startupStatementsUsing) are starting points as well.
+function namesReachedFrom(entries, stop = [], statements = []) {
+  const byName = new Map();
+  appStatements().forEach((statement) => statement.names.forEach((name) => byName.set(name, statement)));
+  const stopAt = new Set(stop);
+  const reached = new Set();
+  const todo = entries.map((name) => statementDeclaring(name) && name);
+  const follow = (text) => {
+    // Comments and the insides of plain strings are not code.
+    const code = text.replace(/\/\/[^\n]*/g, "").replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
+    for (const match of code.matchAll(/(?:^|[^A-Za-z0-9_$.])([A-Za-z_$][A-Za-z0-9_$]*)/g)) if (byName.has(match[1]) && !reached.has(match[1])) todo.push(match[1]);
+  };
+  statements.forEach((statement) => follow(statement.text));
+  while (todo.length) {
+    const name = todo.pop();
+    if (reached.has(name) || stopAt.has(name)) continue;
+    reached.add(name);
+    follow(byName.get(name).text);
+  }
+  return [...reached];
+}
+
 // ---------------------------------------------------------------------------
 // A stand-in for anything the test does not care about
 // ---------------------------------------------------------------------------
@@ -232,6 +258,8 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       get tagName() { return node.tagName; },
       get parentElement() { return node.parent ? node.parent.element : null; },
       get children() { return node.childNodes.filter((child) => child.nodeType === 1).map((child) => child.element); },
+      get firstElementChild() { return api.children[0] || null; },
+      get lastElementChild() { return api.children[api.children.length - 1] || null; },
       get textContent() { const read = (item) => item.nodeType === 3 ? item.value : item.childNodes.map(read).join(""); return read(node); },
       set textContent(value) { node.childNodes = []; if (String(value)) adopt([String(value)]).forEach((child) => node.childNodes.push(child)); },
       get innerHTML() { return node.childNodes.map(serialize).join(""); },
@@ -263,6 +291,8 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       // What a tap does: every "click" listener gets an event object.
       click:() => { const event = { type:"click", target:node.element, currentTarget:node.element, isTrusted:true, preventDefault() {}, stopPropagation() {} }; (node.listeners.get("click") || []).forEach((listener) => listener.call(node.element, event)); return event; },
       listenerCount:(type) => (node.listeners.get(type) || []).length,
+      // What the code writes with element.style.x = … or style.setProperty(…) is kept, so a test can read it back.
+      style:{ setProperty(name, value) { this[name] = String(value); }, getPropertyValue(name) { return name in this ? this[name] : ""; }, removeProperty(name) { delete this[name]; } },
       __node:node
     };
     // Anything a test did not need (layout, focus, animation, …) is a dummy.
@@ -490,4 +520,4 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
   throw new Error("too many unknown names: " + autoNames.join(", "));
 }
 
-module.exports = { appStatements, statementDeclaring, startupStatementsUsing, runApp, runStartupUntil, createPage, spy, plain };
+module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, spy, plain };
