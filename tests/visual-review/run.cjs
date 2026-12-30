@@ -64,5 +64,5 @@ const server=http.createServer((req,res)=>{
   }finally{
     save();if(browser)await browser.close();if(server.listening)await new Promise(r=>server.close(r));
   }
-  if(manifest.failures.length)process.exitCode=1;
+  if(manifest.failures.length){console.error(JSON.stringify(manifest.failures,null,2));process.exitCode=1;}
 })().catch(e=>{console.error(e);process.exitCode=1;});
