@@ -419,13 +419,13 @@ test("manual collection ordering is optional, isolated, and preserves reward dat
   store.setRewardProgress([{ discovered:true }]);
   store.setCollectionSceneOrder({ vehicle:[0,1] });
   assert.deepEqual(store.getCollectionManualOrder(), {});
-  store.setCollectionManualOrder("vehicle", { order:[1,0,1,-1,20], sequence:7 });
+  store.setCollectionManualOrder("vehicle", { order:[1,0,1,-1,20,1000], sequence:7 });
   store.setCollectionManualOrder("robot", { order:[0], sequence:8 });
   const b = store.createProfile("B");
   assert.deepEqual(store.getCollectionManualOrder(), {});
   store.setActiveProfile(a.profileId);
   const reloaded = makeStore(storage);
-  assert.deepEqual(reloaded.getCollectionManualOrder(), { vehicle:{ order:[1,0], sequence:7 }, robot:{ order:[0], sequence:8 } });
+  assert.deepEqual(reloaded.getCollectionManualOrder(), { vehicle:{ order:[1,0,20], sequence:7 }, robot:{ order:[0], sequence:8 } });
   assert.deepEqual(reloaded.getCollectionSceneOrder().vehicle, [0,1]);
   assert.deepEqual(reloaded.getRewardProgress(), [{ discovered:true }]);
   reloaded.setActiveProfile(b.profileId);
@@ -571,7 +571,7 @@ test("buddy and beast collection orders are added without touching orders saved 
   storage.setItem(keys.profiles, JSON.stringify(registry));
 
   assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1], robot:[2], "super-robot":[], equipment:[], medal:[1], buddy:[], beast:[] });
-  store.setCollectionSceneOrder({ ...store.getCollectionSceneOrder(), buddy:[5,4,99], beast:[5] });
+  store.setCollectionSceneOrder({ ...store.getCollectionSceneOrder(), buddy:[5,4,1000], beast:[5] });
   store.setCollectionManualOrder("beast", { order:[5,4], sequence:7 });
   store.setCollectionCategorySeen([...store.getCollectionCategorySeen(), "beast", "unknown"]);
   assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1], robot:[2], "super-robot":[], equipment:[], medal:[1], buddy:[5,4], beast:[5] });
