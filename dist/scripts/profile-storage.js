@@ -45,12 +45,32 @@
     return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 24);
   }
 
+  // 乗り物は一覧の末尾に追加され、並び順がそのまま保存上の番号になる。
+  // 台数は app.js が決めるため、ここでは台数を固定せず、形と上限だけを確かめる。
+  const MAX_VEHICLE_SLOTS = 200;
+  function emptyVehicleProgress() {
+    return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false };
+  }
+  function isVehicleList(value) {
+    return Array.isArray(value) && value.length > 0 && value.length <= MAX_VEHICLE_SLOTS;
+  }
+  // 保存済みのほうが長いのは、乗り物が増えた新しい版で保存したデータを古い版で開いたとき。
+  // この版が知らない末尾は、読まず、変えず、そのまま保存し直す。
+  function keepSavedTail(saved, next) {
+    if (!Array.isArray(saved) || !Array.isArray(next) || saved.length <= next.length) return next;
+    return next.concat(clone(saved.slice(next.length)));
+  }
+  // 保存済みを、この版の台数にそろえて見る。足りない末尾は「まだ出会っていない」として扱う。
+  function vehicleListView(saved, length, empty) {
+    return Array.from({ length }, (_, index) => (index < saved.length ? saved[index] : empty()));
+  }
+
   function rewardProgressFromCollectionStages(value) {
     if (!Array.isArray(value)) return null;
     return value.map((rawStage) => {
       const collectionStage = Math.max(0, Math.min(5, Number(rawStage) || 0));
       if (collectionStage === 0) {
-        return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false };
+        return emptyVehicleProgress();
       }
       return {
         discovered: true,
@@ -146,14 +166,14 @@
   const collectionCategoryKeys = ["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"];
   // Data saved before a category existed simply gets an empty order for it.
   function normalizeCollectionSceneOrder(value) {
-    return Object.fromEntries(collectionCategoryKeys.map((key) => [key, Array.isArray(value?.[key]) ? value[key].filter((id) => Number.isInteger(id) && id >= 0 && id < 20) : []]));
+    return Object.fromEntries(collectionCategoryKeys.map((key) => [key, Array.isArray(value?.[key]) ? value[key].filter((id) => Number.isInteger(id) && id >= 0 && id < MAX_VEHICLE_SLOTS) : []]));
   }
   function normalizeCollectionManualOrder(value) {
     const result = {};
     for (const key of collectionCategoryKeys) {
       const entry = value?.[key];
       if (!Array.isArray(entry?.order) || !Number.isSafeInteger(entry.sequence) || entry.sequence < 0) continue;
-      result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < 20))], sequence: entry.sequence };
+      result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < MAX_VEHICLE_SLOTS))], sequence: entry.sequence };
     }
     return result;
   }
@@ -371,7 +391,7 @@
     }
 
     function getCollectionStages() { return clone(getActiveProfile()?.collection.stages ?? null); }
-    function setCollectionStages(value) { return mutateActiveProfile((profile) => { profile.collection.stages = Array.isArray(value) ? clone(value) : null; }); }
+    function setCollectionStages(value) { return mutateActiveProfile((profile) => { profile.collection.stages = Array.isArray(value) ? keepSavedTail(profile.collection.stages, clone(value)) : null; }); }
 
     // Points are a permanent, profile-owned record. The first snapshot is valued
     // once at migration; later changes credit only the positive difference between
@@ -426,7 +446,7 @@
       if (!Array.isArray(progress)) throw new Error("point migration requires collection progress");
       return mutateActiveProfile((profile) => {
         if (profile.pointLedger) return;
-        const observedProgress = clone(progress);
+        const observedProgress = keepSavedTail(profile.progress.rewardProgressPhase1, clone(progress));
         const total = observedProgress.reduce((sum, item) => sum + vehiclePointValue(item), 0);
         profile.pointLedger = { schemaVersion: 1, total, initialPoints: total, observedProgress, nextSequence: 1,
           recentEvents: [{ id: "migration-v1", type: "initial-migration", points: total }] };
@@ -464,8 +484,8 @@
         }
         // Events are an inspection log; lifetime totals never depend on truncation.
         if (ledger.recentEvents.length > 500) ledger.recentEvents = ledger.recentEvents.slice(-500);
-        ledger.observedProgress = clone(progress);
-        profile.progress.rewardProgressPhase1 = clone(progress);
+        ledger.observedProgress = keepSavedTail(old, clone(progress));
+        profile.progress.rewardProgressPhase1 = keepSavedTail(profile.progress.rewardProgressPhase1, clone(progress));
         if (incubator !== undefined) profile.progress.incubator = clone(incubator);
         if (fusionLab !== undefined) profile.progress.fusionLab = clone(fusionLab);
       }).pointLedger;
@@ -514,7 +534,7 @@
       });
     }
     function lockTimeEnergyVehicle(eventId, vehicleIndex) {
-      if (!Number.isInteger(vehicleIndex) || vehicleIndex < 0 || vehicleIndex >= 20) throw new Error("invalid vehicle");
+      if (!Number.isInteger(vehicleIndex) || vehicleIndex < 0 || vehicleIndex >= MAX_VEHICLE_SLOTS) throw new Error("invalid vehicle");
       return mutateTimeEnergy((state) => {
         const allocation = state.allocation;
         if (!allocation || allocation.id !== eventId) return null;
@@ -523,7 +543,7 @@
       });
     }
     function commitTimeEnergyAllocation(eventId, nextProgress, expectedPrevious = null, { incubator = undefined } = {}) {
-      if (!Array.isArray(nextProgress) || nextProgress.length !== 20) throw new Error("invalid progress");
+      if (!isVehicleList(nextProgress) || nextProgress.some((item) => !item || typeof item !== "object")) throw new Error("invalid progress");
       const qa = getActiveQaState();
       if (qa.qaEnabled) {
         const state = normalizeTimeEnergy(qa.timeEnergy);
@@ -546,9 +566,12 @@
         const allocation = state.allocation;
         if (!allocation || allocation.id !== eventId || allocation.vehicleIndex === null) return false;
         if (state.balance < allocation.amount) throw new Error("insufficient time energy");
-        const before = profile.progress.rewardProgressPhase1;
-        if (!Array.isArray(before) || before.length !== 20) throw new Error("missing vehicle progress");
+        const saved = profile.progress.rewardProgressPhase1;
+        if (!isVehicleList(saved)) throw new Error("missing vehicle progress");
         const index = allocation.vehicleIndex;
+        if (index >= nextProgress.length) throw new Error("invalid vehicle");
+        // 台数が違っても、この版が知っている範囲だけを比べる。
+        const before = vehicleListView(saved, nextProgress.length, emptyVehicleProgress);
         if (expectedPrevious && JSON.stringify(before[index]) !== JSON.stringify(expectedPrevious)) throw new Error("stale vehicle progress");
         if (JSON.stringify(before.filter((_, i) => i !== index)) !== JSON.stringify(nextProgress.filter((_, i) => i !== index))) throw new Error("unrelated vehicle progress changed");
         state.balance -= allocation.amount;
@@ -557,7 +580,7 @@
         state.allocation = null;
         // Shares the point-ledger semantics of commitRewardProgressWithPoints.
         if (!profile.pointLedger) {
-          const baseline = Array.isArray(before) ? before : [];
+          const baseline = saved;
           const total = baseline.reduce((sum, item) => sum + vehiclePointValue(item), 0);
           profile.pointLedger = { schemaVersion:1, total, initialPoints:total, observedProgress:clone(baseline), nextSequence:1, recentEvents:[] };
         }
@@ -569,8 +592,8 @@
           ledger.recentEvents.push({ id:"earned-" + ledger.nextSequence++, type:"progress", vehicleIndex:index, points:delta });
           if (ledger.recentEvents.length > 500) ledger.recentEvents = ledger.recentEvents.slice(-500);
         }
-        ledger.observedProgress = clone(nextProgress);
-        profile.progress.rewardProgressPhase1 = clone(nextProgress);
+        ledger.observedProgress = keepSavedTail(ledger.observedProgress, clone(nextProgress));
+        profile.progress.rewardProgressPhase1 = keepSavedTail(saved, clone(nextProgress));
         if (incubator !== undefined) profile.progress.incubator = clone(incubator);
         // The collection stages are refreshed by the existing collection sync path.
         return true;
@@ -581,7 +604,7 @@
     function getFusionLab() { return clone(getActiveProfile()?.progress.fusionLab ?? null); }
     function setFusionLab(value) { return mutateActiveProfile(profile => { profile.progress.fusionLab = clone(value); }); }
     function getRewardProgress() { return clone(getActiveProfile()?.progress.rewardProgressPhase1 ?? null); }
-    function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? clone(value) : null; }); }
+    function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? keepSavedTail(profile.progress.rewardProgressPhase1, clone(value)) : null; }); }
     function getProgressSnapshot() {
       return { rewardProgress: getRewardProgress(), collection: getCollectionStages() };
     }
