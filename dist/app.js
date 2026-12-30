@@ -8340,7 +8340,7 @@
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;
-    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}`;
+    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}${progress.stage >= 3 ? " has-robot" : ""}`;
     vehicleArt.alt = vehicle.nameJa;
     vehicleArt.className = `detail-character${progress.friendly ? "" : " is-grayscale"}`;
     robotArt.alt = `${vehicle.nameJa}のロボット`;
@@ -8403,6 +8403,10 @@
         if (requestId !== vehicleDetailRenderRequestId || vehicleIndex !== state.detailVehicleIndex) return;
         logo.style.visibility = "";
         layout.style.visibility = "";
+        // MQ-30: restart the relay from the vehicle on every open and form switch.
+        layout.classList.remove("is-animated");
+        void layout.offsetWidth;
+        layout.classList.add("is-animated");
         if (progress.masterMedal && !keepVisible) {
           medalDisplay.style.visibility = "";
           // Reset the shared 20-second medal animation on every detail open.
