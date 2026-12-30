@@ -815,7 +815,7 @@ test("player delete needs the typed name, removes only that player, and leaves t
   assert.match(await page.locator("#player-delete-lead").textContent(), /「A」の記録を、すべて消します/);
   assert.match(await page.locator("#player-delete-warning").textContent(), /もとに戻せません/);
   assert.deepEqual(await page.locator("#player-delete-list li").allTextContents(), // 対応していない子には、クラウドの話を出さない
-    ["レベル・ポイント・集めたのりもの・のりもののリクエスト", "すべての学習モードの記録（算数・英語など）と設定", "この端末にある控え（バックアップ）"]);
+    ["レベル・ポイント・集めたのりもの・リクエスト", "すべての学習モードの記録（算数・英語など）と設定", "この端末にある控え（バックアップ）"]);
   assert.equal(await confirm.isDisabled(), true);
   // 名前が合うまで、ボタンは押せない。Enter でも消えない。
   for (const wrong of ["B さん", "a", "AA", " "]) {

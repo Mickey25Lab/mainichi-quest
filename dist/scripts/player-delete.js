@@ -310,7 +310,7 @@
         const name = target?.displayName ?? "";
         lead.textContent = deviceOnly ? DEVICE_ONLY[deviceOnly] : `「${name}」の記録を、すべて消します。`;
         const items = [
-          "レベル・ポイント・集めたのりもの・のりもののリクエスト",
+          "レベル・ポイント・集めたのりもの・リクエスト",
           "すべての学習モードの記録（算数・英語など）と設定",
           "この端末にある控え（バックアップ）"
         ];
