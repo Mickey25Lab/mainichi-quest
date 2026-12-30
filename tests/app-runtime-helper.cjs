@@ -520,4 +520,4 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
   throw new Error("too many unknown names: " + autoNames.join(", "));
 }
 
-module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, spy, plain };
+module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };
