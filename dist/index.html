@@ -15,7 +15,8 @@
   <title>マイクエ｜毎日クエスト</title>
   <!-- MQ-1: preload only fetches the stylesheet; it is applied below, so scripts are not blocked. -->
   <link rel="preload" as="style" href="./styles.css">
-  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v4.webp" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="./assets/ui/top/level-number.woff2" crossorigin>
   <link rel="preload" as="image" href="./assets/ui/top/top_button_start.webp">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_collection.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,20 +73,42 @@
   <main class="app" id="app">
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
-        <img src="./assets/ui/top/top_key_visual.webp" width="1400" height="1050" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
-
-
-        <button class="profile-switch-button" id="profile-switch-button" type="button" hidden><span>プレイヤー</span><strong id="active-profile-name"></strong></button>
-        <div class="top-level-panel" id="top-level-panel" hidden aria-live="off"><strong id="top-level-value">レベル1</strong><span class="top-level-title" id="top-level-title"></span><span class="top-level-points"><b id="top-points-value">0</b><small>ポイント</small></span><span class="top-next-level" id="top-next-level"></span></div>
-        <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
-          <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
-          <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="1024" height="341" decoding="async" alt="コレクションを見る"></button>
+        <img src="./assets/ui/top/top_key_visual_v4.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
+        <div class="top-player-avatar"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden><canvas id="top-player-avatar-blink" aria-hidden="true" hidden></canvas>
+          <div class="level-up-notice" id="level-up-notice" hidden>
+            <svg viewBox="0 0 342.5 135" aria-hidden="true">
+              <defs>
+                <linearGradient id="level-up-notice-fill" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".8" stop-color="#fff6dc"/></linearGradient>
+                <linearGradient id="level-up-notice-gold" x2="0" y2="1"><stop offset="0" stop-color="#ffe699"/><stop offset=".35" stop-color="#f5b52d"/></linearGradient>
+                <path id="level-up-notice-shape" d="M56 9.8H286.5A46.3 46.3 0 0 1 286.5 102.5H188.5L171.25 122.5L154 102.5H56A46.3 46.3 0 0 1 56 9.8Z"/>
+              </defs>
+              <use href="#level-up-notice-shape" stroke="#101b50" stroke-width="19.6"/>
+              <use href="#level-up-notice-shape" stroke="url(#level-up-notice-gold)" stroke-width="8.4"/>
+              <use href="#level-up-notice-shape" fill="url(#level-up-notice-fill)"/>
+            </svg>
+            <p><span class="level-up-notice-points">あと<b></b>ポイントで</span><span>レベルアップ！</span></p>
+          </div>
+        </div>
+        <div class="top-action-row">
+          <div class="top-player-plate" id="top-player-plate" hidden>
+            <img src="./assets/ui/top/player_plate_iron.webp" width="842" height="468" decoding="async" alt="">
+            <button class="profile-switch-button" id="profile-switch-button" type="button"><strong id="active-profile-name"></strong></button>
+            <span class="top-level-value" id="top-level-value" lang="en" hidden>Level <b id="top-level-number"></b></span>
+          </div>
+          <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
+            <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
+            <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="1024" height="341" decoding="async" alt="コレクションを見る"></button>
+          </div>
         </div>
         <div class="top-footer-tools" aria-label="設定とバージョン">
-          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
-          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
-          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
           <p class="start-version" id="app-version" aria-label="アプリのバージョン"></p>
+          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
+          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
+        </div>
+        <!-- 開発者だけが使う。ユーザーに配る時は、この枠ごと外す。 -->
+        <div class="top-footer-tools top-developer-tools" aria-label="開発者向け">
+          <p class="start-version" id="app-commit" aria-label="コミット"></p>
+          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
         </div>
       </div>
     </section>
@@ -690,8 +713,9 @@
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     // MQ-1: wait only for the pictures of the top screen.
     const preloadPaths = [
-      "./assets/ui/top/top_key_visual.webp",
-      "./assets/ui/top/top_button_start.webp"
+      "./assets/ui/top/top_key_visual_v4.webp",
+      "./assets/ui/top/top_button_start.webp",
+      "./assets/ui/top/player_plate_iron.webp"
     ];
     const assetTimeoutMs = 8000;
     let finished = false;
@@ -758,6 +782,9 @@
   })();
   </script>
   <script src="./scripts/level-system.js"></script>
+  <script src="./scripts/player-avatar.js"></script>
+  <script src="./scripts/avatar-blink.js"></script>
+  <script src="./scripts/level-up-notice.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">
