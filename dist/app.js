@@ -796,6 +796,18 @@
       if (!menu.hidden) playFusion(Number(picker.value));
     });
     menu.append(picker, fusion);
+    const levelPicker = document.createElement("select");
+    levelPicker.id = "qa-level-up";
+    levelPicker.setAttribute("aria-label", "レベルアップ画面のレベル");
+    levelPicker.style.cssText = picker.style.cssText;
+    for (let level = 2; level <= 50; level += 1) levelPicker.add(new Option(`Level ${level - 1} → Level ${level}`, level));
+    const levelUp = document.createElement("button");
+    levelUp.type = "button";
+    levelUp.textContent = "QA：選んだレベルのレベルアップ画面を再生";
+    levelUp.addEventListener("click", () => {
+      if (!menu.hidden) playLevelUpSample(Number(levelPicker.value));
+    });
+    menu.append(levelPicker, levelUp);
     const exportVotes = document.createElement("button");
     exportVotes.type = "button";
     exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
@@ -1059,6 +1071,8 @@
     toggle.setAttribute("aria-checked", String(enabled));
     toggle.querySelector("span").textContent = enabled ? "ON" : "選択";
     $("qa-scenarios").hidden = !enabled;
+    // The next level of the current player is the one to look at first.
+    $("qa-level-up").value = String(Math.min(50, levelSystem.levelAt(profileStore.getPointLedger()?.total || 0) + 1));
   }
   function restoreQaProgressBackup() {
     qaCollectionManualOrders.delete(profileStore.getActiveProfileId());
@@ -9239,7 +9253,7 @@
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
-    if (!pendingLevelCelebration || qaProgressModeEnabled() || !$("level-up-overlay").hidden) return;
+    if (!pendingLevelCelebration || (qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
     levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
@@ -9262,11 +9276,21 @@
       } catch (_) {}
     });
   }
+  // 開発者ツールの再生。画面と音は本番と同じで、レベル、ポイント、カプセルは記録しない。
+  function playLevelUpSample(level) {
+    if (pendingLevelCelebration) return;
+    closeAdminPanel();
+    $("level-up-capsule-award").hidden = false;
+    $("level-up-capsule-award").textContent = "エネルギーカプセル +1 ゲット！";
+    pendingLevelCelebration = { sample: true };
+    levelUpCelebration.prepare({ previous: level - 1, current: level, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    openPendingLevelCelebration();
+  }
   function closeLevelCelebration() {
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
     try {
-      profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
+      if (!pendingLevelCelebration.sample) profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
       levelUpCelebration.close();

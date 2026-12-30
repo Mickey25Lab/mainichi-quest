@@ -43,3 +43,19 @@ test("閉じた後に絵が届いても動きを始めず、絵とまばたき�
   assert.equal($("level-up-overlay").hidden,true);
   assert.deepEqual([shown.before.at(-1),shown.after.at(-1)],[[null],[null]]);
 });
+
+test("QAの再生は本番と同じ画面を開き、QAモード中でも出て、お祝いしたレベルを記録しない",()=>{
+  const {loadFlowRuntime}=require("./quest-flow-helper.cjs");
+  const play=qaEnabled=>loadFlowRuntime({real:["playLevelUpSample","openPendingLevelCelebration","closeLevelCelebration","pendingLevelCelebration","levelFanfareDeferred"],
+    globals:({events,store})=>{store.qaState={qaEnabled};store.setLevelAcknowledged=level=>events.push(["acknowledged",level]);
+      return {preloadFanfareSounds:()=>new Promise(()=>{}),playFanfareSound(){},closeAdminPanel(){},levelUpCelebration:{prepare:({previous,current})=>events.push(["prepare",previous,current]),open:()=>events.push(["open"]),close:()=>events.push(["close"])}};},
+    windowProperties:{MQPlayerAvatar:{personOf:()=>"Minato"}}},({get,set,events,document})=>{
+      document.getElementById("level-up-overlay").hidden=true;
+      get("playLevelUpSample")(16);
+      get("closeLevelCelebration")();
+      set("pendingLevelCelebration",{previous:15,current:16});
+      get("closeLevelCelebration")();
+      return JSON.parse(JSON.stringify(events));
+    });
+  for(const qaEnabled of [false,true])assert.deepEqual(play(qaEnabled),[["prepare",15,16],["open"],["close"],["acknowledged",16],["close"]]);
+});
