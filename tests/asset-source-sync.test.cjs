@@ -33,16 +33,6 @@ const FOLDER_OVERRIDES = {
 // 一致するようになった組、または無くなった組がここに残っているとテストは失敗する。
 // 直したら、その行を消すこと。キーは配信側のパス。
 const KNOWN_DRIFT = {
-  // 絵柄そのものが違う。正本は PNG・WebP とも後輪2軸、配信は後輪1軸。
-  // 第15章には「20/20 で SHA-256 一致」と記録されており、その後どちらかだけが差し替わった。
-  'dist/assets/collection/01_vehicle/05_mail_van_vehicle.webp':
-    'asset-source/collection/01_vehicle/webp/05_mail_van_vehicle.webp',
-  // 絵柄そのものが違う。正本は顔が青、配信は顔が白。
-  // 第19章の合計 1,183,386 B は正本側の20枚と一致する。
-  'dist/assets/collection/03_super_robot/18_snowmobile_super_robot.webp':
-    'asset-source/collection/03_super_robot/webp/18_snowmobile_super_robot.webp',
-  // 画素は完全に同じで、PNG の圧縮だけが違う（正本 475,232 B、配信 460,136 B）。
-  'dist/assets/ui/branding/app-icon-512.png': 'asset-source/ui/branding/app-icon-512.png',
   // ずれではなく別物。正本は 1254×1254 の元画像、配信はそれを 64×64 に縮小したもの。
   // 同じ名前のため組として拾われる。縮小前後で名前を分けたら、この行を消す。
   'dist/assets/ui/branding/favicon-mique-logo.png':
