@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="mq-startup-unstyled">
 <head>
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
@@ -26,6 +26,9 @@
     /* Same as styles.css. Without it every screen is laid out until styles.css arrives, and lazy images load at once. */
     .screen { display:none; }
     .screen.active { display:block; }
+    /* MQ-1: until styles.css arrives, the top picture would be laid out at its own size (1400x1050), wider and taller
+       than the screen. iPad then shrinks the whole page to fit and keeps it small. Keep the app inside the screen. */
+    html.mq-startup-unstyled #app { position:fixed; inset:0; overflow:hidden; }
     #startup-loader { position:fixed; inset:0; z-index:2147483000; background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(20px,5vh,55px); overflow:hidden; touch-action:none; }
     #startup-loader[hidden] { display:none!important; }
     #startup-loader-car-zone { height:min(47vh,380px); width:100%; display:grid; place-items:center; overflow:visible; position:relative; z-index:2; }
@@ -42,7 +45,7 @@
         css.rel = "stylesheet";
         css.href = "./styles.css";
         let completed = false;
-        const finish = () => { if (completed) return; completed = true; resolve(); };
+        const finish = () => { if (completed) return; completed = true; document.documentElement.classList.remove("mq-startup-unstyled"); resolve(); };
         css.addEventListener("load", finish, {once:true});
         css.addEventListener("error", finish, {once:true});
         setTimeout(finish, 8000);
