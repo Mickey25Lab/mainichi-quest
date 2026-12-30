@@ -4426,17 +4426,72 @@ html.mq-viewport-landscape-pinned body {
 #admin-points-reference-note { font-size: .78rem; line-height: 1.45; }
 
 
-.level-up-overlay{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:rgba(1,7,30,.82);padding:20px;box-sizing:border-box;backdrop-filter:blur(8px);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
-.level-up-overlay[hidden]{display:none!important}
-.level-up-card{isolation:isolate;position:relative;overflow:hidden;width:min(90vw,760px);box-sizing:border-box;padding:clamp(22px,4vw,46px);border-radius:32px;border:3px solid #f9d675;background:radial-gradient(ellipse at 50% 12%,#2257ab 0%,#0b234f 52%,#08132e 100%);box-shadow:0 0 50px #ebbf6088,inset 0 0 35px #359eff55;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:18px}
-.level-up-rays{pointer-events:none;position:absolute;z-index:-1;inset:-90%;background:repeating-conic-gradient(from 0deg,rgba(240,206,94,.08) 0deg 12deg,transparent 12deg 30deg);animation:level-rays 22s linear infinite}
-.level-up-kicker{margin:0;font-size:clamp(26px,5vw,52px);font-weight:1000;color:#ffe18b;letter-spacing:.12em;text-shadow:0 0 20px #f5b71a}
-.level-up-numbers{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,38px);font-size:clamp(21px,3.5vw,40px);font-weight:900}.level-up-numbers strong{color:#ffe68a;font-size:1.2em}.level-up-arrow{color:#79e4ff}
-.level-up-titles{width:100%;padding:20px 8px;box-sizing:border-box;border-block:1px solid #6996bd;display:flex;flex-direction:column;align-items:center;gap:12px;font-size:clamp(20px,3.5vw,38px);line-height:1.5}.level-up-titles>span:first-child{color:#c5d3e8;font-size:.7em}.level-up-title-arrow{color:#89e9ff!important;font-size:22px!important}.level-up-titles strong{color:#ffe8a2;filter:drop-shadow(0 0 12px #ffc94b88)}.level-up-titles rt{font-size:.38em;color:inherit}
-.level-up-points{margin:0;font-size:clamp(23px,3.8vw,42px);font-weight:900}.level-up-points small{font-size:.42em;margin-left:5px}
-#level-up-close{background:linear-gradient(#ffeaa4,#ffc64f);color:#172b4c;border:2px solid #fff3c6;border-radius:50px;padding:14px 34px;font-weight:1000;font-size:clamp(17px,2.5vw,26px);box-shadow:0 6px 0 #a0690d;cursor:pointer}
-@keyframes level-rays{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.level-up-rays{animation:none}}
+/* Level-up screen (MQ-142). Laid out on a 1400x1000 stage, --u = one stage pixel. Base styles are the final picture; every motion only leads up to it. */
+@font-face { font-family:"Mique Level Up Text"; src:url("./assets/ui/level-up/level-up-text.woff2") format("woff2"); font-display:block; }
+@font-face { font-family:"Mique Level Up Number"; src:url("./assets/ui/level-up/level-up-number.woff2") format("woff2"); font-display:block; }
+.level-up-overlay { --u:min(calc(100vw / 1400),calc(100vh / 1000)); position:fixed; inset:0; z-index:11000; display:grid; place-items:center; overflow:hidden; color:#fff; background:radial-gradient(circle at 60% 52%,#0f55ad 0,#062a66 32%,#020a24 68%); font-family:"Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; font-weight:900; }
+@supports (height:100dvh) { .level-up-overlay { --u:min(calc(100vw / 1400),calc(100dvh / 1000)); } }
+.level-up-overlay[hidden] { display:none!important; }
+.level-up-rays { position:absolute; left:50%; top:50%; width:200vmax; height:200vmax; margin:-100vmax 0 0 -100vmax; pointer-events:none; background:repeating-conic-gradient(rgba(63,195,255,.2) 0 8deg,transparent 8deg 20deg); -webkit-mask-image:radial-gradient(#000 0,transparent 55%); mask-image:radial-gradient(#000 0,transparent 55%); }
+.level-up-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.level-up-confetti i { position:absolute; top:-40px; opacity:0; }
+.level-up-stage { position:relative; width:calc(var(--u) * 1400); height:calc(var(--u) * 1000); }
+.level-up-stage > * { position:absolute; margin:0; }
+.level-up-heading { left:0; width:100%; top:calc(var(--u) * 28); text-align:center; font:800 calc(var(--u) * 150)/1 "Mique Level Up Number","Arial Rounded MT Bold",sans-serif; letter-spacing:.02em; color:transparent; background:linear-gradient(#fffbd0 18%,#ffd84a 48%,#ff9b1c 82%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 calc(var(--u) * 5) 0 #8a3c00) drop-shadow(0 0 calc(var(--u) * 26) #ffb52e); }
+.level-up-podium { left:calc(var(--u) * 636); top:calc(var(--u) * 680); width:calc(var(--u) * 560); height:calc(var(--u) * 90); box-sizing:border-box; border:calc(var(--u) * 5) solid #63ecff; border-radius:50%; background:#0b61b8; box-shadow:0 0 calc(var(--u) * 60) #35c9f5; }
+.level-up-new-avatar { left:calc(var(--u) * 690); top:calc(var(--u) * 180); width:calc(var(--u) * 452.6); height:calc(var(--u) * 640); filter:drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); transform-origin:50% 88%; }
+.level-up-old-avatar { left:calc(var(--u) * 119.5); top:calc(var(--u) * 375); width:calc(var(--u) * 283); height:calc(var(--u) * 400); filter:brightness(.55) saturate(.6); transform-origin:50% 88%; }
+.level-up-stage :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
+.level-up-stage :is(img,canvas)[hidden] { display:none; }
+.level-up-old-label { left:calc(var(--u) * 11); top:calc(var(--u) * 772); width:calc(var(--u) * 500); text-align:center; color:#a9c0e0; white-space:nowrap; }
+.level-up-old-label span { display:block; font-size:calc(var(--u) * 32); line-height:1.7; }
+.level-up-old-label #level-up-from { font:800 calc(var(--u) * 48)/1 "Mique Level Up Number",sans-serif; }
+.level-up-arrow { left:calc(var(--u) * 425); top:calc(var(--u) * 485); width:calc(var(--u) * 190); height:calc(var(--u) * 150); overflow:visible; fill:#ffd84a; stroke:#fff6cf; stroke-width:6; stroke-linejoin:round; }
+.level-up-flash { left:calc(var(--u) * 466); top:calc(var(--u) * 50); width:calc(var(--u) * 900); height:calc(var(--u) * 900); border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle,#fff 0 30%,rgba(160,240,255,.75) 45%,transparent 70%); }
+.level-up-number { left:calc(var(--u) * 1080); top:calc(var(--u) * 300); width:calc(var(--u) * 300); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; }
+.level-up-number span { display:block; color:#ffe78f; font-size:calc(var(--u) * 62); line-height:1.1; }
+.level-up-number strong { display:block; font-size:calc(var(--u) * 230); font-weight:800; line-height:.95; text-shadow:0 calc(var(--u) * 8) 0 #0a4c9d,0 0 calc(var(--u) * 40) #37c9ff; }
+.level-up-new-title { left:calc(var(--u) * 466); top:calc(var(--u) * 782); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:calc(var(--u) * 60); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+.level-up-stage rt { font-size:.36em; }
+.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 60); top:calc(var(--u) * 896); display:flex; align-items:center; gap:calc(var(--u) * 14); height:calc(var(--u) * 80); box-sizing:border-box; padding:0 calc(var(--u) * 34) 0 calc(var(--u) * 18); border:calc(var(--u) * 3) solid #6fe3ff; border-radius:calc(var(--u) * 50); color:#fff1a1; background:rgba(4,24,61,.8); font-size:calc(var(--u) * 32); white-space:nowrap; }
+.level-up-capsule-award[hidden] { display:none!important; }
+.level-up-capsule-award::before { content:""; width:calc(var(--u) * 62); height:calc(var(--u) * 62); background:url("./assets/ui/items/energy-capsule.webp") center/contain no-repeat; }
+#level-up-close { right:calc(var(--u) * 32); top:calc(var(--u) * 884); height:calc(var(--u) * 92); padding:0 calc(var(--u) * 60); border:calc(var(--u) * 4) solid #fff6cf; border-radius:calc(var(--u) * 60); color:#17305a; background:linear-gradient(#ffeaa4,#ffc13f); font:900 calc(var(--u) * 38)/1 "Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; box-shadow:0 calc(var(--u) * 8) 0 #a0690d,0 0 calc(var(--u) * 30) rgba(255,198,79,.55); cursor:pointer; }
+@keyframes level-rays { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:no-preference) {
+  /* Wait for the pictures and fonts (level-up-celebration.js), so nothing of the change is missed. */
+  .level-up-overlay:not(.is-playing) .level-up-stage { opacity:0; pointer-events:none; }
+  .is-playing .level-up-rays { animation:level-rays 40s linear infinite; }
+  .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(1.3s + var(--wait)) infinite; }
+  .is-playing .level-up-heading { animation:level-up-pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+  .is-playing .level-up-podium { animation:level-up-appear .4s both; }
+  .is-playing .level-up-old-avatar { animation:level-up-leave 2.2s both; }
+  .is-playing .level-up-flash { animation:level-up-flash .9s ease-out .85s both; }
+  .is-playing .level-up-new-avatar { animation:level-up-arrive .75s ease-out 1.25s both; }
+  .is-playing .level-up-number { animation:level-up-pop .45s cubic-bezier(.3,1.7,.5,1) 1.65s both; }
+  .is-playing .level-up-new-title { animation:level-up-pop .4s cubic-bezier(.3,1.5,.5,1) 1.9s both; }
+  .is-playing :is(.level-up-old-label,.level-up-arrow) { animation:level-up-slide .4s ease-out 1.9s both; }
+  .is-playing :is(.level-up-capsule-award,#level-up-close) { animation:level-up-appear .35s 2.2s both; }
+}
+@keyframes level-up-pop { from { opacity:0; transform:scale(.3); } 50% { opacity:1; } }
+@keyframes level-up-appear { from { opacity:0; pointer-events:none; } 99% { pointer-events:none; } }
+@keyframes level-up-slide { from { opacity:0; transform:translateX(calc(var(--u) * -50)); } }
+/* The previous self stands on the podium first, is wrapped in light, and then stays on the left as a memory. */
+@keyframes level-up-leave {
+  0% { opacity:0; transform:translate(calc(var(--u) * 655.3),calc(var(--u) * 16)) scale(1.6); filter:brightness(1) saturate(1); }
+  12%,28% { opacity:1; transform:translate(calc(var(--u) * 655.3),calc(var(--u) * 16)) scale(1.6); filter:brightness(1) saturate(1); }
+  54% { opacity:1; transform:translate(calc(var(--u) * 655.3),calc(var(--u) * 16)) scale(1.64); filter:brightness(5) saturate(.3); }
+  58% { opacity:0; transform:translate(calc(var(--u) * 655.3),calc(var(--u) * 16)) scale(1.64); filter:brightness(5) saturate(.3); }
+  58.1% { opacity:0; transform:none; filter:brightness(.55) saturate(.6); }
+  84% { opacity:0; }
+}
+@keyframes level-up-flash { 0% { opacity:0; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.35); } }
+@keyframes level-up-arrive {
+  0% { opacity:0; transform:scale(.8); filter:brightness(5) drop-shadow(0 0 calc(var(--u) * 60) #fff); }
+  45% { opacity:1; transform:scale(1.1); filter:brightness(2) drop-shadow(0 0 calc(var(--u) * 50) #dffaff); }
+  100% { filter:brightness(1) drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); }
+}
+@keyframes level-up-fall { 0% { opacity:.9; transform:none; } 90% { opacity:.9; } 100% { opacity:0; transform:translate(var(--drift),calc(100vh + 60px)) rotate(680deg); } }
 
 /* Version is unobtrusive developer metadata: single baseline and transparent. */
 .start-screen .start-version,.start-screen .start-version.is-preview{position:absolute;left:1.4%;bottom:1px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;white-space:nowrap;color:rgba(255,255,255,.77);font-size:clamp(13.5px,1.425vw,19.5px);font-weight:400;line-height:1.15;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.8)}
@@ -4803,8 +4858,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-targets button[disabled] small{color:#afb5c0}
 @media(prefers-reduced-motion:reduce){.collection-item-capsule{box-shadow:none}}
 
-.level-up-capsule-award{margin:4px 0 16px;color:#fff1a1;font-size:clamp(21px,2.4vw,31px);font-weight:900;text-shadow:0 2px 8px #134277}
-.level-up-capsule-award[hidden]{display:none!important}
 
 
 .collection-item-toast{position:absolute;z-index:81;top:41%;left:50%;transform:translateX(-50%);margin:0;padding:22px 36px;max-width:78%;border:3px solid #fff0a5;border-radius:22px;background:rgba(7,43,99,.95);color:#fff0a5;text-align:center;font-weight:900;font-size:clamp(23px,3vw,38px);text-shadow:0 2px 8px #061c4e;box-shadow:0 0 24px #5fe9ff}
@@ -7310,3 +7363,6 @@ html.mq-viewport-landscape-pinned body {
 /* Level 50 has no next step: the total alone, in the middle of the column. */
 .player-detail-progress.is-complete .player-detail-points-label { top:140px; }
 .player-detail-progress.is-complete .player-detail-points { top:203px; }
+
+/* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
+:root { --mq-styles-complete:1; }

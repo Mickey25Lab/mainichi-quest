@@ -9179,6 +9179,7 @@
     element.hidden = !message;
   }
   const levelSystem = window.MiqueLevelSystem;
+  const levelUpCelebration = window.MQLevelUpCelebration.create({ $, title: levelSystem.titleHtml });
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
   const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
@@ -9215,16 +9216,12 @@
     }
     if (current <= previous) return;
     pendingLevelCelebration = { previous, current, points: ledger.total, awardedCapsules: awardNoticeCount };
-    $("level-up-from").textContent = `レベル${previous}`;
-    $("level-up-to").textContent = `レベル${current}`;
-    $("level-up-old-title").innerHTML = levelSystem.titleHtml(previous);
-    $("level-up-new-title").innerHTML = levelSystem.titleHtml(current);
-    $("level-up-points-value").textContent = levelSystem.formatPoints(ledger.total);
+    levelUpCelebration.prepare({ previous, current, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
     if (!pendingLevelCelebration || qaProgressModeEnabled() || !$("level-up-overlay").hidden) return;
-    $("level-up-overlay").hidden = false;
+    levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
     levelFanfareDeferred = true;
@@ -9253,7 +9250,7 @@
       profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
-      $("level-up-overlay").hidden = true;
+      levelUpCelebration.close();
     } catch (error) { console.error("Level notice save failed",error); }
   }
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);

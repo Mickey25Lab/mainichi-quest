@@ -1459,6 +1459,82 @@ module.exports = [
     }
   }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
+  // MQ-142：前の姿から新しい姿に変わる、レベルアップ画面。
+  {id:"level-up", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    const celebrate=async(from,points,girl)=>{
+      await page.evaluate(([from,points,girl])=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+        store.awardEnergyCapsulesThroughLevel(from);
+        const key=store.keys.profiles,registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===id);
+        Object.assign(profile,{levelAcknowledged:from,pointLedger:{schemaVersion:1,total:points,initialPoints:points,observedProgress:[],nextSequence:1,recentEvents:[]}});
+        localStorage.setItem(key,JSON.stringify(registry));
+        window.MQPlayerAvatar.rememberGenders(localStorage,{[id]:girl?"girl":"boy"});
+      },[from,points,girl]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#level-up-overlay").waitFor({timeout:45000});
+    };
+    const acknowledged=()=>page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getLevelAcknowledged());
+    const close=page.locator("#level-up-close");
+    // 押せるようになった後は、すべての要素が画面の中にあり、ボタンは何にもおおわれない。
+    const settled=async(name)=>{
+      await page.waitForFunction(()=>["level-up-old-avatar","level-up-new-avatar"].every(id=>{const e=document.getElementById(id);return !e.hidden&&e.complete&&e.naturalWidth;}));
+      await page.waitForFunction(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).every(a=>a.effect.getTiming().iterations===Infinity||a.playState==="finished"));
+      const state=await page.evaluate(()=>{
+        const outside=["level-up-heading","level-up-old-avatar","level-up-from","level-up-old-title","level-up-new-avatar","level-up-to","level-up-new-title","level-up-capsule-award","level-up-close"].filter(id=>{const e=document.getElementById(id);if(!e.offsetWidth)return false;const range=document.createRange();range.selectNodeContents(e);const r=/title$/.test(id)?range.getBoundingClientRect():e.getBoundingClientRect();return r.left<0||r.top<0||r.right>innerWidth||r.bottom>innerHeight;});
+        const button=document.getElementById("level-up-close").getBoundingClientRect();
+        return {outside,hit:document.elementFromPoint(button.left+button.width/2,button.top+button.height/2)?.id,focus:document.activeElement.id};
+      });
+      assert.deepEqual(state,{outside:[],hit:"level-up-close",focus:"level-up-close"},name);
+      await snap(name);
+    };
+    const text=ids=>page.evaluate(ids=>ids.map(id=>document.getElementById(id).textContent),ids);
+
+    await celebrate(14,20850,false);
+    if(!await page.locator("#level-up-new-avatar").count()){
+      await snap("before-level-up","unavailable");
+      return;
+    }
+    await settled("level-15");
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル +1 ゲット！"]);
+    assert.match(await page.locator("#level-up-old-avatar").getAttribute("src"),/Minato-Lv14-front/);
+    assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Minato-Lv15-front/);
+    // 50の称号がすべて、前の姿の側と新しい姿の側に収まり、重ならない。使う字が、入れた書体に全部ある。
+    const titles=await page.evaluate(async()=>{
+      const stage=document.querySelector(".level-up-stage").getBoundingClientRect(),k=1400/stage.width,wrong=[],letters=new Set();
+      const old=document.getElementById("level-up-old-title"),now=document.getElementById("level-up-new-title"),before=[old.innerHTML,now.innerHTML];
+      const range=document.createRange(),width=e=>{range.selectNodeContents(e);const r=range.getBoundingClientRect();return [(r.left-stage.left)*k,(r.right-stage.left)*k];};
+      for(let level=1;level<=50;level++){
+        old.innerHTML=now.innerHTML=window.MiqueLevelSystem.titleHtml(level);
+        [...now.textContent].forEach(letter=>letters.add(letter));
+        const [a,b]=width(old),[c,d]=width(now);
+        if(a<10||b>c||b>500||c<470||d>1390)wrong.push([level,a,b,c,d]);
+      }
+      [old.innerHTML,now.innerHTML]=before;
+      [...document.getElementById("level-up-capsule-award").textContent+document.getElementById("level-up-close").textContent+"0123456789"].forEach(letter=>letters.add(letter));
+      const g=document.createElement("canvas").getContext("2d"),draw=(letter,font)=>{g.canvas.width=g.canvas.height=60;g.font=font;g.fillText(letter,10,45);return g.canvas.toDataURL();};
+      const missing=[...letters].filter(letter=>letter.trim()&&draw(letter,'900 28px "Mique Level Up Text",serif')===draw(letter,"900 28px serif"));
+      return {wrong,missing};
+    });
+    assert.deepEqual(titles,{wrong:[],missing:[]});
+    assert.equal(await acknowledged(),14,"押すまでは、お祝いしたレベルを記録しない");
+    await close.click();
+    assert.equal(await page.locator("#level-up-overlay").isVisible(),false);
+    assert.equal(await acknowledged(),15);
+
+    await celebrate(45,85300,true);await settled("level-48");
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 45","48","エネルギーカプセル +3 ゲット！"]);
+    assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Sumire-Lv48-front/);
+    await close.click();
+    // 動きを減らす設定では、最後の形をすぐに見せる。
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await celebrate(1,120,false);await settled("level-2-reduced");
+    assert.equal(await page.evaluate(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).length),0);
+    await close.click();
+    assert.equal(await acknowledged(),2);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+  }},
   // MQ-142：コレクション上部のプレートとアバター、押すと開くプレイヤー詳細。
   {id:"collection-player", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
