@@ -1530,8 +1530,9 @@ module.exports = [
     await page.locator("#collection-back").click();
     await page.locator("#collection-item-back").click();
     // 時間切れでは、詳細を閉じて、いつもの終わり方をする。
+    // 進めるのは閲覧の60秒だけ。5分をこえると、操作がない時にトップへ戻る処理も動いてしまう。
     await plate.click();
-    await page.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+600000;});
+    await page.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+61000;});
     await sheet.waitFor({state:"hidden"});
     await page.locator("#mode-select-screen.active").waitFor({timeout:15000});
 
