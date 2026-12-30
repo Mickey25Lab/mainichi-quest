@@ -1,11 +1,13 @@
 /* 家庭アカウントの登録画面と「おうちのアカウント」画面。
-   本番では動かない。PreviewかローカルのURLに ?family=1 を付けたときだけ動く。
+   本番では常に動く。Previewとローカルでは、URLに ?family=1 を付けたときだけ動く。
+   記録のある端末では、保護者が「おうちのアカウント」を開くまで、何も表示せず、通信もしない。
    今ある保存キーは変更しない。子どもと端末内プロフィールの対応だけを専用キーに保存する。 */
 (() => {
   "use strict";
   const { hostname, search } = window.location;
   const isTestHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".mainichi-quest-63c.pages.dev");
-  if (!isTestHost || new URLSearchParams(search).get("family") !== "1") return;
+  const isEnabled = hostname === "mainichi-quest-63c.pages.dev" || (isTestHost && new URLSearchParams(search).get("family") === "1");
+  if (!isEnabled) return;
 
   const LINKS_KEY = "mq-family:links-v1";
   const ADOPTING_KEY = "mq-family:adopting-v1";
@@ -540,7 +542,11 @@
       await loadAccount();
       afterLogin();
     } catch (cause) {
-      if (["unauthenticated", "signed_out"].includes(cause.code)) welcome(); else failed(cause, () => window.location.reload());
+      if (["unauthenticated", "signed_out"].includes(cause.code)) welcome();
+      else if (cause.code === "not_configured") { // データベースを外したときは、アカウントのない今までの始め方に戻る。
+        overlay.hidden = true;
+        document.getElementById("profile-setup-overlay").hidden = false;
+      } else failed(cause, () => window.location.reload());
     }
   }
   start();
