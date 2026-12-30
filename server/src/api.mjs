@@ -2,6 +2,7 @@
 // 運営者の操作はここに置かない。
 import { ServiceError } from "./errors.mjs";
 import { json, readJson, requireSameOrigin, respond } from "./http.mjs";
+import { readSchemaState } from "./schema.mjs";
 import { createStore } from "./store.mjs";
 
 export const SESSION_COOKIE = "__Host-mq_session";
@@ -16,6 +17,14 @@ function readCookie(request) {
     if (at > 0 && part.slice(0, at).trim() === SESSION_COOKIE) return part.slice(at + 1).trim();
   }
   return null;
+}
+
+// ログイン不要。データベースが、このコードの必要とする状態まで進んでいるかだけを返す。
+// 家庭や子どものデータは読まず、何も書かず、Cookieも出さない。
+async function health(request, db) {
+  if (request.method !== "GET") throw new ServiceError(405, "method_not_allowed");
+  const schema = await readSchemaState(db);
+  return json(200, { ok: schema.applied === schema.required, schema });
 }
 
 async function route(request, store, now) {
@@ -82,5 +91,6 @@ async function route(request, store, now) {
 
 export const handleApi = (request, env, options = {}) => respond(async () => {
   if (!env?.DB) throw new ServiceError(503, "not_configured");
+  if (new URL(request.url).pathname === "/api/v1/health") return health(request, env.DB);
   return route(request, createStore(env.DB, options), options.now ?? Date.now);
 });

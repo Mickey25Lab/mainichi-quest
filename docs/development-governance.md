@@ -35,4 +35,4 @@ PRのタイトルにあるMQ番号をもとに、GitHubの自動チェックがJ
 
 [Versionの計算](cloudflare-release-identification.md) はビルドに任せる。文書のみでもmainの履歴で進む。appVersionの手動変更や番号専用pushはしない。本番は `Version <version>`、Previewは `Version <version>_P_<ブランチ先頭15文字>_<SHA先頭7文字>` を1行表示する。
 
-`verify-cloudflare-production.yml` の結果で本番 release-meta.json の production/main・Version・完全SHA・releaseCommit を最新mainと照合し、対象変更の反映も確かめる。不具合は保存データを維持した復旧PRで戻す。作業領域の削除前に対象PRの反映・Preview・未保存ファイルと残す成果物を確認する。
+`verify-cloudflare-production.yml` の結果で本番 release-meta.json の production/main・Version・完全SHA・releaseCommit を最新mainと照合し、続けて本番の `/api/v1/health` でAPIの応答とデータベースの反映漏れを確かめ、対象変更の反映も確かめる。不具合は保存データを維持した復旧PRで戻す。作業領域の削除前に対象PRの反映・Preview・未保存ファイルと残す成果物を確認する。
