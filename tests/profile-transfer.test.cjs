@@ -109,6 +109,44 @@ test("write failure rolls back only values created by import",async t=>{
   assert.match(await importData(dst.page,payload),/書き込み分を取り消しました/);
   assert.equal(await dst.page.evaluate(()=>localStorage.length),0);
 });
+// MQ-154：保存の失敗は記録するが、取り消しと照合の邪魔をしないよう、保存領域には何も書かない。
+test("write failure is recorded in memory only; rollback and messages are unchanged; the record is never exported",async t=>{
+  const storageScript=fs.readFileSync(path.join(__dirname,"../dist/scripts/profile-storage.js"),"utf8");
+  const dst=await pageAt(ORIGINS[1]);t.after(()=>dst.context.close());
+  await dst.page.addScriptTag({content:storageScript});
+  await dst.page.locator("#mq-transfer-open").click();
+  await dst.page.evaluate(()=>{
+    const originalSet=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==="warizan-robot:profile-migration-v1")throw new DOMException("Setting the value of '"+key+"' exceeded the quota.","QuotaExceededError");
+      return originalSet.call(this,key,value);
+    };
+    window.restoreSetItem=()=>{Storage.prototype.setItem=originalSet;};
+    window.confirm=()=>true;window.prompt=()=>"移行";
+  });
+  const payload={format:"maique-profile-transfer-v1",sourceOrigin:ORIGINS[0],entries:original};
+  assert.match(await importData(dst.page,payload),/書き込み分を取り消しました.*exceeded the quota/);
+  assert.equal(await dst.page.evaluate(()=>localStorage.length),0,"記録のために、移行先へ何も書かない");
+  const records=await dst.page.evaluate(()=>window.MQProfileStorage.getSaveFailureDiagnostics());
+  assert.equal(records.length,1);
+  assert.deepEqual([records[0].operation,records[0].target,records[0].errorName],["importProfiles","transfer","QuotaExceededError"]);
+  assert.ok(records[0].bytes>0);
+  for(const word of ["warizan-robot:","ミナト",profile.profileId])assert.ok(!JSON.stringify(records).includes(word),"記録に "+word+" を書かない");
+  // 失敗の後でも、同じ移行先へ読み込み直せる。
+  await dst.page.evaluate(()=>window.restoreSetItem());
+  assert.match(await importData(dst.page,payload),/保存完了/);
+  // 控えのキーが端末にあっても、書き出しには入らない。
+  const diagnosticsKey=await dst.page.evaluate(()=>{
+    const key=window.MQProfileStorage.saveFailureStorageKey;
+    localStorage.setItem(key,JSON.stringify(window.MQProfileStorage.getSaveFailureDiagnostics()));
+    return key;
+  });
+  const downloadPromise=dst.page.waitForEvent("download");
+  await dst.page.getByRole("button",{name:"① データを書き出す"}).click();
+  const exported=JSON.parse(fs.readFileSync(await (await downloadPromise).path(),"utf8"));
+  assert.deepEqual(exported.entries,original);
+  assert.ok(!JSON.stringify(exported).includes(diagnosticsKey));
+});
 
 
 test("last profile deletion works on either origin with backup and leaves destination importable",async t=>{

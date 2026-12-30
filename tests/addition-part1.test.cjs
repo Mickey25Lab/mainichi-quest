@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { questionSourceOf, missionTargets } = require("./mode-select-helper.cjs");
+const { runApp, plain } = require("./app-runtime-helper.cjs");
 const app = fs.readFileSync(require("node:path").join(__dirname,"../dist/app.js"),"utf8");
 const extract = name => app.slice(app.indexOf("  function "+name+"("),app.indexOf("\n  function ",app.indexOf("  function "+name+"(")+1));
 test("addition part 1: ten unique positive pairs with sum at most ten", () => {
@@ -23,7 +24,19 @@ test("addition mode uses existing calculation input and defaults off",()=>{
   }
   assert.equal(missionTargets({ enabledModes:{ addition1:true } }).child.addition1, 1);
   for (const id of ["addition1", "addition2", "subtraction1", "subtraction2"]) assert.deepEqual(questionSourceOf(id), ["makeBasicArithmeticQuestions", id]);
-  assert.ok(app.includes('(question.kind === "addition" || question.kind === "basic-subtraction") ? Array.from({length: answerSlots}, (_, i) => i)'));
+  // The answer boxes of these modes are filled from the left, as the sum is
+  // read aloud; column subtraction is filled from the ones place. The real
+  // setup from app.js runs on the stand-in page (tests/app-runtime-helper.cjs).
+  const answerSetup = (question) => runApp({ take:["$", "setupMultiplication", "multiplicationInputOrder", "makeMultiplicationDigits"], globals:() => ({ state:{} }) }, (running) => {
+    running.context.__question = JSON.stringify(question);
+    running.get("setupMultiplication(JSON.parse(__question))");
+    const panel = running.document.getElementById("multiplication-panel");
+    return { order:plain(running.get("state.multiplication.inputOrder")), boxes:running.document.getElementById("multiplication-answer-row").children.length, sign:panel.querySelector(".multiplication-operator").textContent };
+  });
+  assert.deepEqual(answerSetup({ kind:"addition", multiplicand:7, multiplier:8, product:15 }), { order:[0, 1], boxes:2, sign:"+" });
+  assert.deepEqual(answerSetup({ kind:"addition", multiplicand:3, multiplier:4, product:7 }), { order:[0], boxes:1, sign:"+" });
+  assert.deepEqual(answerSetup({ kind:"basic-subtraction", multiplicand:19, multiplier:7, product:12 }), { order:[0, 1], boxes:2, sign:"−" });
+  assert.deepEqual(answerSetup({ kind:"subtraction", multiplicand:52, multiplier:7, product:45 }), { order:[1, 0], boxes:2, sign:"−" });
 });
 
 test("three additional basic arithmetic modes obey bounds and unique equations",()=>{
