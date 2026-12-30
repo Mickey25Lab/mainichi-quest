@@ -121,15 +121,6 @@ html.mq-viewport-landscape-pinned body {
 }
 
 .start-screen { padding:0; background:#000; }
-.profile-switch-button {
-  position:absolute; top:24px; left:24px; z-index:8; display:flex; align-items:center; gap:10px;
-  min-width:190px; padding:10px 16px; border:2px solid rgba(255,255,255,.85); border-radius:16px;
-  color:#123a61; background:rgba(255,255,255,.92); box-shadow:0 5px 14px rgba(4,34,65,.25);
-  font:700 18px/1.2 "Noto Sans JP",sans-serif; cursor:pointer;
-}
-.profile-switch-button[hidden] { display:none; }
-.profile-switch-button span { font-size:13px; color:#54708a; }
-.profile-switch-button strong { font-size:20px; }
 .profile-overlay {
   position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center;
   padding:24px; background:rgba(5,18,35,.78); font-family:"Noto Sans JP",sans-serif;
@@ -1186,28 +1177,6 @@ html.mq-viewport-landscape-pinned body {
 .phonics-youtube-confirm button:active { transform:translateY(3px); }
 .phonics-youtube-end:active { transform:translate(-50%,3px); box-shadow:0 3px 0 #4f79a2,0 7px 14px rgba(3,52,109,.16); }
 .phonics-youtube-end.is-pending:active { box-shadow:0 3px 0 #737a82,0 7px 14px rgba(3,52,109,.12); }
-
-.top-image-buttons {
-  position:absolute;
-  z-index:1;
-  left:11.5%;
-  right:11.5%;
-  top:72.3%;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:4%;
-  align-items:center;
-}
-.top-image-buttons::before {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:-18px -22px;
-  border-radius:32px;
-  background:rgba(255,255,255,.68);
-  box-shadow:0 7px 18px rgba(4,39,87,.16);
-  backdrop-filter:blur(2px);
-}
 .top-image-button {
   display:block;
   width:100%;
@@ -4398,18 +4367,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-scene-item-equipment .collection-scene-art.is-flipped {
   transform:scaleX(-1) scale(.68);
 }
-/* Match the home player switch to the parent-settings pill geometry. */
-.start-screen .profile-switch-button {
-  top:9px;
-  min-height:32px;
-  height:32px;
-  padding:4px 14px 5px;
-  border-radius:999px;
-  font-size:14px;
-  line-height:1.1;
-}
-.start-screen .profile-switch-button strong {font-size:14px;}
-.start-screen .profile-switch-button span {font-size:12px;}
 
 /* The Stage 5 scene reuses the reward-dimmer already used by other rewards.
    Keep its navy tint above the vehicle logo and all evolution forms, but below
@@ -4462,11 +4419,7 @@ html.mq-viewport-landscape-pinned body {
 .admin-points-table td:last-child, .admin-points-table th:last-child { text-align: right; }
 #admin-points-reference-note { font-size: .78rem; line-height: 1.45; }
 
-/* Level HUD: positioned in the open right side beneath the airplane on the 1400×1050 artwork. */
-.top-level-panel {position:absolute;z-index:3;right:5.4%;top:43%;width:25%;padding:12px 15px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid rgba(165,233,255,.85);border-radius:20px;color:#fff;text-align:center;background:linear-gradient(140deg,rgba(5,31,78,.91),rgba(11,82,143,.83));box-shadow:0 7px 0 rgba(3,21,57,.58),0 12px 26px rgba(0,8,42,.38),inset 0 1px 12px rgba(105,214,255,.35);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;}
-.top-level-panel[hidden]{display:none!important}
-.top-level-panel > strong{font-size:clamp(15px,2.2vw,30px);color:#ffe38b;letter-spacing:.03em;text-shadow:0 2px 4px #081537;}
-.top-level-points{display:flex;align-items:baseline;gap:4px;white-space:nowrap}.top-level-points b{font-size:clamp(18px,2.5vw,36px);line-height:1.15;font-variant-numeric:tabular-nums}.top-level-points small{font-size:clamp(10px,1.1vw,16px);font-weight:800}
+
 .level-up-overlay{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:rgba(1,7,30,.82);padding:20px;box-sizing:border-box;backdrop-filter:blur(8px);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
 .level-up-overlay[hidden]{display:none!important}
 .level-up-card{isolation:isolate;position:relative;overflow:hidden;width:min(90vw,760px);box-sizing:border-box;padding:clamp(22px,4vw,46px);border-radius:32px;border:3px solid #f9d675;background:radial-gradient(ellipse at 50% 12%,#2257ab 0%,#0b234f 52%,#08132e 100%);box-shadow:0 0 50px #ebbf6088,inset 0 0 35px #359eff55;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:18px}
@@ -4479,10 +4432,6 @@ html.mq-viewport-landscape-pinned body {
 @keyframes level-rays{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.level-up-rays{animation:none}}
 
-/* PR #164 review: title belongs inside the HUD, not cropped or omitted. */
-.top-level-panel{top:29%;gap:5px;overflow:visible}
-.top-level-title{display:block;width:100%;font-size:clamp(12px,1.45vw,21px);line-height:1.6;font-weight:900;color:#fff9d6;white-space:nowrap;overflow-wrap:normal;font-size:clamp(10px,1.15vw,16px);text-shadow:0 2px 5px #061437}
-.top-level-title ruby{ruby-position:over}.top-level-title rt{font-size:.48em}
 /* Version is unobtrusive developer metadata: single baseline and transparent. */
 .start-screen .start-version,.start-screen .start-version.is-preview{position:absolute;left:1.4%;bottom:1px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;white-space:nowrap;color:rgba(255,255,255,.77);font-size:clamp(13.5px,1.425vw,19.5px);font-weight:400;line-height:1.15;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 
@@ -4612,18 +4561,7 @@ html.mq-viewport-landscape-pinned body {
   .start-screen .top-footer-tools .admin-settings-button{width:29px;min-width:29px;height:29px;font-size:14px}
   .start-screen .top-footer-tools .start-version{font-size:11px}
 }
-/* Level panel: settle below the subtitle area; make the title legible without wrapping. */
-.start-screen .top-level-panel{top:34%;width:25.5%;gap:8px}
-.start-screen .top-level-title{
-  font-size:clamp(17px,1.95vw,27px);line-height:1.45;
-  white-space:nowrap;word-break:keep-all;overflow-wrap:normal;
-  letter-spacing:-.025em;
-}
-.start-screen .top-level-title ruby{white-space:nowrap}
-.start-screen .top-level-title rt{font-size:.45em}
 
-/* Remaining points to next level in the existing TOP HUD. */
-.start-screen .top-next-level{display:block;width:100%;font-size:clamp(11px,1.15vw,16px);font-weight:900;line-height:1.35;white-space:nowrap;color:#ffec9d;text-shadow:0 2px 4px #07163b}
 
 /* Each slot fires at 1, 3, 6 and 8 seconds in each 10s cycle. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot {
@@ -4706,32 +4644,6 @@ html.mq-viewport-landscape-pinned body {
   .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot::after{animation:none!important;opacity:0}
 }
 
-/* TOP only: compact action buttons and panel, with a lower visual center. */
-.start-screen .top-image-buttons {
-  left:15.35%;
-  right:15.35%;
-  top:74.3%;
-}
-.start-screen .top-image-buttons::before {
-  inset:-16px -20px;
-  border-radius:29px;
-}
-/* Align the player's bottom edge with the left footer's parent button. */
-.start-screen .profile-switch-button {
-  top:auto;
-  left:auto;
-  right:24px;
-  bottom:7px;
-  height:34px;
-  min-height:34px;
-  z-index:9;
-}
-@media (max-width:650px) {
-  .start-screen .profile-switch-button {
-    right:12px;
-    bottom:5px;
-  }
-}
 
 
 /* The artwork stays invisible until ALL images in the current page have decoded.
@@ -5071,28 +4983,6 @@ html.mq-viewport-landscape-pinned body {
   line-height:1.2;
   max-width:none;
 }
-.start-screen .profile-switch-button {
-  right:30px;
-  bottom:10px;
-  height:55.2px;
-  min-height:55.2px;
-  padding:7.2px 23.2px;
-  font-size:22.8px;
-  gap:14.4px;
-}
-.start-screen .profile-switch-button span { font-size:19.2px; }
-.start-screen .profile-switch-button strong { font-size:22.8px; }
-.start-screen .top-level-panel {
-  width:30.6%;
-  padding:20.8px 25.6px;
-  gap:4.8px;
-  border-radius:31.2px;
-}
-.start-screen .top-level-panel > strong { font-size:43.2px; }
-.start-screen .top-level-panel .top-level-title { font-size:30px; }
-.start-screen .top-level-panel .top-level-points b { font-size:54px; }
-.start-screen .top-level-panel .top-level-points small { font-size:24px; }
-.start-screen .top-level-panel .top-next-level { font-size:21.6px; }
 
 /* Fixed vector strokes avoid late web-font replacement changing the × glyph. */
 .collection-close-icon > span {
@@ -7121,3 +7011,93 @@ html.mq-viewport-landscape-pinned body {
   font:900 3.1em/1 "Noto Sans JP",sans-serif;touch-action:manipulation;
 }
 .collection-guide button:active{transform:translateY(.08em)}
+
+/* MQ-51: top screen. Coordinates come from the 1448x1086 design, scaled to the 1400x1050 stage.
+   The avatar frame is fixed, so tall helmets and capes never change the size of the child. */
+.top-player-avatar {
+  position:absolute;
+  left:122.8px;
+  top:534.7px;
+  width:222.4px;
+  height:314.2px;
+  pointer-events:none;
+}
+.top-player-avatar img { position:relative; display:block; width:100%; height:100%; }
+.top-player-avatar img[hidden] { display:none; }
+.top-player-avatar:has(img:not([hidden]))::before {
+  content:"";
+  position:absolute;
+  left:18%;
+  top:85.5%;
+  width:64%;
+  height:7%;
+  border-radius:50%;
+  background:radial-gradient(closest-side,rgba(18,30,20,.55),rgba(18,30,20,0));
+}
+.top-action-row {
+  position:absolute;
+  left:64.8px;
+  top:833.2px;
+  height:188px;
+  display:flex;
+  align-items:center;
+}
+.top-player-plate { position:relative; flex:none; width:338.4px; height:188px; }
+.top-player-plate[hidden] { display:block; visibility:hidden; }
+.top-player-plate > img { display:block; width:100%; height:100%; }
+.profile-switch-button {
+  position:absolute;
+  left:16.8%;
+  top:26%;
+  width:66%;
+  height:29%;
+  display:grid;
+  place-items:center;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:999px;
+  color:#10264d;
+  background:transparent;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.profile-switch-button strong {
+  font:900 36.7px/1 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+  white-space:nowrap;
+}
+.profile-switch-button:active { background:rgba(22,72,140,.18); }
+.profile-switch-button:active strong { transform:translateY(2px); }
+.profile-switch-button:focus-visible { outline:5px solid rgba(255,225,50,.95); outline-offset:2px; }
+.top-level-value {
+  position:absolute;
+  left:0;
+  right:0;
+  top:66%;
+  transform:translateY(-50%);
+  color:#4d5561;
+  font:400 23.2px/1 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+  text-align:center;
+  pointer-events:none;
+}
+.top-image-buttons {
+  position:relative;
+  flex:none;
+  width:865.3px;
+  height:145px;
+  margin-left:59.9px;
+  border-radius:33px;
+  background:rgba(255,255,255,.8);
+  box-shadow:0 7px 18px rgba(4,39,87,.16);
+}
+.top-image-button { position:absolute; top:50%; transform:translateY(-50%); }
+.top-image-button:active:not(:disabled) { transform:translateY(calc(-50% + 3px)); }
+#start-button { left:23.6px; width:388.5px; }
+#top-collection-button { left:433.1px; width:407.6px; }
+/* The plate reaches y=1014, so the tools for grown-ups sit under the button panel. */
+.start-screen .top-footer-tools { left:463px; right:auto; bottom:2px; max-width:none; }
+.start-screen .top-footer-tools .parent-settings-button { height:46px; min-height:46px; padding:4px 22px; font-size:21px; }
+.start-screen .top-footer-tools .top-reload-button,
+.start-screen .top-footer-tools .admin-settings-button { width:46px; height:46px; min-width:46px; line-height:43px; font-size:27px; }
+.start-screen .top-footer-tools .start-version,
+.start-screen .top-footer-tools .start-version.is-preview { font-size:20px; }

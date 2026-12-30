@@ -15,7 +15,7 @@
   <title>マイクエ｜毎日クエスト</title>
   <!-- MQ-1: preload only fetches the stylesheet; it is applied below, so scripts are not blocked. -->
   <link rel="preload" as="style" href="./styles.css">
-  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v2.webp" fetchpriority="high">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_start.webp">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_collection.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,14 +69,18 @@
   <main class="app" id="app">
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
-        <img src="./assets/ui/top/top_key_visual.webp" width="1400" height="1050" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
-
-
-        <button class="profile-switch-button" id="profile-switch-button" type="button" hidden><span>プレイヤー</span><strong id="active-profile-name"></strong></button>
-        <div class="top-level-panel" id="top-level-panel" hidden aria-live="off"><strong id="top-level-value">レベル1</strong><span class="top-level-title" id="top-level-title"></span><span class="top-level-points"><b id="top-points-value">0</b><small>ポイント</small></span><span class="top-next-level" id="top-next-level"></span></div>
-        <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
-          <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
-          <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="1024" height="341" decoding="async" alt="コレクションを見る"></button>
+        <img src="./assets/ui/top/top_key_visual_v2.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
+        <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden></div>
+        <div class="top-action-row">
+          <div class="top-player-plate" id="top-player-plate" hidden>
+            <img src="./assets/ui/top/player_plate_gold.webp" width="842" height="468" decoding="async" alt="">
+            <button class="profile-switch-button" id="profile-switch-button" type="button"><strong id="active-profile-name"></strong></button>
+            <span class="top-level-value" id="top-level-value"></span>
+          </div>
+          <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
+            <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
+            <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="1024" height="341" decoding="async" alt="コレクションを見る"></button>
+          </div>
         </div>
         <div class="top-footer-tools" aria-label="設定とバージョン">
           <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
@@ -766,8 +770,9 @@
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     // MQ-1: wait only for the pictures of the top screen.
     const preloadPaths = [
-      "./assets/ui/top/top_key_visual.webp",
-      "./assets/ui/top/top_button_start.webp"
+      "./assets/ui/top/top_key_visual_v2.webp",
+      "./assets/ui/top/top_button_start.webp",
+      "./assets/ui/top/player_plate_gold.webp"
     ];
     const assetTimeoutMs = 8000;
     let finished = false;
@@ -834,6 +839,7 @@
   })();
   </script>
   <script src="./scripts/level-system.js"></script>
+  <script src="./scripts/player-avatar.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">

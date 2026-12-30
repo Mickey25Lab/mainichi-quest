@@ -84,6 +84,48 @@ module.exports = [
     await press("そら");
     await snap("choose-child");
   }},
+  {id:"top-screen", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    const plate=page.locator("#top-player-plate"),avatar=page.locator("#top-player-avatar");
+    // 2人の記録を作り、name と level の子をトップに出す。
+    const seed=(name,level)=>page.evaluate(([name,level])=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage),data=JSON.parse(localStorage.getItem(store.keys.profiles));
+      const total=window.MiqueLevelSystem.requiredPoints(level),id=store.getActiveProfileId(),profile=data.profiles.find(p=>p.profileId===id);
+      profile.displayName=name;profile.levelAcknowledged=level;
+      profile.pointLedger={schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]};
+      localStorage.setItem(store.keys.profiles,JSON.stringify(data));
+    },[name,level]);
+    const open=async()=>{await page.reload({waitUntil:"domcontentloaded"});await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});await page.locator("#start-screen.active").waitFor();};
+    const box=selector=>page.locator(selector).evaluate(e=>{const r=e.getBoundingClientRect(),s=document.querySelector("#start-screen .start-layer").getBoundingClientRect(),k=1448/s.width;return {left:(r.left-s.left)*k,right:(r.right-s.left)*k,top:(r.top-s.top)*k,bottom:(r.bottom-s.top)*k};});
+    const shown=(person,level)=>page.waitForFunction(end=>{const e=document.getElementById("top-player-avatar");return !e.hidden&&e.src.endsWith(end);},`${person}-Lv${String(level).padStart(2,"0")}-front.webp`);
+    for(const [name,person,level] of [["Minato","Minato",6],["すみれ","Sumire",48],["じゅんたろうくん","Minato",50]]){
+      await seed(name,level);await open();await shown(person,level);
+      assert.equal(await page.locator("#active-profile-name").innerText(),name);
+      assert.equal(await page.locator("#top-level-value").innerText(),`レベル ${level}`);
+      const label=await box("#active-profile-name"),button=await box("#profile-switch-button");
+      assert.ok(label.left>=button.left&&label.right<=button.right,"name overflows the plate");
+      await snap(`${person.toLowerCase()}-lv${level}`);
+    }
+    // 間を置かずに切り替えても、最後に選んだ子とレベルになる。
+    for(const level of [1,8,19,50])for(const [name,person] of [["Minato","Minato"],["すみれ","Sumire"]]){
+      await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());
+      if(person==="Sumire"){await shown(person,level);await snap(`refresh-lv${level}`);}
+    }
+    // 配置：プレートと白いパネルの中心をそろえ、下の小さなボタンとは重ねない。
+    const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),tools=await box(".top-footer-tools"),a=await box("#top-player-avatar");
+    assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);
+    assert.ok(Math.abs((p.top+p.bottom)/2-959)<2&&Math.abs((p.left+p.right)/2-242)<2&&Math.abs((a.left+a.right)/2-242)<2);
+    assert.ok(tools.top>=w.bottom&&tools.left>=p.right&&tools.bottom<=1086,JSON.stringify({p,w,tools}));
+    // 名前だけを押せる。レベルとアバターは押しても何も起きない。
+    const picker=page.locator("#profile-manager-overlay");
+    for(const selector of ["#top-level-value",".top-player-avatar"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
+    await page.getByRole("button",{name:"プレイヤーを切り替える"}).click();await picker.waitFor();await snap("switch-player");
+    // 絵が読めない時は、名前とレベルだけで遊べる。
+    await page.route("**/assets/avatar/**",route=>route.abort());
+    await open();await plate.waitFor();assert.equal(await avatar.isVisible(),false);await snap("avatar-missing");
+    await page.locator("#start-button").click();await page.locator("#mode-select-screen.active").waitFor();
+  }},
   {id:"charge-search", video:true, async run({page,url,snap}) {
     const assert = require("node:assert/strict");
     // Enter the real reward screen without depending on a YouTube session.
