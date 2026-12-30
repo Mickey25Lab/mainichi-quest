@@ -91,6 +91,7 @@ function loadPageLifecycle({ entries, stop = [], spies = [], spyResult = () => u
   const take = namesReachedFrom(entries, [...stop, ...spies]);
   const make = () => {
     const device = makeDevice({ now, store });
+    device.window.MQVehicleMaster = require("../dist/scripts/vehicle-master.js"); // MQ-165: plain data app.js reads while it starts.
     const recorders = Object.fromEntries(spies.map((name) => [name, spy(spyResult(name))]));
     return { window:device.window, Date:device.Date, localStorage:device.localStorage, navigator:{}, ...recorders, ...globals(device), __test:{ device, recorders } };
   };

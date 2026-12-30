@@ -517,8 +517,9 @@ test("egg checkpoint survives interrupted round, preserves points and isolates u
   assert.equal(next.getPointLedger().total,total+196);
 });
 test("all vehicle IDs use the approved egg palette", () => {
-  const rows = [...eggSource.matchAll(/"(\d\d)_[a-z_]+\.webp", "#[a-f0-9]+", "[a-z-]+", "([a-z]+)"\]/gi)];
-  assert.deepEqual(rows.map(m=>m[1]+m[2]), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
+  // MQ-165: the egg colours are written in the vehicle master.
+  const rows = require("../dist/scripts/vehicle-master.js").vehicles;
+  assert.deepEqual(rows.map(vehicle=>vehicle.number+vehicle.eggColor), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
 });
 
 test("hatching checkpoints one vehicle before playback and cannot repeat on reload", () => {
