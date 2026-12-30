@@ -184,7 +184,7 @@ test("壊れた保存内容は受け付けず、保存済みのデータを上�
   store.creditTimeEnergy(8, "gain");
   store.beginTimeEnergyAllocation("allocation-1", Date.now() + 30000);
   assert.throws(() => store.lockTimeEnergyVehicle("allocation-1", -1), /invalid vehicle/);
-  assert.throws(() => store.lockTimeEnergyVehicle("allocation-1", 200), /invalid vehicle/);
+  assert.throws(() => store.lockTimeEnergyVehicle("allocation-1", 1000), /invalid vehicle/);
   assert.throws(() => store.lockTimeEnergyVehicle("allocation-1", 1.5), /invalid vehicle/);
   store.lockTimeEnergyVehicle("allocation-1", 19);
   const before = storage.getItem(keys.profiles);
@@ -217,8 +217,8 @@ test("壊れた要素が混じった保存も、読める乗り物はそのま�
 test("コレクションの並び順は、20番以降の乗り物も保存できる", () => {
   const storage = savedProfile(grown(20));
   const store = createProfileStorage(storage);
-  store.setCollectionSceneOrder({ vehicle:[20, 3, 22, 200, -1, 1.5] });
-  store.setCollectionManualOrder("vehicle", { order:[22, 20, 3, 200], sequence:1 });
+  store.setCollectionSceneOrder({ vehicle:[20, 3, 22, 1000, -1, 1.5] });
+  store.setCollectionManualOrder("vehicle", { order:[22, 20, 3, 1000], sequence:1 });
   const reloaded = createProfileStorage(storage);
   assert.deepEqual(reloaded.getCollectionSceneOrder().vehicle, [20, 3, 22]);
   assert.deepEqual(reloaded.getCollectionManualOrder().vehicle.order, [22, 20, 3]);

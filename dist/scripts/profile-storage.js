@@ -47,7 +47,8 @@
 
   // 乗り物は一覧の末尾に追加され、並び順がそのまま保存上の番号になる。
   // 台数は app.js が決めるため、ここでは台数を固定せず、形と上限だけを確かめる。
-  const MAX_VEHICLE_SLOTS = 200;
+  // 200台まで増やす計画より十分大きい値。壊れたデータを受け付けないための上限で、台数の決まりではない。
+  const MAX_VEHICLE_SLOTS = 1000;
   function emptyVehicleProgress() {
     return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false };
   }
