@@ -70,9 +70,11 @@
 .et-answer .et-en{font-size:56px;white-space:nowrap}
 .et-answer .et-ja{font-size:28px;line-height:1.45;white-space:nowrap}
 .et-row:not(.is-asking) .et-answer{pointer-events:none}
-.is-asking .et-answer{animation:et-nudge 1.6s infinite}
-.is-asking .et-answer:nth-child(2){animation-delay:.2s}
-.is-asking .et-answer:nth-child(3){animation-delay:.4s}
+.et-row.is-hidden{visibility:hidden}
+.et-row:not(.is-hidden) .et-answer{animation:et-pop .42s cubic-bezier(.2,1.5,.5,1) backwards}
+.et-row.is-asking .et-answer{animation:et-pop .42s cubic-bezier(.2,1.5,.5,1) backwards,et-nudge 1.6s .5s infinite}
+.et-row.is-asking .et-answer:nth-child(2){animation-delay:0s,.7s}
+.et-row.is-asking .et-answer:nth-child(3){animation-delay:0s,.9s}
 .et-answer.is-lit{background:#fff3d6;border-color:#ff9d3c;transform:scale(1.045);box-shadow:0 12px 26px #9a5b1040}
 .et-answer.is-dim{opacity:.42}
 .et-answer.is-mine::before{content:"きみの こたえ";margin:-6px 0 auto;padding:2px 18px;border-radius:12px;background:#ff8a3d;color:#fff;font-size:20px}

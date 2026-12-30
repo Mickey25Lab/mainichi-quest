@@ -15,7 +15,7 @@ function harness({ friends = ["a.webp"] } = {}) {
     constructor() { Object.assign(this, { handlers:{}, dataset:{}, hidden:false, textContent:"", innerHTML:"", list:new Set() });
       this.style = { setProperty() {} };
       this.classList = { add:x => this.list.add(x), remove:x => this.list.delete(x), contains:x => this.list.has(x), toggle:(x, on) => on ? this.list.add(x) : this.list.delete(x) }; }
-    append() {} querySelectorAll() { return [new El(), new El(), new El()]; } querySelector() { return null; }
+    append() {} querySelectorAll(selector) { return this.found?.[selector] || ((this.found ||= {})[selector] = [new El(), new El(), new El()]); } querySelector() { return null; }
     setAttribute() {} addEventListener(name, fn) { this.handlers[name] = fn; } decode() { return Promise.resolve(); }
     click() { this.handlers.click?.(); }
   }
@@ -68,7 +68,7 @@ test("each answer is heard once in Japanese, then in English and imitated three 
   assert.deepEqual(kinds(api.build("answer", 0, [0])), ["talk/hello-boy", 600, ...once, ...once, ...once, 800]);
   const steps = kinds(api.build("answer", 2, [0, 0, 1]));
   for (const [clip, times] of [["im-good", 3], ["im-great", 3], ["not-so-good", 3]]) assert.equal(steps.filter(x => x === "english/" + clip + "-boy").length, times, clip);
-  assert.equal(steps[0], 600, "a short pause after a card is tapped");
+  assert.equal(steps[0], 500, "a short pause after a card is tapped");
   assert.ok(steps.indexOf("english/im-good-boy") < steps.indexOf("talk/n-all") && steps.indexOf("talk/n-all") < steps.indexOf("english/im-great-boy"));
 });
 
@@ -120,6 +120,51 @@ test("without any tap the lesson starts, picks the leftmost answer, and complete
   assert.deepEqual([h.counts.complete, h.counts.quit, h.open.at(-1)], [1, 0, false], "finishes 10 seconds after the last screen appears");
   h.run(60000);
   assert.equal(h.counts.complete, 1);
+});
+
+test("cards appear when the teacher has finished the question, and a tap cuts the guide short", () => {
+  const h = harness(), row = () => h.get("english-talk-row").classList, tap = i => h.get("english-talk-screen").querySelectorAll(".et-answer")[i].click();
+  h.begin();
+  h.run(5100);
+  assert.equal(row().contains("is-hidden"), true, "only the teacher at first");
+  h.until("english/hello"); h.run(1000);
+  assert.deepEqual([row().contains("is-hidden"), row().contains("is-asking")], [false, false], "a single answer is shown but not tappable");
+  h.until("talk/how-are-you");
+  tap(1); h.run(100);
+  assert.equal(h.clips().at(-1), "talk/how-are-you", "too early to choose");
+  h.until("english/how-are-you");
+  tap(1);
+  assert.equal(row().contains("is-hidden"), true);
+  h.run(1000);
+  assert.deepEqual([row().contains("is-hidden"), row().contains("is-asking")], [false, true]);
+  h.until("talk/n-choose"); h.run(100);
+  h.get("english-talk-quit").click(); tap(2);
+  h.api.resume(); h.run(1300);
+  assert.equal(h.clips().at(-1), "talk/n-choose", "a tap behind the quit dialog does nothing");
+  tap(1); h.run(490);
+  assert.equal(h.clips().at(-1), "talk/n-choose");
+  h.run(20);
+  assert.equal(h.clips().at(-1), "talk/im-good-boy", "half a second after the tap");
+  assert.equal(row().contains("is-asking"), false);
+  tap(2); h.run(1000);
+  assert.equal(h.clips().includes("talk/not-so-good-boy"), false, "chosen only once");
+});
+
+test("in the conversation speech bubbles appear one after another", () => {
+  const h = harness(), duel = () => h.get("english-talk-duel").innerHTML, bubbles = () => ["et-left", "et-right"].map(side => duel().includes("et-bubble et-down " + side));
+  h.begin();
+  h.run(5100);
+  h.until("talk/n-talk");
+  assert.deepEqual(bubbles(), [false, false]);
+  h.run(1100);
+  assert.deepEqual(bubbles(), [false, false]);
+  h.until("english/hello");
+  assert.deepEqual(bubbles(), [true, false]);
+  h.run(1000);
+  assert.deepEqual(bubbles(), [true, true]);
+  assert.match(duel(), /？/);
+  h.until("english/good-morning");
+  assert.deepEqual(bubbles(), [true, false], "the next question starts with the teacher again");
 });
 
 test("the first sound waits for the audio output to wake even when start is tapped at once", () => {

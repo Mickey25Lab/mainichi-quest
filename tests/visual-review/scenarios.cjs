@@ -831,6 +831,7 @@ module.exports = [
     await until("talk/im-good-boy","other-answers");
     await until("english/nice-to-meet-you","long-question");
     await until("talk/n-talk","talk-guide");
+    await until("english/hello","talk-question");
     await until("きみの ばん！","talk-answer");
     await until("まねしてみよう！","talk-imitate");
     await until("talk/n-more","talk-card");
