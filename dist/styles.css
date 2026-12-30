@@ -266,12 +266,8 @@ html.mq-viewport-landscape-pinned body {
 .profile-card .admin-action-button { width:100%; background:#167bd6; text-align:center; font-size:16px; }
 .admin-action-status { margin:0 0 16px!important; padding:10px 12px; border-radius:10px; background:#e8f5ff; color:#173e5e; font-size:14px; font-weight:700; }
 .profile-card .admin-reset-button { width:100%; background:#b9363e; }
-.admin-confirm-card { text-align:center; }
-.admin-confirm-card h2 { font-size:25px; line-height:1.45; }
 .admin-confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .profile-card .admin-confirm-actions button { width:100%; }
-.profile-card #admin-reset-confirm { background:#c92f38; }
-.profile-card #admin-reset-cancel { background:#60768a; }
 /* MQ-160：プレイヤーを消す前の確認 */
 .player-delete-card { max-height:calc(100dvh - 48px); overflow:auto; box-sizing:border-box; }
 .player-delete-card p { white-space:pre-line; margin-bottom:12px; }

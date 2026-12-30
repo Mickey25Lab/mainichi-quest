@@ -267,7 +267,7 @@
       return data;
     }
     const start = () => {
-      const anchor = document.getElementById("admin-reset-button");
+      const anchor = document.getElementById("admin-panel-close"); // 開発者ツールの「もどる」のすぐ上に置く
       if (!anchor || document.getElementById("player-delete-open")) return;
       const deleter = createPlayerDelete({ storage: root.localStorage, api });
       const h = (tag, props = {}, ...children) => {
@@ -275,9 +275,8 @@
         element.append(...children);
         return element;
       };
-      const open = h("button", { type: "button", id: "player-delete-open", className: "admin-reset-button", textContent: "プレイヤーを消す（クラウドの記録も）" });
-      open.style.marginTop = "10px";
-      anchor.after(open);
+      const open = h("button", { type: "button", id: "player-delete-open", className: "admin-reset-button", textContent: "プレイヤーを消す" });
+      anchor.before(open);
 
       const select = h("select", { id: "player-delete-select" });
       const lead = h("p", { id: "player-delete-lead" });
@@ -311,8 +310,8 @@
         const name = target?.displayName ?? "";
         lead.textContent = deviceOnly ? DEVICE_ONLY[deviceOnly] : `「${name}」の記録を、すべて消します。`;
         const items = [
-          "レベル・ポイント・集めたのりもの・毎日の学習の記録と設定",
-          "英単語テストの記録、のりもののリクエスト",
+          "レベル・ポイント・集めたのりもの・のりもののリクエスト",
+          "すべての学習モードの記録（算数・英語など）と設定",
           "この端末にある控え（バックアップ）"
         ];
         if (target?.linked && !deviceOnly) items.push("クラウド（おうちのアカウント）に保存した記録");

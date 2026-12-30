@@ -9170,7 +9170,6 @@
   function playNumberCardCorrectSound() { tone(620, 0, .12, "sine", .238); tone(880, .065, .12, "sine", .179); }
   function playFinishSound() { tone(523, 0, .14); tone(659, .14, .14); tone(784, .28, .3); }
   function playCollectionEndSound() { tone(660, 0, .22, "sine", .12); tone(523, .2, .24, "sine", .12); tone(392, .4, .35, "sine", .1); }
-  let adminResetInProgress = false;
   let gameInitialized = false;
   let parentSettingsProfileId = null;
   let parentSettingsDrafts = new Map();
@@ -9714,31 +9713,6 @@
     $("profile-setup-overlay").hidden = false;
     $("profile-setup-name").focus();
   }
-  function closeAdminResetConfirm() {
-    if (adminResetInProgress) return;
-    $("admin-reset-confirm-overlay").hidden = true;
-    $("admin-reset-button").focus();
-  }
-  function resetActiveProfileFromAdmin() {
-    if (adminResetInProgress) return;
-    adminResetInProgress = true;
-    $("admin-reset-confirm").disabled = true;
-    $("admin-reset-cancel").disabled = true;
-    try {
-      profileStore.resetActiveProfileData();
-      profileStore.setActiveQaState({});
-    } catch (error) {
-      console.error("Active profile data reset failed", error);
-      adminResetInProgress = false;
-      $("admin-reset-confirm").disabled = false;
-      $("admin-reset-cancel").disabled = false;
-      return;
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.delete("qa");
-    url.searchParams.delete("reset");
-    window.location.assign(url.toString());
-  }
 
   setupVisualDiagnostics();
   setupViewportDiagnostics();
@@ -9919,9 +9893,6 @@
   $("admin-bgm-diagnostics-toggle").addEventListener("click", toggleBgmDiagnostics);
   $("parent-reenable-collection").addEventListener("click", reenableTopCollectionForActiveProfile);
   $("admin-reenable-opening-movie").addEventListener("click", reenableOpeningMovieForActiveProfile);
-  $("admin-reset-button").addEventListener("click", () => { $("admin-reset-confirm-overlay").hidden = false; $("admin-reset-cancel").focus(); });
-  $("admin-reset-cancel").addEventListener("click", closeAdminResetConfirm);
-  $("admin-reset-confirm").addEventListener("click", resetActiveProfileFromAdmin);
   $("level-up-close").addEventListener("click", closeLevelCelebration);
   $("profile-switch-button").addEventListener("click", openProfileManager);
   $("profile-manager-close").addEventListener("click", () => { $("profile-manager-overlay").hidden = true; });
@@ -9930,14 +9901,13 @@
   const dismissibleOverlays = [
     "profile-manager-overlay", "admin-pin-overlay", "parent-pin-overlay",
     "admin-panel-overlay", "parent-settings-overlay",
-    "admin-points-overlay", "admin-reset-confirm-overlay"
+    "admin-points-overlay"
   ];
   dismissibleOverlays.forEach((id) => {
     $(id).addEventListener("click", (event) => {
-      if (event.target !== event.currentTarget || adminResetInProgress) return;
+      if (event.target !== event.currentTarget) return;
       if (!$("parent-settings-overlay").hidden) closeParentSettings();
       if (!$("parent-pin-overlay").hidden) closeParentPin();
-      if (!$("admin-reset-confirm-overlay").hidden) closeAdminResetConfirm();
       if (!$("admin-points-overlay").hidden) closePointsDiagnostics();
       if (!$("admin-panel-overlay").hidden) closeAdminPanel();
       if (!$("admin-pin-overlay").hidden) closeAdminPin();

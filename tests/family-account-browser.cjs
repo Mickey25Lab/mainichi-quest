@@ -654,7 +654,8 @@ test("プレイヤーを消すと、端末とクラウドの両方から消え�
   const confirm = page.locator("#player-delete-confirm");
   const shotDialog = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `mq160-${name}.png`) }); };
   assert.match(await page.locator("#player-delete-lead").textContent(), /「そら」の記録を、すべて消します/);
-  assert.match(await page.locator("#player-delete-list").textContent(), /クラウド（おうちのアカウント）に保存した記録/);
+  assert.deepEqual(await page.locator("#player-delete-list li").allTextContents(),
+    ["レベル・ポイント・集めたのりもの・のりもののリクエスト", "すべての学習モードの記録（算数・英語など）と設定", "この端末にある控え（バックアップ）", "クラウド（おうちのアカウント）に保存した記録"]);
   assert.equal(await confirm.isDisabled(), true);
   await shotDialog("1-empty");
   await page.locator("#player-delete-name").fill("うみ");

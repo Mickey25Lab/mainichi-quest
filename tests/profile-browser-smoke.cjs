@@ -489,80 +489,43 @@ test("collection-only fallback persists transition-consistent progress for every
   assert.deepEqual(errors, []);
 });
 
-test("admin reset cancels safely then clears only the active profile progress", async (t) => {
+// MQ-160：開発者ツールの「このプレイヤーのデータを消す」（記録を0に戻すだけで、クラウドは変えない）は廃止した。
+// 記録を0に戻す保存の動き（resetActiveProfileData）は tests/profile-storage.test.cjs で確かめる。
+test("developer tools have no reset-to-zero button; the only delete entrance sits right above the back button (MQ-160)", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
   const page = await context.newPage();
   const errors = watchErrors(page);
   await createInitialProfile(page, "A");
-
-  const seeded = await page.evaluate(() => {
-    const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    const profileA = store.getActiveProfile();
-    store.setRewardProgress([{ discovered:true, friendship:5, friendly:true, stage:4, energy:33, masterMedal:false }]);
-    store.setCollectionStages([3]);
-    store.setRecentVehicles([1, 2, 3]);
-    store.setBestTime(4321);
-    store.setTopCollectionLastUsedJst("2026-10-13");
-    let registry = JSON.parse(localStorage.getItem(store.keys.profiles));
-    let a = registry.profiles.find((profile) => profile.profileId === profileA.profileId);
-    a.progress.legacyHistory = { played: 8 };
-    a.progress.legacyRanking = ["rank"];
-    a.enabledModes = { division: true };
-    a.energyMultipliers = { division: 0.5 };
-    localStorage.setItem(store.keys.profiles, JSON.stringify(registry));
-    const profileB = store.createProfile("B");
-    store.setRewardProgress([{ discovered:true, friendship:2, friendly:false, stage:2, energy:0, masterMedal:false }]);
-    store.setCollectionStages([1]);
-    store.setRecentVehicles([7]);
-    store.setBestTime(9876);
-    const snapshotB = store.getActiveProfile();
-    store.setActiveProfile(profileA.profileId);
-    return { profileA: store.getActiveProfile(), profileB, snapshotB };
-  });
-  await page.reload();
-  const beforeCancel = await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile());
+  const before = await page.evaluate(() => ({ ...localStorage }));
 
   await unlockAdmin(page);
-  await page.locator("#admin-reset-button").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "visible" });
-  await page.locator("#admin-reset-cancel").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "hidden" });
-  assert.deepEqual(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile()), beforeCancel);
+  assert.equal(await page.locator("#admin-reset-button, #admin-reset-confirm-overlay, #admin-reset-confirm, #admin-reset-cancel").count(), 0);
+  assert.equal(await page.getByText("このプレイヤーのデータを消す").count(), 0);
+  const open = page.locator("#admin-panel-overlay #player-delete-open");
+  assert.equal(await open.count(), 1);
+  assert.equal(await open.textContent(), "プレイヤーを消す");
+  assert.equal(await open.isVisible(), true);
+  // 「もどる」のすぐ上に、同じ幅で並ぶ。
+  const order = await page.evaluate(() => {
+    const button = document.getElementById("player-delete-open");
+    const close = document.getElementById("admin-panel-close");
+    const a = button.getBoundingClientRect(), b = close.getBoundingClientRect();
+    return { next: button.nextElementSibling === close, closeText: close.textContent, sameWidth: Math.abs(a.width - b.width) < 1, above: a.bottom <= b.top };
+  });
+  assert.deepEqual(order, { next: true, closeText: "もどる", sameWidth: true, above: true });
 
-  await page.locator("#admin-reset-button").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "visible" });
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "load" }),
-    page.locator("#admin-reset-confirm").click()
-  ]);
-  await page.locator("#profile-setup-overlay").waitFor({ state: "hidden" });
-
-  const after = await page.evaluate(({ profileAId, profileBId }) => {
-    const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    const active = store.getActiveProfile();
-    store.setActiveProfile(profileBId);
-    const profileB = store.getActiveProfile();
-    store.setActiveProfile(profileAId);
-    return { active, profileB };
-  }, { profileAId: seeded.profileA.profileId, profileBId: seeded.profileB.profileId });
-  assert.equal(after.active.profileId, seeded.profileA.profileId);
-  assert.equal(after.active.displayName, "A");
-  assert.equal(after.active.createdAt, seeded.profileA.createdAt);
-  assert.equal(after.active.progress.rewardProgressPhase1, null);
-  assert.ok(after.active.collection.stages.every((stage) => stage === 0));
-  assert.ok(after.active.progress.recentVehicles.length <= 1);
-  assert.notDeepEqual(after.active.progress.recentVehicles, [1, 2, 3]);
-  assert.equal(after.active.progress.topCollectionLastUsedJst, null);
-  assert.equal(after.active.progress.legacyHistory, null);
-  assert.equal(after.active.progress.legacyRanking, null);
-  assert.equal(after.active.bestRecords.bestTimeMs, null);
-  assert.deepEqual(after.active.enabledModes, { division: true });
-  assert.deepEqual(after.active.energyMultipliers, { division: 0.5 });
-  assert.deepEqual(after.profileB, seeded.snapshotB);
-  await page.reload();
-  assert.equal(await page.locator("#active-profile-name").textContent(), "A");
+  // 開いて「やめる」で閉じると、押したボタンにフォーカスが戻り、何も変わらない。
+  await open.click();
+  await page.locator("#player-delete-overlay").waitFor({ state: "visible" });
+  await page.locator("#player-delete-cancel").click();
+  await page.locator("#player-delete-overlay").waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => document.activeElement.id), "player-delete-open");
+  // 背景を押すと、開発者ツールが閉じる（廃止した確認画面の後始末に頼っていない）。
+  await page.locator("#admin-panel-overlay").click({ position: { x: 5, y: 5 } });
+  await page.locator("#admin-panel-overlay").waitFor({ state: "hidden" });
+  assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), before);
   assert.deepEqual(errors, []);
 });
 
@@ -851,7 +814,8 @@ test("player delete needs the typed name, removes only that player, and leaves t
   assert.equal(await page.locator("#player-delete-select").inputValue(), seeded.a);
   assert.match(await page.locator("#player-delete-lead").textContent(), /「A」の記録を、すべて消します/);
   assert.match(await page.locator("#player-delete-warning").textContent(), /もとに戻せません/);
-  assert.ok(!(await page.locator("#player-delete-list").textContent()).includes("クラウド")); // 対応していない子には、クラウドの話を出さない
+  assert.deepEqual(await page.locator("#player-delete-list li").allTextContents(), // 対応していない子には、クラウドの話を出さない
+    ["レベル・ポイント・集めたのりもの・のりもののリクエスト", "すべての学習モードの記録（算数・英語など）と設定", "この端末にある控え（バックアップ）"]);
   assert.equal(await confirm.isDisabled(), true);
   // 名前が合うまで、ボタンは押せない。Enter でも消えない。
   for (const wrong of ["B さん", "a", "AA", " "]) {
