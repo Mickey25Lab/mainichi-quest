@@ -110,7 +110,7 @@ test("295 + 8 time allocation commits once and retains the other 19 vehicles", (
 });
 
 test("QA and rewards use the same Canvas animation and four existing images for every stable ID", async () => {
-  const window = { MQProfileStorage: { createProfileStorage: () => ({}) } };
+  const window = { MQProfileStorage: { createProfileStorage: () => ({}) }, MQVehicleMaster: require("../dist/scripts/vehicle-master.js") };
   Function("window", readFileSync(require.resolve("../dist/scripts/buddy-hatch.js"), "utf8"))(window);
   const calls = [];
   window.BeastFusion = { play: config => calls.push(config) };

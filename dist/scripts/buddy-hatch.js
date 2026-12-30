@@ -1,28 +1,8 @@
 (() => {
   "use strict";
+  // MQ-165: the buddies come from the vehicle master (scripts/vehicle-master.js), one for each vehicle.
   // Fixed vehicle ID minus one, independent of garage sort order.
-  const buddies = [
-    { animal: "オオカミ", name: "テリー", src: "./assets/collection/11_beast_pet/01_wolf.webp" },
-    { animal: "ライオン", name: "レオ", src: "./assets/collection/11_beast_pet/02_lion.webp" },
-    { animal: "イルカ", name: "フィン", src: "./assets/collection/11_beast_pet/03_dolphin.webp" },
-    { animal: "クマ", name: "ベアード", src: "./assets/collection/11_beast_pet/04_bear.webp" },
-    { animal: "ハト", name: "メル", src: "./assets/collection/11_beast_pet/05_pigeon.webp" },
-    { animal: "アライグマ", name: "クルル", src: "./assets/collection/11_beast_pet/06_raccoon.webp" },
-    { animal: "サイ", name: "ロックス", src: "./assets/collection/11_beast_pet/07_rhino.webp" },
-    { animal: "キリン", name: "キッキー", src: "./assets/collection/11_beast_pet/08_giraffe.webp" },
-    { animal: "アルマジロ", name: "マルボン", src: "./assets/collection/11_beast_pet/09_armadillo.webp" },
-    { animal: "カブトムシ", name: "カブト", src: "./assets/collection/11_beast_pet/10_beetle.webp" },
-    { animal: "ゾウ", name: "ジャンボ", src: "./assets/collection/11_beast_pet/11_elephant.webp" },
-    { animal: "クジラ", name: "バルーン", src: "./assets/collection/11_beast_pet/12_whale.webp" },
-    { animal: "カエル", name: "ケロ", src: "./assets/collection/11_beast_pet/13_frog.webp" },
-    { animal: "パンダ", name: "パンタ", src: "./assets/collection/11_beast_pet/14_panda.webp" },
-    { animal: "クジャク", name: "ジュエル", src: "./assets/collection/11_beast_pet/15_peacock.webp" },
-    { animal: "チーター", name: "ライトニング", src: "./assets/collection/11_beast_pet/16_cheetah.webp" },
-    { animal: "ハヤブサ", name: "ファルク", src: "./assets/collection/11_beast_pet/17_falcon.webp" },
-    { animal: "ホッキョクグマ", name: "ブラン", src: "./assets/collection/11_beast_pet/18_polar_bear.webp" },
-    { animal: "トンボ", name: "アクセル", src: "./assets/collection/11_beast_pet/19_dragonfly.webp" },
-    { animal: "ワシ", name: "スカイホーク", src: "./assets/collection/11_beast_pet/20_eagle.webp" },
-  ];
+  const buddies = window.MQVehicleMaster.vehicles.map((vehicle) => vehicle.buddy);
   const ts = [2.12, 2.67, 3.08, 3.4, 3.65];
   const path = [[216, -3], [222, 22], [207, 49], [213, 57], [187, 91], [197, 100], [232, 126], [221, 148], [242, 159], [207, 193], [213, 201], [192, 222], [158, 244], [172, 250], [207, 271], [200, 281], [235, 308], [222, 336], [229, 345], [202, 375], [189, 379], [172, 405], [181, 420], [213, 442], [202, 451], [230, 477], [221, 501], [236, 511], [213, 543], [217, 563]];
   const stops = [4, 10, 16, 22, 29];

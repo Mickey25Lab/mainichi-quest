@@ -7,7 +7,7 @@ const path = require("node:path");
 const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
 const configStart = app.indexOf("const rarityConfig = Object.freeze(");
 const configEnd = app.indexOf("const profileStore =", configStart);
-const vehiclesStart = app.indexOf("const vehicles = [");
+const vehiclesStart = app.indexOf("const vehicles = window.MQVehicleMaster.vehicles.map(");
 const vehiclesEnd = app.indexOf("// Keep stable vehicle IDs", vehiclesStart);
 const drawStart = app.indexOf("function vehicleDrawWeight(");
 const drawEnd = app.indexOf("function prepareInitialVehicle()", drawStart);
@@ -25,7 +25,7 @@ function setup(medalIndexes = [], streak = 0, history = []) {
   };
   const medalSet = new Set(medalIndexes);
   const ctx = {
-    Set, Math, Object, state,
+    Set, Math, Object, state, window: { MQVehicleMaster: require("../dist/scripts/vehicle-master.js") },
     vehicleProgress(index) { return { masterMedal: medalSet.has(index) }; },
     preloadVehicleVisuals() {}, currentStageForVehicle() { return 1; }, saveRecentVehicles() {}
   };

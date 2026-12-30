@@ -1,0 +1,1146 @@
+{
+ "displayOrder": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  13,
+  14,
+  12,
+  11,
+  8,
+  7,
+  9,
+  10,
+  15,
+  16,
+  17,
+  18,
+  19
+ ],
+ "vehicles": [
+  {
+   "record": {
+    "index": 0,
+    "eggColor": "blue",
+    "nameEn": "Patrol Car",
+    "nameJa": "パトカー",
+    "image": "./assets/collection/09_complete/detail/01_Patrol_Car.webp",
+    "stem": "01_patrol_car",
+    "color": "#28aaff",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "オオカミ",
+    "name": "テリー",
+    "src": "./assets/collection/11_beast_pet/01_wolf.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/01_patrol_car_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/01_patrol_car_vehicle.webp",
+    "robot": "./assets/collection/02_robot/01_patrol_car_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/01_patrol_car_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/01_patrol_car_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/01_patrol_car_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/01_patrol_car_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/01_patrol_car_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_blue.webp",
+    "beast": "./assets/collection/12_beast_mode/01_wolf_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/01_patrol_car_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/01_patrol_car_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/01_patrol_car_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/01_patrol_car_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/01_patrol_car_vehicle.webp",
+     "assets/collection/02_robot/01_patrol_car_robot.webp",
+     "assets/collection/03_super_robot/01_patrol_car_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/01_patrol_car_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 1,
+    "eggColor": "red",
+    "nameEn": "Fire Engine",
+    "nameJa": "消防車",
+    "image": "./assets/collection/09_complete/detail/02_Fire_Engine.webp",
+    "stem": "02_fire_engine",
+    "color": "#ff453a",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "ライオン",
+    "name": "レオ",
+    "src": "./assets/collection/11_beast_pet/02_lion.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/02_fire_engine_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/02_fire_engine_vehicle.webp",
+    "robot": "./assets/collection/02_robot/02_fire_engine_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/02_fire_engine_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/02_fire_engine_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/02_fire_engine_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/02_fire_engine_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/02_fire_engine_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_red.webp",
+    "beast": "./assets/collection/12_beast_mode/02_lion_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/02_fire_engine_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/02_fire_engine_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/02_fire_engine_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/02_fire_engine_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/02_fire_engine_vehicle.webp",
+     "assets/collection/02_robot/02_fire_engine_robot.webp",
+     "assets/collection/03_super_robot/02_fire_engine_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/02_fire_engine_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 2,
+    "eggColor": "red",
+    "nameEn": "Ambulance",
+    "nameJa": "救急車",
+    "image": "./assets/collection/09_complete/detail/03_Ambulance.webp",
+    "stem": "03_ambulance",
+    "color": "#ff6b6b",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "イルカ",
+    "name": "フィン",
+    "src": "./assets/collection/11_beast_pet/03_dolphin.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/03_ambulance_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/03_ambulance_vehicle.webp",
+    "robot": "./assets/collection/02_robot/03_ambulance_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/03_ambulance_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/03_ambulance_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/03_ambulance_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/03_ambulance_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/03_ambulance_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_red.webp",
+    "beast": "./assets/collection/12_beast_mode/03_dolphin_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/03_ambulance_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/03_ambulance_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/03_ambulance_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/03_ambulance_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/03_ambulance_vehicle.webp",
+     "assets/collection/02_robot/03_ambulance_robot.webp",
+     "assets/collection/03_super_robot/03_ambulance_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/03_ambulance_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 3,
+    "eggColor": "green",
+    "nameEn": "Delivery Truck",
+    "nameJa": "宅配車",
+    "image": "./assets/collection/09_complete/detail/04_Delivery_Truck.webp",
+    "stem": "04_delivery_truck",
+    "color": "#35d471",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "クマ",
+    "name": "ベアード",
+    "src": "./assets/collection/11_beast_pet/04_bear.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/04_delivery_truck_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/04_delivery_truck_vehicle.webp",
+    "robot": "./assets/collection/02_robot/04_delivery_truck_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/04_delivery_truck_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/04_delivery_truck_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/04_delivery_truck_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/04_delivery_truck_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/04_delivery_truck_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_green.webp",
+    "beast": "./assets/collection/12_beast_mode/04_bear_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/04_delivery_truck_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/04_delivery_truck_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/04_delivery_truck_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/04_delivery_truck_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/04_delivery_truck_vehicle.webp",
+     "assets/collection/02_robot/04_delivery_truck_robot.webp",
+     "assets/collection/03_super_robot/04_delivery_truck_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/04_delivery_truck_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 4,
+    "eggColor": "red",
+    "nameEn": "Mail Van",
+    "nameJa": "郵便車",
+    "image": "./assets/collection/09_complete/detail/05_Mail_Van.webp",
+    "stem": "05_mail_van",
+    "color": "#ef4450",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "ハト",
+    "name": "メル",
+    "src": "./assets/collection/11_beast_pet/05_pigeon.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/05_mail_van_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/05_mail_van_vehicle.webp",
+    "robot": "./assets/collection/02_robot/05_mail_van_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/05_mail_van_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/05_mail_van_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/05_mail_van_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/05_mail_van_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/05_mail_van_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_red.webp",
+    "beast": "./assets/collection/12_beast_mode/05_pigeon_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/05_mail_van_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/05_mail_van_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/05_mail_van_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/05_mail_van_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/05_mail_van_vehicle.webp",
+     "assets/collection/02_robot/05_mail_van_robot.webp",
+     "assets/collection/03_super_robot/05_mail_van_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/05_mail_van_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 5,
+    "eggColor": "blue",
+    "nameEn": "Garbage Truck",
+    "nameJa": "ごみ収集車",
+    "image": "./assets/collection/09_complete/detail/06_Garbage_Truck.webp",
+    "stem": "06_garbage_truck",
+    "color": "#168fe5",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "アライグマ",
+    "name": "クルル",
+    "src": "./assets/collection/11_beast_pet/06_raccoon.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/06_garbage_truck_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/06_garbage_truck_vehicle.webp",
+    "robot": "./assets/collection/02_robot/06_garbage_truck_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/06_garbage_truck_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/06_garbage_truck_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/06_garbage_truck_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/06_garbage_truck_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/06_garbage_truck_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_blue.webp",
+    "beast": "./assets/collection/12_beast_mode/06_raccoon_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/06_garbage_truck_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/06_garbage_truck_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/06_garbage_truck_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/06_garbage_truck_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/06_garbage_truck_vehicle.webp",
+     "assets/collection/02_robot/06_garbage_truck_robot.webp",
+     "assets/collection/03_super_robot/06_garbage_truck_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/06_garbage_truck_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 6,
+    "eggColor": "blue",
+    "nameEn": "Tow Truck",
+    "nameJa": "レッカー車",
+    "image": "./assets/collection/09_complete/detail/07_Tow_Truck.webp",
+    "stem": "07_tow_truck",
+    "color": "#ffd42a",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "サイ",
+    "name": "ロックス",
+    "src": "./assets/collection/11_beast_pet/07_rhino.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/07_tow_truck_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/07_tow_truck_vehicle.webp",
+    "robot": "./assets/collection/02_robot/07_tow_truck_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/07_tow_truck_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/07_tow_truck_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/07_tow_truck_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/07_tow_truck_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/07_tow_truck_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_blue.webp",
+    "beast": "./assets/collection/12_beast_mode/07_rhino_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/07_tow_truck_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/07_tow_truck_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/07_tow_truck_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/07_tow_truck_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/07_tow_truck_vehicle.webp",
+     "assets/collection/02_robot/07_tow_truck_robot.webp",
+     "assets/collection/03_super_robot/07_tow_truck_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/07_tow_truck_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 7,
+    "eggColor": "green",
+    "nameEn": "Crane Truck",
+    "nameJa": "クレーン車",
+    "image": "./assets/collection/09_complete/detail/08_Crane_Truck.webp",
+    "stem": "08_crane_truck",
+    "color": "#41d66c",
+    "rarity": "special",
+    "rarityLabel": "スペシャル",
+    "rarityStars": "★★",
+    "weight": 30
+   },
+   "buddy": {
+    "animal": "キリン",
+    "name": "キッキー",
+    "src": "./assets/collection/11_beast_pet/08_giraffe.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/08_crane_truck_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/08_crane_truck_vehicle.webp",
+    "robot": "./assets/collection/02_robot/08_crane_truck_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/08_crane_truck_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/08_crane_truck_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/08_crane_truck_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/08_crane_truck_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/08_crane_truck_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_green.webp",
+    "beast": "./assets/collection/12_beast_mode/08_giraffe_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/08_crane_truck_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/08_crane_truck_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/08_crane_truck_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/08_crane_truck_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/08_crane_truck_vehicle.webp",
+     "assets/collection/02_robot/08_crane_truck_robot.webp",
+     "assets/collection/03_super_robot/08_crane_truck_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/08_crane_truck_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 8,
+    "eggColor": "orange",
+    "nameEn": "Concrete Mixer",
+    "nameJa": "ミキサー車",
+    "image": "./assets/collection/09_complete/detail/09_Concrete_Mixer.webp",
+    "stem": "09_concrete_mixer",
+    "color": "#27de75",
+    "rarity": "special",
+    "rarityLabel": "スペシャル",
+    "rarityStars": "★★",
+    "weight": 30
+   },
+   "buddy": {
+    "animal": "アルマジロ",
+    "name": "マルボン",
+    "src": "./assets/collection/11_beast_pet/09_armadillo.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/09_concrete_mixer_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/09_concrete_mixer_vehicle.webp",
+    "robot": "./assets/collection/02_robot/09_concrete_mixer_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/09_concrete_mixer_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/09_concrete_mixer_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/09_concrete_mixer_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/09_concrete_mixer_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/09_concrete_mixer_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_orange.webp",
+    "beast": "./assets/collection/12_beast_mode/09_armadillo_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/09_concrete_mixer_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/09_concrete_mixer_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/09_concrete_mixer_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/09_concrete_mixer_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/09_concrete_mixer_vehicle.webp",
+     "assets/collection/02_robot/09_concrete_mixer_robot.webp",
+     "assets/collection/03_super_robot/09_concrete_mixer_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/09_concrete_mixer_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 9,
+    "eggColor": "orange",
+    "nameEn": "Bulldozer",
+    "nameJa": "ブルドーザー",
+    "image": "./assets/collection/09_complete/detail/10_Bulldozer.webp",
+    "stem": "10_bulldozer",
+    "color": "#f4b21b",
+    "rarity": "special",
+    "rarityLabel": "スペシャル",
+    "rarityStars": "★★",
+    "weight": 30
+   },
+   "buddy": {
+    "animal": "カブトムシ",
+    "name": "カブト",
+    "src": "./assets/collection/11_beast_pet/10_beetle.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/10_bulldozer_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/10_bulldozer_vehicle.webp",
+    "robot": "./assets/collection/02_robot/10_bulldozer_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/10_bulldozer_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/10_bulldozer_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/10_bulldozer_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/10_bulldozer_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/10_bulldozer_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_orange.webp",
+    "beast": "./assets/collection/12_beast_mode/10_beetle_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/10_bulldozer_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/10_bulldozer_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/10_bulldozer_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/10_bulldozer_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/10_bulldozer_vehicle.webp",
+     "assets/collection/02_robot/10_bulldozer_robot.webp",
+     "assets/collection/03_super_robot/10_bulldozer_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/10_bulldozer_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 10,
+    "eggColor": "orange",
+    "nameEn": "Road Roller",
+    "nameJa": "ロードローラー",
+    "image": "./assets/collection/09_complete/detail/11_Road_Roller.webp",
+    "stem": "11_road_roller",
+    "color": "#f0a515",
+    "rarity": "special",
+    "rarityLabel": "スペシャル",
+    "rarityStars": "★★",
+    "weight": 30
+   },
+   "buddy": {
+    "animal": "ゾウ",
+    "name": "ジャンボ",
+    "src": "./assets/collection/11_beast_pet/11_elephant.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/11_road_roller_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/11_road_roller_vehicle.webp",
+    "robot": "./assets/collection/02_robot/11_road_roller_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/11_road_roller_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/11_road_roller_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/11_road_roller_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/11_road_roller_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/11_road_roller_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_orange.webp",
+    "beast": "./assets/collection/12_beast_mode/11_elephant_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/11_road_roller_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/11_road_roller_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/11_road_roller_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/11_road_roller_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/11_road_roller_vehicle.webp",
+     "assets/collection/02_robot/11_road_roller_robot.webp",
+     "assets/collection/03_super_robot/11_road_roller_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/11_road_roller_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 11,
+    "eggColor": "orange",
+    "nameEn": "Tank Lorry",
+    "nameJa": "タンクローリー",
+    "image": "./assets/collection/09_complete/detail/12_Tank_Lorry.webp",
+    "stem": "12_tank_lorry",
+    "color": "#ff8c22",
+    "rarity": "special",
+    "rarityLabel": "スペシャル",
+    "rarityStars": "★★",
+    "weight": 30
+   },
+   "buddy": {
+    "animal": "クジラ",
+    "name": "バルーン",
+    "src": "./assets/collection/11_beast_pet/12_whale.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/12_tank_lorry_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/12_tank_lorry_vehicle.webp",
+    "robot": "./assets/collection/02_robot/12_tank_lorry_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/12_tank_lorry_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/12_tank_lorry_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/12_tank_lorry_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/12_tank_lorry_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/12_tank_lorry_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_orange.webp",
+    "beast": "./assets/collection/12_beast_mode/12_whale_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/12_tank_lorry_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/12_tank_lorry_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/12_tank_lorry_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/12_tank_lorry_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/12_tank_lorry_vehicle.webp",
+     "assets/collection/02_robot/12_tank_lorry_robot.webp",
+     "assets/collection/03_super_robot/12_tank_lorry_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/12_tank_lorry_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 12,
+    "eggColor": "blue",
+    "nameEn": "Watering Truck",
+    "nameJa": "散水車",
+    "image": "./assets/collection/09_complete/detail/13_Watering_Truck.webp",
+    "stem": "13_watering_truck",
+    "color": "#27afff",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "カエル",
+    "name": "ケロ",
+    "src": "./assets/collection/11_beast_pet/13_frog.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/13_watering_truck_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/13_watering_truck_vehicle.webp",
+    "robot": "./assets/collection/02_robot/13_watering_truck_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/13_watering_truck_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/13_watering_truck_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/13_watering_truck_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/13_watering_truck_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/13_watering_truck_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_blue.webp",
+    "beast": "./assets/collection/12_beast_mode/13_frog_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/13_watering_truck_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/13_watering_truck_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/13_watering_truck_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/13_watering_truck_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/13_watering_truck_vehicle.webp",
+     "assets/collection/02_robot/13_watering_truck_robot.webp",
+     "assets/collection/03_super_robot/13_watering_truck_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/13_watering_truck_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 13,
+    "eggColor": "orange",
+    "nameEn": "Kindergarten Bus",
+    "nameJa": "幼稚園バス",
+    "image": "./assets/collection/09_complete/detail/14_Kindergarten_Bus.webp",
+    "stem": "14_kindergarten_bus",
+    "color": "#ffd322",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "パンダ",
+    "name": "パンタ",
+    "src": "./assets/collection/11_beast_pet/14_panda.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/14_kindergarten_bus_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/14_kindergarten_bus_vehicle.webp",
+    "robot": "./assets/collection/02_robot/14_kindergarten_bus_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/14_kindergarten_bus_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/14_kindergarten_bus_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/14_kindergarten_bus_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/14_kindergarten_bus_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/14_kindergarten_bus_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_orange.webp",
+    "beast": "./assets/collection/12_beast_mode/14_panda_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/14_kindergarten_bus_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/14_kindergarten_bus_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/14_kindergarten_bus_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/14_kindergarten_bus_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/14_kindergarten_bus_vehicle.webp",
+     "assets/collection/02_robot/14_kindergarten_bus_robot.webp",
+     "assets/collection/03_super_robot/14_kindergarten_bus_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/14_kindergarten_bus_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 14,
+    "eggColor": "red",
+    "nameEn": "Sightseeing Bus",
+    "nameJa": "観光バス",
+    "image": "./assets/collection/09_complete/detail/15_Sightseeing_Bus.webp",
+    "stem": "15_sightseeing_bus",
+    "color": "#f04b42",
+    "rarity": "normal",
+    "rarityLabel": "ノーマル",
+    "rarityStars": "★",
+    "weight": 100
+   },
+   "buddy": {
+    "animal": "クジャク",
+    "name": "ジュエル",
+    "src": "./assets/collection/11_beast_pet/15_peacock.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/15_sightseeing_bus_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/15_sightseeing_bus_vehicle.webp",
+    "robot": "./assets/collection/02_robot/15_sightseeing_bus_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/15_sightseeing_bus_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/15_sightseeing_bus_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/15_sightseeing_bus_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/15_sightseeing_bus_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/15_sightseeing_bus_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_red.webp",
+    "beast": "./assets/collection/12_beast_mode/15_peacock_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/15_sightseeing_bus_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/15_sightseeing_bus_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/15_sightseeing_bus_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/15_sightseeing_bus_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/15_sightseeing_bus_vehicle.webp",
+     "assets/collection/02_robot/15_sightseeing_bus_robot.webp",
+     "assets/collection/03_super_robot/15_sightseeing_bus_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/15_sightseeing_bus_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 15,
+    "eggColor": "black",
+    "nameEn": "Formula Racer",
+    "nameJa": "フォーミュラカー",
+    "image": "./assets/collection/09_complete/detail/16_Formula_Racer.webp",
+    "stem": "16_formula_racer",
+    "color": "#ca54ff",
+    "rarity": "super-rare",
+    "rarityLabel": "スーパーレア",
+    "rarityStars": "★★★★",
+    "weight": 1
+   },
+   "buddy": {
+    "animal": "チーター",
+    "name": "ライトニング",
+    "src": "./assets/collection/11_beast_pet/16_cheetah.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/16_formula_racer_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/16_formula_racer_vehicle.webp",
+    "robot": "./assets/collection/02_robot/16_formula_racer_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/16_formula_racer_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/16_formula_racer_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/16_formula_racer_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/16_formula_racer_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/16_formula_racer_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_black.webp",
+    "beast": "./assets/collection/12_beast_mode/16_cheetah_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/16_formula_racer_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/16_formula_racer_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/16_formula_racer_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/16_formula_racer_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/16_formula_racer_vehicle.webp",
+     "assets/collection/02_robot/16_formula_racer_robot.webp",
+     "assets/collection/03_super_robot/16_formula_racer_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/16_formula_racer_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 16,
+    "eggColor": "gold",
+    "nameEn": "Racing Bike",
+    "nameJa": "レーシングバイク",
+    "image": "./assets/collection/09_complete/detail/17_Racing_Bike.webp",
+    "stem": "17_racing_bike",
+    "color": "#ffd524",
+    "rarity": "rare",
+    "rarityLabel": "レア",
+    "rarityStars": "★★★",
+    "weight": 5
+   },
+   "buddy": {
+    "animal": "ハヤブサ",
+    "name": "ファルク",
+    "src": "./assets/collection/11_beast_pet/17_falcon.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/17_racing_bike_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/17_racing_bike_vehicle.webp",
+    "robot": "./assets/collection/02_robot/17_racing_bike_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/17_racing_bike_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/17_racing_bike_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/17_racing_bike_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/17_racing_bike_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/17_racing_bike_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_gold.webp",
+    "beast": "./assets/collection/12_beast_mode/17_falcon_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/17_racing_bike_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/17_racing_bike_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/17_racing_bike_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/17_racing_bike_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/17_racing_bike_vehicle.webp",
+     "assets/collection/02_robot/17_racing_bike_robot.webp",
+     "assets/collection/03_super_robot/17_racing_bike_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/17_racing_bike_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 17,
+    "eggColor": "gold",
+    "nameEn": "Snowmobile",
+    "nameJa": "スノーモービル",
+    "image": "./assets/collection/09_complete/detail/18_Snowmobile.webp",
+    "stem": "18_snowmobile",
+    "color": "#63cfff",
+    "rarity": "rare",
+    "rarityLabel": "レア",
+    "rarityStars": "★★★",
+    "weight": 5
+   },
+   "buddy": {
+    "animal": "ホッキョクグマ",
+    "name": "ブラン",
+    "src": "./assets/collection/11_beast_pet/18_polar_bear.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/18_snowmobile_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/18_snowmobile_vehicle.webp",
+    "robot": "./assets/collection/02_robot/18_snowmobile_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/18_snowmobile_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/18_snowmobile_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/18_snowmobile_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/18_snowmobile_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/18_snowmobile_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_gold.webp",
+    "beast": "./assets/collection/12_beast_mode/18_polar_bear_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/18_snowmobile_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/18_snowmobile_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/18_snowmobile_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/18_snowmobile_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/18_snowmobile_vehicle.webp",
+     "assets/collection/02_robot/18_snowmobile_robot.webp",
+     "assets/collection/03_super_robot/18_snowmobile_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/18_snowmobile_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 18,
+    "eggColor": "black",
+    "nameEn": "Helicopter",
+    "nameJa": "ヘリコプター",
+    "image": "./assets/collection/09_complete/detail/19_Helicopter.webp",
+    "stem": "19_helicopter",
+    "color": "#f44943",
+    "rarity": "rare",
+    "rarityLabel": "レア",
+    "rarityStars": "★★★",
+    "weight": 5
+   },
+   "buddy": {
+    "animal": "トンボ",
+    "name": "アクセル",
+    "src": "./assets/collection/11_beast_pet/19_dragonfly.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/19_helicopter_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/19_helicopter_vehicle.webp",
+    "robot": "./assets/collection/02_robot/19_helicopter_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/19_helicopter_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/19_helicopter_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/19_helicopter_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/19_helicopter_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/19_helicopter_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_black.webp",
+    "beast": "./assets/collection/12_beast_mode/19_dragonfly_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/19_helicopter_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/19_helicopter_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/19_helicopter_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/19_helicopter_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/19_helicopter_vehicle.webp",
+     "assets/collection/02_robot/19_helicopter_robot.webp",
+     "assets/collection/03_super_robot/19_helicopter_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/19_helicopter_super_robot_equipped.webp"
+    ]
+   }
+  },
+  {
+   "record": {
+    "index": 19,
+    "eggColor": "gold",
+    "nameEn": "Airplane",
+    "nameJa": "ジェット機",
+    "image": "./assets/collection/09_complete/detail/20_Airplane.webp",
+    "stem": "20_airplane",
+    "color": "#44a9ff",
+    "rarity": "super-rare",
+    "rarityLabel": "スーパーレア",
+    "rarityStars": "★★★★",
+    "weight": 1
+   },
+   "buddy": {
+    "animal": "ワシ",
+    "name": "スカイホーク",
+    "src": "./assets/collection/11_beast_pet/20_eagle.webp"
+   },
+   "paths": {
+    "background": "./assets/backgrounds/play/20_airplane_background.webp",
+    "vehicle": "./assets/collection/01_vehicle/20_airplane_vehicle.webp",
+    "robot": "./assets/collection/02_robot/20_airplane_robot.webp",
+    "superRobot": "./assets/collection/03_super_robot/20_airplane_super_robot.webp",
+    "superRobotEquipped": "./assets/collection/04_super_robot_equipped/20_airplane_super_robot_equipped.webp",
+    "equipment": "./assets/collection/05_equipment/20_airplane_equipment.webp",
+    "logoTitle": "./assets/collection/07_vehicle_logo_title/20_airplane_vehicle_logo_title.webp",
+    "medal": "./assets/collection/06_medal/20_airplane_master_medal.webp",
+    "egg": "./assets/collection/10_egg/egg_gold.webp",
+    "beast": "./assets/collection/12_beast_mode/20_eagle_beast_mode.webp",
+    "reward": [
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage01_vehicle.webp",
+      "artworkPath": "./assets/collection/01_vehicle/20_airplane_vehicle.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage02_robot.webp",
+      "artworkPath": "./assets/collection/02_robot/20_airplane_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage03_super_robot.webp",
+      "artworkPath": "./assets/collection/03_super_robot/20_airplane_super_robot.webp"
+     },
+     {
+      "backplatePath": "./assets/ui/reward_popup/reward_stage04_special_equipment.webp",
+      "artworkPath": "./assets/collection/05_equipment/20_airplane_equipment.webp"
+     }
+    ],
+    "answer": [
+     "assets/collection/01_vehicle/20_airplane_vehicle.webp",
+     "assets/collection/02_robot/20_airplane_robot.webp",
+     "assets/collection/03_super_robot/20_airplane_super_robot.webp",
+     "assets/collection/04_super_robot_equipped/20_airplane_super_robot_equipped.webp"
+    ]
+   }
+  }
+ ]
+}

@@ -286,35 +286,16 @@
   });
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let capsuleSpendPending = false;
-  const vehicles = [
-    ["Patrol Car", "パトカー", "01_Patrol_Car.webp", "01_patrol_car.webp", "#28aaff", "normal", "blue"],
-    ["Fire Engine", "消防車", "02_Fire_Engine.webp", "02_fire_engine.webp", "#ff453a", "normal", "red"],
-    ["Ambulance", "救急車", "03_Ambulance.webp", "03_ambulance.webp", "#ff6b6b", "normal", "red"],
-    ["Delivery Truck", "宅配車", "04_Delivery_Truck.webp", "04_delivery_truck.webp", "#35d471", "normal", "green"],
-    ["Mail Van", "郵便車", "05_Mail_Van.webp", "05_mail_van.webp", "#ef4450", "normal", "red"],
-    ["Garbage Truck", "ごみ収集車", "06_Garbage_Truck.webp", "06_garbage_truck.webp", "#168fe5", "normal", "blue"],
-    ["Tow Truck", "レッカー車", "07_Tow_Truck.webp", "07_tow_truck.webp", "#ffd42a", "normal", "blue"],
-    ["Crane Truck", "クレーン車", "08_Crane_Truck.webp", "08_crane_truck.webp", "#41d66c", "special", "green"],
-    ["Concrete Mixer", "ミキサー車", "09_Concrete_Mixer.webp", "09_concrete_mixer.webp", "#27de75", "special", "orange"],
-    ["Bulldozer", "ブルドーザー", "10_Bulldozer.webp", "10_bulldozer.webp", "#f4b21b", "special", "orange"],
-    ["Road Roller", "ロードローラー", "11_Road_Roller.webp", "11_road_roller.webp", "#f0a515", "special", "orange"],
-    ["Tank Lorry", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special", "orange"],
-    ["Watering Truck", "散水車", "13_Watering_Truck.webp", "13_watering_truck.webp", "#27afff", "normal", "blue"],
-    ["Kindergarten Bus", "幼稚園バス", "14_Kindergarten_Bus.webp", "14_kindergarten_bus.webp", "#ffd322", "normal", "orange"],
-    ["Sightseeing Bus", "観光バス", "15_Sightseeing_Bus.webp", "15_sightseeing_bus.webp", "#f04b42", "normal", "red"],
-    ["Formula Racer", "フォーミュラカー", "16_Formula_Racer.webp", "16_formula_racer.webp", "#ca54ff", "super-rare", "black"],
-    ["Racing Bike", "レーシングバイク", "17_Racing_Bike.webp", "17_racing_bike.webp", "#ffd524", "rare", "gold"],
-    ["Snowmobile", "スノーモービル", "18_Snowmobile.webp", "18_snowmobile.webp", "#63cfff", "rare", "gold"],
-    ["Helicopter", "ヘリコプター", "19_Helicopter.webp", "19_helicopter.webp", "#f44943", "rare", "black"],
-    ["Airplane", "ジェット機", "20_Airplane.webp", "20_airplane.webp", "#44a9ff", "super-rare", "gold"]
-  ].map(([nameEn, nameJa, image, stemFile, color, rarity, eggColor], index) => ({
-    index, eggColor, nameEn, nameJa, image: `./assets/collection/09_complete/detail/${image}`,
-    stem: stemFile.replace(/\.webp$/, ""), color, rarity,
+  // MQ-165: every vehicle is written once, in scripts/vehicle-master.js. This list adds what app.js shows.
+  const vehicles = window.MQVehicleMaster.vehicles.map(({ index, eggColor, nameEn, nameJa, number, slug, stem, color, rarity }) => ({
+    index, eggColor, nameEn, nameJa,
+    image: `./assets/collection/09_complete/detail/${number}_${slug.replace(/(^|_)[a-z]/g, (letter) => letter.toUpperCase())}.webp`,
+    stem, color, rarity,
     rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars, weight: rarityConfig[rarity].weight
   }));
   // Keep stable vehicle IDs for saved progress.  The garage uses this explicit
   // display order instead of reordering the persistent vehicles array.
-  const collectionDisplayOrder = Object.freeze([0, 1, 2, 3, 4, 5, 6, 13, 14, 12, 11, 8, 7, 9, 10, 15, 16, 17, 18, 19]);
+  const collectionDisplayOrder = window.MQVehicleMaster.displayOrder;
   const rewardTitles = ["", "のりもの発見！", "ロボットに進化！", "スーパーロボット！", "スペシャル装備をゲット！", "マスターメダルをゲット！"];
   const rewardLabels = ["", "のりもの", "ロボット", "スーパーロボット", "スペシャル装備", "マスターメダル"];
   const rewardBackplates = [null, "reward_stage01_vehicle.webp", "reward_stage02_robot.webp", "reward_stage03_super_robot.webp", "reward_stage04_special_equipment.webp"];
@@ -362,7 +343,7 @@
     transitioning: false, confirmingAnswer: false, confirmingQuit: false, runId: 0,
     inputMode: "quotient", quotientInput: "", remainderInput: "", fanfareSoundBuffers: [],
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
-    collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
+    collection: Array(vehicles.length).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,

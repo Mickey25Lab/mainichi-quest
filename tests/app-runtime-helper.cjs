@@ -19,6 +19,7 @@ const vm = require("node:vm");
 const dist = path.resolve(__dirname, "../dist");
 const appSource = fs.readFileSync(path.join(dist, "app.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const vehicleMaster = require(path.join(dist, "scripts/vehicle-master.js"));
 
 // ---------------------------------------------------------------------------
 // Cutting app.js into top-level statements
@@ -476,6 +477,8 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
         clearInterval:(id) => { if (intervals[id - 1]) intervals[id - 1].cancelled = true; },
         requestAnimationFrame:() => 0, cancelAnimationFrame() {},
         document:sandbox.document,
+        // MQ-165: the vehicle master is plain data that app.js reads while it starts, so the real one is always there.
+        MQVehicleMaster:vehicleMaster,
         ...(supplied.windowProperties || {})
       }, {
         get(target, key) { if (key in target) return target[key]; if (typeof key === "symbol") return undefined; return makeDummy(`window.${key}`, calls); },
