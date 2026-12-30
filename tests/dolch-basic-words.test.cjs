@@ -149,7 +149,6 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
   assert.match(svg, /<svg[\s>]/);
   assert.match(svg, /<title[^>]*>山のてっぺん<\/title>/);
   assert.match(svg, /山の頂上に赤い旗/);
-  assert.match(svg, /<path[^>]*fill="#e56d4a"/);
   assert.doesNotMatch(svg, /<circle\b/, "sun and orange summit marker should both be removed");
 });
 
@@ -173,15 +172,23 @@ test("mode selection and parent settings share the same definitions, with no dup
   assert.doesNotMatch(html, /14 words/);
 });
 
-test("NEST eggs have strong gray outlines and gray crack marks", () => {
+test("NEST eggs have strong gray outlines and a gray crack mark", () => {
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/nest.svg"), "utf8");
-  const eggs = [...svg.matchAll(/<ellipse[^>]*cx="(?:105|149)"[^>]*>/g)];
-  assert.equal(eggs.length, 2);
-  eggs.forEach(egg => {
-    assert.match(egg[0], /fill="#fcf5db"/, "keep the warm egg fill");
-    assert.match(egg[0], /stroke="#596168" stroke-width="3\.5"/, "outline should be strong gray");
-  });
-  assert.match(svg, /M103 99 L114 113 M149 98 L158 112" stroke="#596168" stroke-width="4"/);
+  const eggs = [...svg.matchAll(/<ellipse[^>]*fill="#fcf5db"[^>]*>/g)];
+  assert.equal(eggs.length, 3);
+  eggs.forEach(egg => assert.match(egg[0], /stroke="#596168" stroke-width="3\.5"/, "outline should be strong gray"));
+  assert.match(svg, /<path d="M108 82[^>]*stroke="#596168" stroke-width="4"/);
+});
+
+test("every word picture is generated from scripts/word-pictures and has no background panel", async () => {
+  const dir = path.resolve(__dirname, "../dist/assets/ui/phonics-words");
+  const pictures = (await import("../scripts/word-pictures/build.mjs")).pictures();
+  assert.deepEqual(fs.readdirSync(dir).sort(), Object.keys(pictures).map(word => word + ".svg").sort());
+  for (const [word, svg] of Object.entries(pictures)) {
+    assert.equal(fs.readFileSync(path.join(dir, word + ".svg"), "utf8"), svg, word + ": run node scripts/word-pictures/build.mjs");
+    // 景色を描くのは picnic だけ（Kimi決定、2026-12-30）。
+    if (word !== "picnic") assert.doesNotMatch(svg, /<rect[^>]*width="2[2-9]\d"[^>]*height="2[2-9]\d"/, word + " has no background");
+  }
 });
 
 test("all phonics lesson CTAs use the intro 420x88 geometry, and word cards end at the YouTube video bottom", () => {

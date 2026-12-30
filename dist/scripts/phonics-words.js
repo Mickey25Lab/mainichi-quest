@@ -33,7 +33,7 @@
     {word:"JAM",label:"ジャム",meaning:"ジャム"},
     {word:"HAT",label:"ぼうし",meaning:"ぼうし"},
     {word:"BAG",label:"かばん",meaning:"かばん"},
-    {word:"CUP",label:"コップ",meaning:"コップ"},
+    {word:"CUP",label:"カップ",meaning:"カップ"},
     {word:"PEN",label:"ペン",meaning:"ペン"},
     {word:"DRUM",label:"たいこ",meaning:"たいこ"},
     {word:"TENT",label:"テント",meaning:"テント"},
