@@ -13,7 +13,7 @@ export const crossFileGlobals = Object.freeze([
   // dist/index.html のインラインスクリプト
   "__startupStylesReady", "__modeFontStylesReady", "__resolveModeFontStyles",
   // dist/scripts/*.js
-  "AcquisitionMovie", "answerArtMetrics", "MQAvatarBlink", "MQLevelUpNotice", "MQPlayerAvatar", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
+  "AcquisitionMovie", "answerArtMetrics", "MQAvatarBlink", "MQLevelUpNotice", "MQPlayerAvatar", "MQDeveloperAccess", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
   "MQCharacterInfo", "MQCharge", "MQDolchTest", "MQEnglishTalk", "MQEnglishTalkArt", "MQEnglishVoice",
   "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQPhonicsWords",
   "MQProfileStorage", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",

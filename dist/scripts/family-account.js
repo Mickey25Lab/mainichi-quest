@@ -58,7 +58,7 @@
       throw Object.assign(new Error("offline"), { code: "offline" });
     }
     if (!response.ok) {
-      if (response.status === 401) setSignedOut(true);
+      if (response.status === 401) { setSignedOut(true); window.MQDeveloperAccess.clear(); } // ログインが切れたら、開発者モードも隠す（MQ-161）
       if (data.error === "signed_out") linkedUserIds().forEach((userId) => sync.setMoved(userId, true));
       throw Object.assign(new Error(data.error), { code: data.error });
     }
@@ -175,6 +175,7 @@
 
   async function loadAccount() {
     ({ account } = await api("GET", "account"));
+    window.MQDeveloperAccess.update(account); // 開発者の家庭かどうかの答えを受け取る（MQ-161）
     for (const user of account.users) if (linkedProfile(user.id) && user.device !== "here") sync.setMoved(user.id, true);
     rememberGenders();
   }
@@ -256,7 +257,7 @@
     show("この端末には学習の記録があります", ({ button, error }) => [
       lead("前からの記録と混ざらないように、ここでは登録を進めません。\n記録はそのまま残っています。お問い合わせください。"),
       error,
-      account ? button("sub", "この端末をログアウト", async () => { await api("DELETE", "session"); account = null; close(); }) : null,
+      account ? button("sub", "この端末をログアウト", async () => { await api("DELETE", "session"); account = null; window.MQDeveloperAccess.clear(); close(); }) : null,
       closable() ? button("sub family-back", "もどる", close) : null
     ]);
   }

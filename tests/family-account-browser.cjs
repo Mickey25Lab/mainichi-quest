@@ -9,6 +9,7 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../dist");
 const TYPES = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".webp":"image/webp", ".svg":"image/svg+xml" };
 let server, baseUrl, browser, operator, family, saves, apiDown = false, apiCalls = 0;
+let callApi; // 確認用のAPIを、環境変数を指定して直接呼ぶ（MQ-161）
 
 test.before(async () => {
   const { createTestDb } = await import("./server/d1.mjs");
@@ -17,6 +18,7 @@ test.before(async () => {
   const DB = createTestDb();
   ({ family, saves } = createStore(DB));
   operator = createStore(DB).forOperator("test");
+  callApi = (request, env = {}) => onRequest({ env: { DB, ...env }, request });
   server = http.createServer(async (request, response) => {
     const url = new URL(request.url, baseUrl);
     if (url.pathname.startsWith("/api/")) {
@@ -590,4 +592,215 @@ test("新しい端末に移ると続きから始まり、古い端末では遊�
   assert.equal(await points(first), earned);
   assert.equal(await first.locator("#family-overlay").isVisible(), false);
   assert.deepEqual([...first.errors, ...second.errors], []);
+});
+
+// --- 開発者モード（MQ-161）。本番では、開発者の家庭アカウントの端末にだけ ⚙️ とコミットを出す。 ---
+const PRODUCTION = "https://mainichi-quest-63c.pages.dev";
+const FAKE_COMMIT = "abcdef0123456789abcdef0123456789abcdef01";
+const FAKE_PIN = "0000"; // 架空のPIN。本物のPINは、どこにも書かない。
+const FAKE_PIN_HASH = require("node:crypto").createHash("sha256").update(`mq-developer-pin-v1:${FAKE_PIN}`).digest("hex");
+// 本番（または Preview）と同じURLで開く。画面は dist、APIはメモリ上のデータベースが返す。
+// page.env がサーバーの環境変数、page.mode が通信の状態（"on"・"off"・"unconfigured"）。
+async function openRelease(t, origin = PRODUCTION) {
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  Object.assign(page, { errors: [], env: {}, mode: "on", token: null, api: 0, hold: null });
+  page.on("pageerror", (error) => page.errors.push(error.message));
+  // ⚙️ の枠が一瞬でも出たら記録する。
+  await page.addInitScript(() => {
+    window.developerToolsShown = 0;
+    const check = () => {
+      const tools = document.querySelector(".top-developer-tools");
+      if (tools && (!tools.hidden || getComputedStyle(tools).display !== "none")) window.developerToolsShown += 1;
+    };
+    new MutationObserver(check).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+    const loop = () => { check(); requestAnimationFrame(loop); };
+    loop();
+  });
+  await page.route(/^https:/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === "/release-meta.json") {
+      return route.fulfill({ json: { commit: FAKE_COMMIT, version: "9.8.7", environment: origin === PRODUCTION ? "production" : "preview" } });
+    }
+    if (url.pathname.startsWith("/api/")) {
+      page.api += 1;
+      await page.hold;
+      if (page.mode === "off") return route.abort();
+      if (page.mode === "unconfigured") return route.fulfill({ status: 503, json: { error: "not_configured" } });
+      const method = request.method();
+      const result = await callApi(new Request(url, {
+        method, body: request.postData() ?? undefined,
+        headers: { origin, "content-type": "application/json", ...(page.token ? { cookie: `__Host-mq_session=${page.token}` } : {}) }
+      }), page.env);
+      const cookie = /__Host-mq_session=([^;]*)/.exec(result.headers.get("set-cookie") ?? "");
+      if (cookie) page.token = cookie[1] || null;
+      return route.fulfill({ status: result.status, contentType: "application/json", body: await result.text() });
+    }
+    const response = await fetch(baseUrl + url.pathname);
+    return route.fulfill({ status: response.status, contentType: response.headers.get("content-type") ?? undefined, body: Buffer.from(await response.arrayBuffer()) });
+  });
+  return page;
+}
+const developerTools = (page) => page.evaluate(() => {
+  const visible = (id) => { const box = document.getElementById(id).getBoundingClientRect(); return box.width > 0 && box.height > 0; };
+  return {
+    gear: visible("admin-settings-button"), commit: visible("app-commit") ? document.getElementById("app-commit").textContent : false,
+    version: visible("app-version") && document.getElementById("app-version").textContent,
+    everShown: window.developerToolsShown > 0, cached: localStorage.getItem("mq-developer:access-v1") !== null
+  };
+});
+// 読み直して、起動の直後（アカウントの通信の前）と、起動が終わってアカウントの答えが届いた後の2回、様子を見る。
+async function reopen(page, { answered = true } = {}) {
+  let release;
+  page.hold = new Promise((resolve) => { release = resolve; });
+  page.api = 0;
+  await page.goto(`${new URL(page.url()).origin}/`, { waitUntil: "domcontentloaded" });
+  await page.locator("#start-screen.active").waitFor();
+  await page.waitForFunction(() => window.MQCreatePlayer);
+  const atLoad = await developerTools(page);
+  const done = answered ? page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/account").catch(() => null) : null;
+  release();
+  await ready(page);
+  await done;
+  await page.waitForTimeout(answered ? 300 : 1200);
+  return { atLoad, after: await developerTools(page) };
+}
+const pressGear = (page) => page.evaluate(() => document.getElementById("admin-settings-button").click()); // 隠れていても押す
+const adminOpen = (page) => page.evaluate(() => ({ pin: !document.getElementById("admin-pin-overlay").hidden, panel: !document.getElementById("admin-panel-overlay").hidden }));
+const HIDDEN = { gear: false, commit: false, version: "Version 9.8.7", everShown: false, cached: false };
+const SHOWN = { gear: true, commit: FAKE_COMMIT.slice(0, 7), version: "Version 9.8.7", everShown: true, cached: true };
+
+test("本番で、ログインしていない端末には ⚙️ もコミットも出さず、通信もしない (MQ-161)", async (t) => {
+  const page = await openRelease(t);
+  page.mode = "unconfigured"; // 名前だけで始めた、家庭アカウントのない端末を作る。
+  await page.goto(`${PRODUCTION}/`, { waitUntil: "domcontentloaded" });
+  await page.locator("#profile-setup-overlay").waitFor();
+  await ready(page);
+  await page.fill("#profile-setup-name", "まえから");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  page.mode = "on";
+  const { atLoad, after } = await reopen(page, { answered: false });
+  assert.deepEqual(atLoad, HIDDEN);
+  assert.deepEqual(after, HIDDEN);
+  assert.equal(page.api, 0, "記録のある端末では、保護者が開くまで通信しない");
+  await shot(page, "mq161-production-signed-out");
+  await pressGear(page);
+  assert.deepEqual(await adminOpen(page), { pin: false, panel: false });
+  // 「おうちのアカウント」を開いてログインしていないと分かっても、出さない。
+  await openManager(page);
+  await title(page, "マイクエへ ようこそ");
+  assert.deepEqual(await developerTools(page), HIDDEN);
+  assert.deepEqual(page.errors, []);
+});
+
+test("本番で、開発者ではない家庭の端末には ⚙️ もコミットも出さない (MQ-161)", async (t) => {
+  const page = await openRelease(t);
+  const [home, owner] = [await newFamily(), await newFamily()];
+  page.env = { DEVELOPER_ACCOUNT_IDS: owner.id, DEVELOPER_PIN_SHA256: FAKE_PIN_HASH };
+  await page.goto(`${PRODUCTION}/`, { waitUntil: "domcontentloaded" });
+  await join(page, home.invite);
+  await play(page);
+  for (let round = 0; round < 2; round += 1) {
+    const { atLoad, after } = await reopen(page);
+    assert.deepEqual(atLoad, HIDDEN);
+    assert.deepEqual(after, HIDDEN);
+    assert.ok(page.api > 0, "アカウントの答えを受け取っている");
+  }
+  await shot(page, "mq161-production-family");
+  await pressGear(page);
+  assert.deepEqual(await adminOpen(page), { pin: false, panel: false });
+  assert.equal(await page.locator("#parent-settings-button").isVisible(), true, "「おうちの人へ」は今までどおり");
+  assert.equal(await page.locator("#top-reload-button").isVisible(), true);
+  assert.deepEqual(page.errors, []);
+});
+
+test("本番で、開発者の家庭の端末にだけ ⚙️ とコミットを出し、通信できなくても出す (MQ-161)", async (t) => {
+  const page = await openRelease(t);
+  const [home, other] = [await newFamily(), await newFamily()];
+  page.env = { DEVELOPER_ACCOUNT_IDS: `${other.id}, ${home.id}` };
+  await page.goto(`${PRODUCTION}/`, { waitUntil: "domcontentloaded" });
+  await join(page, home.invite);
+  await play(page);
+  assert.deepEqual(await developerTools(page), SHOWN, "ログインして答えを受け取ったら出る");
+
+  // 次に開いたときは、通信の前から出ている。通信できなくても出る。
+  let seen = await reopen(page);
+  assert.deepEqual(seen.atLoad, SHOWN);
+  assert.deepEqual(seen.after, SHOWN);
+  await shot(page, "mq161-production-developer");
+  page.mode = "off";
+  seen = await reopen(page, { answered: false });
+  assert.deepEqual(seen.atLoad, SHOWN);
+  assert.deepEqual(seen.after, SHOWN);
+  page.mode = "on";
+
+  // PINが未設定なら、PINを聞かずに開く。
+  await page.locator("#admin-settings-button").click();
+  assert.deepEqual(await adminOpen(page), { pin: false, panel: true });
+  await page.locator("#admin-panel-close").click();
+
+  // PINを設定すると、そのPINだけで開く。Previewとローカルのテスト用PINでは開かない。
+  page.env = { ...page.env, DEVELOPER_PIN_SHA256: FAKE_PIN_HASH };
+  await reopen(page);
+  const testPin = await page.evaluate(async () => (await (await fetch("./app.js")).text()).match(/const adminPin = "(\d+)"/)[1]);
+  await page.locator("#admin-settings-button").click();
+  assert.deepEqual(await adminOpen(page), { pin: true, panel: false });
+  for (const digit of testPin) await page.locator(`[data-admin-pin-digit="${digit}"]`).click();
+  await page.locator("#admin-pin-error", { hasText: "ちがいます" }).waitFor();
+  assert.deepEqual(await adminOpen(page), { pin: true, panel: false });
+  for (const digit of FAKE_PIN) await page.locator(`[data-admin-pin-digit="${digit}"]`).click();
+  await page.locator("#admin-panel-overlay").waitFor({ state: "visible" });
+  await page.locator("#admin-panel-close").click();
+
+  // 書き留めは端末の中だけ。クラウドの控えには入らない。
+  await openManager(page);
+  await title(page, "おうちのアカウント");
+  await press(page, "もどる");
+  const cloud = JSON.stringify(await cloudSave(home));
+  assert.ok(cloud.length > 100);
+  assert.equal(/mq-developer|developer/i.test(cloud), false);
+  assert.equal(cloud.includes(FAKE_PIN_HASH), false);
+
+  // サーバーが開発者ではないと答えたら、隠して書き留めも消す。
+  page.env = { DEVELOPER_ACCOUNT_IDS: other.id, DEVELOPER_PIN_SHA256: FAKE_PIN_HASH };
+  seen = await reopen(page);
+  assert.deepEqual(seen.atLoad, SHOWN, "答えが届くまでは、前回の答えを使う");
+  assert.deepEqual(seen.after, { ...HIDDEN, everShown: true });
+  assert.deepEqual((await reopen(page)).atLoad, HIDDEN);
+
+  // もう一度開発者にしてから、ログインが切れると、隠して書き留めも消す。
+  page.env = { DEVELOPER_ACCOUNT_IDS: home.id };
+  assert.deepEqual((await reopen(page)).after, SHOWN);
+  page.token = null;
+  seen = await reopen(page);
+  assert.deepEqual(seen.after, { ...HIDDEN, everShown: true });
+  await pressGear(page);
+  assert.deepEqual(await adminOpen(page), { pin: false, panel: false });
+  assert.deepEqual(page.errors, []);
+});
+
+test("Previewでは、今までどおり ⚙️ とコミットを最初から出す (MQ-161)", async (t) => {
+  const origin = "https://mq-161.mainichi-quest-63c.pages.dev";
+  const page = await openRelease(t, origin);
+  await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  await page.locator("#profile-setup-overlay").waitFor();
+  await page.waitForFunction(() => window.MQCreatePlayer);
+  assert.equal(await page.evaluate(() => document.querySelector(".top-developer-tools").hidden), false, "読み込んだ時点で出ている");
+  await ready(page);
+  await page.fill("#profile-setup-name", "ぷれびゅー");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  const { atLoad, after } = await reopen(page, { answered: false });
+  const shown = { ...SHOWN, version: "Version 9.8.7_P", cached: false };
+  assert.deepEqual(atLoad, { ...shown, commit: atLoad.commit });
+  assert.deepEqual(after, shown);
+  assert.equal(page.api, 0);
+  await shot(page, "mq161-preview");
+  await page.locator("#admin-settings-button").click();
+  assert.deepEqual(await adminOpen(page), { pin: true, panel: false });
+  assert.deepEqual(page.errors, []);
 });

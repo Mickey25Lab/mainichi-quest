@@ -105,8 +105,9 @@
           <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
           <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
         </div>
-        <!-- 開発者だけが使う。ユーザーに配る時は、この枠ごと外す。 -->
-        <div class="top-footer-tools top-developer-tools" aria-label="開発者向け">
+        <!-- 開発者だけが使う。本番では、開発者の家庭アカウントでログインした端末にだけ出す（MQ-161）。
+             最初は隠しておき、scripts/developer-access.js が出してよいと分かったときだけ出す。 -->
+        <div class="top-footer-tools top-developer-tools" aria-label="開発者向け" hidden>
           <p class="start-version" id="app-commit" aria-label="コミット"></p>
           <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
         </div>
@@ -805,6 +806,7 @@
   <script src="./scripts/vehicle-request.js"></script>
   <script src="./scripts/acquisition-movie.js"></script>
   <script src="./scripts/charge.js"></script>
+  <script src="./scripts/developer-access.js"></script>
   <script src="./app.js"></script>
   <script src="./scripts/family-sync.js"></script>
   <script src="./scripts/family-account.js"></script>
