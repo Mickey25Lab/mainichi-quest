@@ -272,3 +272,285 @@ test("クラウド保存を通しても、知らない項目は残る", async ()
     assert.equal(profile.bestRecords.bestTimeMs, 5000);
   }
 });
+
+// ---- MQ-151 第2段：dailyMission・timeEnergy・獲得履歴の中 ----
+
+// 新しい版が、深い階層にも項目を増やして保存した、という想定の架空データ。
+function deepFutureRegistry() {
+  return {
+    schemaVersion: 1,
+    profiles: [{
+      profileId: "child-a",
+      displayName: "すみれ",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-02T00:00:00.000Z",
+      collection: { stages: [2] },
+      progress: {
+        rewardProgressPhase1: [vehicle()],
+        recentVehicles: [0],
+        dailyMission: { date: "2026-12-30", completedCounts: { division: 1 }, futureMissionField: { streak: 3 }, futureMissionFlag: false },
+        timeEnergy: {
+          balance: 4,
+          allocation: { id: "alloc-1", amount: 4, deadline: 1000, vehicleIndex: null, futureAllocationField: ["x"] },
+          completed: [
+            { id: "credit:old-1", amount: 2, vehicleIndex: -1, futureCompletedField: "one" },
+            { id: "old-2", amount: 3, vehicleIndex: 0 },
+            { id: "credit:old-3", futureFirst: 1, amount: 1, vehicleIndex: -1, futureCompletedField: { deep: [1] } }
+          ],
+          futureTimeEnergyField: { total: 9 }
+        }
+      },
+      bestRecords: { bestTimeMs: 9000 },
+      acquisitionHistory: [
+        { eventKey: "v1:vehicle_discovered", sequence: 1, timestamp: "2026-12-01T00:00:00.000Z", mode: "division", source: "normal", vehicleId: "v1", acquisitionType: "vehicle_discovered", displayForm: "vehicle", displayStage: 2, futureHistoryField: { seen: true } },
+        { eventKey: "v2:vehicle_discovered", sequence: 2, timestamp: "2026-12-01T00:00:01.000Z", mode: "division", source: "normal", vehicleId: "v2", acquisitionType: "vehicle_discovered", displayForm: null, displayStage: null },
+        { eventKey: "v3:vehicle_discovered", sequence: 3, timestamp: "2026-12-01T00:00:02.000Z", mode: "division", source: "normal", vehicleId: "v3", acquisitionType: "vehicle_discovered", displayForm: null, displayStage: null, futureHistoryField: 3 }
+      ],
+      pointLedger: null
+    }]
+  };
+}
+function deepStore(registry = deepFutureRegistry()) {
+  const storage = new MemoryStorage({ [keys.profiles]: JSON.stringify(registry), [keys.activeProfileId]: "child-a" });
+  return { storage, store: makeStore(storage) };
+}
+const activeSaved = (storage) => saved(storage).profiles[0];
+
+test("第2段：深い階層の知らない項目も、読み込みで見えて、ほかの保存をしても残る", () => {
+  const { storage, store } = deepStore();
+  const before = deepFutureRegistry().profiles[0];
+
+  const profile = store.getActiveProfile();
+  assert.deepEqual(profile.progress.dailyMission, before.progress.dailyMission);
+  assert.deepEqual(profile.progress.timeEnergy, before.progress.timeEnergy);
+  assert.deepEqual(profile.acquisitionHistory, before.acquisitionHistory);
+  assert.deepEqual(store.getTimeEnergy(), before.progress.timeEnergy);
+
+  // 関係のない保存と、入れ直し。
+  store.setBestTime(8000);
+  store.setRecentVehicles([0, 0]);
+  store.putProfile(store.getActiveProfile());
+
+  const after = activeSaved(storage);
+  assert.equal(JSON.stringify(after.progress.dailyMission), JSON.stringify(before.progress.dailyMission));
+  // 配列の1件の中は、項目の並びも変わらない。
+  assert.equal(JSON.stringify(after.progress.timeEnergy), JSON.stringify(before.progress.timeEnergy));
+  assert.equal(JSON.stringify(after.acquisitionHistory), JSON.stringify(before.acquisitionHistory));
+});
+
+test("第2段：同じ日のミッションを書き直しても、知らない項目は残る", () => {
+  const { storage, store } = deepStore();
+
+  // 画面と同じ流れ：読んで、数を増やして、書き戻す。
+  const mission = store.getDailyMission();
+  mission.completedCounts.division = 2;
+  mission.questRewardLevel = 4;
+  store.setDailyMission(mission);
+  assert.deepEqual(activeSaved(storage).progress.dailyMission,
+    { date: "2026-12-30", completedCounts: { division: 2 }, questRewardLevel: 4, futureMissionField: { streak: 3 }, futureMissionFlag: false });
+
+  // 知っている項目だけを渡しても、同じ日なら保存済みの知らない項目を引き継ぐ。
+  store.setDailyMission({ date: "2026-12-30", completedCounts: { division: 3 } });
+  assert.deepEqual(activeSaved(storage).progress.dailyMission,
+    { date: "2026-12-30", completedCounts: { division: 3 }, futureMissionField: { streak: 3 }, futureMissionFlag: false });
+
+  // 呼び出し元が同じ名前の項目を渡したら、そちらを使う。
+  store.setDailyMission({ date: "2026-12-30", completedCounts: { division: 3 }, futureMissionField: null });
+  const after = activeSaved(storage).progress.dailyMission;
+  assert.equal(after.futureMissionField, null);
+  assert.equal(after.futureMissionFlag, false);
+});
+
+test("第2段：日付が変わったミッションには、前の日の知らない項目を持ち越さない", () => {
+  const { storage, store } = deepStore();
+
+  store.setDailyMission({ date: "2026-12-31", completedCounts: {} });
+  assert.deepEqual(activeSaved(storage).progress.dailyMission, { date: "2026-12-31", completedCounts: {} });
+
+  // 日付のない記録どうしでも持ち越さない。
+  const registry = deepFutureRegistry();
+  registry.profiles[0].progress.dailyMission = { date: null, completedCounts: {}, futureMissionField: 1 };
+  const other = deepStore(registry);
+  other.store.setDailyMission({});
+  assert.deepEqual(activeSaved(other.storage).progress.dailyMission, { date: null, completedCounts: {} });
+});
+
+test("第2段：ミッションの知っている項目は、正しくない値を知らない項目として残さない", () => {
+  const registry = deepFutureRegistry();
+  registry.profiles[0].progress.dailyMission = { date: 20261230, completedCounts: "x", questRewardLevel: 0, futureMissionField: 1 };
+  const { storage, store } = deepStore(registry);
+
+  assert.deepEqual(store.getDailyMission(), { date: null, completedCounts: {}, futureMissionField: 1 });
+  store.setDailyMission({ date: "2026-12-30", completedCounts: {}, questRewardLevel: "9" });
+  assert.deepEqual(activeSaved(storage).progress.dailyMission, { date: "2026-12-30", completedCounts: {} });
+});
+
+test("第2段：時間エネルギーの操作を通しても、知らない項目は残る", () => {
+  const { storage, store } = deepStore();
+  const before = deepFutureRegistry().profiles[0].progress.timeEnergy;
+
+  // 加算：全体と、進行中の割り当てと、これまでの記録の中が残る。
+  assert.equal(store.creditTimeEnergy(2, "new-1"), true);
+  let energy = activeSaved(storage).progress.timeEnergy;
+  assert.equal(energy.balance, 6);
+  assert.deepEqual(energy.futureTimeEnergyField, { total: 9 });
+  assert.deepEqual(energy.allocation, before.allocation);
+  assert.equal(JSON.stringify(energy.completed), JSON.stringify([...before.completed, { id: "credit:new-1", amount: 2, vehicleIndex: -1 }]));
+
+  // 進行中の割り当てがあるあいだは、それをそのまま返す。
+  assert.deepEqual(store.beginTimeEnergyAllocation("alloc-2", 2000), before.allocation);
+  // 乗り物を決めても、割り当ての知らない項目は残る。
+  assert.deepEqual(store.lockTimeEnergyVehicle("alloc-1", 0), { ...before.allocation, vehicleIndex: 0 });
+  assert.deepEqual(activeSaved(storage).progress.timeEnergy.allocation, { ...before.allocation, vehicleIndex: 0 });
+
+  // 確定：割り当ては役目を終えて消える。新しい記録に、割り当ての知らない項目は移さない。
+  assert.equal(store.commitTimeEnergyAllocation("alloc-1", [vehicle({ energy: 11 })], vehicle()), true);
+  energy = activeSaved(storage).progress.timeEnergy;
+  assert.equal(energy.balance, 2);
+  assert.equal(energy.allocation, null);
+  assert.deepEqual(energy.futureTimeEnergyField, { total: 9 });
+  assert.deepEqual(energy.completed.slice(0, 3), before.completed);
+  assert.deepEqual(energy.completed.slice(3), [{ id: "credit:new-1", amount: 2, vehicleIndex: -1 }, { id: "alloc-1", amount: 4, vehicleIndex: 0 }]);
+
+  // 次の割り当ては、前の割り当ての知らない項目を引き継がない。
+  assert.deepEqual(store.beginTimeEnergyAllocation("alloc-3", 3000), { id: "alloc-3", amount: 2, deadline: 3000, vehicleIndex: null });
+});
+
+test("第2段：時間エネルギーの記録は、並びを変えず、あふれた分を戻さない", () => {
+  const registry = deepFutureRegistry();
+  const energy = registry.profiles[0].progress.timeEnergy;
+  energy.allocation = null;
+  energy.completed = Array.from({ length: 100 }, (_, i) => ({ id: `old-${i}`, amount: 1, vehicleIndex: 0, futureCompletedField: i }));
+  energy.completed.splice(50, 0, { id: 5, amount: 1, vehicleIndex: 0, futureCompletedField: "bad" });
+  const { storage, store } = deepStore(registry);
+
+  store.creditTimeEnergy(1, "new-1");
+  const completed = activeSaved(storage).progress.timeEnergy.completed;
+  assert.equal(completed.length, 100);
+  // 正しくない1件はこれまでどおり落ち、いちばん古い1件があふれる。
+  assert.deepEqual(completed.slice(0, 99).map((item) => item.futureCompletedField), Array.from({ length: 99 }, (_, i) => i + 1));
+  assert.deepEqual(completed[99], { id: "credit:new-1", amount: 1, vehicleIndex: -1 });
+  store.setBestTime(1);
+  assert.equal(JSON.stringify(activeSaved(storage).progress.timeEnergy.completed), JSON.stringify(completed));
+});
+
+test("第2段：正しくない割り当ては、これまでどおり、知らない項目ごと無いものとして扱う", () => {
+  const registry = deepFutureRegistry();
+  registry.profiles[0].progress.timeEnergy.allocation = { id: "alloc-1", amount: 0, deadline: 1000, futureAllocationField: 1 };
+  const { store } = deepStore(registry);
+  assert.equal(store.getTimeEnergy().allocation, null);
+  assert.deepEqual(store.getTimeEnergy().futureTimeEnergyField, { total: 9 });
+});
+
+test("第2段：獲得履歴に足しても、これまでの1件ごとの知らない項目は残る", () => {
+  const { storage, store } = deepStore();
+  const before = deepFutureRegistry().profiles[0].acquisitionHistory;
+
+  // 新しい1件は、知っている項目だけで作る。
+  const added = store.appendAcquisitionHistory({ vehicleId: "v4", acquisitionType: "vehicle_discovered", mode: "division", futureHistoryField: "caller" });
+  assert.equal(added.added, true);
+  assert.deepEqual(Object.keys(added.record), ["eventKey", "sequence", "timestamp", "mode", "source", "vehicleId", "acquisitionType", "displayForm", "displayStage"]);
+  assert.equal(added.record.sequence, 4);
+
+  // 同じ出来事は足さず、保存済みの1件をそのまま返す。
+  const again = store.appendAcquisitionHistory({ vehicleId: "v1", acquisitionType: "vehicle_discovered", mode: "phonics", futureHistoryField: "caller" });
+  assert.equal(again.added, false);
+  assert.deepEqual(again.record, before[0]);
+
+  const history = activeSaved(storage).acquisitionHistory;
+  assert.equal(history.length, 4);
+  assert.equal(JSON.stringify(history.slice(0, 3)), JSON.stringify(before));
+  assert.deepEqual(store.getAcquisitionHistory(), history);
+});
+
+test("第2段：獲得履歴の正しくない1件と重複は、これまでどおり落ち、戻らない", () => {
+  const registry = deepFutureRegistry();
+  const history = registry.profiles[0].acquisitionHistory;
+  history.splice(1, 0, { vehicleId: "", acquisitionType: "x", mode: "division", futureHistoryField: "bad" },
+    { ...history[0], futureHistoryField: "duplicate" });
+  const { storage, store } = deepStore(registry);
+
+  store.setBestTime(1);
+  const after = activeSaved(storage).acquisitionHistory;
+  assert.deepEqual(after.map((item) => [item.vehicleId, item.sequence, item.futureHistoryField]),
+    [["v1", 1, { seen: true }], ["v2", 2, undefined], ["v3", 3, 3]]);
+});
+
+test("第2段：深い階層でも、危険な名前の項目と JSON で表せない値は写さない", () => {
+  const raw = `{"schemaVersion":1,"profiles":[{"profileId":"child-a","displayName":"すみれ","collection":{"stages":null},"bestRecords":{},
+    "progress":{
+      "dailyMission":{"date":"2026-12-30","completedCounts":{},"__proto__":{"polluted":"mission"},"constructor":1,"futureMissionField":{"prototype":1,"keep":1}},
+      "timeEnergy":{"balance":1,"__proto__":{"polluted":"energy"},"prototype":2,"futureTimeEnergyField":{"constructor":1,"keep":2},
+        "allocation":{"id":"a","amount":1,"deadline":5,"vehicleIndex":null,"__proto__":{"polluted":"allocation"},"constructor":3,"futureAllocationField":3},
+        "completed":[{"id":"c","amount":1,"vehicleIndex":0,"__proto__":{"polluted":"completed"},"prototype":4,"futureCompletedField":{"__proto__":{"polluted":"deep"},"keep":4}}]}},
+    "acquisitionHistory":[{"vehicleId":"v1","acquisitionType":"t","mode":"division","__proto__":{"polluted":"history"},"constructor":5,"futureHistoryField":{"prototype":1,"keep":5}}]}]}`;
+  const storage = new MemoryStorage({ [keys.profiles]: raw, [keys.activeProfileId]: "child-a" });
+  const store = makeStore(storage);
+  const profile = store.getActiveProfile();
+
+  for (const item of [profile.progress.dailyMission, profile.progress.timeEnergy, profile.progress.timeEnergy.allocation,
+    profile.progress.timeEnergy.completed[0], profile.acquisitionHistory[0]]) {
+    assert.equal(item.polluted, undefined);
+    assert.equal(Object.getPrototypeOf(item), Object.prototype);
+  }
+  assert.equal({}.polluted, undefined);
+
+  store.setDailyMission(store.getDailyMission());
+  store.creditTimeEnergy(1, "e");
+  store.appendAcquisitionHistory({ vehicleId: "v2", acquisitionType: "t", mode: "division" });
+  const text = storage.getItem(keys.profiles);
+  assert.equal(/__proto__|"constructor"|"prototype"|polluted/.test(text), false);
+  const after = JSON.parse(text).profiles[0];
+  assert.deepEqual(after.progress.dailyMission.futureMissionField, { keep: 1 });
+  assert.deepEqual(after.progress.timeEnergy.futureTimeEnergyField, { keep: 2 });
+  assert.equal(after.progress.timeEnergy.allocation.futureAllocationField, 3);
+  assert.deepEqual(after.progress.timeEnergy.completed[0], { id: "c", amount: 1, vehicleIndex: 0, futureCompletedField: { keep: 4 } });
+  assert.deepEqual(after.acquisitionHistory[0].futureHistoryField, { keep: 5 });
+
+  // JSON で表せない値。
+  const loop = {};
+  loop.self = loop;
+  const current = store.getActiveProfile();
+  current.progress.dailyMission = { ...current.progress.dailyMission, futureFn: () => 1, futureLoop: loop, futureBig: 10n };
+  current.progress.timeEnergy = { ...current.progress.timeEnergy, futureFn: () => 1, futureLoop: loop,
+    completed: [{ id: "c", amount: 1, vehicleIndex: 0, futureFn: () => 1, futureLoop: loop, futureOk: 1 }] };
+  current.acquisitionHistory = [{ ...current.acquisitionHistory[0], futureFn: () => 1, futureBig: 10n, futureOk: 2 }];
+  store.putProfile(current);
+  const last = activeSaved(storage);
+  assert.equal(/futureFn|futureLoop|futureBig/.test(storage.getItem(keys.profiles)), false);
+  assert.deepEqual(last.progress.timeEnergy.completed, [{ id: "c", amount: 1, vehicleIndex: 0, futureOk: 1 }]);
+  assert.equal(last.acquisitionHistory[0].futureOk, 2);
+});
+
+test("第2段：知らない項目のない保存は、操作を通しても、これまでと1文字も変わらない", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  store.createProfile("すみれ", { initialModeIds: ["division"] });
+  store.setRewardProgress([vehicle()]);
+  store.setDailyMission({ date: "2026-12-30", completedCounts: { division: 1 }, questRewardLevel: 2 });
+  store.creditTimeEnergy(3, "e1");
+  store.beginTimeEnergyAllocation("a1", 1000);
+  store.lockTimeEnergyVehicle("a1", 0);
+  store.appendAcquisitionHistory({ vehicleId: "v1", acquisitionType: "vehicle_discovered", mode: "division", displayForm: "vehicle", displayStage: 2 });
+
+  // この変更の前の版が書いていた内容と、文字どおり同じ（項目の並びを含む）。
+  const profile = saved(storage).profiles[0];
+  assert.equal(JSON.stringify(profile.progress.dailyMission), '{"date":"2026-12-30","completedCounts":{"division":1},"questRewardLevel":2}');
+  assert.equal(JSON.stringify(profile.progress.timeEnergy),
+    '{"balance":3,"allocation":{"id":"a1","amount":3,"deadline":1000,"vehicleIndex":0},"completed":[{"id":"credit:e1","amount":3,"vehicleIndex":-1}]}');
+  assert.equal(JSON.stringify(profile.acquisitionHistory),
+    '[{"eventKey":"v1:vehicle_discovered","sequence":1,"timestamp":"2026-12-30T00:00:06.000Z","mode":"division","source":"normal","vehicleId":"v1","acquisitionType":"vehicle_discovered","displayForm":"vehicle","displayStage":2}]');
+
+  // 読んで入れ直しても、保存は1文字も変わらない。
+  const before = storage.getItem(keys.profiles);
+  makeStore(storage).putProfile(store.getActiveProfile());
+  assert.equal(storage.getItem(keys.profiles), before);
+
+  // 記録の1件は、保存されていた項目の並びのまま残る。
+  const odd = JSON.parse(before);
+  odd.profiles[0].progress.timeEnergy.completed = [{ vehicleIndex: -1, amount: 3, id: "credit:e1" }];
+  storage.setItem(keys.profiles, JSON.stringify(odd));
+  const oddBefore = JSON.stringify(odd.profiles[0].progress.timeEnergy);
+  makeStore(storage).setRecentVehicles([0]);
+  assert.equal(JSON.stringify(saved(storage).profiles[0].progress.timeEnergy), oddBefore);
+});
