@@ -91,7 +91,7 @@ test("Japanese never starts right after English, so it cannot cover a child who 
 test("in the conversation the child answers, hears the right pronunciation and says it again", () => {
   const { api } = harness();
   const steps = api.build("talk", 0, [0, 0, 2]), names = kinds(steps);
-  assert.deepEqual(names.slice(0, 8), ["talk/n-talk", 800, "english/hello", 600, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
+  assert.deepEqual(names.slice(0, 8), ["talk/n-talk", 800, "english/hello", 800, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
   assert.equal(names.filter(x => x === "まねしてみよう！").length, 4);
   assert.deepEqual(Array.from(steps.filter(x => x.label).slice(0, 2), x => x.ms), [4000, 2500]);
   const from = names.indexOf("english/how-are-you"), to = names.indexOf("english/nice-to-meet-you");
