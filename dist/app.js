@@ -8785,9 +8785,19 @@
       if (session && session.type !== "playback") session.type = "playback";
     } catch (_) { /* Audio setup must never block the app. */ }
   }
+  // Everything except the read-aloud voice plays through this shared output at
+  // half level (MQ-156). The recorded voice is already at the digital maximum,
+  // so lowering the rest is the only way to make it clearly louder than the BGM.
+  const backgroundSoundLevel = 0.5;
+  function connectSoundOutput(ctx) {
+    ctx.mqOutput = ctx.createGain();
+    ctx.mqOutput.gain.value = backgroundSoundLevel;
+    ctx.mqOutput.connect(ctx.destination);
+  }
   function audioContext() {
     if (!state.audio) {
       state.audio = new (window.AudioContext || window.webkitAudioContext)();
+      connectSoundOutput(state.audio);
       state.audio.addEventListener?.("statechange", () => {
         recordBgmDiagnostic("audio-context-statechange");
         if (state.audio?.state === "running" && !document.hidden) restoreForegroundBackgroundMusic();
@@ -8893,7 +8903,7 @@
     const ctx = audioContext();
     const gain = ctx.createGain();
     gain.gain.value = backgroundMusicVolume();
-    gain.connect(ctx.destination);
+    gain.connect(ctx.mqOutput);
     state.bgmGain = gain;
     return gain;
   }
@@ -9067,7 +9077,7 @@
     oscillator.type = type; oscillator.frequency.value = frequency;
     gain.gain.setValueAtTime(volume, ctx.currentTime + start);
     gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + start + duration);
-    oscillator.connect(gain).connect(ctx.destination); oscillator.start(ctx.currentTime + start); oscillator.stop(ctx.currentTime + start + duration);
+    oscillator.connect(gain).connect(ctx.mqOutput); oscillator.start(ctx.currentTime + start); oscillator.stop(ctx.currentTime + start + duration);
   }
   function decodeAudio(ctx, arrayBuffer) { return new Promise((resolve, reject) => ctx.decodeAudioData(arrayBuffer, resolve, reject)); }
   function preloadFanfareSounds() {
@@ -9100,7 +9110,7 @@
     state.lastFanfareSoundIndex = index;
     const ctx = audioContext(), source = ctx.createBufferSource(), gain = ctx.createGain(), compressor = ctx.createDynamicsCompressor();
     source.buffer = buffers[index]; gain.gain.value = 0.20; compressor.threshold.value = -10; compressor.ratio.value = 4;
-    source.connect(gain).connect(compressor).connect(ctx.destination); source.start();
+    source.connect(gain).connect(compressor).connect(ctx.mqOutput); source.start();
   }
   // Original C-style hybrid pulse: a falling fundamental, a softer
   // second harmonic and a short high-frequency accent. One pulse per orb.
@@ -9124,7 +9134,7 @@
         gain.gain.linearRampToValueAtTime(layer.volume,now+.004);
         gain.gain.exponentialRampToValueAtTime(.001,now+layer.decay);
         gain.gain.linearRampToValueAtTime(0,now+.12);
-        osc.connect(gain).connect(ctx.destination);
+        osc.connect(gain).connect(ctx.mqOutput);
         osc.onended=()=>{osc.disconnect();gain.disconnect();};
         osc.start(now); osc.stop(now+.12);
       }

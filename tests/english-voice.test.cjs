@@ -217,5 +217,14 @@ test("the start sound file itself is quiet, because iPad ignores the volume of a
   const start = file.indexOf("data") + 8;
   let peak = 0;
   for (let i = start; i + 1 < file.length; i += 2) peak = Math.max(peak, Math.abs(file.readInt16LE(i)) / 32768);
-  assert.ok(peak > .1 && peak < .25, "peak is " + peak);
+  assert.ok(peak > .05 && peak < .125, "peak is " + peak);
+});
+
+test("only the voice plays at full level; every other sound goes through the half-level output", () => {
+  const files = ["app.js", ...fs.readdirSync(path.join(root, "dist/scripts")).filter(f => f.endsWith(".js")).map(f => "scripts/" + f)];
+  const direct = files.filter(f => /\.connect\((ctx|ac|context)\.destination\)/.test(read("dist/" + f)));
+  // app.js は共通の出口そのもの、dolch-test.js は自分の音声出力を持ち、音量を直接半分にしている。
+  assert.deepEqual(direct.sort(), ["app.js", "scripts/dolch-test.js", "scripts/english-voice.js"]);
+  assert.equal(read("dist/app.js").match(/\.connect\(ctx\.destination\)/g).length, 1);
+  assert.match(read("dist/app.js"), /backgroundSoundLevel = 0\.5;/);
 });

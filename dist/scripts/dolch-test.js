@@ -113,7 +113,7 @@ function beep(ok){
   const ctx=beep.ctx||(beep.ctx=new C());
   const notes=ok?[[620,0,.12],[880,.07,.15]]:[[170,0,.4]];
   for(const [hz,delay,len] of notes){const o=ctx.createOscillator(),g=ctx.createGain();o.type=ok?"sine":"sawtooth";o.frequency.value=hz;
-   g.gain.setValueAtTime(.0001,ctx.currentTime+delay);g.gain.exponentialRampToValueAtTime(.15,ctx.currentTime+delay+.015);
+   g.gain.setValueAtTime(.0001,ctx.currentTime+delay);g.gain.exponentialRampToValueAtTime(.075,ctx.currentTime+delay+.015);
    g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+delay+len);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+delay);o.stop(ctx.currentTime+delay+len+.02);
   }
  }catch(_){}

@@ -287,7 +287,7 @@
       message.hidden=true;
       if(buffer && offset<buffer.duration) {
         source=ctx.createBufferSource();
-        source.buffer=buffer; source.connect(ctx.destination);
+        source.buffer=buffer; source.connect(ctx.mqOutput||ctx.destination);
         source.start(0,offset);
       }
       started=now(); running=true; tick();

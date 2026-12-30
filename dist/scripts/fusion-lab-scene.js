@@ -139,7 +139,7 @@
       const speaker = (ac) => {
         if (!out) {
           out = ac.createGain();
-          out.connect(ac.destination);
+          out.connect(ac.mqOutput || ac.destination);
         }
         return out;
       };
