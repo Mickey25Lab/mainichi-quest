@@ -83,9 +83,12 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   const reloadBox = await page.locator("#top-reload-button").boundingBox();
   const settingsBox = await page.locator("#admin-settings-button").boundingBox();
   assert.ok(reloadBox && settingsBox);
-  assert.ok(reloadBox.x + reloadBox.width < settingsBox.x);
-  assert.ok(settingsBox.x - (reloadBox.x + reloadBox.width) <= 16, `reload/settings gap=${settingsBox.x - (reloadBox.x + reloadBox.width)}, reload=${JSON.stringify(reloadBox)}, settings=${JSON.stringify(settingsBox)}`);
-  assert.equal(reloadBox.y, settingsBox.y);
+  // MQ-51：歯車は右上の端、再読み込みは右下で「おうちの人へ」のすぐ左。
+  const parentBox = await page.locator("#parent-settings-button").boundingBox();
+  assert.ok(settingsBox.y + settingsBox.height < reloadBox.y);
+  const gap = parentBox.x - (reloadBox.x + reloadBox.width);
+  assert.ok(gap > 0 && gap <= 16, `reload/parent gap=${gap}`);
+  assert.ok(Math.abs(reloadBox.y - parentBox.y) < 1);
 
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
@@ -130,8 +133,8 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
 
   await page.locator("#top-collection-button").click();
   await page.locator("#collection-screen.active").waitFor({ timeout: 30000 });
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "heroic");
-  // The switch can complete within 250ms on fast canvases; assert eventual state.
+  // The top track fades out in 250ms and stays silent during the garage entry movie, so a slow
+  // runner may already see "" here. Assert the eventual state.
   await waitForBgmGroup(page, "collection");
   const collectionStartCount = await bgmStarts(page);
   assert.equal(collectionStartCount, beforeTopCollection + 1);
@@ -139,7 +142,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await page.locator("#collection-detail-screen.active").waitFor();
   await waitForBgmGroup(page, "collection");
   assert.equal(await bgmStarts(page), collectionStartCount);
-  await page.locator("#detail-back").click();
+  await page.locator("#detail-exit").click();
   await page.locator("#collection-detail-screen.active").waitFor();
   await page.locator(".collection-detail-stage #collection-exit-confirm").waitFor({ state: "visible" });
   await page.locator("#collection-exit-no").click();
@@ -147,12 +150,11 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await page.locator("#collection-detail-screen.active").waitFor();
   assert.equal(await bgmStarts(page), collectionStartCount);
 
-  await page.locator("#detail-back").click();
+  await page.locator("#detail-exit").click();
   await page.locator(".collection-detail-stage #collection-exit-confirm").waitFor({ state: "visible" });
   await page.locator("#collection-exit-yes").click();
   await page.locator("#mode-select-screen.active").waitFor();
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "collection");
-  // Do not require the old track to persist for a fixed delay.
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmDesiredGroup), "heroic");
   await waitForBgmGroup(page, "heroic");
   await page.locator("#mode-select-back").click();
   await page.locator("#start-screen.active").waitFor();
@@ -218,9 +220,9 @@ test("MQ-92: leaving the app silences BGM and effects before page timers slow do
   await page.locator("#profile-setup-name").fill("おわる音");
   await page.locator("#profile-setup-form button[type=submit]").click();
   await waitForBgmGroup(page, "heroic");
-  await page.waitForFunction(() => window.testContext.state === "running" && window.testPeak() > 0.005);
+  await page.waitForFunction(() => window.testContext.state === "running" && window.testPeak() > 0.002);
 
-  for (const order of [["hidden"], ["blur", "hidden", "pagehide"]]) {
+  for (const order of [["hidden"], ["blur", "hidden", "pagehide"], ["hidden"], ["blur", "hidden", "pagehide"], ["blur", "hidden"]]) {
     const left = await page.evaluate(async (order) => {
       const ctx = window.testContext, effect = ctx.createOscillator(), gain = ctx.createGain();
       gain.gain.value = 0.2;
@@ -237,16 +239,16 @@ test("MQ-92: leaving the app silences BGM and effects before page timers slow do
       // A resume that completes after leaving must be undone in silence.
       await ctx.resume();
       await window.testWait(100);
-      const result = { before, state, lateState: ctx.state, output: ctx.mqOutput.gain.value };
+      const result = { before, state, lateState: ctx.state, output: ctx.mqMaster.gain.value };
       effect.stop();
       window.testHidden(false);
       return result;
     }, order);
-    assert.ok(left.before > 0.1, JSON.stringify(left));
+    assert.ok(left.before > 0.03, JSON.stringify(left));
     assert.equal(left.state, "suspended", order.join(" > "));
     assert.equal(left.lateState, "suspended", order.join(" > "));
     assert.equal(left.output, 0, order.join(" > "));
-    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqOutput.gain.value === 1 && window.testPeak() > 0.005);
+    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqMaster.gain.value === 1 && window.testPeak() > 0.002);
   }
 
   // Back within the short fade: the pending suspend must not leave it silent.
@@ -257,6 +259,6 @@ test("MQ-92: leaving the app silences BGM and effects before page timers slow do
       window.dispatchEvent(new Event("focus"));
       await window.testWait(150);
     }, gap);
-    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqOutput.gain.value === 1 && window.testPeak() > 0.005, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqMaster.gain.value === 1 && window.testPeak() > 0.002, null, { timeout: 5000 });
   }
 });

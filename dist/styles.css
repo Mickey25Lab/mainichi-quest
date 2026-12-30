@@ -13,6 +13,7 @@
   --keypad-remainder-label-size: clamp(24px, 2.65vw, 38px);
   --play-corner-radius: 24px;
   --play-corner-control-width: 210px;
+  --play-quit-width: 110px; /* MQ-117: fixed right-edge exit, one line at 21.7px */
   --play-corner-control-height: 76px;
   --content-stage-width: min(100vw, calc(100dvh * 4 / 3));
   --content-stage-height: min(100dvh, calc(100vw * 3 / 4));
@@ -120,15 +121,6 @@ html.mq-viewport-landscape-pinned body {
 }
 
 .start-screen { padding:0; background:#000; }
-.profile-switch-button {
-  position:absolute; top:24px; left:24px; z-index:8; display:flex; align-items:center; gap:10px;
-  min-width:190px; padding:10px 16px; border:2px solid rgba(255,255,255,.85); border-radius:16px;
-  color:#123a61; background:rgba(255,255,255,.92); box-shadow:0 5px 14px rgba(4,34,65,.25);
-  font:700 18px/1.2 "Noto Sans JP",sans-serif; cursor:pointer;
-}
-.profile-switch-button[hidden] { display:none; }
-.profile-switch-button span { font-size:13px; color:#54708a; }
-.profile-switch-button strong { font-size:20px; }
 .profile-overlay {
   position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center;
   padding:24px; background:rgba(5,18,35,.78); font-family:"Noto Sans JP",sans-serif;
@@ -274,12 +266,18 @@ html.mq-viewport-landscape-pinned body {
 .profile-card .admin-action-button { width:100%; background:#167bd6; text-align:center; font-size:16px; }
 .admin-action-status { margin:0 0 16px!important; padding:10px 12px; border-radius:10px; background:#e8f5ff; color:#173e5e; font-size:14px; font-weight:700; }
 .profile-card .admin-reset-button { width:100%; background:#b9363e; }
-.admin-confirm-card { text-align:center; }
-.admin-confirm-card h2 { font-size:25px; line-height:1.45; }
 .admin-confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .profile-card .admin-confirm-actions button { width:100%; }
-.profile-card #admin-reset-confirm { background:#c92f38; }
-.profile-card #admin-reset-cancel { background:#60768a; }
+/* MQ-160：プレイヤーを消す前の確認 */
+.player-delete-card { max-height:calc(100dvh - 48px); overflow:auto; box-sizing:border-box; }
+.player-delete-card p { white-space:pre-line; margin-bottom:12px; }
+.player-delete-card ul { margin:0 0 12px; padding-left:1.4em; text-align:left; font-size:16px; line-height:1.6; }
+.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font:700 20px/1.2 inherit; }
+.player-delete-card #player-delete-warning { color:#b42318; }
+.player-delete-card .admin-confirm-actions { margin-top:16px; }
+.profile-card #player-delete-confirm { background:#c92f38; }
+.profile-card #player-delete-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
+.profile-card #player-delete-cancel { background:#60768a; }
 
 
 /* Parent learning settings */
@@ -595,6 +593,13 @@ html.mq-viewport-landscape-pinned body {
 .mode-select-choice:active:not(:disabled) {
   background:linear-gradient(180deg,rgba(19,78,151,.98),rgba(5,33,91,.98));
   box-shadow:inset 0 0 24px rgba(120,232,255,.78),0 7px 18px rgba(0,8,32,.62);
+}
+/* MQ-86: a pressed or accepted quest must look clearly different at once. */
+#mode-select-list .mode-select-choice:active:not(:disabled),
+#mode-select-list .mode-select-choice.is-starting {
+  border-color:#ffe36b;
+  background:linear-gradient(180deg,rgba(30,140,214,.98),rgba(10,78,160,.98));
+  box-shadow:inset 0 0 26px rgba(190,244,255,.85),0 0 0 4px rgba(255,227,107,.6);
 }
 .mode-select-choice:disabled {
   cursor:default;
@@ -1115,30 +1120,69 @@ html.mq-viewport-landscape-pinned body {
   background:#8e959d;
   box-shadow:0 6px 0 #737a82,0 12px 22px rgba(3,52,109,.14);
 }
+/* MQ-117: asked in the strip below the player (its frame ends at y=868).
+   YouTube does not allow anything in front of the embedded player. */
+.phonics-youtube-confirm {
+  position:absolute;
+  z-index:8;
+  left:42px;
+  right:42px;
+  top:880px;
+  height:158px;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding:0 24px;
+  gap:24px;
+  border:5px solid #79cdf7;
+  border-radius:34px;
+  background:linear-gradient(180deg,#ffffff 0%,#eef8ff 100%);
+  box-shadow:0 12px 30px rgba(2,25,58,.36);
+  font-family:"Noto Sans JP",sans-serif;
+}
+.phonics-youtube-confirm[hidden], .phonics-youtube-confirm p[hidden] { display:none; }
+.phonics-youtube-confirm p {
+  flex:1;
+  margin:0;
+  text-align:center;
+  color:#0a428e;
+  font-size:44px;
+  font-weight:900;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.phonics-youtube-confirm.is-quit p { font-size:36px; }
+.phonics-youtube-confirm button {
+  flex:none;
+  width:350px;
+  height:96px;
+  padding:0;
+  border-radius:var(--play-corner-radius);
+  font-family:inherit;
+  font-size:36px;
+  font-weight:900;
+  line-height:1.15;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.phonics-youtube-confirm-stay {
+  border:3px solid #7aa8d6;
+  color:#fff;
+  background:#2f79c7;
+  box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18);
+}
+.phonics-youtube-confirm-leave {
+  border:3px solid #9ebddd;
+  color:#0a428e;
+  background:#fff;
+  box-shadow:0 6px 0 #8ca6bf,0 12px 22px rgba(3,52,109,.18);
+}
+/* やめる is tapped at the right edge: keep まだ見てるよ there. */
+.phonics-youtube-confirm.is-quit .phonics-youtube-confirm-stay { order:2; }
+.phonics-youtube-confirm button:active { transform:translateY(3px); }
 .phonics-youtube-end:active { transform:translate(-50%,3px); box-shadow:0 3px 0 #4f79a2,0 7px 14px rgba(3,52,109,.16); }
 .phonics-youtube-end.is-pending:active { box-shadow:0 3px 0 #737a82,0 7px 14px rgba(3,52,109,.12); }
-
-.top-image-buttons {
-  position:absolute;
-  z-index:1;
-  left:11.5%;
-  right:11.5%;
-  top:72.3%;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:4%;
-  align-items:center;
-}
-.top-image-buttons::before {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:-18px -22px;
-  border-radius:32px;
-  background:rgba(255,255,255,.68);
-  box-shadow:0 7px 18px rgba(4,39,87,.16);
-  backdrop-filter:blur(2px);
-}
 .top-image-button {
   display:block;
   width:100%;
@@ -2049,7 +2093,15 @@ html.mq-viewport-landscape-pinned body {
 .energy-fill { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(90deg,#087de0,#24c8ff 52%,#b8f8ff); box-shadow:inset 0 4px 8px rgba(255,255,255,.55),0 0 14px rgba(41,196,255,.8); transition:height .32s cubic-bezier(.22,.78,.3,1); }
 .energy-value { width:78px; margin-top:11px; display:flex; flex-direction:column; align-items:center; color:#075795; font-size:27px; font-weight:1000; line-height:.95; }
 .energy-fraction-bar { width:66px; height:3px; margin:5px 0 4px; border-radius:999px; background:#075795; box-shadow:0 1px 0 rgba(255,255,255,.9); }
-.energy-capsule.is-complete { animation:energy-capsule-flash .48s ease-out; }
+/* MQ-130: a gauge that just became full sparkles before its acquisition. */
+.is-gauge-full { position:relative; animation:full-gauge-panel .5s ease-in-out 6; }
+.is-gauge-full :is(.energy-capsule,.friendship-hearts) { animation:full-gauge-light .5s ease-in-out 6; }
+.is-gauge-full::before, .is-gauge-full::after {
+  content:"✦"; position:absolute; z-index:2; color:#ffd21f; font-size:92px; line-height:1; pointer-events:none;
+  -webkit-text-stroke:5px #fff; paint-order:stroke fill; text-shadow:0 0 18px #ffb300; animation:full-gauge-star .5s ease-in-out 6;
+}
+.is-gauge-full::before { left:-46px; top:-60px; }
+.is-gauge-full::after { right:-40px; bottom:52px; animation-delay:.25s; }
 .progress-gain-fly {
   position:absolute; z-index:20; left:995px; top:405px;
   color:#54eaff; font-family:"Noto Sans JP",sans-serif; font-size:112px; font-weight:1000; line-height:1;
@@ -2113,7 +2165,16 @@ html.mq-viewport-landscape-pinned body {
   paint-order:stroke fill;
   text-shadow:0 3px 0 #075795,0 0 7px #ffc928,0 0 17px rgba(255,219,58,.98),0 0 12px rgba(65,228,255,.95);
 }
-@keyframes energy-capsule-flash { 0%,100% { filter:brightness(1); } 45% { filter:brightness(1.75) drop-shadow(0 0 14px #bff9ff); } }
+@keyframes full-gauge-panel {
+  0%,100% { box-shadow:0 0 0 3px rgba(255,214,51,.55),0 0 16px rgba(255,205,41,.55); transform:scale(1); }
+  50% { box-shadow:0 0 0 9px #ffd633,0 0 52px 16px rgba(255,205,41,.95); transform:scale(1.06); }
+}
+@keyframes full-gauge-light { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.55) drop-shadow(0 0 14px #fff7c2); } }
+@keyframes full-gauge-star { 0%,100% { opacity:0; transform:scale(.3) rotate(0deg); } 50% { opacity:1; transform:scale(1.15) rotate(45deg); } }
+@media (prefers-reduced-motion:reduce) {
+  .is-gauge-full, .is-gauge-full :is(.energy-capsule,.friendship-hearts), .is-gauge-full::before, .is-gauge-full::after { animation:none; }
+  .is-gauge-full { box-shadow:0 0 0 7px #ffd633,0 0 36px 10px rgba(255,205,41,.9) !important; }
+}
 .play-screen .topbar,
 .phonics-words-screen .topbar { position: absolute; z-index: 7; top: 28px; left: 42px; right: 42px; height: 78px; }
 .play-screen .incorrect-next-vehicle-notice {
@@ -2590,7 +2651,8 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left: 42px;
+  left: auto;
+  right: 42px;
   bottom: 34px;
   min-width: 0;
   border: 3px solid #9ebddd;
@@ -2599,14 +2661,14 @@ html.mq-viewport-landscape-pinned body {
 }
 .play-screen .quit-button.bgm-toggle-button {
   left:auto;
-  right:calc(58px + var(--play-corner-control-width));
+  right:calc(42px + var(--play-quit-width) + 16px); /* MQ-117: やめる | BGM | ヒント */
   width: 76px;
   min-width: 76px;
   padding: 0;
   font-size: 38px;
 }
 .play-screen .assist-button {
-  right: 42px;
+  right: calc(42px + var(--play-quit-width) + 16px + 76px + 16px);
   bottom: 34px;
   min-width: 0;
   min-height: 0;
@@ -2789,8 +2851,14 @@ html.mq-viewport-landscape-pinned body {
 }
 .reward-stage[data-stage="5"] #reward-backplate { object-fit:contain; }
 .reward-stage[data-stage="5"] #reward-image { left:calc(12.43% + 7.142857%); top:14.27%; width:68%; height:68%; object-fit:fill; transform:scale(.85); transform-origin:center center; }
-.reward-stage #reward-next-vehicle-overlay { position:absolute; display:block; z-index:4; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; transform:none; transform-origin:center; animation:none; filter:none; pointer-events:none; }
-.reward-stage #reward-next-vehicle-overlay[hidden] { display:none; }
+/* MQ-130: last acquisition picture, kept until the next screen is revealed. */
+#reward-curtain { position:fixed; inset:0; z-index:2147483100; overflow:hidden; touch-action:none; }
+#reward-curtain:has(> canvas) { background:#030615; }
+#reward-curtain > .reward-next-vehicle-overlay, #egg-discovery.picked > .reward-next-vehicle-overlay {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:none;
+  animation:reward-next-vehicle-in .2s ease-out;
+}
+@keyframes reward-next-vehicle-in { from { opacity:0; } }
 @keyframes reward-spin { to { transform: rotate(360deg); } }
 @keyframes reward-zoom { from { scale:.92; filter:brightness(1.7); } to { scale:1; filter:brightness(1); } }
 
@@ -3541,12 +3609,14 @@ html.mq-viewport-landscape-pinned body {
 .category-button[hidden] { display:none; }
 .category-button + .category-button { margin-left:-12px; }
 .category-button-summary + .category-button { margin-left:14px; }
-.category-button:nth-child(1) { z-index:6; }
-.category-button:nth-child(2) { z-index:5; }
-.category-button:nth-child(3) { z-index:4; }
-.category-button:nth-child(4) { z-index:3; }
-.category-button:nth-child(5) { z-index:2; }
-.category-button:nth-child(6) { z-index:1; }
+.category-button:nth-child(1) { z-index:8; }
+.category-button:nth-child(2) { z-index:7; }
+.category-button:nth-child(3) { z-index:6; }
+.category-button:nth-child(4) { z-index:5; }
+.category-button:nth-child(5) { z-index:4; }
+.category-button:nth-child(6) { z-index:3; }
+.category-button:nth-child(7) { z-index:2; }
+.category-button:nth-child(8) { z-index:1; }
 .category-button.selected {
   z-index:20;
   transform:translateY(-5px);
@@ -3653,24 +3723,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-detail-stage { padding:0; background:#061632; }
 .collection-detail-stage .detail-header { position:absolute; z-index:6; inset:0; pointer-events:none; }
 .collection-detail-stage .detail-header > * { position:absolute; pointer-events:auto; }
-.collection-detail-stage #detail-back {
-  top:4px; right:4px; width:116px; min-width:116px; height:34px; padding:0 8px;
-  display:inline-flex; align-items:center; justify-content:center; gap:4px;
-  border:2px solid #97edff; border-radius:9px; color:#fff;
-  background:linear-gradient(135deg,#0a75ca,#06316f);
-  box-shadow:inset 0 0 13px rgba(100,229,255,.38),0 0 15px rgba(33,207,255,.58),0 0 5px rgba(149,239,255,.7),0 3px 0 #021d4e;
-  font-family:inherit; font-size:15px; font-weight:900; line-height:1; text-shadow:0 2px 0 #001947;
-}
-.collection-detail-stage #detail-back .detail-back-icon {
-  width:15px;
-  height:11px;
-  flex:0 0 15px;
-  background:#effdff;
-  clip-path:polygon(0 50%,39% 0,39% 34%,100% 34%,100% 66%,39% 66%,39% 100%);
-  filter:drop-shadow(0 0 4px rgba(162,241,255,.72));
-}
-.collection-detail-stage #detail-back .detail-back-icon::before,
-.collection-detail-stage #detail-back .detail-back-icon::after { content:none; }
 .collection-detail-stage .detail-header .collection-time {
   left:auto; top:auto; right:4px; bottom:4px; width:116px; min-width:116px; height:34px; padding:2px 7px;
   transform:none; border-radius:9px; box-sizing:border-box;
@@ -3798,10 +3850,7 @@ html.mq-viewport-landscape-pinned body {
 }
 
 .play-screen .progress-badge,
-.phonics-words-screen .progress-badge,
-.play-screen .quit-button,
-.phonics-intro-screen .quit-button,
-.phonics-youtube-screen .quit-button {
+.phonics-words-screen .progress-badge {
   width:166px;
   white-space:nowrap;
 }
@@ -3840,6 +3889,8 @@ html.mq-viewport-landscape-pinned body {
 }
 .reward-stage { z-index:1; }
 .reward-screen:not(.reward-overlay) .reward-dimmer { display:none; }
+/* Keep the sparkling gauge clear while an acquisition movie is still loading. */
+.reward-screen.reward-overlay.is-movie-over-play .reward-dimmer { display:none; }
 
 .result-heading h2 {
   color:#073f9b;
@@ -3967,6 +4018,9 @@ html.mq-viewport-landscape-pinned body {
   background:rgba(0,20,70,.314);
   filter:blur(24px);
 }
+/* MQ-35/36: buddies and beasts stand on the platforms painted into each background. */
+.collection-scene-item-buddy .collection-scene-shadow { background:rgba(12,18,30,.42); filter:blur(7px); }
+.collection-scene-item-beast .collection-scene-shadow { background:rgba(2,6,14,.6); filter:blur(12px); }
 .collection-scene-new-orb {
   position:absolute;
   z-index:3;
@@ -4300,9 +4354,11 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .quit-button,
 .phonics-intro-screen .quit-button,
 .phonics-youtube-screen .quit-button {
-  left:42px;
+  left:auto;
+  right:42px;
   bottom:34px;
-  width:166px;
+  width:var(--play-quit-width);
+  white-space:nowrap;
   height:var(--play-corner-control-height);
   font-size:31px;
   min-width:0;
@@ -4317,18 +4373,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-scene-item-equipment .collection-scene-art.is-flipped {
   transform:scaleX(-1) scale(.68);
 }
-/* Match the home player switch to the parent-settings pill geometry. */
-.start-screen .profile-switch-button {
-  top:9px;
-  min-height:32px;
-  height:32px;
-  padding:4px 14px 5px;
-  border-radius:999px;
-  font-size:14px;
-  line-height:1.1;
-}
-.start-screen .profile-switch-button strong {font-size:14px;}
-.start-screen .profile-switch-button span {font-size:12px;}
 
 /* The Stage 5 scene reuses the reward-dimmer already used by other rewards.
    Keep its navy tint above the vehicle logo and all evolution forms, but below
@@ -4381,11 +4425,7 @@ html.mq-viewport-landscape-pinned body {
 .admin-points-table td:last-child, .admin-points-table th:last-child { text-align: right; }
 #admin-points-reference-note { font-size: .78rem; line-height: 1.45; }
 
-/* Level HUD: positioned in the open right side beneath the airplane on the 1400×1050 artwork. */
-.top-level-panel {position:absolute;z-index:3;right:5.4%;top:43%;width:25%;padding:12px 15px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid rgba(165,233,255,.85);border-radius:20px;color:#fff;text-align:center;background:linear-gradient(140deg,rgba(5,31,78,.91),rgba(11,82,143,.83));box-shadow:0 7px 0 rgba(3,21,57,.58),0 12px 26px rgba(0,8,42,.38),inset 0 1px 12px rgba(105,214,255,.35);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;}
-.top-level-panel[hidden]{display:none!important}
-.top-level-panel > strong{font-size:clamp(15px,2.2vw,30px);color:#ffe38b;letter-spacing:.03em;text-shadow:0 2px 4px #081537;}
-.top-level-points{display:flex;align-items:baseline;gap:4px;white-space:nowrap}.top-level-points b{font-size:clamp(18px,2.5vw,36px);line-height:1.15;font-variant-numeric:tabular-nums}.top-level-points small{font-size:clamp(10px,1.1vw,16px);font-weight:800}
+
 .level-up-overlay{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:rgba(1,7,30,.82);padding:20px;box-sizing:border-box;backdrop-filter:blur(8px);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
 .level-up-overlay[hidden]{display:none!important}
 .level-up-card{isolation:isolate;position:relative;overflow:hidden;width:min(90vw,760px);box-sizing:border-box;padding:clamp(22px,4vw,46px);border-radius:32px;border:3px solid #f9d675;background:radial-gradient(ellipse at 50% 12%,#2257ab 0%,#0b234f 52%,#08132e 100%);box-shadow:0 0 50px #ebbf6088,inset 0 0 35px #359eff55;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:18px}
@@ -4398,10 +4438,6 @@ html.mq-viewport-landscape-pinned body {
 @keyframes level-rays{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.level-up-rays{animation:none}}
 
-/* PR #164 review: title belongs inside the HUD, not cropped or omitted. */
-.top-level-panel{top:29%;gap:5px;overflow:visible}
-.top-level-title{display:block;width:100%;font-size:clamp(12px,1.45vw,21px);line-height:1.6;font-weight:900;color:#fff9d6;white-space:nowrap;overflow-wrap:normal;font-size:clamp(10px,1.15vw,16px);text-shadow:0 2px 5px #061437}
-.top-level-title ruby{ruby-position:over}.top-level-title rt{font-size:.48em}
 /* Version is unobtrusive developer metadata: single baseline and transparent. */
 .start-screen .start-version,.start-screen .start-version.is-preview{position:absolute;left:1.4%;bottom:1px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;white-space:nowrap;color:rgba(255,255,255,.77);font-size:clamp(13.5px,1.425vw,19.5px);font-weight:400;line-height:1.15;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 
@@ -4531,18 +4567,7 @@ html.mq-viewport-landscape-pinned body {
   .start-screen .top-footer-tools .admin-settings-button{width:29px;min-width:29px;height:29px;font-size:14px}
   .start-screen .top-footer-tools .start-version{font-size:11px}
 }
-/* Level panel: settle below the subtitle area; make the title legible without wrapping. */
-.start-screen .top-level-panel{top:34%;width:25.5%;gap:8px}
-.start-screen .top-level-title{
-  font-size:clamp(17px,1.95vw,27px);line-height:1.45;
-  white-space:nowrap;word-break:keep-all;overflow-wrap:normal;
-  letter-spacing:-.025em;
-}
-.start-screen .top-level-title ruby{white-space:nowrap}
-.start-screen .top-level-title rt{font-size:.45em}
 
-/* Remaining points to next level in the existing TOP HUD. */
-.start-screen .top-next-level{display:block;width:100%;font-size:clamp(11px,1.15vw,16px);font-weight:900;line-height:1.35;white-space:nowrap;color:#ffec9d;text-shadow:0 2px 4px #07163b}
 
 /* Each slot fires at 1, 3, 6 and 8 seconds in each 10s cycle. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot {
@@ -4625,32 +4650,6 @@ html.mq-viewport-landscape-pinned body {
   .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot::after{animation:none!important;opacity:0}
 }
 
-/* TOP only: compact action buttons and panel, with a lower visual center. */
-.start-screen .top-image-buttons {
-  left:15.35%;
-  right:15.35%;
-  top:74.3%;
-}
-.start-screen .top-image-buttons::before {
-  inset:-16px -20px;
-  border-radius:29px;
-}
-/* Align the player's bottom edge with the left footer's parent button. */
-.start-screen .profile-switch-button {
-  top:auto;
-  left:auto;
-  right:24px;
-  bottom:7px;
-  height:34px;
-  min-height:34px;
-  z-index:9;
-}
-@media (max-width:650px) {
-  .start-screen .profile-switch-button {
-    right:12px;
-    bottom:5px;
-  }
-}
 
 
 /* The artwork stays invisible until ALL images in the current page have decoded.
@@ -4795,7 +4794,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-panel p{margin:0;font-size:24px;font-weight:900}
 .collection-item-panel button{padding:13px 36px;border:3px solid #d5eaff;border-radius:17px;background:linear-gradient(#247bd2,#134484);color:#fff;font-size:26px;font-weight:900;cursor:pointer}
 .collection-item-panel button:disabled{opacity:.5;cursor:default}
-.collection-item-panel .collection-item-close{position:absolute;right:15px;top:10px;border:none;background:none;padding:5px 14px;font-size:34px}
 .collection-item-capsule{display:grid;place-items:center;width:110px;height:150px;border:9px ridge #d0f5ff;border-radius:60px;background:radial-gradient(circle,#f4feff 0%,#4de5ff 34%,#0e56af 80%);box-shadow:0 0 32px #46dfff;color:#fff;font-size:65px;text-shadow:0 0 15px #fff}
 .collection-item-target-seconds strong{color:#ffe76d;font-size:1.35em}
 .collection-item-targets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%}
@@ -4824,7 +4822,6 @@ html.mq-viewport-landscape-pinned body {
 }
 .collection-header .collection-item-symbol{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:0;line-height:0;text-shadow:none}
 .collection-header .collection-item-symbol svg {width:34px;height:34px;display:block}
-.collection-screen.is-capsule-select .collection-item-button,
 .collection-screen.is-capsule-select .collection-categories,
 .collection-screen.is-capsule-select .collection-header .medal-count,
 .collection-screen.is-capsule-select .collection-header .collection-end,
@@ -4992,52 +4989,8 @@ html.mq-viewport-landscape-pinned body {
   line-height:1.2;
   max-width:none;
 }
-.start-screen .profile-switch-button {
-  right:30px;
-  bottom:10px;
-  height:55.2px;
-  min-height:55.2px;
-  padding:7.2px 23.2px;
-  font-size:22.8px;
-  gap:14.4px;
-}
-.start-screen .profile-switch-button span { font-size:19.2px; }
-.start-screen .profile-switch-button strong { font-size:22.8px; }
-.start-screen .top-level-panel {
-  width:30.6%;
-  padding:20.8px 25.6px;
-  gap:4.8px;
-  border-radius:31.2px;
-}
-.start-screen .top-level-panel > strong { font-size:43.2px; }
-.start-screen .top-level-panel .top-level-title { font-size:30px; }
-.start-screen .top-level-panel .top-level-points b { font-size:54px; }
-.start-screen .top-level-panel .top-level-points small { font-size:24px; }
-.start-screen .top-level-panel .top-next-level { font-size:21.6px; }
 
-/* Fixed vector strokes avoid late web-font replacement changing the × glyph.
-   Reuse one close-control appearance across collection list and detail. */
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon {
-  width:56px;
-  min-width:56px;
-  height:65px;
-  min-height:65px;
-  padding:0;
-  display:grid;
-  place-items:center;
-  border:2px solid #a5eaff;
-  border-radius:12px;
-  background:linear-gradient(#214e80,#0c294f);
-  box-shadow:inset 0 0 12px rgba(255,255,255,.16),0 5px 0 #06152c,0 0 13px rgba(67,196,255,.35);
-  color:#fff;
-  line-height:1;
-}
-.collection-detail-stage #detail-back.collection-close-icon {
-  top:28px;
-  right:24px;
-  z-index:7;
-}
+/* Fixed vector strokes avoid late web-font replacement changing the × glyph. */
 .collection-close-icon > span {
   position:relative;
   display:block;
@@ -5460,6 +5413,26 @@ html.mq-viewport-landscape-pinned body {
 .quit-confirm-actions { flex-wrap:wrap; }
 .quit-confirm-actions button { max-width:100%; }
 
+/* MQ-154: save-failure notice. Child text on top, a smaller note for the parent below a divider.
+   Sizes follow the 4:3 stage width (--save-failure-unit is 1% of it) so the card fits every viewport. */
+.save-failure-notice { --save-failure-unit:calc(var(--content-stage-width) / 100); z-index:60; padding:12px; }
+.save-failure-notice [hidden] { display:none; }
+.save-failure-notice .quit-confirm-card { width:min(780px,calc(100% - 24px)); max-height:100%; padding:calc(var(--save-failure-unit) * 2.6) calc(var(--save-failure-unit) * 3.2); overflow:auto; }
+.save-failure-notice .quit-confirm-card h2 { margin-bottom:calc(var(--save-failure-unit) * 1.4); font-size:clamp(17px,calc(var(--save-failure-unit) * 3.5),40px); line-height:1.3; }
+.save-failure-notice .quit-confirm-card p { margin-bottom:calc(var(--save-failure-unit) * 1.8); font-size:clamp(14px,calc(var(--save-failure-unit) * 2.6),30px); line-height:1.4; }
+.save-failure-notice .quit-confirm-card p strong { margin-top:calc(var(--save-failure-unit) * .8); }
+.save-failure-notice .quit-confirm-card .save-failure-notice-parent {
+  padding-top:calc(var(--save-failure-unit) * 1.4);
+  border-top:2px dashed #9ebddd;
+  color:#3d536e;
+  font-size:clamp(11px,calc(var(--save-failure-unit) * 1.7),20px);
+  font-weight:700;
+  line-height:1.6;
+  text-align:left;
+}
+.save-failure-notice .quit-confirm-actions button { min-height:clamp(40px,calc(var(--save-failure-unit) * 5.6),64px); font-size:clamp(16px,calc(var(--save-failure-unit) * 2.6),30px); }
+.save-failure-notice .quit-confirm-card .save-failure-notice-parent span { text-align:left; }
+
 /* Shared collection chrome geometry: 1400x1050 logical stage.
    One footer height and one right inset for iPad and phones alike. */
 .collection-screen .collection-categories,
@@ -5549,12 +5522,6 @@ html.mq-viewport-landscape-pinned body {
   font-feature-settings:"tnum" 1;
   -webkit-font-smoothing:antialiased;
 }
-/* Consistent right inset across collection list/detail close controls. */
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon {
-  right:24px;
-}
-
 /* Final collection chrome: match the 28px edges of the 1344px summary grid. */
 .collection-screen .collection-categories,
 .collection-detail-screen .collection-categories {
@@ -5563,8 +5530,6 @@ html.mq-viewport-landscape-pinned body {
 .mq-info-canvas > .collection-time-panel,
 .collection-stage > .collection-time-panel,
 .collection-detail-stage .detail-header .collection-time,
-#collection-exit.collection-close-icon,
-.collection-detail-stage #detail-back.collection-close-icon,
 .collection-header .collection-end {
   right:28px;
 }
@@ -6076,7 +6041,7 @@ html.mq-viewport-landscape-pinned body {
   z-index:8;
   left:741px; /* same left edge as the keypad */
   bottom:17px; /* same baseline as Hint / BGM */
-  width:var(--play-corner-control-width);
+  width:173px; /* MQ-117: fits あと 10 秒 on one line, 16px before Hint */
   height:var(--play-corner-control-height);
   display:flex;
   align-items:center;
@@ -6331,7 +6296,6 @@ html.mq-viewport-landscape-pinned body {
 }
 #egg-discovery img { width:50px; transition:width .65s cubic-bezier(.2,.8,.3,1); }
 #egg-discovery.picked img { width:min(335px,52vh,72vw); }
-#egg-discovery.picked .egg-next { width:100%; height:100%; object-fit:cover; transition:none; }
 #egg-discovery button {
   position:absolute; top:64%; padding:.5em 1.4em; border:3px solid white;
   border-radius:2em; background:linear-gradient(#20bffe,#0866ce); color:white;
@@ -6404,24 +6368,33 @@ html.mq-viewport-landscape-pinned body {
 #collection-detail-screen .detail-evolution-slot { touch-action:manipulation; }
 /* MQ-27: independent hit regions; artwork, shadow and stacking stay unchanged. */
 .collection-category-scene[data-category="super-robot"] .collection-scene-item-super-robot { pointer-events:none; }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit {
+.collection-category-scene .collection-super-hit {
   position:absolute; display:block; pointer-events:auto; touch-action:none; cursor:pointer;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
 /* Separate siblings above all visual robot layers; rear hit regions win overlaps. */
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-front {
+.collection-category-scene .collection-super-hit.is-front {
   left:calc(var(--item-x) - var(--item-size) * .38);
   top:calc(var(--item-y) + var(--item-size) * .32);
   width:calc(var(--item-size) * .76); height:calc(var(--item-size) * .63);
   z-index:1000;
 }
-.collection-category-scene[data-category="super-robot"] .collection-super-hit.is-rear {
+.collection-category-scene .collection-super-hit.is-rear {
   left:calc(var(--item-x) - var(--item-size) * .55);
   top:calc(var(--item-y) - var(--item-size) * .05);
   width:calc(var(--item-size) * 1.10); height:calc(var(--item-size) * 1.05);
   z-index:1001;
 }
-.collection-category-scene.is-page-sliding[data-category="super-robot"] .collection-super-hit { pointer-events:none; }
+.collection-category-scene.is-page-sliding .collection-super-hit { pointer-events:none; }
+/* Beasts stand almost directly behind each other, so the two rows must not share a tap area. */
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-front {
+  left:calc(var(--item-x) - var(--item-size) * .46); width:calc(var(--item-size) * .92);
+  top:calc(var(--item-y) + var(--item-size) * .1); height:calc(var(--item-size) * .86);
+}
+.collection-category-scene[data-category="beast"] .collection-super-hit.is-rear {
+  left:calc(var(--item-x) - var(--item-size) * .47); width:calc(var(--item-size) * .94);
+  top:var(--item-y); height:calc(var(--item-size) * .86);
+}
 
 /* MQ-53: grading circle below arithmetic content, above the card surface. */
 .play-screen .question-answer-card.correct:not(.number-card-mode):not(.counting-mode) .answer-mark { z-index:0; }
@@ -6468,9 +6441,9 @@ html.mq-viewport-landscape-pinned body {
 .collection-category-scene .collection-nav-chevron,
 #collection-detail-screen .detail-nav-chevron { z-index:10001; }
 /* Incubator: stays within the garage screen so the existing timer is shared. */
-#incubator-room-button{position:absolute;right:220px;top:28px;width:65px;height:65px;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
-#incubator-room-button img{width:100%;height:100%;object-fit:contain}
-#incubator-room[hidden],#incubator-room-button[hidden]{display:none!important}
+:is(#incubator-room-button,#fusion-lab-button){border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;padding:3px;z-index:8}
+:is(#incubator-room-button,#fusion-lab-button) img{width:100%;height:100%;object-fit:contain}
+#incubator-room[hidden],#incubator-room-button[hidden],#fusion-lab-button[hidden]{display:none!important}
 #incubator-room{position:absolute;inset:0;z-index:20;background:#10243e url("./assets/ui/collection/incubator/incubator-room.webp") center/cover no-repeat;color:white;display:flex;flex-direction:column;padding:3% 4%;box-sizing:border-box;text-align:center}
 #incubator-room header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #incubator-room h2{margin:0;font-size:clamp(18px,3vw,38px);text-shadow:0 2px 5px #000}
@@ -6489,8 +6462,9 @@ html.mq-viewport-landscape-pinned body {
 @keyframes incubator-glow{to{filter:drop-shadow(0 0 20px #61ddff)}}
 
 /* The facility shares the collection screen's reference-stage coordinates and clock. */
-.collection-screen.is-capsule-select #incubator-room-button,
-.collection-stage.is-category-view #incubator-room-button{display:none!important}
+.collection-screen.is-capsule-select .collection-item-button,
+.collection-screen.is-capsule-select :is(#incubator-room-button,#fusion-lab-button),
+.collection-stage.is-category-view :is(#incubator-room-button,#fusion-lab-button){display:none!important}
 .incubator-clock{font-size:30px;font-weight:900;color:#fff1a0;white-space:nowrap;text-shadow:0 2px 5px #000}
 .incubator-clock strong{font-size:1.5em}
 .incubator-choose{min-width:160px;font-size:25px!important;font-weight:900}
@@ -6514,7 +6488,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage:has(#incubator-room:not([hidden])) .collection-categories{visibility:hidden;pointer-events:none}
 #incubator-room header{min-height:65px}
 #incubator-room h2{font-size:38px;font-weight:900}
-#incubator-room #incubator-room-back{min-width:115px;height:65px;background:linear-gradient(#214e80,#0c294f);border:2px solid #a5eaff;border-radius:12px;box-shadow:0 5px 0 #06152c;font-size:26px;font-weight:900}
 .incubator-slots{align-items:end;gap:2%;padding-bottom:2%}
 .incubator-slot{display:grid;grid-template-rows:auto 48px 64px;justify-items:center;align-items:center;gap:6px}
 .incubator-chamber{width:100%;aspect-ratio:1;position:relative;align-self:end}
@@ -6544,7 +6517,6 @@ html.mq-viewport-landscape-pinned body {
 #collection-screen.is-incubator-room .collection-stage > .collection-time-panel:not(.collection-capsule-time){z-index:1030}
 #incubator-room{padding:3% 4% 10%}
 #incubator-room header{justify-content:flex-end}
-#incubator-room #incubator-room-back{white-space:nowrap;font-weight:500;font-size:25px;padding:0 18px;margin-right:-16px}
 .incubator-slots{align-items:center; padding-bottom:0}
 .incubator-slot{display:grid;grid-template-rows:auto 42px;gap:8px;align-items:center}
 #incubator-room .incubator-chamber{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border:0;border-radius:0;background:none;box-shadow:none;min-width:0;align-self:end}
@@ -6555,12 +6527,11 @@ html.mq-viewport-landscape-pinned body {
 .incubator-target-shadow{position:absolute;left:35%;top:70%;width:30%;height:5%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,8,22,.75),rgba(0,8,22,.28) 55%,transparent 75%);z-index:1;filter:blur(2px)}
 .incubator-progress{grid-row:2;font-size:23px;font-weight:600}
 .collection-header .collection-item-button{
-  right:96px;width:65px;min-width:65px;height:65px;min-height:65px;padding:3px;gap:0;justify-content:center;overflow:visible;
+  padding:3px;gap:0;justify-content:center;overflow:visible;
   border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);
   box-shadow:0 5px 0 #06152c;
 }
 .collection-header .collection-item-symbol img{width:55px;height:55px;object-fit:contain}
-#incubator-room-button{right:173px}
 
 /* Four-page incubator tutorial: keep ruby readings clear and long copy readable. */
 .incubator-unlock ruby{ruby-position:over}
@@ -6650,7 +6621,6 @@ html.mq-viewport-landscape-pinned body {
 .incubator-picker h3{font-size:42px;color:#8feaff;text-shadow:0 0 12px #00aaff;margin:0 0 5px;line-height:1.2}
 .incubator-picker-instruction{font-size:28px;font-weight:600;margin:0 0 18px}
 .incubator-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:calc((100% - 32px)/3);gap:16px;align-content:start}
-#incubator-room .incubator-picker-close{position:absolute;right:22px;top:22px;min-width:0;padding:0;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:0 5px 0 #06152c;display:flex;align-items:center;justify-content:center;color:white}
 @media(max-height:570px){.incubator-unlock.incubator-tutorial p,.incubator-unlock.incubator-key-dialog p{font-size:clamp(13px,2.6vh,17px)}}
 
 /* Match the fraction bar to the widest section of the chamber. */
@@ -6725,14 +6695,10 @@ html.mq-viewport-landscape-pinned body {
 .play-screen .play-egg{left:75px;top:815px;width:190px;height:190px}
 .play-screen .play-egg.is-buddy{left:75px;top:820px;width:185px;height:185px}
 /* MQ-84: same fixed canvas anchors as the collection header. */
-#incubator-room #incubator-room-back{position:absolute;top:28px;right:96px;margin:0;height:65px}
-#incubator-room #incubator-room-exit{position:absolute;top:28px;right:28px;z-index:25;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #ffc0b7;border-radius:12px;background:linear-gradient(#ce4a3b,#8b221d);box-shadow:0 5px 0 #47110e;color:white}
-#incubator-room .incubator-picker-close{top:9px;right:77px;font-size:25px;font-weight:500}
 #incubator-room .incubator-room-content:has(~ .incubator-picker) {z-index:1}
 #incubator-room .incubator-picker-grid{grid-template-rows:none;grid-auto-rows:196px;flex:1 1 0;min-height:0;align-content:start}
 #incubator-room .incubator-picker-card img{flex:0 0 125px;max-height:125px}
 #incubator-room.is-incubator-achievement #incubator-room-exit{visibility:hidden}
-#collection-screen.is-incubator-room #collection-exit-confirm{z-index:1020}
 .mq-info-canvas > .collection-time-panel{pointer-events:none;z-index:11}
 /* MQ-116: keep the existing countdown above in-stage overlays. */
 .collection-stage > .collection-time-panel:not([hidden]),.collection-detail-stage .detail-header .collection-time-panel:not([hidden]){z-index:1030;pointer-events:none}
@@ -6757,3 +6723,590 @@ html.mq-viewport-landscape-pinned body {
   display:grid; place-items:center; pointer-events:none;
 }
 .mq-charge .ws2-time-hourglass[hidden] {display:none}
+
+/* MQ-118: two controls shared by every collection screen, on the 1400x1050 canvas.
+   Red x = leave the collection. Navy return arrow = one screen back, always left of the x. */
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon,
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon,
+#collection-stage :is(#collection-item-button,#incubator-room-button,#fusion-lab-button) {
+  position:absolute;
+  top:28px;
+  box-sizing:border-box;
+  width:65px;
+  min-width:65px;
+  max-width:65px;
+  height:65px;
+  min-height:65px;
+  max-height:65px;
+  margin:0;
+  border-radius:12px;
+}
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon,
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon {
+  z-index:25;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  line-height:1;
+  cursor:pointer;
+}
+/* Three 65px slots from the right edge, 12px apart: x, return arrow or items, incubator. */
+#collection-stage #collection-item-button { right:105px; }
+#collection-stage #incubator-room-button { right:182px; }
+/* The fusion lab takes the next slot, or the incubator's while that is still locked. */
+#collection-stage #fusion-lab-button { right:259px; }
+#collection-stage #incubator-room-button[hidden] + #fusion-lab-button { right:182px; }
+/* Below the exit question (1020) and the clock (1030). */
+#collection-stage > #fusion-lab-scene { z-index:1010!important; }
+/* The category tabs are outside the stage and would open a page behind the lab. */
+.collection-screen.is-fusion-lab .collection-categories { visibility:hidden; }
+:is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon {
+  right:28px;
+  border:2px solid #ffc0b7;
+  background:linear-gradient(#ce4a3b,#8b221d);
+  box-shadow:0 5px 0 #47110e;
+}
+:is(#collection-back,#detail-back,#incubator-room-back,#collection-item-back,.mq-info-close,.incubator-picker-close).collection-back-icon {
+  right:105px;
+  border:2px solid #a5eaff;
+  background:linear-gradient(#214e80,#0c294f);
+  box-shadow:0 5px 0 #06152c;
+}
+.collection-back-icon > svg {
+  display:block;
+  width:36px;
+  height:36px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+/* The picker is inset 16px with a 3px border; keep its arrow on the same canvas point. */
+#incubator-room .incubator-picker > .incubator-picker-close.collection-back-icon { top:9px; right:86px; }
+/* The garage top has nothing to go back to. */
+.collection-stage:not(.is-category-view) #collection-back.collection-back-icon { display:none; }
+.collection-screen.is-capsule-select .collection-stage #collection-back.collection-back-icon { display:flex; }
+.collection-screen.is-phonics-reward-select .collection-stage #collection-back.collection-back-icon { display:none; }
+/* This panel already has its own cancel choice. */
+.collection-item-dialog:has(#collection-item-target-panel:not([hidden])) #collection-item-back.collection-back-icon { display:none; }
+.collection-stage > #collection-exit-confirm { z-index:1020; }
+.mq-info-canvas > #collection-exit-confirm { z-index:10002; }
+.mq-info-canvas > .collection-time-panel { z-index:10003; }
+
+/* MQ-31: metal octagon switch between the super robot with its buddy and the beast. */
+.detail-mode-switch { position:absolute; z-index:7; top:22px; right:212px; display:flex; gap:14px; }
+.detail-mode-switch[hidden] { display:none; }
+.detail-mode-switch button {
+  box-sizing:border-box; width:104px; height:104px; margin:0; padding:0; border:0; display:grid; place-items:center; cursor:pointer;
+  background:url("./assets/ui/collection_detail/mode_button_off.svg") center/100% 100% no-repeat;
+  filter:drop-shadow(0 5px 4px rgba(0,8,28,.6)); transform:scale(.84); transition:transform .18s ease-out;
+}
+.detail-mode-switch button > img { width:66px; height:66px; opacity:.62; filter:drop-shadow(0 2px 0 rgba(0,0,0,.7)); pointer-events:none; }
+.detail-mode-switch button[aria-pressed="true"] {
+  background-image:url("./assets/ui/collection_detail/mode_button_on.svg"); transform:none;
+  filter:drop-shadow(0 0 3px #fff6c8) drop-shadow(0 0 11px rgba(255,190,40,.95)) drop-shadow(0 5px 4px rgba(0,8,28,.5));
+}
+.detail-mode-switch button[aria-pressed="true"] > img { opacity:1; filter:drop-shadow(0 2px 1px rgba(90,35,0,.9)); }
+.detail-mode-switch button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+/* Focus returning from a sheet must not scroll the picture sideways under the fixed header. */
+.collection-detail-stage .detail-picture { overflow:clip; }
+
+/* MQ-37: small mode medals on the garage cards. Four fit above the name band. */
+.card-mode-medals { position:absolute; z-index:6; left:6px; top:4px; display:flex; flex-direction:column; gap:0; pointer-events:none; }
+.card-mode-medals > i {
+  width:37px; height:37px; display:grid; place-items:center; filter:drop-shadow(0 2px 2px rgba(0,10,40,.7));
+  background:url("./assets/ui/collection_detail/mode_button_on.svg") center/100% 100% no-repeat;
+}
+.card-mode-medals img { width:26px; height:26px; filter:drop-shadow(0 1px 1px rgba(90,35,0,.9)); }
+.phonics-scan-showcase .is-phonics-art-only .card-mode-medals { display:none; }
+
+/* MQ-74: reopen the guide of this incubator from its picker, just left of the return button. */
+#incubator-room .incubator-guide-button{
+  position:absolute;right:163px;top:9px;z-index:1;height:65px;padding:0 24px;box-sizing:border-box;
+  border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#2878b8,#123769);box-shadow:0 5px 0 #06152c;
+  color:#fff;font-size:28px;font-weight:900;white-space:nowrap;touch-action:manipulation;
+}
+#incubator-room .incubator-guide-button:focus-visible{outline:3px solid #91eaff;outline-offset:3px}
+
+/* MQ-30: motion of the earned forms. The vehicle detail replays the motions of the vehicle, robot and super robot
+   lists one after another in evolution order (the list keyframes, repeated every 10s). The beast and the buddy
+   move the same way on the detail and on their lists. */
+@keyframes mq-detail-vehicle-sway {
+  0%,10.2%,100% { translate:0 0; }
+  2.1% { translate:-5px 0; }
+  4.8% { translate:5px 0; }
+  7.5% { translate:-3px 0; }
+}
+@keyframes mq-detail-robot-jump {
+  0%,9.6%,100% { translate:0 0; }
+  2.1% { translate:0 -17px; }
+  6.9% { translate:0 -21px; }
+}
+@keyframes mq-detail-robot-dust {
+  0%,8.4%,100% { opacity:0; transform:translateX(-100%) scale(.25); }
+  9.9% { opacity:.65; transform:translateX(-100%) scale(.9); }
+  15% { opacity:0; transform:translateX(-100%) scale(1.45); }
+}
+/* An egg about to hatch rattles quickly on its base: one burst, a breath, then a shorter burst. */
+@keyframes mq-egg-wobble {
+  0%,9%,13%,19%,100% { rotate:0deg; }
+  1%,3%,5%,7% { rotate:-7deg; }
+  2%,4%,6%,8% { rotate:7deg; }
+  14%,16%,18% { rotate:-5deg; }
+  15%,17% { rotate:5deg; }
+}
+/* A buddy shivers with excitement, then gives one small hop. */
+@keyframes mq-buddy-hop {
+  0%,17%,100% { translate:0 0; rotate:0deg; }
+  1%,3%,5% { translate:-2.5px 0; rotate:-1.2deg; }
+  2%,4%,6% { translate:2.5px 0; rotate:1.2deg; }
+  7.5% { translate:0 0; rotate:0deg; }
+  10% { translate:0 -14px; }
+  12.5% { translate:0 0; }
+  14.5% { translate:0 -5px; }
+}
+/* Light from six directions gathers in the beast; it draws itself in, then swells with power. */
+@keyframes mq-beast-power {
+  0%,3%,18%,100% { scale:1; filter:var(--beast-filter); }
+  6.5% { scale:.93; filter:var(--beast-filter) brightness(1.1); }
+  8.5% { scale:1.08; filter:var(--beast-filter) brightness(1.45); }
+  12% { scale:1.06; filter:var(--beast-filter) brightness(1.28); }
+}
+@keyframes mq-beast-rays {
+  0% { opacity:0; scale:1.25; }
+  2% { opacity:1; scale:1; }
+  6.5% { opacity:1; scale:.12; }
+  7.5%,100% { opacity:0; scale:.05; }
+}
+@keyframes mq-beast-flash {
+  0%,5.8% { opacity:0; scale:.1; }
+  7.5% { opacity:1; scale:.55; }
+  10% { opacity:.75; scale:1; }
+  15%,100% { opacity:0; scale:1.25; }
+}
+#collection-detail-screen .detail-evolution-layout { --motion-duration:10s; }
+#collection-detail-screen .detail-evolution-layout.is-two-up .detail-evolution-slot { position:relative; }
+#collection-detail-screen .detail-evolution-label { z-index:3; }
+#collection-detail-screen .detail-egg { transform-origin:center 94%; }
+#collection-detail-screen .detail-slot-robot::after,
+#collection-detail-screen .detail-slot-super::before,
+#collection-detail-screen .detail-slot-super::after { content:""; position:absolute; pointer-events:none; opacity:0; }
+#collection-detail-screen .detail-slot-robot::after {
+  z-index:2; left:50%; bottom:9%; width:75%; height:18%; transform:translateX(-100%) scale(.25);
+  background:radial-gradient(ellipse at center,rgba(193,171,127,.88) 0%,rgba(195,172,135,.58) 38%,transparent 78%);
+}
+/* The pillar of light of the super robot list, at the size of the detail artwork. */
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::before,
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::after {
+  z-index:2; left:50%; bottom:11%; height:170%; border-radius:0 0 18px 18px; transform-origin:50% 100%;
+}
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::before {
+  width:66%; margin-left:-33%;
+  background:linear-gradient(to top,rgba(74,215,255,.08),rgba(139,235,255,.78) 22%,rgba(236,252,255,.92) 74%,rgba(255,255,255,.16));
+  box-shadow:0 0 36px 18px rgba(58,202,255,.6),0 0 78px 36px rgba(48,157,255,.3); filter:blur(10px);
+}
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::after {
+  width:18%; margin-left:-9%;
+  background:linear-gradient(to top,rgba(255,238,157,.08),#fff7c7 22%,#fff 54%,rgba(181,244,255,.9) 90%,rgba(255,255,255,.2));
+  box-shadow:0 0 18px 8px rgba(255,255,255,.98),0 0 45px 20px rgba(94,225,255,.72); filter:blur(1.5px);
+}
+/* Six wedges pointing at the beast; shrinking the wheel makes them rush in. */
+#collection-detail-screen .shows-beast .detail-slot-super::before,
+.collection-scene-item-beast::before {
+  content:""; position:absolute; z-index:2; pointer-events:none; opacity:0; aspect-ratio:1; border-radius:50%;
+  background:repeating-conic-gradient(from 24deg,transparent 0deg,rgba(80,205,255,.95) 2.5deg,#fff 5deg 7deg,rgba(255,214,90,.95) 9.5deg,transparent 12deg 60deg);
+  -webkit-mask-image:radial-gradient(circle,transparent 16%,#000 28%,#000 56%,transparent 70%);
+  mask-image:radial-gradient(circle,transparent 16%,#000 28%,#000 56%,transparent 70%);
+}
+#collection-detail-screen .shows-beast .detail-slot-super::after,
+.collection-scene-item-beast::after {
+  content:""; position:absolute; z-index:2; pointer-events:none; opacity:0; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,rgba(255,244,190,.88) 18%,rgba(255,214,90,.5) 34%,rgba(96,212,255,.4) 48%,rgba(190,240,255,.85) 58%,rgba(96,212,255,0) 68%);
+}
+#collection-detail-screen .shows-beast .detail-slot-super::before { left:-65%; top:-54%; width:230%; }
+#collection-detail-screen .shows-beast .detail-slot-super::after { left:-45%; top:-40%; width:190%; }
+.collection-scene-item-beast::before { left:-35%; top:-30%; width:170%; }
+.collection-scene-item-beast::after { left:-15%; top:-10%; width:130%; }
+
+#collection-detail-screen .is-animated .detail-slot-vehicle .detail-character:not(.is-grayscale) { animation:mq-detail-vehicle-sway var(--motion-duration) linear .5s infinite; }
+#collection-detail-screen .is-animated.has-robot .detail-slot-robot .detail-character { animation:mq-detail-robot-jump var(--motion-duration) linear 1.7s infinite; }
+#collection-detail-screen .is-animated.has-robot .detail-slot-robot::after { animation:mq-detail-robot-dust var(--motion-duration) linear 1.7s infinite; }
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super .detail-character { animation:mq-super-summon-charge var(--motion-duration) linear 3.2s infinite; }
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super::before,
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super::after { animation:mq-super-summon-beam var(--motion-duration) linear 3.2s infinite; }
+#collection-detail-screen .detail-character.is-beast-mode { --beast-filter:drop-shadow(6px 17px 12px rgba(0,5,19,.72)); }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super .detail-character { animation:mq-beast-power var(--motion-duration) ease-out 3.2s infinite; }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super::before { animation:mq-beast-rays var(--motion-duration) ease-in 3.2s infinite; }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super::after { animation:mq-beast-flash var(--motion-duration) ease-out 3.2s infinite; }
+#collection-detail-screen .is-animated .detail-egg { animation:mq-egg-wobble var(--motion-duration) linear 5s infinite; }
+#collection-detail-screen .is-animated .detail-egg.is-buddy { animation-name:mq-buddy-hop; }
+
+/* The two lists. The beasts start out of order at uneven moments, and their loops differ slightly in length,
+   so the order and the gaps keep changing like the other lists. */
+.collection-scene-item-beast { --motion-delay:2.7s; --motion-loop:10.7s; --beast-filter:brightness(1); }
+.collection-scene-item-beast:nth-child(2) { --motion-delay:7.2s; --motion-loop:9.1s; }
+.collection-scene-item-beast:nth-child(3) { --motion-delay:5.9s; --motion-loop:11.9s; }
+.collection-scene-item-beast:nth-child(4) { --motion-delay:.5s; --motion-loop:9.8s; }
+.collection-scene-item-beast .collection-scene-art { animation:mq-beast-power var(--motion-loop) ease-out var(--motion-delay) infinite; transform-origin:center 82%; }
+.collection-scene-item-beast::before { animation:mq-beast-rays var(--motion-loop) ease-in var(--motion-delay) infinite; }
+.collection-scene-item-beast::after { animation:mq-beast-flash var(--motion-loop) ease-out var(--motion-delay) infinite; }
+.collection-scene-item-buddy .collection-scene-art { animation:mq-buddy-hop 10s ease-in-out var(--motion-delay,.6s) infinite; }
+.collection-scene-item-buddy:nth-child(2) { --motion-delay:5.1s; }
+.collection-scene-item-buddy:nth-child(3) { --motion-delay:2.4s; }
+.collection-scene-item-buddy:nth-child(4) { --motion-delay:7.7s; }
+.collection-scene-item-buddy:nth-child(5) { --motion-delay:4.2s; }
+.collection-scene-item-buddy:nth-child(6) { --motion-delay:9.4s; }
+.collection-scene-item-buddy:nth-child(7) { --motion-delay:1.5s; }
+.collection-scene-item-buddy:nth-child(8) { --motion-delay:6.8s; }
+.collection-scene-item-buddy:nth-child(9) { --motion-delay:3.3s; }
+.collection-scene-item-buddy:nth-child(10) { --motion-delay:8.5s; }
+/* Switching the form: the super robot and its buddy merge into the beast, or the beast splits back into them.
+   app.js moves data-form-switch from "…-out" (380ms) to "…-in" (460ms); the artwork is swapped under the flash. */
+.detail-form-flash {
+  position:absolute; z-index:7; left:-45%; top:-40%; width:190%; aspect-ratio:1; border-radius:50%; pointer-events:none; opacity:0;
+  background:radial-gradient(circle,#fff 0%,#fff 24%,rgba(255,240,170,.9) 36%,rgba(255,205,80,.55) 48%,rgba(150,230,255,.85) 58%,rgba(96,212,255,0) 68%);
+}
+@keyframes mq-form-charge { 0% { opacity:0; scale:.1; } 45% { opacity:.55; scale:.28; } 100% { opacity:1; scale:.92; } }
+@keyframes mq-form-burst { 0% { opacity:1; scale:.92; } 35% { opacity:.8; scale:1.08; } 100% { opacity:0; scale:1.45; } }
+@keyframes mq-form-gather { 0% { translate:0 0; scale:1; } 25% { translate:0 0; scale:1.04; } 100% { translate:0 -70px; scale:.62; filter:brightness(2.4); } }
+@keyframes mq-form-appear { 0% { translate:0 -70px; scale:.62; filter:brightness(2.4); } 55% { translate:0 0; scale:1.07; filter:brightness(1.35); } 100% { translate:0 0; scale:1; filter:brightness(1); } }
+@keyframes mq-buddy-merge { 0% { translate:0 0; scale:1; opacity:1; } 25% { translate:14px 10px; scale:1.06 .92; opacity:1; } 85% { opacity:1; } 100% { translate:-225px -230px; scale:.2; opacity:0; } }
+@keyframes mq-buddy-split { 0% { translate:-225px -230px; scale:.2; opacity:0; } 15% { opacity:1; } 60% { translate:18px -46px; scale:1.04; } 82% { translate:0 0; scale:1.05 .93; } 100% { translate:0 0; scale:1; opacity:1; } }
+#collection-detail-screen [data-form-switch$="-out"] .detail-form-flash { animation:mq-form-charge .38s ease-in both; }
+#collection-detail-screen [data-form-switch$="-in"] .detail-form-flash { animation:mq-form-burst .46s ease-out both; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch$="-out"] .detail-slot-super .detail-character.detail-character { animation:mq-form-gather .38s ease-in both; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch$="-in"] .detail-slot-super .detail-character.detail-character { animation:mq-form-appear .46s ease-out both; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch] .detail-slot-super.detail-slot-super::before,
+#collection-detail-screen .detail-evolution-layout[data-form-switch] .detail-slot-super.detail-slot-super::after { animation:none; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch="beast-out"] .detail-egg.is-buddy { animation:mq-buddy-merge .38s ease-in both; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch="super-robot-out"] .detail-egg.is-buddy { animation:none; opacity:0; }
+#collection-detail-screen .detail-evolution-layout[data-form-switch="super-robot-in"] .detail-egg.is-buddy { animation:mq-buddy-split .46s ease-out both; }
+@media (prefers-reduced-motion:reduce) {
+  #collection-detail-screen .detail-evolution-layout .detail-character,
+  #collection-detail-screen .detail-evolution-layout .detail-egg,
+  #collection-detail-screen .detail-evolution-layout .detail-evolution-slot::before,
+  #collection-detail-screen .detail-evolution-layout .detail-evolution-slot::after,
+  .collection-scene-item-beast::before,
+  .collection-scene-item-beast::after { animation:none !important; }
+}
+/* MQ-58: weekly guide to the three touches of a category list. 1em = 10px on an 1180x820 iPad. */
+.collection-guide{
+  font-size:min(calc(84vw / 99.6),calc(88vh / 57));
+  box-sizing:border-box;width:99.6em;height:57em;max-width:none;max-height:none;margin:auto;padding:2.2em 3em;overflow:hidden;
+  border:.5em solid #c9d3df;border-radius:3em;background:linear-gradient(#22324d,#101a2d);
+  box-shadow:0 0 0 .3em #44546b,0 1.8em 5em rgba(0,0,0,.66),inset 0 0 0 .3em #0a1220;
+  color:#fff;font-family:"Noto Sans JP",sans-serif;font-weight:900;text-align:center;
+}
+.collection-guide::backdrop{background:rgba(4,16,44,.72)}
+.collection-guide :is(h2,h3,p){margin:0;font-weight:900}
+.collection-guide h2{font-size:3.8em;line-height:1.45;letter-spacing:.04em}
+.collection-guide h2 b{color:#ffd84a}
+.guide-cards{display:flex;gap:1.8em;margin-top:1.6em}
+.guide-cards section{flex:1 1 0;min-width:0;height:36.2em;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
+.guide-cards h3{font-size:2.6em;line-height:2.35;white-space:nowrap;color:#fff;background:linear-gradient(#2a86d2,#14539a)}
+.guide-cards .is-double h3{background:linear-gradient(#8a5be0,#5b2fb0)}
+.guide-cards .is-drag h3{background:linear-gradient(#35ab62,#157a3f)}
+.guide-cards p{font-size:2.7em;line-height:1.35;white-space:nowrap}
+.guide-art{position:relative;width:30em;height:20.4em;margin:auto}
+.guide-art>*{position:absolute}
+.guide-art svg{overflow:visible;fill:none}
+.guide-art .guide-hand{width:9em;fill:#fff;stroke:#12294d;stroke-width:5;stroke-linejoin:round}
+.guide-ring{box-sizing:border-box;width:5.4em;height:5.4em;border:.6em solid #ff7a1a;border-radius:50%}
+.is-tap .guide-main{width:17em;left:6.2em;top:.8em}
+.is-tap .guide-ring{left:18em;top:7.5em}
+.is-tap .guide-hand{left:17.8em;top:9.2em}
+.is-double .guide-main{width:12.8em;left:.6em;top:4.2em}
+.is-double .guide-after{width:13.6em;left:16.4em;top:1.2em}
+.guide-chevron{width:4em;left:13.2em;top:6.6em;stroke:#1f8fe8;stroke-width:8}
+.is-double .guide-ring{width:4.6em;height:4.6em;left:7.7em;top:8.5em}
+.is-double .guide-ring.is-outer{width:7.2em;height:7.2em;left:6.4em;top:7.2em;border-width:.5em}
+.is-double .guide-hand{left:7.4em;top:10em}
+.is-drag .guide-from{width:12.8em;left:.4em;top:5.2em;opacity:.3}
+.is-drag .guide-main{width:14em;left:8em;top:.2em;filter:drop-shadow(0 1.2em .6em rgba(0,0,0,.4))}
+.is-drag .guide-after{width:11.6em;left:18.4em;top:6.6em}
+.guide-path{inset:0;width:30em;height:19em}
+.guide-line{stroke:#ff7a1a;stroke-width:8;stroke-dasharray:14 9}
+.guide-head{fill:#ff7a1a}
+.is-drag .guide-hand{width:8em;left:13.6em;top:8.4em}
+.collection-guide button{
+  width:9.7em;height:2.2em;margin:.6em 0 0;padding:0;box-sizing:border-box;border:.1em solid #ffe3a3;border-radius:.65em;
+  background:linear-gradient(#ff8a2b,#d9400f);box-shadow:0 .16em #7c2106;color:#fff;
+  font:900 3.1em/1 "Noto Sans JP",sans-serif;touch-action:manipulation;
+}
+.collection-guide button:active{transform:translateY(.08em)}
+
+/* MQ-51: top screen. Coordinates come from the 1448x1086 design, scaled to the 1400x1050 stage.
+   The avatar frame is fixed, so tall helmets and capes never change the size of the child. */
+.top-player-avatar {
+  position:absolute;
+  left:122.8px;
+  top:490.7px;
+  width:222.4px;
+  height:314.2px;
+  pointer-events:none;
+}
+.top-player-avatar img { position:relative; display:block; width:100%; height:100%; }
+.top-player-avatar canvas { position:absolute; inset:0; width:100%; height:100%; }
+.top-player-avatar img[hidden],.top-player-avatar canvas[hidden] { display:none; }
+.top-player-avatar:has(img:not([hidden]))::before {
+  content:"";
+  position:absolute;
+  left:18%;
+  top:85.5%;
+  width:64%;
+  height:7%;
+  border-radius:50%;
+  background:radial-gradient(closest-side,rgba(18,30,20,.55),rgba(18,30,20,0));
+}
+/* Only the letters used here, cut from M PLUS Rounded 1c Black and Baloo 2 ExtraBold (SIL OFL 1.1, see notice-*-OFL.txt). */
+@font-face { font-family:"Mique Notice Text"; src:url("./assets/ui/top/notice-text.woff2") format("woff2"); font-display:block; }
+@font-face { font-family:"Mique Notice Number"; src:url("./assets/ui/top/notice-number.woff2") format("woff2"); font-display:block; }
+/* Speech bubble above the avatar while the next level is near. The tail touches the top of the head (--head-top, set by level-up-notice.js). */
+.level-up-notice {
+  position:absolute;
+  left:50%;
+  top:calc(var(--head-top,15%) - 129px);
+  margin-left:-171.25px;
+  width:342.5px;
+  height:135px;
+  pointer-events:none;
+}
+.level-up-notice[hidden] { display:none; }
+.level-up-notice svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke-linejoin:round; filter:drop-shadow(0 5px 2px rgba(9,19,61,.5)); }
+.level-up-notice p {
+  position:absolute;
+  left:27px;
+  right:27px;
+  top:12px;
+  height:92.7px;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  color:#10194c;
+  font:400 28px/1.18 "Mique Notice Text","Hiragino Maru Gothic ProN",sans-serif;
+  letter-spacing:-.045em;
+  -webkit-text-stroke:1.1px currentColor;
+}
+.level-up-notice span { white-space:nowrap; margin-right:-.3em; font-size:32.3px; }
+.level-up-notice .level-up-notice-points { margin-right:0; font-size:28px; }
+.level-up-notice b { margin:0 .05em; color:#dc3d12; font:400 2.2em/.72 "Mique Notice Number","Mique Notice Text",sans-serif; letter-spacing:0; -webkit-text-stroke:1.6px currentColor; }
+.top-action-row {
+  position:absolute;
+  left:64.8px;
+  top:789.2px;
+  height:188px;
+  display:flex;
+  align-items:center;
+}
+.top-player-plate { position:relative; flex:none; width:338.4px; height:188px; }
+.top-player-plate[hidden] { display:block; visibility:hidden; }
+.top-player-plate > img { display:block; width:100%; height:100%; }
+.profile-switch-button {
+  position:absolute;
+  left:16.8%;
+  top:26%;
+  width:66%;
+  height:29%;
+  display:grid;
+  place-items:center;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:999px;
+  color:#10264d;
+  background:transparent;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.profile-switch-button strong {
+  font:900 36.7px/1 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+  white-space:nowrap;
+}
+.profile-switch-button:active { background:rgba(22,72,140,.18); }
+.profile-switch-button:active strong { transform:translateY(2px); }
+.profile-switch-button:focus-visible { outline:5px solid rgba(255,225,50,.95); outline-offset:2px; }
+/* Digits only, cut from Russo One (SIL OFL 1.1, see level-number-OFL.txt). */
+@font-face { font-family:"Mique Level"; src:url("./assets/ui/top/level-number.woff2") format("woff2"); font-display:block; }
+.top-level-value {
+  position:absolute;
+  left:0;
+  right:0;
+  top:66.2%;
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  color:#3a4250;
+  white-space:nowrap;
+  font:800 24px/1 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+  pointer-events:none;
+}
+.top-level-value[hidden] { display:none; }
+/* The number glows like the two lamps on the plate, so it needs the same dark slot behind it. */
+.top-level-value b {
+  min-width:54px;
+  padding:2px 12px 3px;
+  box-sizing:border-box;
+  border-radius:999px;
+  color:#e6fdff;
+  background:#07141f;
+  box-shadow:inset 0 0 6px #00d9ff,0 0 5px rgba(0,217,255,.8);
+  font:400 28px/1 "Mique Level","Hiragino Maru Gothic ProN",sans-serif;
+  text-align:center;
+  text-shadow:0 0 3px #5ff4ff,0 0 7px #00e1ff,0 0 12px #00c8ff;
+}
+.top-image-buttons {
+  position:relative;
+  flex:none;
+  width:865.3px;
+  height:145px;
+  margin-left:59.9px;
+  border-radius:33px;
+  background:rgba(255,255,255,.8);
+  box-shadow:0 7px 18px rgba(4,39,87,.16);
+}
+.top-image-button { position:absolute; top:50%; transform:translateY(-50%); }
+.top-image-button:active:not(:disabled) { transform:translateY(calc(-50% + 3px)); }
+#start-button { left:23.6px; width:388.5px; }
+#top-collection-button { left:433.1px; width:407.6px; }
+/* Bottom right: for families, ending at the white panel's right edge. */
+.start-screen .top-footer-tools { left:auto; right:71.6px; bottom:14px; max-width:none; }
+.start-screen .top-footer-tools .parent-settings-button { height:46px; min-height:46px; padding:4px 22px; font-size:21px; }
+.start-screen .top-footer-tools .top-reload-button { width:46px; height:46px; min-width:46px; line-height:43px; font-size:27px; }
+.start-screen .top-footer-tools .start-version,
+.start-screen .top-footer-tools .start-version.is-preview {
+  color:#fff;
+  font-size:20px;
+  font-weight:700;
+  overflow:visible;
+  text-shadow:0 0 3px rgba(0,20,40,.95),0 0 6px rgba(0,20,40,.8),0 1px 2px rgba(0,20,40,.95);
+}
+/* A dark, translucent button disappears on the grass, so this one is solid. */
+.start-screen .top-footer-tools .top-reload-button { opacity:1; border-color:transparent; color:#123a61; background:rgba(255,255,255,.94); }
+/* Top right corner: for developers only, so small and translucent. */
+.start-screen .top-developer-tools { top:4px; right:4px; bottom:auto; gap:5px; }
+.start-screen .top-developer-tools .admin-settings-button { width:30px; height:30px; min-width:30px; line-height:28px; font-size:17px; }
+.start-screen .top-developer-tools .start-version,
+.start-screen .top-developer-tools .start-version.is-preview { font-size:12px; font-weight:400; opacity:.78; text-shadow:0 1px 2px rgba(0,0,0,.8); }
+
+/* MQ-142: the player in the garage header, on the 1400x1050 canvas. Shown only with the player's own title;
+   vehicle choices and category lists keep their own headers. scripts/collection-player.js places the avatar and title. */
+.collection-player-plate,.collection-player-avatar { display:none; }
+.collection-stage:not(.is-category-view) .collection-header.has-player .collection-player-plate {
+  position:absolute;
+  left:27px;
+  top:21px;
+  display:block;
+  width:294px;
+  height:88px;
+  padding:0;
+  border:0;
+  border-radius:16px;
+  background:none;
+  box-shadow:none;
+  color:#fff;
+  cursor:pointer;
+}
+/* The picture has a clear margin; the button covers only the metal, so cards below stay tappable. */
+.collection-player-plate > img { position:absolute; left:-4.5px; top:-27.1px; width:303px; height:143.3px; max-width:none; pointer-events:none; }
+.collection-player-plate:active > img { filter:brightness(1.2); }
+.collection-player-plate:focus-visible { outline:3px solid #ffdf66; outline-offset:2px; }
+.collection-player-slot { position:absolute; left:19.5px; width:255px; height:36px; display:flex; align-items:center; justify-content:center; line-height:1; }
+.collection-player-slot b,.player-detail [data-fit-width] { flex:none; width:max-content; white-space:nowrap; transform-origin:center; font-weight:700; }
+.collection-player-level { top:7px; color:#ffdf66; font-size:31px; }
+.collection-player-rank { top:44px; color:#fff; font-size:22.5px; }
+.collection-stage:not(.is-category-view) .collection-header.has-player .collection-player-avatar:not([hidden]) {
+  position:absolute;
+  left:386px;
+  top:-14px;
+  display:block;
+  width:110px;
+  height:157px;
+  clip-path:inset(0 0 9%); /* The clear margin below the shoes must not cover the cards. */
+  cursor:pointer;
+}
+.collection-player-avatar:active { filter:brightness(1.2); }
+.collection-header.has-player #collection-header-title {
+  left:var(--collection-title-left, 50%);
+  width:max-content;
+  white-space:nowrap;
+  transform:scaleX(var(--collection-title-scale, 1));
+  transform-origin:left center;
+}
+
+/* The player sheet follows the approved 1536x1067 sample, converted to canvas pixels. */
+.player-detail { position:absolute; z-index:80; inset:0; color:#fff; background:rgba(2,9,32,.65); }
+.player-detail[hidden] { display:none; }
+/* The tabs lie outside the stage: dim them alike and keep them from opening a page behind the sheet. */
+.collection-screen:has(#player-detail:not([hidden])) .collection-categories { filter:brightness(.4); pointer-events:none; }
+.player-detail-card { position:absolute; left:142px; top:156.5px; width:1116px; height:737px; }
+.player-detail-card p,.player-detail-card h3 { margin:0; }
+.player-detail-frame { position:absolute; inset:0; width:100%; height:100%; }
+.player-detail-heading { position:absolute; left:124px; top:42px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
+.player-detail-heading > div { display:flex; align-items:baseline; gap:86px; line-height:1.15; }
+#player-detail-level { color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:51px; }
+#player-detail-rank { font-size:44px; }
+#player-detail-rank rt { font-size:.36em; letter-spacing:.1em; }
+.player-detail-card::before,.player-detail-card::after,.player-detail-next::before { content:""; position:absolute; z-index:1; background:#254e76; }
+.player-detail-card::before { left:65px; top:139px; width:986px; height:2px; }
+.player-detail-card::after { left:604px; top:184px; width:2px; height:462px; }
+#player-detail-back-button.collection-back-icon {
+  position:absolute;
+  left:1000px;
+  top:46px;
+  box-sizing:border-box;
+  width:65px;
+  height:65px;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border:2px solid #a5eaff;
+  border-radius:12px;
+  color:#fff;
+  background:linear-gradient(#214e80,#0c294f);
+  box-shadow:0 5px 0 #06152c;
+  cursor:pointer;
+}
+.player-detail-name { position:absolute; left:80px; top:170px; width:500px; height:58px; display:flex; align-items:center; justify-content:center; font-size:39px; line-height:1.2; }
+.player-detail-avatar { position:absolute; top:229.5px; width:313px; height:442.6px; }
+.player-detail-avatar.is-front { left:45px; }
+.player-detail-avatar.is-back { left:306px; }
+.player-detail-avatar::before {
+  content:"";
+  position:absolute;
+  left:41px;
+  top:373px;
+  box-sizing:border-box;
+  width:212px;
+  height:40px;
+  border:3px solid #35c9f5;
+  border-radius:50%;
+  background:#0b4f8a;
+  box-shadow:0 4px 0 #0a5c94;
+}
+.player-detail-avatar.is-back::before { left:56px; }
+.player-detail-avatar :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
+.player-detail-avatar :is(img,canvas)[hidden] { display:none; }
+.player-detail-progress { position:absolute; left:605px; top:184px; width:451px; height:462px; text-align:center; font-weight:700; }
+.player-detail-progress p { position:absolute; left:30px; width:391px; display:flex; align-items:center; justify-content:center; line-height:1; white-space:nowrap; }
+.player-detail-progress .player-detail-points-label { top:22px; height:40px; color:#b9e6ff; font-size:32px; }
+.player-detail-progress .player-detail-points { top:85px; height:80px; font-family:Arial,Helvetica,sans-serif; font-size:69px; }
+.player-detail-next[hidden] { display:none; }
+.player-detail-next::before { left:37.5px; top:186px; width:376px; height:2px; }
+.player-detail-progress .player-detail-remaining { top:220px; height:76px; font-size:30px; }
+.player-detail-remaining strong { margin:0 .3em; color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:57px; }
+.player-detail-progress .player-detail-next-level { top:290px; height:80px; color:#ffdf66; font-size:60px; }
+.player-detail-gauge { position:absolute; left:37.5px; top:403px; box-sizing:border-box; width:376px; height:34px; padding:2px; overflow:hidden; border:2px solid #54789c; border-radius:17px; background:#04152b; }
+.player-detail-gauge::before { content:""; display:block; width:calc(var(--fill, 0) * 100%); height:100%; border-radius:13px; background:linear-gradient(#6ff7d0 0 22%,#36ecbc 34%); }
+/* The points at the gauge's right end, so it sits under that end and never in the middle. */
+.player-detail-progress .player-detail-goal { left:37.5px; top:444px; width:376px; box-sizing:border-box; padding-right:4px; height:40px; justify-content:flex-end; color:#b9e6ff; font-family:Arial,Helvetica,sans-serif; font-size:38px; }
+/* Level 50 has no next step: the total alone, in the middle of the column. */
+.player-detail-progress.is-complete .player-detail-points-label { top:140px; }
+.player-detail-progress.is-complete .player-detail-points { top:203px; }

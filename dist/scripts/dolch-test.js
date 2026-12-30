@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 let state=null, timer=0, stepTimer=0, speechDelay=0, speechToken=0;
-function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;try{window.speechSynthesis.cancel();}catch(_){}}
+function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;window.MQEnglishVoice.stop();}
 function stop(){stopSpeech();clearInterval(timer);clearTimeout(stepTimer);timer=stepTimer=0;}
 function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph"+(["Q","t","y"].includes(ch)?" dt-jost":"");span.textContent=ch;node.append(span);}return node;}
 // Expand native ruby into explicit reading + base spans for stable iPad Safari glyph painting.
@@ -53,7 +53,14 @@ function prepareMeaning(vocab){
  })();
  return Promise.all([...images,fonts]);
 }
-function clock(){if(!state)return;let t=Math.floor((Date.now()-state.started)/1000);$("dolch-test-time").textContent=(t>=60?Math.floor(t/60)+"分"+t%60+"秒":t+"秒");}
+// While the quit confirmation is open (pausedAt set) the elapsed time stands still.
+function elapsedSeconds(){return Math.floor(((state.pausedAt||Date.now())-state.started)/1000);}
+function pause(){if(!state||state.pausedAt)return;state.pausedAt=Date.now();if(state.phase==="result")clearTimeout(stepTimer);}
+function resume(){if(!state||!state.pausedAt)return;state.started+=Date.now()-state.pausedAt;state.pausedAt=0;if(state.phase==="result")armFinish();else clock();}
+// 結果画面のボタンが押されないときは、autoMs 後に自動で進む。確認中と、別のアプリを見ている間は進まない。
+function armFinish(){clearTimeout(stepTimer);stepTimer=0;if(state?.autoMs)stepTimer=setTimeout(()=>{if(document.hidden)armFinish();else pressFinish();},state.autoMs);}
+function pressFinish(){if(!state||state.phase!=="result")return;const callback=state.onComplete;stop();state=null;callback();}
+function clock(){if(!state)return;let t=elapsedSeconds();$("dolch-test-time").textContent=(t>=60?Math.floor(t/60)+"分"+t%60+"秒":t+"秒");}
 function render(){
  if(!state)return;
  const s=state,meaning=s.phase==="meaning",result=s.phase==="result",grid=$("dolch-test-board");
@@ -90,21 +97,21 @@ function speakThree({first=false}={}){
  const s=state;if(!s||s.phase==="result"||s.locked||s.speaking||(!first&&s.phase==="spelling"&&!s.heard))return;
  if(first){if(s.heard||s.phase!=="spelling")return;s.heard=true;}
  s.speaking=true;render();
- if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=="function"){s.speaking=false;render();return;}
  stopSpeech();const token=speechToken,current=s.words[s.index];let count=0;
  const utter=()=>{
   if(state!==s||token!==speechToken||s.words[s.index]!==current)return;
-  const u=new SpeechSynthesisUtterance(current.word.toLowerCase());u.lang="en-US";u.rate=.85;u.pitch=1.2;u.volume=1;
-  const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().replace("_","-")==="en-us");if(voice)u.voice=voice;
-  u.onend=()=>{if(state!==s||token!==speechToken)return;if(++count<3)speechDelay=setTimeout(utter,800);else{s.speaking=false;render();}};
-  u.onerror=()=>{if(state!==s||token!==speechToken)return;s.speaking=false;render();};
-  window.speechSynthesis.speak(u);
+  window.MQEnglishVoice.speak(current.word,{
+   onend(){if(state!==s||token!==speechToken)return;if(++count<3)speechDelay=setTimeout(utter,800);else{s.speaking=false;render();}},
+   onerror(){if(state!==s||token!==speechToken)return;s.speaking=false;render();}
+  });
  };utter();
 }
 function replay(){speakThree();}
+let getAudio=()=>null;
+function connect(provider){getAudio=provider;}
 function beep(ok){
  try{
-  const ctx=state.getAudio();
+  const ctx=getAudio();
   const notes=ok?[[620,0,.12],[880,.07,.15]]:[[170,0,.4]];
   for(const [hz,delay,len] of notes){const o=ctx.createOscillator(),g=ctx.createGain();o.type=ok?"sine":"sawtooth";o.frequency.value=hz;
    g.gain.setValueAtTime(.0001,ctx.currentTime+delay);g.gain.exponentialRampToValueAtTime(.15,ctx.currentTime+delay+.015);
@@ -114,15 +121,35 @@ function beep(ok){
 }
 function readHistory(id,part){try{const v=JSON.parse(localStorage.getItem(historyKey(id,part)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
 function historyKey(id,part){return "mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part3"?".part3":part==="part2"?".part2":"");}
+// MQ-154：保存の失敗を記録する。記録の部品がなくても、記録で失敗しても、テストはそのまま続く。
+function noteSaveFailure(key,value,error){try{let storage=null;try{storage=localStorage;}catch(_){}window.MQProfileStorage?.recordSaveFailure?.({operation:"dolchPersist",target:"dolchHistory",key,value,error,storage});}catch(_){}}
 function persist(){
- const s=state,h=readHistory(s.profileId,s.part),run={at:new Date().toISOString(),english:s.score.spelling,meaning:s.score.meaning,seconds:Math.floor((Date.now()-s.started)/1000),mistakes:s.mistakes};
+ const s=state,h=readHistory(s.profileId,s.part),run={at:new Date().toISOString(),english:s.score.spelling,meaning:s.score.meaning,seconds:elapsedSeconds(),mistakes:s.mistakes,...(s.day?{lesson:true,day:s.day}:{}),...(s.testFirst?{testFirst:true}:{})};
+ if(!s.record)return run;
  h.runs.push(run);for(const word of s.words){const k=word.word,v=h.words[k]||{sessions:0,spellingWrong:0,meaningWrong:0,spellingFirstTry:0,meaningFirstTry:0};v.sessions++;v.spellingWrong+=s.mistakes[k].spelling;v.meaningWrong+=s.mistakes[k].meaning;if(!s.mistakes[k].spelling)v.spellingFirstTry++;if(!s.mistakes[k].meaning)v.meaningFirstTry++;h.words[k]=v;}
- try{localStorage.setItem(historyKey(s.profileId,s.part),JSON.stringify(h));}catch(e){console.warn("Could not save Dolch test results",e);}
+ let key,value;
+ try{key=historyKey(s.profileId,s.part);value=JSON.stringify(h);localStorage.setItem(key,value);}catch(e){console.warn("Could not save Dolch test results",e);noteSaveFailure(key,value,e);}
+ return run;
 }
 function finish(){
- stop();persist();state.phase="result";render();$("dolch-test-summary").hidden=false;
- $("dolch-test-score-spelling").textContent=state.score.spelling+" / "+state.words.length;
- $("dolch-test-score-meaning").textContent=state.score.meaning+" / "+state.words.length;
+ stop();const run=persist(),extra=state.onResult?.(run)||{};state.phase="result";state.autoMs=extra.autoMs||0;render();armFinish();
+ const total=state.words.length,{spelling,meaning}=state.score,perfect=spelling===total&&meaning===total;
+ $("dolch-test-title").textContent=extra.title||(perfect?"ぜんぶ せいかい！":Math.min(spelling,meaning)>=total*.8?"すごい！ あと すこし！":"さいごまで がんばったね！");
+ $("dolch-test-finish").textContent=extra.action||"のりものをそだてる";
+ for(const [name,score] of [["spelling",spelling],["meaning",meaning]]){
+  $("dolch-test-score-"+name).textContent=score+" / "+total;
+  $("dolch-test-ring-"+name).setAttribute("style","--score:"+(score/total));
+  $("dolch-test-ring-"+name).className="dt-ring dt-ring-"+name+(score===total?" is-full":"");
+ }
+ $("dolch-test-goal").hidden=!extra.goal;
+ $("dolch-test-goal-text").textContent=extra.goal||"";
+ [1,2].forEach(day=>{$("dolch-test-stamp-"+day).className="dt-stamp"+(extra.days>=day?" is-done":"");});
+ $("dolch-test-confetti").innerHTML=perfect||extra.party?confetti():"";
+ $("dolch-test-summary").hidden=false;
+}
+function confetti(){
+ const colors=["#ffc21f","#24a8ff","#ff7d6b","#46c98b"];
+ return Array.from({length:36},(_,i)=>'<i style="left:'+(i*37%100)+"%;background:"+colors[i%4]+";--turn:"+(i*83%360)+"deg;--delay:"+(i*i%17*.08).toFixed(2)+'s"></i>').join("");
 }
 function choose(word){
  const s=state;if(!s||s.locked||s.phase==="result"||(s.phase==="spelling"&&!s.heard)||s.done.has(word))return;
@@ -137,22 +164,25 @@ function choose(word){
  stepTimer=setTimeout(async()=>{stepTimer=0;if(state!==s)return;if(ok&&phase==="spelling")await s.meaningReady;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
 }
 function quit(){if(!state)return;const callback=state.onQuit;stop();state=null;callback();}
-function start({getAudio,profileId,onComplete,onQuit,part="part1"}){
+function requestQuit(){if(!state)return;if(state.onQuitRequest)state.onQuitRequest();else quit();}
+function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=true,testFirst=false,leadMs=0,part="part1"}){
  stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():part==="part2"?window.MQPhonicsWords.getPart2Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
  const count=part==="part3"?20:part==="part2"?16:12;
  if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
  $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
- state={getAudio,words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),onComplete,onQuit};
+ state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest,onResult,day,record,testFirst};
+ window.MQEnglishVoice.prepare(words.map(v=>v.word));
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
  // Start speech in the same user gesture that selected the test mode (iPad Safari).
- speakThree({first:true});
+ // leadMs があるときは、端末の音声出力が起きるまで待つ。
+ if(leadMs)speechDelay=setTimeout(()=>speakThree({first:true}),leadMs);else speakThree({first:true});
  return prepareEnglishFonts(vocab);
 }
 const screen=document.createElement("section");screen.id="dolch-test-screen";screen.className="screen phonics-intro-screen";screen.setAttribute("aria-label","えいごのことばテスト");
-screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><h2>テストけっか</h2><p>えいご　<span id="dolch-test-score-spelling"></span></p><p>いみ　<span id="dolch-test-score-meaning"></span></p><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="quit-button" id="dolch-test-quit" type="button">やめる</button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';
+screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><div id="dolch-test-confetti" class="dt-confetti" aria-hidden="true"></div><h2 id="dolch-test-title"></h2><div class="dt-rings"><div id="dolch-test-ring-spelling"><b>えいご</b><span id="dolch-test-score-spelling"></span></div><div id="dolch-test-ring-meaning"><b>いみ</b><span id="dolch-test-score-meaning"></span></div></div><div id="dolch-test-goal" class="dt-goal" hidden><div id="dolch-test-stamp-1" class="dt-stamp">1日め</div><div id="dolch-test-stamp-2" class="dt-stamp">2日め</div><p id="dolch-test-goal-text"></p></div><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="lesson-close collection-close-icon" id="dolch-test-quit" type="button" aria-label="やめる"><span aria-hidden="true"></span></button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';
 document.getElementById("app").append(screen);
-$("dolch-test-replay").addEventListener("click",replay);$("dolch-test-quit").addEventListener("click",quit);
-$("dolch-test-finish").addEventListener("click",()=>{if(!state||state.phase!=="result")return;const callback=state.onComplete;stop();state=null;callback();});
-window.MQDolchTest=Object.freeze({start,quit});
+$("dolch-test-replay").addEventListener("click",replay);$("dolch-test-quit").addEventListener("click",requestQuit);
+$("dolch-test-finish").addEventListener("click",pressFinish);
+window.MQDolchTest=Object.freeze({connect,start,quit,pause,resume,readHistory,historyKey});
 })();

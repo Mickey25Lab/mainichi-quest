@@ -207,6 +207,108 @@ test("new profile, profile separation, persistence, and game smoke", async (t) =
   assert.deepEqual(errors, []);
 });
 
+// MQ-154：遊んでいる間に保存が失敗したら、問題の途中では知らせず、モード選択に戻ったときに1日1回だけ知らせる。
+test("a save that fails during play is announced once, after the child leaves the round", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await createInitialProfile(page, "すみれ");
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  const notice = page.locator("#save-failure-notice");
+  const leaveRound = async () => {
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm-cancel").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+  };
+  const startRound = async () => {
+    await page.locator("#mode-select-normal").click();
+    await page.locator("#play-screen.active").waitFor();
+  };
+  // 遊んでいる間、プロフィールの保存だけが「保存領域がいっぱい」で失敗する。
+  const failOneSave = () => page.evaluate(() => {
+    const originalSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "warizan-robot:profiles-v1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      return originalSet.call(this, key, value);
+    };
+    let name = null;
+    try { window.MQProfileStorage.createProfileStorage(localStorage).setBestTime(1234); } catch (error) { name = error.name; }
+    Storage.prototype.setItem = originalSet;
+    return name;
+  });
+
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  assert.equal(await notice.isVisible(), false, "失敗がなければ出ない");
+  await startRound();
+  assert.equal(await failOneSave(), "QuotaExceededError");
+  assert.deepEqual(await page.evaluate(() => window.MQProfileStorage.getSaveFailureDiagnostics().map((entry) => [entry.operation, entry.target, entry.errorName])), [["setBestTime", "profiles", "QuotaExceededError"]]);
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "問題の途中では出ない");
+  assert.match(await page.locator("#problem-card").textContent(), /÷/);
+
+  await leaveRound();
+  await notice.waitFor({ state: "visible" });
+  assert.equal(await notice.getAttribute("role"), "dialog");
+  assert.equal(await page.evaluate(() => document.getElementById(document.getElementById("save-failure-notice").getAttribute("aria-labelledby")).innerText.replace(/\s+/g, " ")), "ごめんね、きろくを ほぞん できなかったよ。");
+  const text = (await notice.innerText()).replace(/\s+/g, " ");
+  for (const line of [
+    "ごめんね、きろくを ほぞん できなかったよ。",
+    "タブレットの なかが いっぱい みたい。",
+    "つぎに マイクエを する まえに、 おうちの ひとに この がめんを みせてね。",
+    "保護者の方へ：端末の空き容量が足りず、学習の記録を保存できませんでした。写真や使っていないアプリを整理して、空きを増やしてください。"
+  ]) assert.ok(text.includes(line), `「${line}」が見える：${text}`);
+  assert.ok(!text.includes("のこせなかったみたい") && !text.includes("プライベートブラウズ"), "別の原因の文は見えない");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "save-failure-notice-close");
+  // カードが画面からはみ出さず、中の文が切れない。
+  const fit = await page.evaluate(() => {
+    const card = document.querySelector("#save-failure-notice .answer-confirm-card"), box = card.getBoundingClientRect();
+    return { inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, clipped: card.scrollHeight > card.clientHeight || card.scrollWidth > card.clientWidth };
+  });
+  assert.deepEqual(fit, { inside: true, clipped: false });
+  // 出ている間、うしろのモードは押せない。
+  assert.equal(await page.evaluate(() => { const box = document.getElementById("mode-select-normal").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest("#save-failure-notice")); }), true);
+
+  const savedBefore = await page.evaluate(() => localStorage.getItem("warizan-robot:profiles-v1"));
+  await page.getByRole("button", { name: "わかった" }).click();
+  await notice.waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#mode-select-screen.active").count(), 1, "閉じると、元のモード選択のまま");
+  assert.equal(await page.evaluate(() => localStorage.getItem("warizan-robot:profiles-v1")), savedBefore, "閉じても、保存済みの記録は変わらない");
+
+  // 同じ日には、また失敗しても、戻っても、開き直しても出ない。遊びは止まらない。
+  await startRound();
+  assert.equal(await failOneSave(), "QuotaExceededError");
+  await leaveRound();
+  await page.locator("#mode-select-back").click();
+  await page.locator("#start-screen.active").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "同じ日には、もう出ない");
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  await page.locator("#start-screen.active").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "開き直しても、同じ日には出ない");
+
+  // 次の日に開くと、前の日に知らせた後の失敗（端末に残った控え）を、起動の絵が終わったトップ画面で知らせる。Escape でも閉じる。
+  const shownKey = await page.evaluate(() => window.MQSaveFailureNotice.shownKey);
+  await page.evaluate((key) => {
+    const shown = JSON.parse(localStorage.getItem(key));
+    const day = 24 * 60 * 60 * 1000;
+    localStorage.setItem(key, JSON.stringify({ date: new Date(shown.at - day + 9 * 60 * 60 * 1000).toISOString().slice(0, 10), at: shown.at - day }));
+  }, shownKey);
+  await page.addInitScript(() => window.addEventListener("mique-startup-finished", () => { window.noticeOpenAtStartupEnd = !document.getElementById("save-failure-notice").hidden; }));
+  await page.reload();
+  await notice.waitFor({ state: "visible", timeout: 30000 });
+  assert.equal(await page.locator("#startup-loader").isHidden(), true, "起動の絵が終わってから出る");
+  assert.equal(await page.evaluate(() => window.noticeOpenAtStartupEnd), false, "起動の絵が終わる前には出ていない");
+  assert.equal(await page.locator("#start-screen.active").count(), 1);
+  await page.keyboard.press("Escape");
+  await notice.waitFor({ state: "hidden" });
+  assert.deepEqual(errors, []);
+});
+
 test("unfinished acquisition is not persisted and QA preset does not add history", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
@@ -387,80 +489,43 @@ test("collection-only fallback persists transition-consistent progress for every
   assert.deepEqual(errors, []);
 });
 
-test("admin reset cancels safely then clears only the active profile progress", async (t) => {
+// MQ-160：開発者ツールの「このプレイヤーのデータを消す」（記録を0に戻すだけで、クラウドは変えない）は廃止した。
+// 記録を0に戻す保存の動き（resetActiveProfileData）は tests/profile-storage.test.cjs で確かめる。
+test("developer tools have no reset-to-zero button; the only delete entrance sits right above the back button (MQ-160)", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
   const page = await context.newPage();
   const errors = watchErrors(page);
   await createInitialProfile(page, "A");
-
-  const seeded = await page.evaluate(() => {
-    const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    const profileA = store.getActiveProfile();
-    store.setRewardProgress([{ discovered:true, friendship:5, friendly:true, stage:4, energy:33, masterMedal:false }]);
-    store.setCollectionStages([3]);
-    store.setRecentVehicles([1, 2, 3]);
-    store.setBestTime(4321);
-    store.setTopCollectionLastUsedJst("2026-10-13");
-    let registry = JSON.parse(localStorage.getItem(store.keys.profiles));
-    let a = registry.profiles.find((profile) => profile.profileId === profileA.profileId);
-    a.progress.legacyHistory = { played: 8 };
-    a.progress.legacyRanking = ["rank"];
-    a.enabledModes = { division: true };
-    a.energyMultipliers = { division: 0.5 };
-    localStorage.setItem(store.keys.profiles, JSON.stringify(registry));
-    const profileB = store.createProfile("B");
-    store.setRewardProgress([{ discovered:true, friendship:2, friendly:false, stage:2, energy:0, masterMedal:false }]);
-    store.setCollectionStages([1]);
-    store.setRecentVehicles([7]);
-    store.setBestTime(9876);
-    const snapshotB = store.getActiveProfile();
-    store.setActiveProfile(profileA.profileId);
-    return { profileA: store.getActiveProfile(), profileB, snapshotB };
-  });
-  await page.reload();
-  const beforeCancel = await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile());
+  const before = await page.evaluate(() => ({ ...localStorage }));
 
   await unlockAdmin(page);
-  await page.locator("#admin-reset-button").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "visible" });
-  await page.locator("#admin-reset-cancel").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "hidden" });
-  assert.deepEqual(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile()), beforeCancel);
+  assert.equal(await page.locator("#admin-reset-button, #admin-reset-confirm-overlay, #admin-reset-confirm, #admin-reset-cancel").count(), 0);
+  assert.equal(await page.getByText("このプレイヤーのデータを消す").count(), 0);
+  const open = page.locator("#admin-panel-overlay #player-delete-open");
+  assert.equal(await open.count(), 1);
+  assert.equal(await open.textContent(), "プレイヤーを消す");
+  assert.equal(await open.isVisible(), true);
+  // 「もどる」のすぐ上に、同じ幅で並ぶ。
+  const order = await page.evaluate(() => {
+    const button = document.getElementById("player-delete-open");
+    const close = document.getElementById("admin-panel-close");
+    const a = button.getBoundingClientRect(), b = close.getBoundingClientRect();
+    return { next: button.nextElementSibling === close, closeText: close.textContent, sameWidth: Math.abs(a.width - b.width) < 1, above: a.bottom <= b.top };
+  });
+  assert.deepEqual(order, { next: true, closeText: "もどる", sameWidth: true, above: true });
 
-  await page.locator("#admin-reset-button").click();
-  await page.locator("#admin-reset-confirm-overlay").waitFor({ state: "visible" });
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "load" }),
-    page.locator("#admin-reset-confirm").click()
-  ]);
-  await page.locator("#profile-setup-overlay").waitFor({ state: "hidden" });
-
-  const after = await page.evaluate(({ profileAId, profileBId }) => {
-    const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    const active = store.getActiveProfile();
-    store.setActiveProfile(profileBId);
-    const profileB = store.getActiveProfile();
-    store.setActiveProfile(profileAId);
-    return { active, profileB };
-  }, { profileAId: seeded.profileA.profileId, profileBId: seeded.profileB.profileId });
-  assert.equal(after.active.profileId, seeded.profileA.profileId);
-  assert.equal(after.active.displayName, "A");
-  assert.equal(after.active.createdAt, seeded.profileA.createdAt);
-  assert.equal(after.active.progress.rewardProgressPhase1, null);
-  assert.ok(after.active.collection.stages.every((stage) => stage === 0));
-  assert.ok(after.active.progress.recentVehicles.length <= 1);
-  assert.notDeepEqual(after.active.progress.recentVehicles, [1, 2, 3]);
-  assert.equal(after.active.progress.topCollectionLastUsedJst, null);
-  assert.equal(after.active.progress.legacyHistory, null);
-  assert.equal(after.active.progress.legacyRanking, null);
-  assert.equal(after.active.bestRecords.bestTimeMs, null);
-  assert.deepEqual(after.active.enabledModes, { division: true });
-  assert.deepEqual(after.active.energyMultipliers, { division: 0.5 });
-  assert.deepEqual(after.profileB, seeded.snapshotB);
-  await page.reload();
-  assert.equal(await page.locator("#active-profile-name").textContent(), "A");
+  // 開いて「やめる」で閉じると、押したボタンにフォーカスが戻り、何も変わらない。
+  await open.click();
+  await page.locator("#player-delete-overlay").waitFor({ state: "visible" });
+  await page.locator("#player-delete-cancel").click();
+  await page.locator("#player-delete-overlay").waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => document.activeElement.id), "player-delete-open");
+  // 背景を押すと、開発者ツールが閉じる（廃止した確認画面の後始末に頼っていない）。
+  await page.locator("#admin-panel-overlay").click({ position: { x: 5, y: 5 } });
+  await page.locator("#admin-panel-overlay").waitFor({ state: "hidden" });
+  assert.deepEqual(await page.evaluate(() => ({ ...localStorage })), before);
   assert.deepEqual(errors, []);
 });
 
@@ -474,8 +539,8 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   const date = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileId = store.getActiveProfileId();
-    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","dolch-basic-test","dolch-part2-test","dolch-part3-test"];
-    const dailyTargetCounts = Object.fromEntries(modes.map((mode) => [mode,mode === "normal" ? 1 : 0]));
+    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","english-talk-part1"];
+    const dailyTargetCounts = Object.fromEntries([...modes,"dolch-basic-test"].map((mode) => [mode,mode === "normal" ? 1 : 0]));
     store.setProfileLearningSettings(profileId,{...store.getProfileLearningSettings(profileId),dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
@@ -523,6 +588,9 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage();
+ // まねする時間（2秒）と声の間を縮め、声は鳴らさずに終わらせる。
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600,500].includes(ms)?5:ms,...rest);});
+ const quietVoice=()=>page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){const end=()=>window.holdVoice?setTimeout(end,20):on.onend?.();setTimeout(end,5);}};});
  const errors=watchErrors(page);
  await createInitialProfile(page,"ことばテスト");
  await page.evaluate(()=>{
@@ -530,15 +598,28 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
   const profileId=store.getActiveProfileId();
   const settings=store.getProfileLearningSettings(profileId);
   const allModes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
-  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic-test","dolch-part2-test","dolch-part3-test"].includes(id)?1:0]));
+  const dailyTargetCounts=Object.fromEntries(allModes.map(id=>[id,["dolch-basic","dolch-part2","dolch-part3"].includes(id)?1:0]));
   store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
+  // 3回まねし終えた状態にして、テストまで進める。
+  for(const part of ["",".part2",".part3"])localStorage.setItem("mq.dolch-test.v1."+encodeURIComponent(profileId)+part,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:3}}));
  });
  await page.reload();
+ await quietVoice();
+ const imitateThenTest=async button=>{
+  // 確認が終わるまで声を止め、短くした間のうちに次の画面へ進まないようにする。
+  await page.evaluate(()=>{window.holdVoice=true;});
+  await button.click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  assert.equal(await page.locator("#word-lesson-word").isVisible(),true);
+  assert.equal(await page.locator("#word-lesson-meaning").isVisible(),true);
+  await page.evaluate(()=>{window.holdVoice=false;});
+  await page.locator("#word-lesson-action",{hasText:"はじめる"}).click();
+ };
  await page.locator("#start-button").click();
  await page.locator("#mode-select-screen.active").waitFor();
- const firstButton=page.locator("#mode-select-dolch-test");
- const secondButton=page.locator("#mode-select-dolch-part2-test");
- const thirdButton=page.locator("#mode-select-dolch-part3-test");
+ const firstButton=page.locator("#mode-select-dolch-basic");
+ const secondButton=page.locator("#mode-select-dolch-part2");
+ const thirdButton=page.locator("#mode-select-dolch-part3");
  assert.equal(await firstButton.isVisible(),true,"Part 1 choice visible when enabled");
  assert.equal(await firstButton.isEnabled(),true,"Part 1 choice enabled before today's test");
  assert.equal(await secondButton.isEnabled(),true,"Part 2 choice enabled before today\'s test");
@@ -553,27 +634,29 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
    first:bounds("#dolch-test-board .dt-card"),
    progress:bounds("#dolch-test-progress").width,
    progressFrame:bounds("#dolch-test-screen .progress-badge"),
-   timeFrame:bounds("#dolch-test-screen .elapsed-time"),
+   closeFrame:bounds("#dolch-test-quit"),
    count:document.querySelectorAll("#dolch-test-board .dt-card").length
   };
  });
- await firstButton.click();
+ await imitateThenTest(firstButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part1");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 12");
  const first=await measure();
  assert.equal(first.count,12);
  await page.locator("#dolch-test-quit").click();
+ await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await secondButton.click();
+ await imitateThenTest(secondButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part2");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 16");
  const second=await measure();
  assert.equal(second.count,16);
  await page.locator("#dolch-test-quit").click();
+ await page.locator("#lesson-quit-cancel").click();
  await page.locator("#mode-select-screen.active").waitFor();
- await thirdButton.click();
+ await imitateThenTest(thirdButton);
  await page.locator("#dolch-test-screen.active").waitFor();
  assert.equal(await page.locator("#dolch-test-screen").getAttribute("data-part"),"part3");
  assert.equal(await page.locator("#dolch-test-progress").textContent(),"1 / 20");
@@ -588,7 +671,94 @@ test("Parts 1, 2 and 3 are selectable and share the exact card and white-panel s
  assert.ok(near(first.first.width,third.first.width),"card width identical");
  assert.ok(near(first.first.height,third.first.height),`card height identical: Part 1 ${first.first.height}, Part 3 ${third.first.height}`);
  assert.ok(near(first.white.x,first.progressFrame.x),"white left matches progress badge left");
- assert.ok(near(first.white.right,first.timeFrame.right),"white right matches elapsed time right");
+ assert.ok(near(first.white.right,first.closeFrame.right),"white right matches the × right");
+ assert.deepEqual(errors,[]);
+});
+
+// 4回目：まねする → テスト → 間違えた言葉 → 乗り物を選ぶ光（サーチライト）の案内まで、ボタンを押さなくても進む。
+test("round four of えいごのことば reaches the vehicle searchlight, and so do the Preview jump buttons",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ await Promise.all([null,"word-lesson-jump","word-lesson-jump-first"].map(async jump=>{
+  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+  const page=await context.newPage(),errors=watchErrors(page);
+  await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[2000,1200,600].includes(ms)?5:ms===5000||ms===10000?300:ms,...rest);});
+  await createInitialProfile(page,"ことばテスト");
+  const key=await page.evaluate(jump=>{
+   const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+   const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+   store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="dolch-basic"?1:0]))});
+   const key="mq.dolch-test.v1."+encodeURIComponent(id);
+   localStorage.setItem(key,JSON.stringify({version:1,runs:[],words:{},lesson:{rounds:jump?0:3}}));
+   return key;
+  },jump);
+  await page.reload();
+  await page.evaluate(jump=>{
+   window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){window.saidWord=word;setTimeout(()=>on.onend?.(),5);}};
+   document.querySelector("#app-version").classList.toggle("is-preview",Boolean(jump));
+  },jump);
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-dolch-basic").click();
+  await page.locator("#word-lesson-screen.active").waitFor();
+  if(jump)await page.locator("#"+jump).click();
+  else assert.equal(await page.locator("#word-lesson-jump").isVisible(),false);
+  await page.locator("#dolch-test-screen.active").waitFor();
+  await page.locator("#dolch-test-board .dt-card:not(:disabled)").first().waitFor();
+  const card=word=>page.locator('#dolch-test-board .dt-card[data-word="'+word+'"]'),settled=()=>page.locator(".dt-card-mark").waitFor({state:"detached"});
+  for(let i=0;i<12;i++){
+   const word=await page.evaluate(()=>window.saidWord);
+   if(!i){await page.locator('#dolch-test-board .dt-card:not([data-word="'+word+'"])').first().click();await settled();}
+   await card(word).click();await page.locator("#dolch-test-word").waitFor();
+   await card(word).click();await settled();
+  }
+  await page.locator("#word-lesson-screen.active").waitFor();
+  await page.locator("#phonics-reward-intro-continue").click();
+  await page.locator("#collection-screen.is-phonics-scanning").waitFor({state:"attached",timeout:20000});
+  const saved=await page.evaluate(key=>({lesson:JSON.parse(localStorage.getItem(key)),mission:window.MQProfileStorage.createProfileStorage(localStorage).getDailyMission().completedCounts["dolch-basic"]}),key);
+  assert.deepEqual([saved.lesson.lesson.rounds,saved.lesson.runs.length,saved.mission],jump?[0,0,1]:[4,1,1]);
+  assert.deepEqual(errors,[]);
+  await context.close();
+ }));
+});
+
+// 英会話モード（MQ-22）：何も押さなくても最後まで進み、乗り物を選ぶ光（サーチライト）に着く。獲得の記録は変えない。
+test("えいごで おはなし runs untouched to the vehicle searchlight and leaves the owned vehicles as they were",async t=>{
+ const browser=await chromium.launch({headless:true,...(browserExecutable?{executablePath:browserExecutable}:{})});
+ t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
+ const page=await context.newPage(),errors=watchErrors(page);
+ // 最後の画面（10000）は、Playwrightが表示を確かめる間隔（0.5秒）より十分長く残す。300msでは、まれに見逃す。
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,600,800,1000,2000,2500,3500,4000].includes(ms)?5:ms===5000?300:ms===10000?2000:ms,...rest);});
+ await createInitialProfile(page,"おはなし");
+ // このモードの設定がまだない、前から使っている子ども。
+ await page.evaluate(()=>{
+  const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId(),settings=store.getProfileLearningSettings(id);
+  delete settings.enabledModes["english-talk-part1"];delete settings.dailyTargetCounts["english-talk-part1"];
+  store.setProfileLearningSettings(id,settings);
+ });
+ await page.reload();
+ await page.locator("#start-button").click();
+ await page.locator("#mode-select-screen.active").waitFor();
+ assert.equal(await page.locator("#mode-select-dolch-part3").isVisible(),true);
+ assert.equal(await page.locator("#mode-select-english-talk-part1").isVisible(),false,"off until a parent turns it on");
+ const rewards=()=>page.evaluate(()=>JSON.stringify(window.MQProfileStorage.createProfileStorage(localStorage).getRewardProgress()));
+ await page.evaluate(()=>{
+  const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
+  const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+  store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="english-talk-part1"?1:0]))});
+  store.setRewardProgress(Array.from({length:20},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
+ });
+ await page.reload();
+ await page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();setTimeout(()=>on.onend?.(),5);}};});
+ const before=await rewards();
+ await page.locator("#start-button").click();
+ await page.locator("#mode-select-english-talk-part1").click();
+ await page.locator("#english-talk-screen.active .et-is-done").waitFor({timeout:20000});
+ assert.match(await page.locator(".et-cheer img").getAttribute("src"),/19_helicopter_vehicle/);
+ assert.equal(await rewards(),before);
+ await page.locator("#phonics-reward-intro-continue").click();
+ await page.locator("#collection-screen.is-phonics-scanning").waitFor({state:"attached",timeout:20000});
+ assert.equal(await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).getDailyMission().completedCounts["english-talk-part1"]),1);
  assert.deepEqual(errors,[]);
 });
 
@@ -603,4 +773,97 @@ test("one PIN opens hatched buddy arithmetic directly", async (t) => {
   await page.locator('[data-qa-scenario="buddy"]').click();
   await page.locator("#play-screen.active .play-egg.is-buddy").waitFor({ state:"visible", timeout:15000 });
   assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress.filter(item => item.hatched).length), 20);
+});
+
+// MQ-160：家庭アカウントを使っていない端末で、プレイヤーを消す。
+test("player delete needs the typed name, removes only that player, and leaves the other player untouched", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  const apiRequests = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/")) apiRequests.push(request.url()); });
+  await createInitialProfile(page, "A");
+  const seeded = await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    const a = store.getActiveProfile();
+    store.setBestTime(4321);
+    const b = store.createProfile("B さん");
+    store.setBestTime(9876);
+    store.setActiveProfile(a.profileId);
+    for (const [id, n] of [[a.profileId, 1], [b.profileId, 2]]) {
+      localStorage.setItem(window.MQDolchTest.historyKey(id, "part1"), JSON.stringify({ version: 1, runs: [{ n }], words: {} }));
+      localStorage.setItem(window.MQDolchTest.historyKey(id, "part2"), JSON.stringify({ version: 1, runs: [{ n }], words: {} }));
+    }
+    localStorage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId: a.profileId, date: "2027-01-01" }, { profileId: b.profileId, date: "2027-01-02" }]));
+    return { a: a.profileId, b: b.profileId };
+  });
+  await page.reload();
+  const dump = () => page.evaluate(() => ({ ...localStorage }));
+  const rawProfile = (data, id) => JSON.stringify(JSON.parse(data["warizan-robot:profiles-v1"]).profiles.find((profile) => profile.profileId === id));
+  const before = await dump();
+
+  await unlockAdmin(page);
+  // 開発者ツールの中にだけ入口がある。
+  await page.locator("#player-delete-open").click();
+  const overlay = page.locator("#player-delete-overlay");
+  await overlay.waitFor({ state: "visible" });
+  const confirm = page.locator("#player-delete-confirm");
+  assert.deepEqual(await page.locator("#player-delete-select option").allTextContents(), ["A", "B さん"]);
+  assert.equal(await page.locator("#player-delete-select").inputValue(), seeded.a);
+  assert.match(await page.locator("#player-delete-lead").textContent(), /「A」の記録を、すべて消します/);
+  assert.match(await page.locator("#player-delete-warning").textContent(), /もとに戻せません/);
+  assert.deepEqual(await page.locator("#player-delete-list li").allTextContents(), // 対応していない子には、クラウドの話を出さない
+    ["レベル・ポイント・集めたのりもの・リクエスト", "すべての学習モードの記録（算数・英語など）と設定", "この端末にある控え（バックアップ）"]);
+  assert.equal(await confirm.isDisabled(), true);
+  // 名前が合うまで、ボタンは押せない。Enter でも消えない。
+  for (const wrong of ["B さん", "a", "AA", " "]) {
+    await page.locator("#player-delete-name").fill(wrong);
+    assert.equal(await confirm.isDisabled(), true, wrong);
+    await page.locator("#player-delete-name").press("Enter");
+  }
+  assert.deepEqual(await dump(), before);
+  // やめる・外側を押すと、何も消さずに閉じる。開き直すと、入力は空に戻る。
+  await page.locator("#player-delete-name").fill("A");
+  assert.equal(await confirm.isDisabled(), false);
+  await page.locator("#player-delete-cancel").click();
+  await overlay.waitFor({ state: "hidden" });
+  await page.locator("#player-delete-open").click();
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  assert.equal(await confirm.isDisabled(), true);
+  // 別のプレイヤーを選ぶと、入力は消え、その子の名前が必要になる。
+  await page.locator("#player-delete-name").fill("A");
+  await page.locator("#player-delete-select").selectOption(seeded.b);
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  assert.equal(await confirm.isDisabled(), true);
+  await page.locator("#player-delete-name").fill("A");
+  assert.equal(await confirm.isDisabled(), true);
+  await page.locator("#player-delete-name").fill(" B さん ");
+  assert.equal(await confirm.isDisabled(), false);
+  assert.deepEqual(await dump(), before);
+
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await page.locator("#start-screen.active").waitFor();
+  const after = await dump();
+  assert.ok(!JSON.stringify(after).includes(seeded.b));
+  assert.equal(rawProfile(after, seeded.a).replace(/"updatedAt":"[^"]*"|"recentVehicles":\[[^\]]*\]/g, ""), rawProfile(before, seeded.a).replace(/"updatedAt":"[^"]*"|"recentVehicles":\[[^\]]*\]/g, ""));
+  const dolchA = (data) => Object.entries(data).filter(([key]) => key.startsWith("mq.dolch-test.v1."));
+  assert.deepEqual(dolchA(after), dolchA(before).filter(([key]) => key.includes(encodeURIComponent(seeded.a))));
+  assert.equal(dolchA(after).length, 2);
+  assert.deepEqual(JSON.parse(after["maique:vehicle-requests-v1"]), [{ profileId: seeded.a, date: "2027-01-01" }]);
+  assert.equal(await page.locator("#active-profile-name").textContent(), "A");
+
+  // 最後の1人を消すと、最初の「プレイヤーをつくろう」に戻る。
+  await unlockAdmin(page);
+  await page.locator("#player-delete-open").click();
+  assert.equal(await page.locator("#player-delete-select-row").isVisible(), false);
+  await page.locator("#player-delete-name").fill("A");
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await page.locator("#profile-setup-overlay").waitFor({ state: "visible" });
+  assert.match(await page.locator("#profile-setup-message").textContent(), /なまえをいれてね/);
+  assert.deepEqual(Object.keys(await dump()).filter((key) => key.startsWith("warizan-robot:") || key.startsWith("mq.dolch") || key.startsWith("maique:")), ["maique:vehicle-requests-v1"]);
+  assert.equal((await dump())["maique:vehicle-requests-v1"], "[]");
+  assert.deepEqual(apiRequests, []); // 家庭アカウントと対応していない子では、通信しない
+  assert.deepEqual(errors, []);
 });

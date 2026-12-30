@@ -23,6 +23,54 @@
     rewardProgressPhase1: "warizan-robot:reward-progress-phase1-v1"
   });
 
+  // MQ-154：保存の失敗を記録する。画面には何も出さず、子どもの名前・学習の内容は書かない。
+  const SAVE_FAILURE_STORAGE_KEY = "mq-001:save-failure-diagnostics-v1";
+  const SAVE_FAILURE_LIMIT = 20;
+  let saveFailureDiagnostics = [];
+  function keepLastSaveFailures(list) {
+    return list.length > SAVE_FAILURE_LIMIT ? list.slice(-SAVE_FAILURE_LIMIT) : list;
+  }
+  function saveFailureEntry(operation, target, value, error, now, hiddenKey) {
+    let ts = "";
+    try { ts = isoNow(now); } catch (_) { try { ts = new Date().toISOString(); } catch (_) {} }
+    let errorName = "Error";
+    let errorMessage = "";
+    try { errorName = String((error && error.name) || "Error").slice(0, 60); } catch (_) {}
+    try {
+      errorMessage = String((error && error.message) || "");
+      if (typeof hiddenKey === "string" && hiddenKey) errorMessage = errorMessage.split(hiddenKey).join("[key]");
+      errorMessage = errorMessage.slice(0, 160);
+    } catch (_) { errorMessage = ""; }
+    return { ts, operation: String(operation || "unknown"), target, errorName, errorMessage, bytes: typeof value === "string" ? value.length : 0 };
+  }
+  function readStoredSaveFailures(storage) {
+    try {
+      const stored = JSON.parse(storage.getItem(SAVE_FAILURE_STORAGE_KEY) || "[]");
+      return Array.isArray(stored) ? stored.filter((entry) => entry && typeof entry === "object").slice(-SAVE_FAILURE_LIMIT) : [];
+    } catch (_) { return []; }
+  }
+  function getSaveFailureDiagnostics() {
+    return saveFailureDiagnostics.map((entry) => ({ ...entry }));
+  }
+  // 記録を一覧に足し、警告を1回出す。storage があれば、控えも保存する（失敗しても何もしない）。
+  function keepSaveFailure(entry, storage) {
+    saveFailureDiagnostics = keepLastSaveFailures([...saveFailureDiagnostics, entry]);
+    try { console.warn("[MQ] save failed", entry); } catch (_) {}
+    if (!storage) return;
+    try { storage.setItem(SAVE_FAILURE_STORAGE_KEY, JSON.stringify(keepLastSaveFailures([...readStoredSaveFailures(storage), entry]))); } catch (_) {}
+  }
+  // MQ-154：このファイルを通らない保存（英単語テストの履歴、のりもののリクエストなど）の失敗を、同じ一覧に記録する。
+  // 呼び出し元の動きは変えない。保存キーにはプロフィールIDが入ることがあるので、target には決まった名前だけを受け取り、
+  // ブラウザの説明文に入ったキーも消す。storage を渡さなければ、控えは保存しない。例外は投げない。
+  const isSaveFailureName = (value) => typeof value === "string" && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(value);
+  function recordSaveFailure(detail) {
+    try {
+      const { operation, target, key, value, error, storage } = detail || {};
+      const entry = saveFailureEntry(isSaveFailureName(operation) ? operation : "", isSaveFailureName(target) ? target : "other", value, error, null, key);
+      keepSaveFailure(entry, storage);
+    } catch (_) {}
+  }
+
   function clone(value) {
     return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   }
@@ -45,12 +93,33 @@
     return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, 24);
   }
 
+  // 乗り物は一覧の末尾に追加され、並び順がそのまま保存上の番号になる。
+  // 台数は app.js が決めるため、ここでは台数を固定せず、形と上限だけを確かめる。
+  // 200台まで増やす計画より十分大きい値。壊れたデータを受け付けないための上限で、台数の決まりではない。
+  const MAX_VEHICLE_SLOTS = 1000;
+  function emptyVehicleProgress() {
+    return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false };
+  }
+  function isVehicleList(value) {
+    return Array.isArray(value) && value.length > 0 && value.length <= MAX_VEHICLE_SLOTS;
+  }
+  // 保存済みのほうが長いのは、乗り物が増えた新しい版で保存したデータを古い版で開いたとき。
+  // この版が知らない末尾は、読まず、変えず、そのまま保存し直す。
+  function keepSavedTail(saved, next) {
+    if (!Array.isArray(saved) || !Array.isArray(next) || saved.length <= next.length) return next;
+    return next.concat(clone(saved.slice(next.length)));
+  }
+  // 保存済みを、この版の台数にそろえて見る。足りない末尾は「まだ出会っていない」として扱う。
+  function vehicleListView(saved, length, empty) {
+    return Array.from({ length }, (_, index) => (index < saved.length ? saved[index] : empty()));
+  }
+
   function rewardProgressFromCollectionStages(value) {
     if (!Array.isArray(value)) return null;
     return value.map((rawStage) => {
       const collectionStage = Math.max(0, Math.min(5, Number(rawStage) || 0));
       if (collectionStage === 0) {
-        return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false };
+        return emptyVehicleProgress();
       }
       return {
         discovered: true,
@@ -63,18 +132,61 @@
     });
   }
 
+  // この版が知らない項目は、読まず、変えず、そのまま保存し直す（MQ-151）。
+  // 新しい版が増やした項目を、端末に残っている古い版が保存し直して消してしまうのを防ぐ。
+  // 知っている項目の確かめ方は変えない。JSON で表せない値と、危険な名前の項目は写さない。
+  const UNSAFE_FIELD_NAMES = new Set(["__proto__", "constructor", "prototype"]);
+  function copyUnknownValue(value) {
+    try {
+      const text = JSON.stringify(value);
+      if (text === undefined) return undefined;
+      return JSON.parse(text, (key, item) => (UNSAFE_FIELD_NAMES.has(key) ? undefined : item));
+    } catch (_) { return undefined; }
+  }
+  // knownNames：確かめて落とした「知っている項目」を、知らない項目として写し直さないための名前。
+  function keepUnknownFields(saved, known, knownNames = []) {
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return known;
+    for (const key of Object.keys(saved)) {
+      if (UNSAFE_FIELD_NAMES.has(key) || Object.prototype.hasOwnProperty.call(known, key) || knownNames.includes(key)) continue;
+      const copy = copyUnknownValue(saved[key]);
+      if (copy !== undefined) known[key] = copy;
+    }
+    return known;
+  }
+  // 配列の1件を、項目の並びを変えずに写す。知っている項目はそのまま、知らない項目は安全な値だけを写す。
+  function copyItemKeepingUnknownFields(item, knownNames) {
+    const copy = {};
+    for (const key of Object.keys(item)) {
+      if (UNSAFE_FIELD_NAMES.has(key)) continue;
+      if (knownNames.includes(key)) { copy[key] = item[key]; continue; }
+      const value = copyUnknownValue(item[key]);
+      if (value !== undefined) copy[key] = value;
+    }
+    return copy;
+  }
+  const DAILY_MISSION_FIELD_NAMES = ["date", "completedCounts", "questRewardLevel"];
+  const TIME_ENERGY_COMPLETED_FIELD_NAMES = ["id", "amount", "vehicleIndex"];
+  function normalizeDailyMission(value) {
+    return keepUnknownFields(value, {
+      date: typeof value?.date === "string" ? value.date : null,
+      completedCounts: value?.completedCounts && typeof value.completedCounts === "object" ? clone(value.completedCounts) : {},
+      ...(Number.isInteger(value?.questRewardLevel) && value.questRewardLevel >= 1 ? { questRewardLevel:value.questRewardLevel } : {})
+    }, DAILY_MISSION_FIELD_NAMES);
+  }
+
   function normalizeTimeEnergy(value) {
     const raw = value && typeof value === "object" ? value : {};
     const balance = Number.isSafeInteger(raw.balance) && raw.balance >= 0 ? raw.balance : 0;
     const allocation = raw.allocation && typeof raw.allocation === "object"
       && typeof raw.allocation.id === "string" && Number.isSafeInteger(raw.allocation.amount)
       && raw.allocation.amount > 0 && Number.isFinite(raw.allocation.deadline)
-      ? { id:raw.allocation.id, amount:raw.allocation.amount, deadline:raw.allocation.deadline,
-        vehicleIndex:Number.isInteger(raw.allocation.vehicleIndex) ? raw.allocation.vehicleIndex : null } : null;
+      ? keepUnknownFields(raw.allocation, { id:raw.allocation.id, amount:raw.allocation.amount, deadline:raw.allocation.deadline,
+        vehicleIndex:Number.isInteger(raw.allocation.vehicleIndex) ? raw.allocation.vehicleIndex : null }) : null;
     const completed = Array.isArray(raw.completed) ? raw.completed.filter((item) =>
       item && typeof item.id === "string" && Number.isInteger(item.vehicleIndex)
-      && Number.isSafeInteger(item.amount) && item.amount > 0).slice(-100) : [];
-    return { balance, allocation, completed };
+      && Number.isSafeInteger(item.amount) && item.amount > 0).slice(-100)
+      .map((item) => copyItemKeepingUnknownFields(item, TIME_ENERGY_COMPLETED_FIELD_NAMES)) : [];
+    return keepUnknownFields(raw, { balance, allocation, completed });
   }
 
   function emptyProfile(displayName, profileId, timestamp) {
@@ -89,10 +201,11 @@
         recentVehicles: [],
         topCollectionLastUsedJst: null,
         openingMovieLastPlayedJst: null,
+        collectionGuideLastShownJst: null,
         dailyMission: { date: null, completedCounts: {} },
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
-        collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] },
+        collectionSceneOrder: normalizeCollectionSceneOrder(),
         collectionManualOrder: {},
         collectionCategorySeen: [],
         legacyHistory: null,
@@ -127,7 +240,7 @@
       if (!vehicleId || !acquisitionType || !mode || !eventKey || seen.has(eventKey)) return history;
       seen.add(eventKey);
       const displayStage = Number(raw.displayStage);
-      history.push({
+      history.push(keepUnknownFields(raw, {
         eventKey,
         sequence: history.length + 1,
         timestamp: typeof raw.timestamp === "string" ? raw.timestamp : new Date(0).toISOString(),
@@ -137,17 +250,22 @@
         acquisitionType,
         displayForm: typeof raw.displayForm === "string" ? raw.displayForm : null,
         displayStage: Number.isInteger(displayStage) && displayStage >= 1 && displayStage <= 5 ? displayStage : null
-      });
+      }));
       return history;
     }, []);
   }
 
+  const collectionCategoryKeys = ["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"];
+  // Data saved before a category existed simply gets an empty order for it.
+  function normalizeCollectionSceneOrder(value) {
+    return Object.fromEntries(collectionCategoryKeys.map((key) => [key, Array.isArray(value?.[key]) ? value[key].filter((id) => Number.isInteger(id) && id >= 0 && id < MAX_VEHICLE_SLOTS) : []]));
+  }
   function normalizeCollectionManualOrder(value) {
     const result = {};
-    for (const key of ["vehicle", "robot", "super-robot", "equipment", "medal"]) {
+    for (const key of collectionCategoryKeys) {
       const entry = value?.[key];
       if (!Array.isArray(entry?.order) || !Number.isSafeInteger(entry.sequence) || entry.sequence < 0) continue;
-      result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < 20))], sequence: entry.sequence };
+      result[key] = { order: [...new Set(entry.order.filter(id => Number.isInteger(id) && id >= 0 && id < MAX_VEHICLE_SLOTS))], sequence: entry.sequence };
     }
     return result;
   }
@@ -164,27 +282,17 @@
     profile.progress.recentVehicles = Array.isArray(value.progress?.recentVehicles) ? clone(value.progress.recentVehicles) : [];
     profile.progress.topCollectionLastUsedJst = typeof value.progress?.topCollectionLastUsedJst === "string" ? value.progress.topCollectionLastUsedJst : null;
     profile.progress.openingMovieLastPlayedJst = typeof value.progress?.openingMovieLastPlayedJst === "string" ? value.progress.openingMovieLastPlayedJst : null;
+    profile.progress.collectionGuideLastShownJst = typeof value.progress?.collectionGuideLastShownJst === "string" ? value.progress.collectionGuideLastShownJst : null;
     profile.progress.questBonusClaimDate = typeof value.progress?.questBonusClaimDate === "string" ? value.progress.questBonusClaimDate : null;
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
-    const dailyMission = value.progress?.dailyMission;
-    profile.progress.dailyMission = {
-      date: typeof dailyMission?.date === "string" ? dailyMission.date : null,
-      completedCounts: dailyMission?.completedCounts && typeof dailyMission.completedCounts === "object" ? clone(dailyMission.completedCounts) : {},
-      ...(Number.isInteger(dailyMission?.questRewardLevel) && dailyMission.questRewardLevel >= 1 ? { questRewardLevel:dailyMission.questRewardLevel } : {})
-    };
-    const sceneOrder = value.progress?.collectionSceneOrder;
-    profile.progress.collectionSceneOrder = {
-      vehicle: Array.isArray(sceneOrder?.vehicle) ? sceneOrder.vehicle.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      robot: Array.isArray(sceneOrder?.robot) ? sceneOrder.robot.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      "super-robot": Array.isArray(sceneOrder?.["super-robot"]) ? sceneOrder["super-robot"].filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      equipment: Array.isArray(sceneOrder?.equipment) ? sceneOrder.equipment.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : [],
-      medal: Array.isArray(sceneOrder?.medal) ? sceneOrder.medal.filter((value) => Number.isInteger(value) && value >= 0 && value < 20) : []
-    };
+    profile.progress.fusionLab = value.progress?.fusionLab && typeof value.progress.fusionLab === "object" ? clone(value.progress.fusionLab) : null;
+    profile.progress.dailyMission = normalizeDailyMission(value.progress?.dailyMission);
+    profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value.progress?.collectionSceneOrder);
     profile.progress.collectionManualOrder = normalizeCollectionManualOrder(value.progress?.collectionManualOrder);
     const collectionCategorySeen = value.progress?.collectionCategorySeen;
     profile.progress.collectionCategorySeen = Array.isArray(collectionCategorySeen)
-      ? [...new Set(collectionCategorySeen.filter((item) => ["vehicle", "robot", "super-robot", "equipment", "medal"].includes(item)))]
+      ? [...new Set(collectionCategorySeen.filter((item) => collectionCategoryKeys.includes(item)))]
       : null;
     profile.progress.legacyHistory = value.progress?.legacyHistory ?? null;
     profile.progress.legacyRanking = value.progress?.legacyRanking ?? null;
@@ -201,7 +309,10 @@
     profile.dailyTargetCounts = value.dailyTargetCounts && typeof value.dailyTargetCounts === "object" ? clone(value.dailyTargetCounts) : {};
     profile.freePlayEnabled = value.freePlayEnabled === true;
     profile.freePlayEnergyMode = value.freePlayEnergyMode === "almost-zero" ? "almost-zero" : "normal";
-    return profile;
+    keepUnknownFields(value.collection, profile.collection);
+    keepUnknownFields(value.progress, profile.progress);
+    keepUnknownFields(value.bestRecords, profile.bestRecords);
+    return keepUnknownFields(value, profile);
   }
 
   function createProfileStorage(storage, options = {}) {
@@ -212,11 +323,48 @@
     function readRegistry() {
       const parsed = parseJson(storage.getItem(keys.profiles), {});
       const profiles = Array.isArray(parsed.profiles) ? parsed.profiles.map(normalizeProfile).filter(Boolean) : [];
-      return { schemaVersion: SCHEMA_VERSION, profiles };
+      return keepUnknownFields(parsed, { schemaVersion: SCHEMA_VERSION, profiles });
+    }
+
+    // MQ-154：このファイルの保存はすべてここを通る。失敗したら記録だけ残し、同じ例外をそのまま投げ直す。
+    let saveOperation = "";
+    let instanceSaveFailures = [];
+    function recordSaveFailure(key, value, error) {
+      try {
+        const entry = saveFailureEntry(saveOperation, Object.keys(keys).find((name) => keys[name] === key) || "other", value, error, now);
+        instanceSaveFailures = keepLastSaveFailures([...instanceSaveFailures, entry]);
+        keepSaveFailure(entry, storage);
+      } catch (_) {}
+    }
+    function setStoredItem(key, value) {
+      try {
+        storage.setItem(key, value);
+      } catch (error) {
+        recordSaveFailure(key, value, error);
+        throw error;
+      }
+    }
+    function withSaveOperationNames(api) {
+      Object.keys(api).forEach((name) => {
+        const original = api[name];
+        if (typeof original !== "function") return;
+        api[name] = function (...args) {
+          const outer = saveOperation;
+          if (!outer) saveOperation = name;
+          try { return original.apply(this, args); } finally { saveOperation = outer; }
+        };
+      });
+      return api;
+    }
+    function getSaveFailureDiagnosticsForStorage() {
+      return instanceSaveFailures.map((entry) => ({ ...entry }));
+    }
+    function getStoredSaveFailureDiagnostics() {
+      return readStoredSaveFailures(storage);
     }
 
     function writeRegistry(registry) {
-      storage.setItem(keys.profiles, JSON.stringify({ schemaVersion: SCHEMA_VERSION, profiles: registry.profiles }));
+      setStoredItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
     }
 
     function listProfiles() {
@@ -233,7 +381,7 @@
       if (existing) return existing;
       const first = readRegistry().profiles[0];
       if (!first) return null;
-      storage.setItem(keys.activeProfileId, first.profileId);
+      setStoredItem(keys.activeProfileId, first.profileId);
       return first.profileId;
     }
 
@@ -246,7 +394,7 @@
     function setActiveProfile(profileId) {
       const id = String(profileId || "");
       if (!readRegistry().profiles.some((profile) => profile.profileId === id)) throw new Error("profile not found");
-      storage.setItem(keys.activeProfileId, id);
+      setStoredItem(keys.activeProfileId, id);
       return id;
     }
 
@@ -261,6 +409,23 @@
       registry.profiles[index] = normalizeProfile(profile);
       writeRegistry(registry);
       return clone(registry.profiles[index]);
+    }
+
+    function setDisplayName(profileId, displayName) {
+      const name = normalizeDisplayName(displayName);
+      if (!name) throw new Error("display name is required");
+      return mutateProfile(profileId, (profile) => { profile.displayName = name; });
+    }
+
+    // クラウドから受け取った1人分の記録を、同じIDのプロフィールとして入れる。ほかの子の記録は変えない。
+    function putProfile(value) {
+      const profile = normalizeProfile(value);
+      if (!profile) throw new Error("invalid profile");
+      const registry = readRegistry();
+      const index = registry.profiles.findIndex((item) => item.profileId === profile.profileId);
+      if (index < 0) registry.profiles.push(profile); else registry.profiles[index] = profile;
+      writeRegistry(registry);
+      return clone(profile);
     }
 
     function mutateActiveProfile(mutator) {
@@ -312,7 +477,7 @@
       const registry = readRegistry();
       registry.profiles.push(profile);
       writeRegistry(registry);
-      storage.setItem(keys.activeProfileId, profile.profileId);
+      setStoredItem(keys.activeProfileId, profile.profileId);
       return clone(profile);
     }
 
@@ -335,14 +500,14 @@
           migratedAt: isoNow(now),
           copiedKeys
         };
-        storage.setItem(keys.migration, JSON.stringify(migration));
+        setStoredItem(keys.migration, JSON.stringify(migration));
         const migrationCheck = parseJson(storage.getItem(keys.migration));
         if (!migrationCheck?.migrationCompleted || migrationCheck.profileId !== profile.profileId) throw new Error("migration verification failed");
         return { profile: verified, migration: migrationCheck };
       } catch (error) {
         Object.entries(rawBefore).forEach(([name, value]) => {
           const key = keys[name];
-          if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+          if (value === null) storage.removeItem(key); else setStoredItem(key, value);
         });
         throw error;
       }
@@ -353,7 +518,7 @@
     }
 
     function getCollectionStages() { return clone(getActiveProfile()?.collection.stages ?? null); }
-    function setCollectionStages(value) { return mutateActiveProfile((profile) => { profile.collection.stages = Array.isArray(value) ? clone(value) : null; }); }
+    function setCollectionStages(value) { return mutateActiveProfile((profile) => { profile.collection.stages = Array.isArray(value) ? keepSavedTail(profile.collection.stages, clone(value)) : null; }); }
 
     // Points are a permanent, profile-owned record. The first snapshot is valued
     // once at migration; later changes credit only the positive difference between
@@ -371,7 +536,10 @@
       const completed = medal ? 4 : stage - 2;
       for (let i = 0; i < completed; i += 1) points += thresholds[i] + bonuses[i];
       if (medal && raw.egg === true) points += 500;
-      if (medal && raw.egg === true && raw.hatched === true && Number(raw.energy) >= 200) points += Math.max(0, Math.min(300, Math.floor(Number(raw.fusionEnergy) || 0)));
+      if (medal && raw.egg === true && raw.hatched === true && Number(raw.energy) >= 200) {
+        points += Math.max(0, Math.min(300, Math.floor(Number(raw.fusionEnergy) || 0)));
+        if (Number(raw.fusionEnergy) >= 300) points += Math.max(0, Math.min(1000, Math.floor(Number(raw.beastEnergy) || 0)));
+      }
       if (friendly) points += Math.max(0, Math.min(medal ? (raw.egg === true ? 200 : 500) : thresholds[completed], Math.floor(Number(raw.energy) || 0)));
       return points;
     }
@@ -405,13 +573,13 @@
       if (!Array.isArray(progress)) throw new Error("point migration requires collection progress");
       return mutateActiveProfile((profile) => {
         if (profile.pointLedger) return;
-        const observedProgress = clone(progress);
+        const observedProgress = keepSavedTail(profile.progress.rewardProgressPhase1, clone(progress));
         const total = observedProgress.reduce((sum, item) => sum + vehiclePointValue(item), 0);
         profile.pointLedger = { schemaVersion: 1, total, initialPoints: total, observedProgress, nextSequence: 1,
           recentEvents: [{ id: "migration-v1", type: "initial-migration", points: total }] };
       }).pointLedger;
     }
-    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null, incubator = undefined } = {}) {
+    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null, incubator = undefined, fusionLab = undefined } = {}) {
       if (!Array.isArray(progress)) throw new Error("reward progress array required");
       return mutateActiveProfile((profile) => {
         if (questBonusClaimDate) {
@@ -443,9 +611,10 @@
         }
         // Events are an inspection log; lifetime totals never depend on truncation.
         if (ledger.recentEvents.length > 500) ledger.recentEvents = ledger.recentEvents.slice(-500);
-        ledger.observedProgress = clone(progress);
-        profile.progress.rewardProgressPhase1 = clone(progress);
+        ledger.observedProgress = keepSavedTail(old, clone(progress));
+        profile.progress.rewardProgressPhase1 = keepSavedTail(profile.progress.rewardProgressPhase1, clone(progress));
         if (incubator !== undefined) profile.progress.incubator = clone(incubator);
+        if (fusionLab !== undefined) profile.progress.fusionLab = clone(fusionLab);
       }).pointLedger;
     }
 
@@ -492,7 +661,7 @@
       });
     }
     function lockTimeEnergyVehicle(eventId, vehicleIndex) {
-      if (!Number.isInteger(vehicleIndex) || vehicleIndex < 0 || vehicleIndex >= 20) throw new Error("invalid vehicle");
+      if (!Number.isInteger(vehicleIndex) || vehicleIndex < 0 || vehicleIndex >= MAX_VEHICLE_SLOTS) throw new Error("invalid vehicle");
       return mutateTimeEnergy((state) => {
         const allocation = state.allocation;
         if (!allocation || allocation.id !== eventId) return null;
@@ -501,7 +670,7 @@
       });
     }
     function commitTimeEnergyAllocation(eventId, nextProgress, expectedPrevious = null, { incubator = undefined } = {}) {
-      if (!Array.isArray(nextProgress) || nextProgress.length !== 20) throw new Error("invalid progress");
+      if (!isVehicleList(nextProgress) || nextProgress.some((item) => !item || typeof item !== "object")) throw new Error("invalid progress");
       const qa = getActiveQaState();
       if (qa.qaEnabled) {
         const state = normalizeTimeEnergy(qa.timeEnergy);
@@ -524,9 +693,12 @@
         const allocation = state.allocation;
         if (!allocation || allocation.id !== eventId || allocation.vehicleIndex === null) return false;
         if (state.balance < allocation.amount) throw new Error("insufficient time energy");
-        const before = profile.progress.rewardProgressPhase1;
-        if (!Array.isArray(before) || before.length !== 20) throw new Error("missing vehicle progress");
+        const saved = profile.progress.rewardProgressPhase1;
+        if (!isVehicleList(saved)) throw new Error("missing vehicle progress");
         const index = allocation.vehicleIndex;
+        if (index >= nextProgress.length) throw new Error("invalid vehicle");
+        // 台数が違っても、この版が知っている範囲だけを比べる。
+        const before = vehicleListView(saved, nextProgress.length, emptyVehicleProgress);
         if (expectedPrevious && JSON.stringify(before[index]) !== JSON.stringify(expectedPrevious)) throw new Error("stale vehicle progress");
         if (JSON.stringify(before.filter((_, i) => i !== index)) !== JSON.stringify(nextProgress.filter((_, i) => i !== index))) throw new Error("unrelated vehicle progress changed");
         state.balance -= allocation.amount;
@@ -535,7 +707,7 @@
         state.allocation = null;
         // Shares the point-ledger semantics of commitRewardProgressWithPoints.
         if (!profile.pointLedger) {
-          const baseline = Array.isArray(before) ? before : [];
+          const baseline = saved;
           const total = baseline.reduce((sum, item) => sum + vehiclePointValue(item), 0);
           profile.pointLedger = { schemaVersion:1, total, initialPoints:total, observedProgress:clone(baseline), nextSequence:1, recentEvents:[] };
         }
@@ -547,8 +719,8 @@
           ledger.recentEvents.push({ id:"earned-" + ledger.nextSequence++, type:"progress", vehicleIndex:index, points:delta });
           if (ledger.recentEvents.length > 500) ledger.recentEvents = ledger.recentEvents.slice(-500);
         }
-        ledger.observedProgress = clone(nextProgress);
-        profile.progress.rewardProgressPhase1 = clone(nextProgress);
+        ledger.observedProgress = keepSavedTail(ledger.observedProgress, clone(nextProgress));
+        profile.progress.rewardProgressPhase1 = keepSavedTail(saved, clone(nextProgress));
         if (incubator !== undefined) profile.progress.incubator = clone(incubator);
         // The collection stages are refreshed by the existing collection sync path.
         return true;
@@ -556,8 +728,10 @@
     }
     function getIncubator() { return clone(getActiveProfile()?.progress.incubator ?? null); }
     function setIncubator(value) { return mutateActiveProfile(profile => { profile.progress.incubator = clone(value); }); }
+    function getFusionLab() { return clone(getActiveProfile()?.progress.fusionLab ?? null); }
+    function setFusionLab(value) { return mutateActiveProfile(profile => { profile.progress.fusionLab = clone(value); }); }
     function getRewardProgress() { return clone(getActiveProfile()?.progress.rewardProgressPhase1 ?? null); }
-    function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? clone(value) : null; }); }
+    function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? keepSavedTail(profile.progress.rewardProgressPhase1, clone(value)) : null; }); }
     function getProgressSnapshot() {
       return { rewardProgress: getRewardProgress(), collection: getCollectionStages() };
     }
@@ -576,6 +750,8 @@
     function setTopCollectionLastUsedJst(value, profileId = getActiveProfile()?.profileId) { return mutateProfile(profileId, (profile) => { profile.progress.topCollectionLastUsedJst = value ? String(value) : null; }); }
     function getOpeningMovieLastPlayedJst() { return getActiveProfile()?.progress.openingMovieLastPlayedJst ?? null; }
     function setOpeningMovieLastPlayedJst(value) { return mutateActiveProfile((profile) => { profile.progress.openingMovieLastPlayedJst = value ? String(value) : null; }); }
+    function getCollectionGuideLastShownJst() { return getActiveProfile()?.progress.collectionGuideLastShownJst ?? null; }
+    function setCollectionGuideLastShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.collectionGuideLastShownJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
     function getDailyMission() {
       const mission = getActiveProfile()?.progress.dailyMission;
@@ -584,11 +760,12 @@
     function setDailyMission(value) {
       const mission = value && typeof value === "object" ? value : {};
       return mutateActiveProfile((profile) => {
-        profile.progress.dailyMission = {
-          date: typeof mission.date === "string" ? mission.date : null,
-          completedCounts: mission.completedCounts && typeof mission.completedCounts === "object" ? clone(mission.completedCounts) : {},
-          ...(Number.isInteger(mission.questRewardLevel) && mission.questRewardLevel >= 1 ? { questRewardLevel:mission.questRewardLevel } : {})
-        };
+        // 呼び出し元が渡した知らない項目を優先する。保存済みの知らない項目は、同じ日付の記録を
+        // 書き直すときだけ引き継ぐ。日付が変わった記録には、前の日の項目を持ち越さない（MQ-151）。
+        const stored = profile.progress.dailyMission;
+        const next = normalizeDailyMission(mission);
+        if (next.date !== null && stored && typeof stored === "object" && stored.date === next.date) keepUnknownFields(stored, next, DAILY_MISSION_FIELD_NAMES);
+        profile.progress.dailyMission = next;
       });
     }
     function getProfileLearningSettings(profileId) {
@@ -615,19 +792,11 @@
     }
 
     function getCollectionSceneOrder() {
-      const value = getActiveProfile()?.progress?.collectionSceneOrder;
-      return clone(value || { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] });
+      return normalizeCollectionSceneOrder(getActiveProfile()?.progress?.collectionSceneOrder);
     }
     function setCollectionSceneOrder(value) {
-      const next = value && typeof value === "object" ? value : {};
       return mutateActiveProfile((profile) => {
-        profile.progress.collectionSceneOrder = {
-          vehicle: Array.isArray(next.vehicle) ? next.vehicle.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          robot: Array.isArray(next.robot) ? next.robot.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          "super-robot": Array.isArray(next["super-robot"]) ? next["super-robot"].filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          equipment: Array.isArray(next.equipment) ? next.equipment.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : [],
-          medal: Array.isArray(next.medal) ? next.medal.filter((item) => Number.isInteger(item) && item >= 0 && item < 20) : []
-        };
+        profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value);
       });
     }
 
@@ -646,8 +815,7 @@
       return Array.isArray(value) ? clone(value) : null;
     }
     function setCollectionCategorySeen(value) {
-      const allowed = new Set(["vehicle", "robot", "super-robot", "equipment", "medal"]);
-      const next = Array.isArray(value) ? [...new Set(value.filter((item) => allowed.has(item)))] : [];
+      const next = Array.isArray(value) ? [...new Set(value.filter((item) => collectionCategoryKeys.includes(item)))] : [];
       return mutateActiveProfile((profile) => {
         profile.progress.collectionCategorySeen = next;
       });
@@ -690,7 +858,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: { vehicle: [], robot: [], "super-robot": [], equipment: [], medal: [] }, collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -715,14 +883,14 @@
       if (!id) throw new Error("active profile is missing");
       const all = readQaState();
       all[id] = clone(value || {});
-      storage.setItem(keys.qaState, JSON.stringify(all));
+      setStoredItem(keys.qaState, JSON.stringify(all));
     }
 
-    return {
+    const api = withSaveOperationNames({
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile,
+      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
-      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator,
+      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
       getPointLedger, initializePointLedger, commitRewardProgressWithPoints,
       getLevelAcknowledged, setLevelAcknowledged,
@@ -730,7 +898,7 @@
       calculateVehiclePointValue: vehiclePointValue,
       getProgressSnapshot, restoreProgressSnapshot,
       getRecentVehicles, setRecentVehicles, getBestTime, setBestTime,
-      getTopCollectionLastUsedJst, setTopCollectionLastUsedJst,
+      getTopCollectionLastUsedJst, setTopCollectionLastUsedJst, getCollectionGuideLastShownJst, setCollectionGuideLastShownJst,
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,
@@ -738,8 +906,11 @@
       getCollectionCategorySeen, setCollectionCategorySeen,
       getAcquisitionHistory, appendAcquisitionHistory,
       resetActiveProfileData, getActiveQaState, setActiveQaState
-    };
+    });
+    api.getSaveFailureDiagnostics = getSaveFailureDiagnosticsForStorage;
+    api.getStoredSaveFailureDiagnostics = getStoredSaveFailureDiagnostics;
+    return api;
   }
 
-  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION };
+  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });

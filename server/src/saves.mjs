@@ -60,9 +60,10 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
     },
 
     // baseVersion は、この端末が最後に受け取った、または保存した版。初めての保存は 0。
-    async putSave(accountId, userId, input) {
+    async putSave(accountId, sessionId, userId, input) {
       const user = await requireUser(accountId, userId);
       if (user.status !== "active") fail(403, "user_suspended");
+      if (user.device_session !== sessionId) fail(409, "moved"); // 別の端末に移った後の、古い端末からの保存
       const { baseVersion, acceptDecrease = false } = input ?? {};
       if (!Number.isSafeInteger(baseVersion) || baseVersion < 0) fail(400, "invalid_base_version");
       if (typeof acceptDecrease !== "boolean") fail(400, "invalid_accept_decrease");
@@ -85,8 +86,9 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
       const version = baseVersion + 1;
       const statements = [
         db.prepare(`INSERT INTO saves (user_id, version, account_id, saved_at, content_hash, points, acquisitions, progress_items, data)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .bind(userId, version, accountId, at, contentHash, next.points, next.acquisitions, next.progressItems, next.data),
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM user_devices WHERE user_id = ? AND session_id = ?) THEN ? END)`)
+          // 確認してから保存するまでの間に端末が移っていたら、NOT NULL の制約で全体を取り消す。
+          .bind(userId, version, accountId, at, contentHash, next.points, next.acquisitions, next.progressItems, userId, sessionId, next.data),
         // 残すのは、最初の版、最新10版、日本時間で1日ごとの最後の版を20日分。
         db.prepare(`DELETE FROM saves WHERE user_id = ? AND version > 1
           AND version NOT IN (SELECT version FROM saves WHERE user_id = ? ORDER BY version DESC LIMIT ?)
@@ -104,11 +106,39 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
       } catch (error) {
         const message = String(error?.message);
         if (message.includes("save_links.account_id")) fail(409, "profile_mismatch");
+        if (message.includes("NOT NULL constraint failed: saves.data")) fail(409, "moved");
         if (!message.includes("UNIQUE constraint failed")) throw error;
         // ほかの端末が一瞬早く同じ番号で保存した。
         await hold(accountId, userId, "save_conflict", next, contentHash, await latest(accountId, userId));
       }
       return { version, savedAt: at, points: next.points, acquisitions: next.acquisitions };
+    },
+
+    // MQ-160：保護者が端末でプレイヤーを消したとき、その子の控えをすべて消す（版・預かり・プロフィールとの対応・端末の割り当て）。
+    // 家庭と子どもの登録（ニックネーム・番号・登録枠）は残す。ほかの子ども・ほかの家庭の行には触れない。
+    // 別の端末で遊んでいる子の控えは消さない。確認から削除までの間に端末が移っても、全体を取り消す。
+    async deleteSave(accountId, sessionId, userId) {
+      const user = await requireUser(accountId, userId);
+      if (user.status !== "active") fail(403, "user_suspended");
+      const elsewhere = `EXISTS (SELECT 1 FROM user_devices d JOIN sessions s ON s.id = d.session_id AND s.revoked_at IS NULL
+        WHERE d.user_id = ? AND d.session_id <> ?)`;
+      if (user.device_session && user.device_session !== sessionId) fail(409, "moved");
+      const count = async (table) => (await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ? AND account_id = ?`)
+        .bind(userId, accountId).first()).n;
+      const detail = JSON.stringify({ versions: await count("saves"), held: await count("held_saves") });
+      const remove = (table) => db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND account_id = ?`).bind(userId, accountId);
+      try {
+        await db.batch([
+          // 別の端末に移っていたら、NOT NULL の制約で全体を取り消す。
+          db.prepare(`INSERT INTO audit_log (at, actor, action, account_id, target_id, detail)
+            VALUES (?, 'family', 'save.delete', ?, ?, CASE WHEN ${elsewhere} THEN NULL ELSE ? END)`)
+            .bind(now(), accountId, userId, userId, sessionId, detail),
+          remove("held_saves"), remove("saves"), remove("save_links"), remove("user_devices")
+        ]);
+      } catch (error) {
+        if (String(error?.message).includes("NOT NULL constraint failed: audit_log.detail")) fail(409, "moved");
+        throw error;
+      }
     },
 
     async listSaves(accountId, userId) {

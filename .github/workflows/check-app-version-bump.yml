@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check-app-version-bump:
     name: Check unchanged PR version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v6
@@ -32,8 +32,19 @@ jobs:
       - name: Check app.js syntax
         run: node --check dist/app.js
 
+      # 存在しない名前・重複した宣言など、動かす前に分かる確実な誤りを調べる（MQ-149）。
+      # 道具の版は scripts/static-check/config.mjs で固定し、リポジトリの外に入れる。
+      - name: Static check for certain bugs
+        run: node scripts/static-check/run.mjs
+
       - name: Test version checker
         run: node --test .github/scripts/check-app-version-bump.test.mjs
+
+      - name: Test Jira status sync
+        run: node --test .github/scripts/sync-jira-status.test.mjs
+
+      - name: Check documentation against the app
+        run: node --test .github/scripts/check-docs.test.mjs
 
       - name: Ensure PR does not manually bump appVersion
         env:

@@ -180,3 +180,23 @@ test("DB未設定・DB障害では安全に失敗し、詳細を返さない", a
     assert.deepEqual(await response.json(), { error: "internal_error" });
   } finally { console.error = original; }
 });
+
+test("子どもが移ると、遊ぶ子のいなくなった端末だけがログアウトする", async () => {
+  const { a, b, store, db, clock } = await setup();
+  const [sora, umi] = [(await a.call("POST", "/api/v1/users", CHILD)).body.user, (await a.call("POST", "/api/v1/users", CHILD)).body.user];
+  assert.deepEqual([sora.device, umi.device], ["here", "here"]);
+  const code = (await a.call("POST", "/api/v1/device-codes", {})).body.code;
+  const { token } = await store.family.redeemCode({ code });
+  const second = (method, path, body) => a.call(method, path, body, { cookie: `${SESSION_COOKIE}=${token}` });
+  const devices = async (call) => (await call("GET", "/api/v1/account")).body.account.users.map((user) => user.device);
+  assert.deepEqual(await devices(second), ["other", "other"]);
+  assert.equal((await b.call("POST", `/api/v1/users/${sora.id}/device`, {})).status, 404);
+  assert.equal((await second("POST", `/api/v1/users/${sora.id}/device`, {})).status, 200);
+  assert.deepEqual(await devices(a.call), ["other", "here"], "きょうだいがいる端末はそのまま");
+  assert.equal((await second("POST", `/api/v1/users/${umi.id}/device`, {})).status, 200);
+  assert.deepEqual((await a.call("GET", "/api/v1/account")).body, { error: "signed_out" });
+  assert.deepEqual(await devices(second), ["here", "here"]);
+  clock.now += SESSION_LIFETIME + 1;
+  assert.deepEqual((await second("GET", "/api/v1/account")).body, { error: "unauthenticated" });
+  assert.equal(count(db, "user_devices"), 2);
+});

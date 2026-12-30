@@ -187,6 +187,28 @@ test("daily usage markers are isolated by profile and can be cleared independent
   assert.equal(store.getOpeningMovieLastPlayedJst(), "2026-10-13");
 });
 
+test("the weekly collection guide date is kept per profile and defaults to null in older records", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const b = store.createProfile("B");
+  const a = store.createProfile("A");
+  store.setRewardProgress([1]);
+  const registry = JSON.parse(storage.getItem(keys.profiles));
+  for (const profile of registry.profiles) delete profile.progress.collectionGuideLastShownJst;
+  storage.setItem(keys.profiles, JSON.stringify(registry));
+  const next = makeStore(storage);
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+  assert.deepEqual(next.getRewardProgress(), [1]);
+  next.setCollectionGuideLastShownJst("2026-12-30");
+  next.setActiveProfile(b.profileId);
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+  next.setActiveProfile(a.profileId);
+  assert.equal(makeStore(storage).getCollectionGuideLastShownJst(), "2026-12-30");
+  assert.deepEqual(next.getRewardProgress(), [1]);
+  next.resetActiveProfileData();
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+});
+
 test("admin reset clears only the active profile child data", () => {
   const storage = new MemoryStorage();
   const store = makeStore(storage);
@@ -312,19 +334,19 @@ test("collection scene order is persisted per profile and reset with child data"
   const store = makeStore(storage);
   const profileA = store.createProfile("A");
   store.setCollectionSceneOrder({ vehicle:[3,1,8], robot:[1,3], "super-robot":[8,4], equipment:[4,8], medal:[3] });
-  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1,8], robot:[1,3], "super-robot":[8,4], equipment:[4,8], medal:[3] });
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1,8], robot:[1,3], "super-robot":[8,4], equipment:[4,8], medal:[3], buddy:[], beast:[] });
 
   const profileB = store.createProfile("B");
-  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] });
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] });
   store.setCollectionSceneOrder({ vehicle:[2], robot:[2] });
 
   store.setActiveProfile(profileA.profileId);
-  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1,8], robot:[1,3], "super-robot":[8,4], equipment:[4,8], medal:[3] });
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1,8], robot:[1,3], "super-robot":[8,4], equipment:[4,8], medal:[3], buddy:[], beast:[] });
   store.resetActiveProfileData();
-  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] });
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] });
 
   store.setActiveProfile(profileB.profileId);
-  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[2], robot:[2], "super-robot":[], equipment:[], medal:[] });
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[2], robot:[2], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] });
 });
 
 test("collection category seen state is profile-specific and reset with child data", () => {
@@ -397,13 +419,13 @@ test("manual collection ordering is optional, isolated, and preserves reward dat
   store.setRewardProgress([{ discovered:true }]);
   store.setCollectionSceneOrder({ vehicle:[0,1] });
   assert.deepEqual(store.getCollectionManualOrder(), {});
-  store.setCollectionManualOrder("vehicle", { order:[1,0,1,-1,20], sequence:7 });
+  store.setCollectionManualOrder("vehicle", { order:[1,0,1,-1,20,1000], sequence:7 });
   store.setCollectionManualOrder("robot", { order:[0], sequence:8 });
   const b = store.createProfile("B");
   assert.deepEqual(store.getCollectionManualOrder(), {});
   store.setActiveProfile(a.profileId);
   const reloaded = makeStore(storage);
-  assert.deepEqual(reloaded.getCollectionManualOrder(), { vehicle:{ order:[1,0], sequence:7 }, robot:{ order:[0], sequence:8 } });
+  assert.deepEqual(reloaded.getCollectionManualOrder(), { vehicle:{ order:[1,0,20], sequence:7 }, robot:{ order:[0], sequence:8 } });
   assert.deepEqual(reloaded.getCollectionSceneOrder().vehicle, [0,1]);
   assert.deepEqual(reloaded.getRewardProgress(), [{ discovered:true }]);
   reloaded.setActiveProfile(b.profileId);
@@ -536,4 +558,29 @@ test("only positive charges at the egg threshold hatch, including an older full 
     assert.equal(h.chargeMedalOrEgg(p,1).hatched,true);
     assert.equal(h.chargeMedalOrEgg(p,1).hatched,false);
   }
+});
+
+test("buddy and beast collection orders are added without touching orders saved by older versions", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const a = store.createProfile("A");
+  const registry = JSON.parse(storage.getItem(keys.profiles));
+  registry.profiles[0].progress.collectionSceneOrder = { vehicle:[3,1], robot:[2], "super-robot":[], equipment:[], medal:[1] };
+  registry.profiles[0].progress.collectionManualOrder = { robot:{ order:[2], sequence:4 } };
+  registry.profiles[0].progress.collectionCategorySeen = ["vehicle","medal"];
+  storage.setItem(keys.profiles, JSON.stringify(registry));
+
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1], robot:[2], "super-robot":[], equipment:[], medal:[1], buddy:[], beast:[] });
+  store.setCollectionSceneOrder({ ...store.getCollectionSceneOrder(), buddy:[5,4,1000], beast:[5] });
+  store.setCollectionManualOrder("beast", { order:[5,4], sequence:7 });
+  store.setCollectionCategorySeen([...store.getCollectionCategorySeen(), "beast", "unknown"]);
+  assert.deepEqual(store.getCollectionSceneOrder(), { vehicle:[3,1], robot:[2], "super-robot":[], equipment:[], medal:[1], buddy:[5,4], beast:[5] });
+  assert.deepEqual(store.getCollectionManualOrder(), { robot:{ order:[2], sequence:4 }, beast:{ order:[5,4], sequence:7 } });
+  assert.deepEqual(store.getCollectionCategorySeen(), ["vehicle","medal","beast"]);
+
+  const b = store.createProfile("B");
+  store.setActiveProfile(b.profileId);
+  assert.deepEqual(store.getCollectionSceneOrder().beast, []);
+  store.setActiveProfile(a.profileId);
+  assert.deepEqual(store.getCollectionSceneOrder().beast, [5]);
 });

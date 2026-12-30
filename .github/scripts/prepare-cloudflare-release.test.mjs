@@ -52,5 +52,32 @@ test("semantic numeric versions follow main only; previews never advance the ver
     run("git", ["commit", "-am", "second release"], clone);
     run("git", ["push"], clone);
     assert.equal(generate("main", run("git", ["rev-parse", "HEAD"], clone)).version, "0.3.63");
+    const releaseThird = run("git", ["rev-parse", "HEAD"], clone);
+
+    // The PR that starts the series still previews the current main version.
+    run("git", ["checkout", "-b", "feature/series"], clone);
+    mkdirSync(join(clone, ".github/release-series"), { recursive: true });
+    writeFileSync(join(clone, ".github/release-series/0.4.md"), "0.4");
+    run("git", ["add", ".github"], clone);
+    run("git", ["commit", "-m", "start 0.4"], clone);
+    assert.equal(generate("feature/series", run("git", ["rev-parse", "HEAD"], clone)).version, "0.3.63");
+
+    // Another release may land first; the series commit is 0.4.0 either way (here as a merge commit).
+    run("git", ["checkout", "main"], clone);
+    writeFileSync(join(clone, "test.txt"), "fourth");
+    run("git", ["commit", "-am", "third release"], clone);
+    run("git", ["push"], clone);
+    assert.equal(generate("main", run("git", ["rev-parse", "HEAD"], clone)).version, "0.3.64");
+    run("git", ["merge", "--no-ff", "--no-edit", "feature/series"], clone);
+    run("git", ["push"], clone);
+    const series = run("git", ["rev-parse", "HEAD"], clone);
+    assert.equal(generate("main", series).version, "0.4.0");
+    writeFileSync(join(clone, ".github/release-series/0.4.md"), "edited");
+    run("git", ["commit", "-am", "after the series start"], clone);
+    run("git", ["push"], clone);
+    assert.equal(generate("main", run("git", ["rev-parse", "HEAD"], clone)).version, "0.4.1");
+    // Redeploying an older release keeps its number.
+    assert.equal(generate("main", series).version, "0.4.0");
+    assert.equal(generate("main", releaseThird).version, "0.3.63");
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

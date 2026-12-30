@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
-  <title id="title">山のてっぺん</title>
-  <desc id="desc">緑の山の頂上に赤い旗が立っている</desc>
-  <rect width="256" height="256" rx="30" fill="#faf4e9"/>
-  <path d="M0 224 Q38 201 80 215 Q135 190 192 214 Q223 200 256 218 V256 H0Z" fill="#d9e8d1"/>
-  <!-- The flag marks the mountain peak, not an object on its own. -->
-  <path d="M128 45 V104" fill="none" stroke="#79543c" stroke-width="6" stroke-linecap="round"/>
-  <path d="M131 47 Q149 42 170 51 L162 65 Q145 57 131 62Z" fill="#e56d4a" stroke="#a94b39" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M22 223 L128 104 L234 223Z" fill="#70a97d" stroke="#417d68" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M128 104 L234 223 H175 L134 159 L115 181 L93 166 L72 183Z" fill="#488d79"/>
-  <path d="M96 140 L128 104 L160 140 L144 134 L135 143 L128 132 L116 145 L107 136Z" fill="#fffaf0" stroke="#e4e6df" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M24 225 H232" stroke="#8aaf8c" stroke-width="7" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>山のてっぺん</title><desc>山の頂上に赤い旗が立つ</desc><defs><linearGradient id="g1" x1=".25" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#8bbc9d"/><stop offset=".5" stop-color="#4f9a6a"/><stop offset="1" stop-color="#44725b"/></linearGradient><clipPath id="c1"><path d="M8 228 L104 84 Q120 66 136 84 L232 228Z" /></clipPath><linearGradient id="g2" x1=".25" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#b2927d"/><stop offset=".5" stop-color="#8a5a3a"/><stop offset="1" stop-color="#6d4639"/></linearGradient><linearGradient id="g3" x1=".25" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#ed8c88"/><stop offset=".5" stop-color="#e4504a"/><stop offset="1" stop-color="#ac3f45"/></linearGradient></defs><g transform="translate(8 8)"><path d="M8 228 L104 84 Q120 66 136 84 L232 228Z" fill="url(#g1)"/><g clip-path="url(#c1)"><path d="M120 60 L150 140 L136 170 L170 232 H240Z" fill="#477d5f" opacity=".55"/><path d="M60 150 L104 84 Q120 66 136 84 L180 150 L156 134 L140 156 L120 134 L100 158 L84 136Z" fill="#eef5fc" stroke="#8fb0cf" stroke-width="5" stroke-linejoin="round"/><path d="M121 72 L136 84 L177 145 L156 131 L146 146Z" fill="#c3d6ea"/></g><rect fill="url(#g2)" x="115" y="8" width="9" height="76" rx="3"/><path d="M124 12 Q150 4 166 16 Q184 26 200 16 V54 Q182 62 164 52 Q146 42 124 50Z" fill="url(#g3)"/></g></svg>

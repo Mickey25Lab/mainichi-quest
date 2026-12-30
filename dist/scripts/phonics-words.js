@@ -4,7 +4,7 @@
   const vocabulary = [
     [{word:"CAT",picture:"🐱",label:"ねこ"},{word:"DOG",picture:"🐶",label:"いぬ"},{word:"SUN",picture:"☀️",label:"たいよう"},{word:"BOX",picture:"📦",label:"はこ"},{word:"PIG",picture:"🐷",label:"ぶた"}]
   ];
-  // Part 1: 12 basic nouns; each round samples 10 distinct nouns.
+  // Part 1: 12 basic nouns. The lesson and test live in word-lesson.js / dolch-test.js.
   // Ruby markup is static lesson data, never generated from user input.
   // TOP now belongs to Part 3 only. Keep its established image/reading definition shared.
   const topVocabulary = {word:"TOP",label:"いちばん上",meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"};
@@ -33,7 +33,7 @@
     {word:"JAM",label:"ジャム",meaning:"ジャム"},
     {word:"HAT",label:"ぼうし",meaning:"ぼうし"},
     {word:"BAG",label:"かばん",meaning:"かばん"},
-    {word:"CUP",label:"コップ",meaning:"コップ"},
+    {word:"CUP",label:"カップ",meaning:"カップ"},
     {word:"PEN",label:"ペン",meaning:"ペン"},
     {word:"DRUM",label:"たいこ",meaning:"たいこ"},
     {word:"TENT",label:"テント",meaning:"テント"},
@@ -73,9 +73,9 @@
     }
     return copy;
   };
-  let session = null, pictureTimer = 0, speechTimer = 0, playbackSerial = 0;
+  let session = null, pictureTimer = 0;
   const get = id => document.getElementById(id);
-  // Shared font map for both word-reading modes: 49 Andika glyphs + Q/t/y in Jost.
+  // Shared font map for the five-word mode and えいごのことば: 49 Andika glyphs + Q/t/y in Jost.
   function wordLetter(char, className) {
     const letter = document.createElement("span");
     letter.className = className + (char === "Q" || char === "t" || char === "y" ? " is-jost" : "");
@@ -89,130 +89,23 @@
     if (pictureTimer) clearTimeout(pictureTimer);
     pictureTimer = 0;
   }
-  function stopAudio() {
-    playbackSerial++;
-    if (speechTimer) clearTimeout(speechTimer);
-    speechTimer = 0;
-    try { window.speechSynthesis?.cancel(); } catch (_) {}
-  }
+  function stopAudio() { window.MQEnglishVoice.stop(); }
   function render() {
     if (!session) return;
     const current = session.words[session.index], word = current.word;
-    const combined = session.wholeWord || session.step >= word.length;
+    const combined = session.step >= word.length;
     const wrap = get("phonics-words-letters");
     wrap.classList.toggle("is-combined", combined);
-    wrap.classList.toggle("is-whole-word", session.wholeWord);
     wrap.replaceChildren();
-    if (session.wholeWord) {
-      const wordPair = document.createElement("div");
-      wordPair.className = "phonics-words-word-pair";
-      const primary = document.createElement("span");
-      primary.className = "phonics-words-primary";
-      appendSpelledWord(primary, word.toLowerCase(), "phonics-words-glyph");
-      const secondary = document.createElement("span");
-      secondary.className = "phonics-words-secondary";
-      appendSpelledWord(secondary, word, "phonics-words-glyph");
-      wordPair.append(primary, secondary);
-      wrap.append(wordPair);
-    } else {
     Array.from(word).forEach((character, index) => {
       const tile = wordLetter(character, "phonics-words-letter");
       if (!combined && index === session.step) tile.classList.add("is-selected");
       wrap.append(tile);
     });
-    }
     get("phonics-words-progress-count").textContent = (session.index + 1) + " / " + session.words.length;
     get("phonics-words-picture").hidden = true;
     get("phonics-words-picture").replaceChildren();
-    get("phonics-words-replay").hidden = !session.wholeWord || !session.heard;
-    get("phonics-words-replay").disabled = Boolean(session.playing);
-    get("phonics-words-action").disabled = Boolean(session.playing);
-    get("phonics-words-action").textContent = session.heard ? "いえたよ" : session.wholeWord || session.step >= word.length - 1 ? "きいてみる" : "つぎへ";
-  }
-  // Reveal the complete illustration + ruby as a single DOM update only after
-  // the final spoken word and after the image has decoded.
-  async function revealMeaning(current, serial) {
-    const icon = document.createElement("img");
-    icon.className = "phonics-words-pictogram";
-    icon.alt = current.label;
-    icon.decoding = "async";
-    icon.src = "./assets/ui/phonics-words/" + current.word.toLowerCase() + ".svg";
-    const meaning = document.createElement("div");
-    meaning.className = "phonics-words-meaning";
-    meaning.innerHTML = current.meaning;
-    // Japanese glyphs/ruby can use different font subsets on iPad Safari.
-    // Wait for both glyph sizes and the image before making the pair visible.
-    const fonts = document.fonts;
-    try {
-      await Promise.all([
-        icon.decode(),
-        fonts?.load('800 36px "Noto Sans JP"', current.label) || Promise.resolve(),
-        fonts?.load('600 17px "Noto Sans JP"', current.meaning.replace(/<[^>]*>/g, "")) || Promise.resolve()
-      ]);
-      if (fonts?.ready) await fonts.ready;
-    } catch (_) { /* Use the available fallback font/image if loading fails. */ }
-    if (!session || session.words[session.index] !== current || !session.heard || playbackSerial !== serial) return;
-    const region = get("phonics-words-picture");
-    region.replaceChildren(icon, meaning);
-    region.hidden = false;
-    session.playing = false;
-    get("phonics-words-replay").disabled = false;
-    get("phonics-words-action").disabled = false;
-  }
-  // Three distinct utterances, with a gap measured from each onend event.
-  // The first speak() stays in the button's user-gesture handler for iPad.
-  function speakThreeTimes(current, { retainMeaning = false } = {}) {
-    stopAudio();
-    const serial = playbackSerial;
-    session.playing = true;
-    get("phonics-words-action").disabled = true;
-    get("phonics-words-replay").disabled = true;
-    if (!retainMeaning) {
-      get("phonics-words-picture").hidden = true;
-      get("phonics-words-picture").replaceChildren();
-    }
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
-      // No false claim of completion if speech is unsupported.
-      session.playing = false;
-      get("phonics-words-replay").disabled = false;
-      get("phonics-words-action").disabled = false;
-      return;
-    }
-    let spoken = 0;
-    const speakNext = () => {
-      if (!session || session.words[session.index] !== current || playbackSerial !== serial) return;
-      const utterance = new SpeechSynthesisUtterance(current.word.toLowerCase());
-      utterance.lang = "en-US";
-      utterance.rate = .85;
-      utterance.pitch = 1.2;
-      utterance.volume = 1;
-      const us = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace("_","-") === "en-us");
-      if (us) utterance.voice = us;
-      utterance.onend = () => {
-        if (!session || session.words[session.index] !== current || playbackSerial !== serial) return;
-        spoken++;
-        if (spoken === 3) {
-          if (retainMeaning) {
-            session.playing = false;
-            get("phonics-words-replay").disabled = false;
-            get("phonics-words-action").disabled = false;
-          } else void revealMeaning(current, serial);
-          return;
-        }
-        speechTimer = window.setTimeout(() => {
-          speechTimer = 0;
-          speakNext();
-        }, 800);
-      };
-      utterance.onerror = () => {
-        if (!session || playbackSerial !== serial) return;
-        session.playing = false;
-        get("phonics-words-replay").disabled = false;
-        get("phonics-words-action").disabled = false;
-      };
-      window.speechSynthesis.speak(utterance);
-    };
-    speakNext();
+    get("phonics-words-action").textContent = session.heard ? "いえたよ" : session.step >= word.length - 1 ? "きいてみる" : "つぎへ";
   }
   function pictureAfterOneSecond(current) {
     pictureTimer = window.setTimeout(() => {
@@ -229,25 +122,17 @@
     },1000);
   }
   function speakWord(word, current) {
-    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return;
-    const voice = new SpeechSynthesisUtterance(word.toLowerCase());
-    voice.lang = "en-US";
-    voice.rate = .85;
-    voice.pitch = 1.2;
-    voice.volume = 1; // Web Speech API maximum (cannot amplify above 100%).
-    const voices = window.speechSynthesis.getVoices();
-    const us = voices.find(v => v.lang.toLowerCase().replace("_","-") === "en-us");
-    if (us) voice.voice = us;
-    voice.onstart = () => {
-      if (session && session.words[session.index] === current && session.heard) pictureAfterOneSecond(current);
-    };
-    window.speechSynthesis.speak(voice);
+    window.MQEnglishVoice.speak(word, {
+      onstart() {
+        if (session && session.words[session.index] === current && session.heard) pictureAfterOneSecond(current);
+      }
+    });
   }
   function next() {
-    if (!session || session.playing) return;
+    if (!session) return;
     const current = session.words[session.index];
     const wordLength = current.word.length;
-    if (!session.wholeWord && session.step < wordLength - 1) {
+    if (session.step < wordLength - 1) {
       session.step++;
       render();
       return;
@@ -257,25 +142,8 @@
       session.step = wordLength;
       render();
       get("phonics-words-action").textContent = "いえたよ";
-      if (session.wholeWord) {
-        speakThreeTimes(current);
-        return;
-      }
-      // iPad WebKit requires the first speech request in the tap handler.
-      // A silent primer unlocks later delayed speech without speaking the word early.
-      if (window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function") {
-        try {
-          const primer = new SpeechSynthesisUtterance("");
-          primer.lang = "en-US";
-          primer.volume = 0;
-          window.speechSynthesis.speak(primer);
-        } catch (_) {}
-      }
-      speechTimer = window.setTimeout(() => {
-        speechTimer = 0;
-        if (!session || session.words[session.index] !== current || !session.heard) return;
-        speakWord(current.word, current);
-      }, 100); // Start promptly; iPad speech synthesis may add its own startup latency.
+      // Start inside the tap: iPad only unlocks audio in the gesture itself.
+      speakWord(current.word, current);
       return;
     }
     clearPictureTimer();
@@ -287,7 +155,7 @@
       return;
     }
     session.index++;
-    session.step = session.wholeWord ? session.words[session.index].word.length : 0;
+    session.step = 0;
     session.heard = false;
     render();
   }
@@ -299,11 +167,11 @@
     stopAudio();
     callback();
   }
-  function replay() {
-    if (!session || session.playing || !session.wholeWord || !session.heard) return;
-    const current = session.words[session.index];
-    // In the new mode a replay repeats the same three-utterance sequence.
-    speakThreeTimes(current, { retainMeaning: true });
+  // The app asks "やめていい？" first; without a handler the button quits directly.
+  function requestQuit() {
+    if (!session) return;
+    if (session.onQuitRequest) session.onQuitRequest();
+    else quit();
   }
   async function prepareReadingFonts(words) {
     try {
@@ -319,15 +187,14 @@
       await document.fonts.ready;
     } catch (error) { console.warn("Reading alphabet font preparation failed", error); }
   }
-  function start({onComplete,onQuit,mode="phonics-words"}) {
+  function start({onComplete,onQuit,onQuitRequest}) {
     clearPictureTimer();
     stopAudio();
-    const wordPool = mode === "dolch-basic" ? basicVocabulary : mode === "dolch-part2" ? part2Vocabulary : mode === "dolch-part3" ? part3Vocabulary : null;
-    const wholeWord = wordPool !== null;
-    const words = wholeWord ? shuffle(wordPool).slice(0,10) : vocabulary.flatMap(shuffle);
-    session = { words, index:0, step:wholeWord ? words[0].word.length : 0, wholeWord, heard:false,onComplete,onQuit };
+    const words = vocabulary.flatMap(shuffle);
+    window.MQEnglishVoice.prepare(words.map(item => item.word));
+    session = { words, index:0, step:0, heard:false,onComplete,onQuit,onQuitRequest };
     render();
-    return wholeWord ? prepareReadingFonts(words) : Promise.resolve();
+    return Promise.resolve();
   }
   const css = document.createElement("style");
   css.textContent = `
@@ -347,25 +214,14 @@
     #phonics-words-picture{position:absolute;right:35px;top:170px;bottom:145px;width:250px;display:flex;align-items:center;justify-content:center}
     #phonics-words-picture[hidden]{display:none!important}
     .phonics-words-pictogram{display:block;width:100%;max-height:100%;object-fit:contain}
-    /* Match the approved intro CTA for 5-word and 13-word primary actions. */
+    /* Match the approved intro CTA. */
     #phonics-words-action{bottom:44px;z-index:7;width:var(--phonics-cta-width);height:var(--phonics-cta-height)}
-    #phonics-words-screen .phonics-words-stage:has(.is-whole-word) #phonics-words-action{bottom:44px}
-    #phonics-words-replay{position:absolute;right:110px;bottom:44px;z-index:7;box-sizing:border-box;width:280px;height:var(--phonics-cta-height);padding:0;border:3px solid #8cb9d5;border-radius:var(--play-corner-radius);color:#23547b;background:#dbf1ff;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12);font:900 28px/1 "Noto Sans JP",sans-serif;white-space:nowrap;cursor:pointer}
-    #phonics-words-replay:active:not(:disabled){transform:translateY(3px);box-shadow:0 3px 0 #8baec5,0 7px 14px rgba(3,52,109,.12)}
     #phonics-words-screen #phonics-words-action:active:disabled{transform:translateX(-50%);box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18)}
-    #phonics-words-screen #phonics-words-replay:active:disabled{transform:none;box-shadow:0 6px 0 #8baec5,0 12px 22px rgba(3,52,109,.12)}
-    #phonics-words-screen #phonics-words-replay:disabled,#phonics-words-screen #phonics-words-action:disabled{opacity:.52;filter:saturate(.45);cursor:default;pointer-events:none;-webkit-tap-highlight-color:transparent}
-    #phonics-words-letters.is-whole-word{background:transparent!important}
+    #phonics-words-screen #phonics-words-action:disabled{opacity:.52;filter:saturate(.45);cursor:default;pointer-events:none;-webkit-tap-highlight-color:transparent}
     .phonics-words-word-pair{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-width:450px}
     .phonics-words-primary{font:700 128px/1.1 "Andika",sans-serif;color:#132b50;letter-spacing:3px;white-space:nowrap}
     .phonics-words-secondary{font:700 55px/1.1 "Andika",sans-serif;color:#60758f;letter-spacing:3px;white-space:nowrap}
     .phonics-words-glyph{display:inline-block;font-family:"Andika",sans-serif}
-    #phonics-words-replay[hidden]{display:none!important}
-    #phonics-words-picture:has(.phonics-words-meaning){flex-direction:column;gap:22px}
-    .phonics-words-meaning{font-size:36px;font-weight:800;color:#132b50;text-align:center;line-height:1.6;white-space:nowrap}
-    .phonics-words-meaning rt{font-size:17px;font-weight:600}
-    #phonics-words-letters.is-combined.is-whole-word{background:transparent}
-    #phonics-words-letters.is-combined.is-whole-word .phonics-words-letter{background:transparent}
     
     #phonics-words-back{z-index:7}
   `;
@@ -390,11 +246,9 @@
     <button id="phonics-words-back" class="quit-button" type="button">やめる</button>
     <header class="topbar"><div class="progress-badge" id="phonics-words-progress" aria-live="polite"><span id="phonics-words-progress-count">1 / 5</span></div></header>
     <button id="phonics-words-action" class="phonics-youtube-end" type="button">つぎへ</button>
-    <button id="phonics-words-replay" type="button" hidden>もういちどきく</button>
   </div>`;
   get("app").append(screen);
   get("phonics-words-action").addEventListener("click", next);
-  get("phonics-words-back").addEventListener("click",quit);
-  get("phonics-words-replay").addEventListener("click",replay);
-  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
+  get("phonics-words-back").addEventListener("click",requestQuit);
+  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,prepareReadingFonts,appendSpelledWord,shuffle,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();

@@ -1,0 +1,369 @@
+// えいごで おはなし（MQ-22）：先生の問いかけを聞き、答えを選んでまねし、最後に先生と会話する。
+// 流れと間の長さは、試作の画面でKimiが決めた（2026-12-29）。正本は docs/master/learning/えいごで おはなし.md。
+// 学習の記録は残さない。最後まで終えると、ほかのモードと同じく1回分として日次ミッションと育成に進む。
+(() => {
+  "use strict";
+  const get = id => document.getElementById(id);
+  const all = selector => [...get("english-talk-screen").querySelectorAll(selector)];
+  const { face, speaking, back:backArrow } = window.MQEnglishTalkArt;
+
+  /* ---- 教材 ---- */
+  const answer = (id, en, ja, mood, icon) => ({ id, en, ja, mood, icon });
+  const lesson = [
+    { id:"hello", en:"Hello!", ja:"こんにちは！", icon:"wave", answers:[answer("hello", "Hello!", "こんにちは！", "happy", "wave")] },
+    { id:"good-morning", en:"Good morning!", ja:"おはよう！", icon:"sun", answers:[answer("good-morning", "Good morning!", "おはよう！", "happy", "sun")] },
+    { id:"how-are-you", en:"How are you?", ja:"げんき？", icon:"smile", answers:[
+      answer("im-great", "I'm great!", "すごく げんき！", "happy", "star"),
+      answer("im-good", "I'm good.", "げんきだよ。", "smile", "thumb"),
+      answer("not-so-good", "Not so good.", "あんまり げんきじゃないよ。", "sad", "rain")] },
+    { id:"nice-to-meet-you", en:"Nice to meet you.", ja:"はじめまして。", icon:"shake", answers:[answer("nice-to-meet-you-too", "Nice to meet you, too.", "こちらこそ、はじめまして。", "smile", "shake")] }
+  ];
+  const guides = {
+    "n-choose":"自分の気持ちに合った答えを選ぼう！", "n-all":"ほかの答え方も、言ってみよう！",
+    "n-talk":"最後は、先生と英語でお話ししよう！", "n-more":"ほかにも、こんな言い方があるよ。"
+  };
+  const praises = [["good-job", "Good job!", "よくできました！"], ["great", "Great!", "すばらしい！"], ["you-did-it", "You did it!", "やったね！"], ["nice-work", "Nice work!", "がんばったね！"]];
+
+  /* ---- 間の長さ（ミリ秒）と回数 ---- */
+  const waits = {
+    enja:500, jaen:600, ask:800, card:800, after:3500,
+    pick:500,    // カードを押してから、男の子の声まで
+    echo:2000,   // 英語を聞いた子どもが、すぐ声に出せる間。次の日本語と重ねない
+    wait:2500,   // まねする時間
+    repeat:300,  // まねした後
+    think:4000,  // 「おはなし」で答える時間
+    breath:1000  // 「おはなし」でまねした後。まねする時間と合わせて3.5秒にする
+  };
+  const repeats = 3;
+  const wakeMs = 1200;                          // 端末の音声出力が起きるまで、最初の声を待たせる
+  const auto = { home:5000, choose:10000, done:10000 }; // 押されなくても進むまでの時間
+  const voiceMs = 1400;                         // ゲージの計算に使う、声1つのおよその長さ
+
+  /* ---- 音と場面の並び ---- */
+  // kind：teacher＝先生の英語、boy＝男の子の英語、teacher-ja／boy-ja＝日本語、child＝子どもの番、gap＝間。on は光らせる場所。
+  const teacher = (q, on, more) => ({ kind:"teacher", clip:"english/" + q.id, text:q.en, on, ...more });
+  const teacherJa = (q, on) => ({ kind:"teacher-ja", clip:"talk/" + q.id, japanese:q.ja, on });
+  const guide = (id, on, more) => ({ kind:"teacher-ja", clip:"talk/" + id, japanese:guides[id], on, ...more });
+  const boy = (a, on, more) => ({ kind:"boy", clip:"english/" + a.id + "-boy", text:a.en, on, ...more });
+  const boyJa = (a, on, more) => ({ kind:"boy-ja", clip:"talk/" + a.id + "-boy", japanese:a.ja, on, ...more });
+  const gap = (key, on, more) => ({ kind:"gap", ms:waits[key], on, ...more });
+  const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"きみの ばん！", on, ...more });
+  // 英語の後は、いつも子どもが声に出す番。日本語は先に1回だけ聞かせる（Kimi決定、2026-12-30）。
+  const practice = (a, on) => [boyJa(a, on), gap("jaen", on),
+    Array.from({ length:repeats }, () => [boy(a, on), child(on), gap("repeat", on)])];
+  // 答えがいくつもあるときの、カードの並び。選んだ答えが先。
+  const order = (q, picked) => [picked, ...q.answers.keys()].filter((x, i, list) => list.indexOf(x) === i);
+  // 「おはなし」の1つ分。stage：blank＝案内中、teacher＝先生だけ、ask＝答える番、said＝男の子が答えた後、all＝ほかの答えも並べる。
+  // 先生が言い終えてから0.8秒は先生だけを見せ、男の子の吹き出しと答える番を同時に出す（Kimi決定、2026-12-30）。
+  // 正しい発音を聞いた後に、もう一度まねする（Kimi決定、2026-12-29）。
+  function conversation(q, i, picked) {
+    const a = q.answers[picked];
+    const own = [teacher(q, i, { stage:"teacher" }), gap("ask", i, { stage:"teacher" }), child(i, { ms:waits.think, stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
+      child(i, { label:"まねしてみよう！", stage:"said", card:picked })];
+    if (q.answers.length === 1) return [own, gap("breath", i, { stage:"said" })];
+    return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
+      order(q, picked).slice(1).map((card, at) => {
+        const more = { stage:"all", card };
+        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), gap("jaen", i, more), boy(q.answers[card], i, more)];
+      }), gap("after", i, { stage:"all" })];
+  }
+  function build(screen, index = 0, picks = [], praise = praises[0]) {
+    const q = lesson[index], picked = picks[index] || 0;
+    const steps = {
+      home:() => [],
+      choose:() => [teacherJa(q, "q"), gap("jaen"), teacher(q, "q"), gap("echo"), q.answers.length > 1 ? guide("n-choose") : []],
+      answer:() => [q.answers.length > 1 ? gap("pick") : [], practice(q.answers[picked], picked),
+        q.answers.length > 1 ? [gap("card"), guide("n-all"), order(q, picked).slice(1).map(i => [gap("card"), practice(q.answers[i], i)])].flat(9).map(step => ({ ...step, others:true })) : [],
+        gap("card")],
+      talk:() => [guide("n-talk"), gap("card", 0, { stage:"blank" }), lesson.map((item, i) => conversation(item, i, picks[i] || 0))],
+      done:() => [{ kind:"teacher", clip:"english/" + praise[0], text:praise[1] }, gap("enja"), { kind:"teacher-ja", clip:"talk/" + praise[0], japanese:praise[2] }]
+    }[screen]();
+    return steps.flat(9);
+  }
+  const length = steps => steps.reduce((sum, step) => sum + (step.clip ? voiceMs : step.ms), 0);
+
+  /* ---- 進行 ---- */
+  let run = null, timer = 0, autoTimer = 0, wakeLock = null, lastPraise = null, lastFriend = null;
+  function silence() {
+    window.clearTimeout(timer);
+    window.clearTimeout(autoTimer);
+    timer = autoTimer = 0;
+    window.MQEnglishVoice.stop();
+  }
+  function later(fn, ms) {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { timer = 0; fn(); }, ms);
+  }
+  // まねする間は画面に触らないので、使える端末では画面が消えないようにする。
+  function keepAwake(on) {
+    if (!on) { void wakeLock?.then(lock => lock?.release()).catch(() => {}); wakeLock = null; return; }
+    if (!wakeLock) wakeLock = Promise.resolve(navigator.wakeLock?.request("screen")).catch(() => null);
+  }
+  const other = (list, last) => {
+    const rest = list.filter(item => item !== last), from = rest.length ? rest : list;
+    return from[Math.floor(Math.random() * from.length)];
+  };
+  // at から順に進める。止まった後は、同じ所からやり直す。
+  function play() {
+    const mine = run;
+    if (mine.at >= mine.steps.length) { settle(); return; }
+    const step = mine.steps[mine.at];
+    mine.state = "playing";
+    showButtons();
+    const next = () => { if (run !== mine || mine.steps[mine.at] !== step) return; mine.at++; play(); };
+    if (!step.clip) { show(step); later(next, step.ms); return; }
+    later(() => {
+      window.MQEnglishVoice.speak(step.text || step.japanese, {
+        clip:step.clip, japanese:step.japanese,
+        onstart() { if (run === mine) show(step); },
+        onend:next,
+        // 音が出なかったときは、タップで鳴らし直す。同じ所でもう一度だめなら、止まらずに進む。
+        onerror() {
+          if (run !== mine) return;
+          if (mine.failed === step) { show(step); later(next, voiceMs); return; }
+          mine.failed = step;
+          hold();
+        }
+      });
+    }, Math.max(0, mine.wakeAt - Date.now()));
+  }
+  function enter(screen, { index = run.index, from } = {}) {
+    silence();
+    Object.assign(run, { screen, index, steps:build(screen, index, run.picks, run.praise), at:0 });
+    if (from !== undefined) run.at = run.steps.findIndex(step => step.kind === "teacher" && step.on === from);
+    render();
+    play();
+    if (screen !== "choose") arm();
+  }
+  function pick(index) {
+    silence();
+    run.picks[run.index] = index;
+    Object.assign(run, { screen:"answer", steps:build("answer", run.index, run.picks), at:0 });
+    if (lesson[run.index].answers.length > 1) all(".et-answer")[index].classList.add("is-mine");
+    show(null);
+    play();
+  }
+  // 音の並びが終わったとき。
+  function settle() {
+    const { screen } = run;
+    if (screen === "answer") { if (run.index < lesson.length - 1) enter("choose", { index:run.index + 1 }); else enter("talk"); return; }
+    if (screen === "talk") { enter("done"); return; }
+    if (screen === "choose" && lesson[run.index].answers.length === 1) { pick(0); return; }
+    show(null);
+    run.state = "waiting";
+    showButtons();
+    if (screen === "choose") arm();
+  }
+  // 押されなくても進める。選ばなければ一番左の答え。残りの時間は画面に出さない。
+  function arm() {
+    window.clearTimeout(autoTimer);
+    const { screen } = run, act = { home:startLesson, choose:() => pick(0), done:complete }[screen];
+    if (!act || (screen === "choose" && run.state !== "waiting")) return;
+    autoTimer = window.setTimeout(() => { autoTimer = 0; act(); }, auto[screen]);
+  }
+  const startLesson = () => enter("choose", { index:0 });
+  // 1つ前へ戻る。まねしている途中なら、その問いかけの最初へ戻る。先へ進むボタンは置かない（Kimi決定）。
+  function back() {
+    const last = lesson.length - 1, on = run.steps[run.at]?.on;
+    run.gauge = 0;
+    if (run.screen === "done") enter("talk", { from:last });
+    else if (run.screen === "talk" && on > 0) enter("talk", { from:on - 1 });
+    else enter("choose", { index:run.screen === "talk" ? last : run.screen === "choose" ? Math.max(0, run.index - 1) : run.index });
+  }
+  function stopHere(state) {
+    silence();
+    if (run.state === "playing") { run.state = state; show(null); showButtons(); }
+  }
+  // 別のアプリに移ると音が止まる。戻ったときに「つづける」から再開する。
+  function hold() { if (run?.screen) stopHere("held"); }
+  function release() {
+    if (!run || run.state === "paused") return;
+    arm();
+  }
+  function goOn() { run.wakeAt = Date.now() + wakeMs; play(); arm(); }
+  function pause() {
+    if (!run) return;
+    run.before = run.state;
+    stopHere("paused");
+    run.state = "paused";
+    showButtons();
+  }
+  function resume() {
+    if (run?.state !== "paused") return;
+    run.state = run.before;
+    if (run.state === "playing") goOn();
+    else { showButtons(); arm(); }
+  }
+  function close() {
+    const mine = run;
+    silence();
+    keepAwake(false);
+    window.MQEnglishVoice.keepOpen(false);
+    run = null;
+    return mine;
+  }
+  function complete() { if (run) close().onComplete(); }
+  function quit() { if (run) close().onQuit(); }
+
+  /* ---- 画面 ---- */
+  // Q・t・y は、学校で習う形に近い字形（Jost）にする。
+  const english = text => text.replace(/[Qty]/g, "<i>$&</i>");
+  const icon = name => `<img src="./assets/ui/english-talk/${name}.svg" alt="">`;
+  const portrait = a => `<div class="et-art">${face("boy", a.mood)}<b>${icon(a.icon)}</b></div>`;
+  const body = (name, html) => { get("english-talk-body").innerHTML = `<div class="et-card et-is-${name}">${html}</div>`; };
+  function render() {
+    const { screen, index } = run, q = lesson[index];
+    run.duel = "";
+    if (screen === "home") {
+      body("home", `<h1>えいごで おはなし</h1><div class="et-duo">${face("teacher", "happy")}${face("boy", "happy")}</div><button id="english-talk-start" type="button"><span>あいさつ</span>${lesson.map(item => icon(item.icon)).join("")}</button>`);
+      get("english-talk-start").addEventListener("click", startLesson);
+    } else if (screen === "choose") {
+      body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="et-en">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${english(a.en)}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
+      // カードは、答えを選ぶときだけ反応する。ほかのときは押しても何も起きない。先生の案内の途中で押したら、案内を切って進む。
+      all(".et-answer").forEach((button, i) => button.addEventListener("click", () => { if (canPick()) pick(i); }));
+    } else if (screen === "talk") body("talk", `<div id="english-talk-duel"></div>`);
+    else {
+      body("done", `<h1><span class="et-en">${english(run.praise[1])}</span><span>${run.praise[2]}</span></h1><div class="et-cheer" id="english-talk-cheer"><u></u><img src="${run.friend.src}" alt="">${Array.from({ length:6 }, (_, i) => `<i style="--angle:${i * 36 - 180}deg"></i>`).join("")}</div><div class="et-list">${lesson.map((item, i) => { const a = item.answers[run.picks[i] || 0]; return `<div>${icon(a.icon)}<span><span class="et-en">${english(item.en)}</span><span class="et-en">${english(a.en)}</span></span></div>`; }).join("")}</div>${Array.from({ length:26 }, (_, i) => `<span class="et-confetti" style="left:${(i * 41) % 100}%;background:${["#ff7a62", "#ffc21f", "#3f97e8", "#58c48a"][i % 4]};animation-duration:${3 + (i % 5) * .6}s;animation-delay:-${(i % 7) * .5}s"></span>`).join("")}`);
+      get("english-talk-cheer").style.setProperty("--foot", run.friend.foot);
+    }
+    show(null);
+  }
+  // 先に話す先生だけを見せ、英語を言い終えたら、答えのカードを出す（Kimi決定、2026-12-30）。
+  const asked = () => run.at > run.steps.findIndex(step => step.kind === "teacher");
+  const canPick = () => run?.screen === "choose" && lesson[run.index].answers.length > 1 && ["playing", "waiting"].includes(run.state) && asked();
+  // 「おはなし」の絵。吹き出しは、話す順に出す。先生の案内中（blank）はどちらも出さず、先生の番（teacher）は先生だけ。
+  function drawDuel(i, stage) {
+    const key = i + stage;
+    if (run.duel === key) return;
+    const q = lesson[i], picked = run.picks[i] || 0, a = q.answers[picked], blank = stage === "blank", quiet = blank || stage === "teacher";
+    run.duel = key;
+    const long = text => "et-en" + (text.length > 16 ? " is-long" : "");
+    const cards = q.answers.length > 1 && (stage === "said" || stage === "all") ? order(q, picked).slice(0, stage === "all" ? undefined : 1) : [];
+    const card = (n, place) => { const x = q.answers[n]; return `<div class="et-option ${stage === "all" && !place ? "is-still" : ""}" data-card="${n}">${portrait(x)}<span><span class="et-en">${english(x.en)}</span><span class="et-ja">${x.ja}</span></span></div>`; };
+    get("english-talk-duel").innerHTML = (blank ? "" : `<div class="et-bubble et-down et-left ${stage === "teacher" ? "is-new" : ""}" data-on="q"><div class="${long(q.en)}">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div>`)
+      + (quiet || cards.length ? "" : `<div class="et-bubble et-down et-right is-new" data-on="a">${stage === "said" ? `<div class="${long(a.en)}">${english(a.en)}</div>` : `<div class="et-question">？</div>`}<div class="et-ja">${a.ja}</div></div>`)
+      + `<div class="et-who et-left">${face("teacher", "smile")}</div>`
+      + (stage === "all" ? "" : `<div class="et-who et-right">${face("boy", quiet ? "smile" : a.mood)}${quiet ? "" : `<b>${icon(a.icon)}</b>`}</div>`)
+      + (cards.length ? `<div class="et-options">${cards.map(card).join("")}</div>` : "");
+  }
+  // 進みぐあいは、数字のないゲージで見せる。戻る矢印を押したときだけ短くなる。
+  function showGauge() {
+    if (run.screen === "home") return;
+    const { screen, index, steps, at, picks } = run;
+    const done = length(steps.slice(0, at)), talk = length(build("talk", 0, picks));
+    const parts = lesson.map((_, i) => [length(build("choose", i)), length(build("answer", i, picks))]);
+    const sum = list => list.flat().reduce((a, b) => a + b, 0), total = sum(parts) + talk;
+    const now = screen === "done" ? total : screen === "talk" ? total - talk + done : sum(parts.slice(0, index)) + (screen === "answer" ? parts[index][0] : 0) + done;
+    run.gauge = Math.max(run.gauge, now / total);
+    get("english-talk-track-fill").style.width = Math.round(run.gauge * 100) + "%";
+    get("english-talk-track").setAttribute("aria-valuenow", Math.round(run.gauge * 100));
+  }
+  function showButtons() {
+    const { screen, state } = run, held = state === "held";
+    get("english-talk-track").hidden = screen === "home";
+    get("english-talk-quit").hidden = screen === "done";
+    get("english-talk-back").hidden = screen === "home" || (screen === "choose" && !run.index);
+    get("english-talk-action").hidden = !held && screen !== "done";
+    get("english-talk-action").textContent = held && screen !== "done" ? "つづける" : "おわる";
+    get("english-talk-action").classList.toggle("is-low", screen !== "done");
+  }
+  // 今の音に合わせて、光る場所・口・「きみの ばん！」を変える。null はどこも光らせない。
+  function show(step) {
+    showGauge();
+    const { screen } = run, kind = step?.kind, talk = screen === "talk";
+    if (talk) {
+      const now = step || run.steps[run.at];
+      if (now) drawDuel(typeof now.on === "number" ? now.on : 0, typeof now.on === "number" ? now.stage || "ask" : "blank");
+      all(".et-option").forEach(node => node.classList.toggle("is-lit", step?.card !== undefined && node.dataset.card === String(step.card)));
+    }
+    if (screen === "choose" || screen === "answer") {
+      get("english-talk-row").classList.toggle("is-hidden", screen === "choose" && !asked());
+      get("english-talk-row").classList.toggle("is-asking", canPick());
+    }
+    const on = talk ? { teacher:"q", boy:"a", child:"a" }[kind] : step?.on;
+    const practicing = screen === "answer" && typeof on === "number";
+    all("[data-on]").forEach(node => {
+      const hit = on !== undefined && node.dataset.on === String(on), isAnswer = node.classList.contains("et-answer");
+      node.classList.toggle("is-lit", hit && (kind !== "gap" || isAnswer));
+      if (isAnswer) node.classList.toggle("is-dim", practicing && !hit);
+    });
+    if (step?.others) all(".et-answer.is-mine").forEach(node => node.classList.add("is-spent"));
+    all(".et-face").forEach(node => node.classList.remove("is-talking"));
+    if (kind === "teacher" || kind === "teacher-ja") all(".et-teacher").forEach(node => node.classList.add("is-talking"));
+    if (kind === "boy" || kind === "boy-ja") {
+      const place = talk ? all(".et-who.et-right")[0] || all(".et-option.is-lit")[0] : all(".et-answer")[step.on];
+      place?.querySelector(".et-boy")?.classList.add("is-talking");
+    }
+    const cue = get("english-talk-cue"), turn = kind === "child";
+    cue.hidden = !turn;
+    if (turn) {
+      get("english-talk-cue-label").textContent = step.label;
+      get("english-talk-cue-fill").animate?.([{ transform:"scaleX(1)" }, { transform:"scaleX(0)" }], { duration:step.ms, fill:"forwards" });
+    }
+  }
+
+  /* ---- 準備 ---- */
+  // 絵の足もとの位置（0〜1）。絵ごとに下の余白が違うので、影をぴったり付けるために調べる。
+  function footOf(image) {
+    try {
+      const size = 160, canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const context = canvas.getContext("2d", { willReadFrequently:true });
+      context.drawImage(image, 0, 0, size, size);
+      const { data } = context.getImageData(0, 0, size, size);
+      for (let i = data.length - 1; i > 0; i -= 4) if (data[i] > 60) return (Math.floor(i / 4 / size) + 1) / size;
+    } catch (error) { console.warn("Could not measure the artwork", error); }
+    return .93;
+  }
+  async function prepareArtwork(friend) {
+    const image = new Image(), icons = [...new Set(lesson.flatMap(q => [q.icon, ...q.answers.map(a => a.icon)]))];
+    image.src = friend.src;
+    const words = lesson.flatMap(q => [q.en, ...q.answers.map(a => a.en)]).concat(praises.map(p => p[1]));
+    await Promise.all([
+      image.decode().then(() => { friend.foot = footOf(image); }).catch(() => {}),
+      ...icons.map(name => { const small = new Image(); small.src = `./assets/ui/english-talk/${name}.svg`; return small.decode().catch(() => {}); }),
+      window.MQPhonicsWords.prepareReadingFonts(words.map(word => ({ word })))
+    ]);
+  }
+  // friends：最後に応援する絵の候補。show(id) は画面の切り替え。背景と絵がそろうまで、begin() を待つ。
+  function start({ friends, show:showScreen, onComplete, onQuit, onQuitRequest }) {
+    silence();
+    lastPraise = other(praises, lastPraise);
+    lastFriend = other(friends, lastFriend);
+    run = { show:showScreen, onComplete, onQuit, onQuitRequest, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
+      screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", wakeAt:Date.now() + wakeMs };
+    const clips = [...lesson.flatMap((_, i) => [...build("choose", i), ...build("answer", i)]), ...build("talk"), ...build("done", 0, [], lastPraise)];
+    window.MQEnglishVoice.keepOpen(true);
+    window.MQEnglishVoice.prepare(new Set(clips.filter(step => step.clip).map(step => step.clip)), { clip:true });
+    return prepareArtwork(run.friend);
+  }
+  function begin() {
+    if (!run || run.screen) return;
+    keepAwake(true);
+    get("english-talk-track-fill").style.width = "0";
+    run.show("english-talk-screen");
+    enter("home");
+  }
+
+  const screen = document.createElement("section");
+  screen.id = "english-talk-screen";
+  screen.className = "screen phonics-intro-screen phonics-words-screen";
+  screen.setAttribute("aria-label", "えいごで おはなし");
+  screen.innerHTML = `<div class="phonics-words-stage">
+    <img id="english-talk-background" class="phonics-words-background" alt="">
+    <div id="english-talk-body"></div>
+    <div id="english-talk-cue" hidden><u id="english-talk-cue-fill"></u>${speaking}<span id="english-talk-cue-label"></span></div>
+    <div id="english-talk-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100" hidden><b id="english-talk-track-fill"></b></div>
+    <button id="english-talk-back" type="button" aria-label="まえに もどる" hidden>${backArrow}</button>
+    <button id="english-talk-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>
+    <button id="english-talk-action" class="phonics-youtube-end" type="button" hidden></button>
+  </div>`;
+  get("app").append(screen);
+  get("english-talk-back").addEventListener("click", () => { if (run && run.state !== "paused") { run.wakeAt = Math.max(run.wakeAt, run.state === "held" ? Date.now() + wakeMs : 0); back(); } });
+  get("english-talk-quit").addEventListener("click", () => { if (run) (run.onQuitRequest || quit)(); });
+  get("english-talk-action").addEventListener("click", () => { if (run?.screen === "done") complete(); else if (run?.state === "held") goOn(); });
+  window.addEventListener("blur", hold);
+  window.addEventListener("focus", release);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hold(); else release(); });
+  window.MQEnglishTalk = Object.freeze({ start, begin, quit, pause, resume, build });
+})();

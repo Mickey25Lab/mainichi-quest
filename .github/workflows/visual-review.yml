@@ -6,16 +6,22 @@ permissions:
   contents: read
   pull-requests: read
 # 同じPRに新しい変更が来たら、古いコミットの実行を止める。
+# 本文の編集や撮影と関係ないラベルの変更は別のグループにし、進行中の撮影を止めない。
 concurrency:
-  group: visual-review-${{ github.event.pull_request.number || github.run_id }}
+  group: >-
+    visual-review-${{ github.event.pull_request.number || github.run_id }}-${{
+    (github.event.action == 'edited' ||
+    (github.event.label && !startsWith(github.event.label.name, 'visual-review:') &&
+    github.event.label.name != 'visual-review-compare')) && 'plan-only' || 'capture' }}
   cancel-in-progress: true
 
 jobs:
   evidence-plan:
     name: Visual evidence plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     outputs:
       capture: ${{ steps.plan.outputs.capture }}
+      targets: ${{ steps.plan.outputs.targets }}
     steps:
       - uses: actions/github-script@v7
         id: plan
@@ -34,7 +40,14 @@ jobs:
             if (uiCandidates.length && !scenarios.length && !nonUi) {
               core.setFailed('dist changes require visual-review:<scenario-id> or documented non-UI classification. Add the target scenario before review.');
             }
-            core.setOutput('capture', scenarios.length ? 'true' : 'false');
+            // 本文の編集や関係ないラベルの変更では、同じ画面を撮り直さない。
+            const { action, label } = context.payload;
+            const planOnly = action === 'edited' ||
+              (label && !label.name.startsWith('visual-review:') && label.name !== 'visual-review-compare');
+            // 変更前（base）の撮影は、見比べが必要なPRだけで行う。
+            const compare = labels.includes('visual-review-compare');
+            core.setOutput('capture', scenarios.length && !planOnly ? 'true' : 'false');
+            core.setOutput('targets', JSON.stringify(compare ? ['head', 'base'] : ['head']));
             await core.summary.addHeading('Visual evidence plan').addRaw('Candidate files: ' + uiCandidates.length + '\n\nScenarios: ' + (scenarios.join(', ') || 'none') + '\n\nNon-UI classification: ' + (nonUi ? nonUiReason : 'none')).write();
   capture:
     needs: evidence-plan
@@ -47,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [head, base]
+        target: ${{ fromJSON(needs.evidence-plan.outputs.targets) }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -82,4 +95,4 @@ jobs:
           name: visual-review-${{ matrix.target }}-${{ github.event.pull_request.head.sha }}
           path: visual-review/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3

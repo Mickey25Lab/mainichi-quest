@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マイクエ 管理画面</title>
+<style nonce="%NONCE%">
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#17324a;font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",sans-serif}
+header{display:flex;align-items:center;gap:14px;background:#17324a;color:#fff;padding:12px 32px;font-weight:800;font-size:18px}
+header span{white-space:nowrap} header span:first-child{margin-right:auto} header .testing{order:-1;margin:0}
+header button{background:none;color:#fff;border-color:#5d7a93;padding:6px 14px}
+.testing{font-size:13px;background:#ffd666;color:#4d3800;border-radius:99px;padding:1px 12px}
+main{max-width:920px;margin:28px auto;padding:0 24px}
+h1{font-size:26px;margin:0} h1 small{font-size:17px;color:#577288;margin-left:10px}
+h2{font-size:17px;margin:0} main>h2,form>h2{margin-bottom:8px}
+.top,.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.head{margin-bottom:8px}
+button{font:700 15px/1.6 inherit;font-family:inherit;border-radius:9px;padding:9px 18px;border:1.5px solid #b7cfe2;background:#fff;color:#1467b8;cursor:pointer;white-space:nowrap}
+button:hover{border-color:#1467b8} button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #7dbcf5;outline-offset:2px}
+button.main{background:#167bd6;color:#fff;border-color:#167bd6;font-size:16px}
+button.red{color:#b3261e;border-color:#e5b5b1}
+button.back{border:0;background:none;padding:4px 0;margin-bottom:10px}
+input{width:100%;font:16px/1.6 inherit;font-family:inherit;padding:11px 16px;border:1.5px solid #b7cfe2;border-radius:9px;background:#fff;color:inherit}
+.search{margin-bottom:16px}
+.box{background:#fff;border:1px solid #d5e1eb;border-radius:12px;margin-bottom:24px;overflow:hidden}
+.row{display:flex;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid #e5edf4}
+.row:first-child{border:0} .row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.row b{font-size:17px} .row small{display:block;color:#577288;font-size:14px}
+.tag{font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;background:#dff3e4;color:#1c6b34;white-space:nowrap}
+.tag.wait{background:#fff1cc;color:#7a5600} .tag.stop{background:#eceff2;color:#5b6b78}
+.boxhead{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#f7fafc;border-bottom:1px solid #e5edf4;font-weight:800}
+.text{padding:18px 20px;white-space:pre-line;overflow-wrap:anywhere}
+.pass{display:flex;align-items:center;gap:16px;padding:20px}
+.pass b{flex:1;font:800 32px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-align:center;overflow-wrap:anywhere}
+.note{color:#577288;font-size:14px;margin:0 0 20px} .empty{padding:24px;text-align:center;color:#577288}
+.error{color:#b3261e;font-weight:700;margin:10px 0;min-height:1.6em;white-space:pre-line}
+.login{max-width:420px;margin:12vh auto 0;background:#fff;border:1px solid #d5e1eb;border-radius:12px;padding:28px}
+.login h1{font-size:22px;margin-bottom:18px} .login button{width:100%}
+dialog{border:0;border-radius:14px;padding:26px;width:min(480px,calc(100vw - 32px));color:inherit;box-shadow:0 12px 40px #17324a55}
+dialog::backdrop{background:#17324a88} dialog h2{font-size:20px;margin-bottom:10px} dialog p{margin:0 0 14px;white-space:pre-line}
+.actions{display:flex;justify-content:flex-end;gap:12px}
+@media(max-width:640px){header{padding:12px 16px}main{padding:0 14px}.top,.row{flex-wrap:wrap}.row>div{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><span>マイクエ 管理画面</span><span id="testing" class="testing" hidden>テスト用</span><button id="logout" type="button" hidden>ログアウト</button></header>
+<main id="main"></main>
+<script nonce="%NONCE%">
+"use strict";
+(() => {
+  const ERRORS = {
+    wrong_password: "パスワードが違います。",
+    too_many_attempts: "何度も間違えたため、入れなくしています。\n15分ほど待ってから、もう一度お試しください。",
+    not_configured: "管理画面の準備がまだ終わっていません。\nパスワードとデータベースの設定が必要です。",
+    invalid_passphrase: "合言葉は、アルファベットか数字で4〜20文字にしてください。",
+    invalid_label: "目印は、1〜40文字で入力してください。",
+    invalid_user_limit: "人数は、0〜50の数字で入力してください。",
+    invite_not_usable: "この招待コードは、もう使われたか、期限が切れています。",
+    account_suspended: "この家庭は利用を止めています。先に再開してください。"
+  };
+  const main = document.getElementById("main");
+  const GENDER = { boy: "男の子", girl: "女の子", no_answer: "性別は回答しない" };
+  let state = { accounts: [], commonPassphrase: null, appUrl: "", testing: true };
+
+  // 文字はすべて文字として入れる。家庭が入力した内容を、画面の部品として扱わない。
+  function h(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) key === "class" ? node.className = value : node[key] = value;
+    node.append(...children.filter((child) => child !== null));
+    return node;
+  }
+  const show = (...nodes) => { main.replaceChildren(...nodes.filter(Boolean)); window.scrollTo(0, 0); };
+  const message = (error) => ERRORS[error.code] ?? "うまくいきませんでした。通信を確かめて、もう一度お試しください。";
+
+  async function api(method, path, body) {
+    const response = await fetch(`/api/${path}`, {
+      method, headers: body ? { "content-type": "application/json" } : {}, body: body && JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (response.ok) return data;
+    if (data.error === "login_required") login();
+    throw Object.assign(new Error(data.error), { code: data.error });
+  }
+
+  function button(text, action, className = "") {
+    const node = h("button", { type: "button", class: className }, text);
+    node.addEventListener("click", async () => {
+      node.disabled = true;
+      try { await action(node); } catch (error) { if (error.code !== "login_required") notice(message(error)); }
+      node.disabled = false;
+    });
+    return node;
+  }
+
+  // 確認や入力の小さな窓。action が失敗したら、閉じずに理由を出す。
+  function ask({ title, text = "", input = null, ok, red = false, action }) {
+    const error = h("p", { class: "error", role: "alert" });
+    const submit = h("button", { type: "submit", class: red ? "red" : "main" }, ok);
+    const cancel = action ? h("button", { type: "button" }, "やめる") : null;
+    const form = h("form", {}, h("h2", { id: "dialog-title" }, title), text ? h("p", {}, text) : null, input, error, h("div", { class: "actions" }, cancel, submit));
+    const dialog = h("dialog", {}, form);
+    dialog.setAttribute("aria-labelledby", "dialog-title");
+    if (input) input.setAttribute("aria-labelledby", "dialog-title");
+    cancel?.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!action) { dialog.close(); return; }
+      submit.disabled = true;
+      error.textContent = "";
+      try { await action(input?.value); dialog.close(); } catch (failure) {
+        if (failure.code === "login_required") dialog.close(); else error.textContent = message(failure);
+      }
+      submit.disabled = false;
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    input?.select();
+  }
+  const notice = (text) => ask({ title: "お知らせ", text, ok: "とじる" });
+
+  const day = (at) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric" }).format(at);
+  function date(at) {
+    const [text, today] = [day(at), day(Date.now())];
+    const year = today.slice(0, 5);
+    return text.startsWith(year) ? text.slice(5) : text;
+  }
+  function saved(at) {
+    if (!at) return "まだ保存なし";
+    const time = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "numeric", minute: "2-digit" }).format(at);
+    const name = day(at) === day(Date.now()) ? "今日" : day(at) === day(Date.now() - 86400000) ? "昨日" : date(at);
+    return `最後の保存：${name} ${time}`;
+  }
+  function tag(account) {
+    if (account.status !== "active") return h("span", { class: "tag stop" }, "停止中");
+    return account.userCount ? h("span", { class: "tag" }, "利用中") : h("span", { class: "tag wait" }, "まだ登録していません");
+  }
+  function summary(account) {
+    const invite = account.inviteExpiresAt ? `招待コードの期限：${date(account.inviteExpiresAt)}` : null;
+    const parts = account.userCount
+      ? [`お子さま ${account.userCount}人／${account.userLimit}人まで`, saved(account.lastSavedAt), invite]
+      : [invite ?? "使える招待コードがありません"];
+    return [`番号 ${account.number}`, ...parts].filter(Boolean).join(" ・ ");
+  }
+  const row = (title, text, ...actions) => h("div", { class: "row" }, h("div", {}, h("b", {}, title), h("small", {}, text)), ...actions);
+  const back = () => button("← 一覧にもどる", list, "back");
+
+  function login() {
+    document.getElementById("logout").hidden = true;
+    const input = h("input", { type: "password", id: "password", autocomplete: "current-password", required: true });
+    const error = h("p", { class: "error", role: "alert" });
+    const submit = h("button", { type: "submit", class: "main" }, "ひらく");
+    const form = h("form", { class: "login" }, h("h1", {}, "管理画面をひらく"), h("label", { htmlFor: "password" }, "パスワード"), input, error, submit);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submit.disabled = true;
+      error.textContent = "";
+      try { await api("POST", "session", { password: input.value }); await list(); } catch (failure) { error.textContent = message(failure); }
+      submit.disabled = false;
+    });
+    show(form);
+    input.focus();
+  }
+
+  async function load() {
+    state = await api("GET", "accounts");
+    document.getElementById("testing").hidden = !state.testing;
+    document.getElementById("logout").hidden = false;
+  }
+
+  async function list() {
+    await load();
+    const search = h("input", { class: "search", type: "search", placeholder: "番号か目印でさがす（例：H7K-3QD）" });
+    search.setAttribute("aria-label", "番号か目印でさがす");
+    const box = h("div", { class: "box" });
+    const clean = (text) => text.normalize("NFKC").toUpperCase().replace(/[\s\p{Pd}ー−]/gu, "");
+    const draw = () => {
+      const word = clean(search.value);
+      // お子さまの番号（おうち番号＋1〜2けた）を入れても、その家庭が見つかる。
+      const found = state.accounts.filter(({ number, label }) =>
+        clean(number).includes(word) || clean(label).includes(word) || (word.length <= 8 && word.startsWith(clean(number))));
+      box.replaceChildren(...found.map((account) => {
+        const open = button("ひらく", () => detail(account.id));
+        open.setAttribute("aria-label", `${account.label}をひらく`);
+        return row(account.label, summary(account), tag(account), open);
+      }));
+      if (!found.length) box.append(h("div", { class: "empty" }, state.accounts.length ? "見つかりませんでした" : "まだ家庭がありません"));
+    };
+    search.addEventListener("input", draw);
+    draw();
+    show(
+      h("div", { class: "top" }, h("h1", {}, "家庭の一覧"), button("＋ 新しい家庭を招待する", create, "main")),
+      search, box,
+      h("h2", {}, "設定"),
+      h("div", { class: "box" }, row("共通の合言葉", state.commonPassphrase ?? "まだ決めていません。決めるまでは、家庭ごとのランダムな数字になります", button(state.commonPassphrase ? "変更する" : "決める", editPassphrase)))
+    );
+  }
+
+  function editPassphrase() {
+    ask({
+      title: "共通の合言葉", text: "アルファベットか数字で4〜20文字。大文字と小文字は区別しません。\nすでに送った招待の合言葉は、変わりません。",
+      input: h("input", { value: state.commonPassphrase ?? "", autocomplete: "off", spellcheck: false }), ok: "保存する",
+      action: async (passphrase) => { await api("PUT", "common-passphrase", { passphrase }); await list(); }
+    });
+  }
+
+  function create() {
+    const used = state.accounts.map(({ label }) => Number(label.match(/^家庭(\d+)$/)?.[1] ?? 0));
+    ask({
+      title: "新しい家庭を招待する", text: "目印を決めてください。Kimiだけに見えます。\n名字や本名は書かないでください。",
+      input: h("input", { value: `家庭${String(Math.max(0, ...used) + 1).padStart(2, "0")}`, maxLength: 40, autocomplete: "off" }), ok: "招待コードを作る",
+      action: async (label) => {
+        const { account } = await api("POST", "accounts", { label, userLimit: 3 });
+        const issued = await api("POST", `accounts/${account.id}/invite`);
+        invite(account, issued.invite);
+      }
+    });
+  }
+
+  function invite(account, issued) {
+    const text = [
+      "まいにちクエストへのご招待です。", "下のページをひらいて、招待コードを入力してください。", "",
+      state.appUrl || "https://（配布用のページ）", `招待コード：${issued.code}`, "", `${date(issued.expiresAt)}まで使えます。合言葉は、別にお伝えします。`
+    ].join("\n");
+    const word = h("b", { id: "passphrase" }, issued.passphrase);
+    const note = h("p", { class: "note" });
+    const explain = (common) => {
+      note.textContent = common ? "みんなに同じ合言葉です。グループLINEで伝えられます。" : "この家庭だけの合言葉です。招待コードとは別に伝えてください。";
+    };
+    explain(issued.common);
+    show(
+      back(),
+      h("div", { class: "top" }, h("h1", {}, `${account.label}を招待する`)),
+      h("p", { class: "note" }, "この画面を閉じると、招待コードはもう一度表示できません。忘れたときは、出し直せます。"),
+      h("h2", {}, "1. LINEで、その家庭だけに送る"),
+      h("div", { class: "box" }, h("div", { class: "boxhead" }, h("span", {}, "送る文章"), copy(() => text)), h("div", { class: "text" }, text)),
+      h("div", { class: "head" }, h("h2", {}, "2. 合言葉は、別に伝える"), button("合言葉をランダムな数字にする", async () => {
+        const changed = (await api("POST", `accounts/${account.id}/invite/passphrase`, { code: issued.code })).invite;
+        word.textContent = changed.passphrase;
+        explain(changed.common);
+      })),
+      h("div", { class: "box" }, h("div", { class: "pass" }, word, copy(() => word.textContent))),
+      note
+    );
+  }
+
+  const copy = (read) => button("コピー", async (node) => {
+    try { await navigator.clipboard.writeText(read()); } catch { notice("コピーできませんでした。文字を選んでコピーしてください。"); return; }
+    node.textContent = "コピーしました";
+    setTimeout(() => { node.textContent = "コピー"; }, 2000);
+  });
+
+  async function detail(id) {
+    drawDetail(await api("GET", `accounts/${id}`));
+  }
+
+  function drawDetail({ account, users }) {
+    const path = `accounts/${account.id}`;
+    const change = (body, to = path) => async () => drawDetail(await api("PATCH", to, body));
+    const suspended = account.status !== "active";
+    const stop = (name, active, to) => active
+      ? button("利用を止める", () => ask({ title: `${name}の利用を止めますか？`, text: "クラウドへの保存が止まります。端末に入っている分は、そのまま遊べます。\n記録は消えません。いつでも再開できます。", ok: "利用を止める", red: true, action: change({ status: "suspended" }, to) }), "red")
+      : button("再開する", change({ status: "active" }, to));
+    show(
+      back(),
+      h("div", { class: "top" }, h("h1", {}, account.label, h("small", {}, `番号 ${account.number}`)), tag(account)),
+      h("h2", {}, "お子さま"),
+      h("div", { class: "box" }, ...(users.length ? users.map((user) => row(user.nickname,
+        [`番号 ${user.number}`, GENDER[user.gender], `${user.birthYear}年${user.birthMonth}月生まれ`, saved(user.lastSavedAt), user.status === "active" ? null : "停止中"].filter(Boolean).join(" ・ "),
+        stop(user.nickname, user.status === "active", `${path}/users/${user.id}`))) : [h("div", { class: "empty" }, "まだ登録していません")])),
+      h("h2", {}, "困ったとき"),
+      h("div", { class: "box" },
+        row(users.length ? "招待コードを出し直す" : "招待コードを作り直す", users.length ? "端末も復旧コードもなくしたときに使います。学習の記録は残ります" : "招待コードをなくしたときや、期限が切れたときに使います",
+          button("出し直す", () => ask({
+            title: "招待コードを出し直しますか？",
+            text: users.length ? "前の招待コードは使えなくなります。\n新しいコードを使うと、今までの端末はログアウトします。" : "前の招待コードは使えなくなります。",
+            ok: "出し直す", action: async () => { const issued = await api("POST", `${path}/invite`); invite(account, issued.invite); }
+          }))),
+        row("すべての端末をログアウト", "端末を盗まれたときなどに使います",
+          button("ログアウト", () => ask({
+            title: "すべての端末をログアウトしますか？",
+            text: "復旧コードも使えなくなります。\nもう一度使うには、招待コードを出し直して送ってください。",
+            ok: "ログアウト", red: true, action: async () => drawDetail(await api("DELETE", `${path}/sessions`))
+          }), "red"))),
+      h("h2", {}, "設定"),
+      h("div", { class: "box" },
+        row("目印", "Kimiだけに見えます。相手の家庭には表示されません", button("変更する", () => ask({
+          title: "目印", text: "名字や本名は書かないでください。", input: h("input", { value: account.label, maxLength: 40, autocomplete: "off" }), ok: "保存する",
+          action: async (label) => drawDetail(await api("PATCH", path, { label }))
+        }))),
+        row("登録できる人数", `${account.userLimit}人まで`, button("変更する", () => ask({
+          title: "登録できる人数", text: "減らしても、登録済みのお子さまは消えません。",
+          input: h("input", { type: "number", min: 0, max: 50, value: account.userLimit, required: true }), ok: "保存する",
+          action: async (value) => drawDetail(await api("PATCH", path, { userLimit: Number(value) }))
+        }))),
+        row(suspended ? "この家庭の利用を再開する" : "この家庭の利用を止める", "記録は消えません。いつでも再開できます", stop(account.label, !suspended, path)))
+    );
+  }
+
+  document.getElementById("logout").addEventListener("click", async () => { try { await api("DELETE", "session"); } finally { login(); } });
+  list().catch((error) => { if (error.code !== "login_required") { login(); notice(message(error)); } });
+})();
+</script>
+</body>
+</html>

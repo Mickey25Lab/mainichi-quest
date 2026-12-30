@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="mq-startup-unstyled">
 <head>
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
@@ -13,15 +13,23 @@
   <meta property="og:title" content="マイクエ｜毎日クエスト">
   <meta property="og:description" content="「やらせなきゃ」を「自分からやりたい！」に。毎日の学びが冒険に変わる、子ども向け学習アプリ「マイクエ」">
   <title>マイクエ｜毎日クエスト</title>
-  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual.webp" fetchpriority="high">
+  <!-- MQ-1: preload only fetches the stylesheet; it is applied below, so scripts are not blocked. -->
+  <link rel="preload" as="style" href="./styles.css">
+  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v4.webp" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="./assets/ui/top/level-number.woff2" crossorigin>
   <link rel="preload" as="image" href="./assets/ui/top/top_button_start.webp">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_collection.webp">
-  <link rel="preload" as="image" href="./assets/ui/top/mode_select_background.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <style>
     /* Critical startup paint for the fast-loading experiment. */
     html, body { margin:0; min-height:100%; background:#000; }
+    /* Same as styles.css. Without it every screen is laid out until styles.css arrives, and lazy images load at once. */
+    .screen { display:none; }
+    .screen.active { display:block; }
+    /* MQ-1: until styles.css arrives, the top picture would be laid out at its own size (1400x1050), wider and taller
+       than the screen. iPad then shrinks the whole page to fit and keeps it small. Keep the app inside the screen. */
+    html.mq-startup-unstyled #app { position:fixed; inset:0; overflow:hidden; }
     #startup-loader { position:fixed; inset:0; z-index:2147483000; background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(20px,5vh,55px); overflow:hidden; touch-action:none; }
     #startup-loader[hidden] { display:none!important; }
     #startup-loader-car-zone { height:min(47vh,380px); width:100%; display:grid; place-items:center; overflow:visible; position:relative; z-index:2; }
@@ -38,7 +46,7 @@
         css.rel = "stylesheet";
         css.href = "./styles.css";
         let completed = false;
-        const finish = () => { if (completed) return; completed = true; resolve(); };
+        const finish = () => { if (completed) return; completed = true; document.documentElement.classList.remove("mq-startup-unstyled"); resolve(); };
         css.addEventListener("load", finish, {once:true});
         css.addEventListener("error", finish, {once:true});
         setTimeout(finish, 8000);
@@ -57,7 +65,7 @@
 </head>
 <body>
   <div id="startup-loader" role="status" aria-live="polite" aria-label="じゅんびしているよ">
-    <div id="startup-loader-car-zone"><img id="startup-loader-car" alt="" decoding="async"></div>
+    <div id="startup-loader-car-zone"><img id="startup-loader-car" fetchpriority="high" alt="" decoding="async"></div>
     <div id="startup-loader-label">じゅんびしているよ</div>
   </div>
 
@@ -65,20 +73,42 @@
   <main class="app" id="app">
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
-        <img src="./assets/ui/top/top_key_visual.webp" width="1400" height="1050" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
-
-
-        <button class="profile-switch-button" id="profile-switch-button" type="button" hidden><span>プレイヤー</span><strong id="active-profile-name"></strong></button>
-        <div class="top-level-panel" id="top-level-panel" hidden aria-live="off"><strong id="top-level-value">レベル1</strong><span class="top-level-title" id="top-level-title"></span><span class="top-level-points"><b id="top-points-value">0</b><small>ポイント</small></span><span class="top-next-level" id="top-next-level"></span></div>
-        <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
-          <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="2048" height="682" decoding="async" alt=""></button>
-          <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="2048" height="682" decoding="async" alt="コレクションを見る"></button>
+        <img src="./assets/ui/top/top_key_visual_v4.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
+        <div class="top-player-avatar"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden><canvas id="top-player-avatar-blink" aria-hidden="true" hidden></canvas>
+          <div class="level-up-notice" id="level-up-notice" hidden>
+            <svg viewBox="0 0 342.5 135" aria-hidden="true">
+              <defs>
+                <linearGradient id="level-up-notice-fill" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".8" stop-color="#fff6dc"/></linearGradient>
+                <linearGradient id="level-up-notice-gold" x2="0" y2="1"><stop offset="0" stop-color="#ffe699"/><stop offset=".35" stop-color="#f5b52d"/></linearGradient>
+                <path id="level-up-notice-shape" d="M56 9.8H286.5A46.3 46.3 0 0 1 286.5 102.5H188.5L171.25 122.5L154 102.5H56A46.3 46.3 0 0 1 56 9.8Z"/>
+              </defs>
+              <use href="#level-up-notice-shape" stroke="#101b50" stroke-width="19.6"/>
+              <use href="#level-up-notice-shape" stroke="url(#level-up-notice-gold)" stroke-width="8.4"/>
+              <use href="#level-up-notice-shape" fill="url(#level-up-notice-fill)"/>
+            </svg>
+            <p><span class="level-up-notice-points">あと<b></b>ポイントで</span><span>レベルアップ！</span></p>
+          </div>
+        </div>
+        <div class="top-action-row">
+          <div class="top-player-plate" id="top-player-plate" hidden>
+            <img src="./assets/ui/top/player_plate_blue.webp" width="842" height="468" decoding="async" alt="">
+            <button class="profile-switch-button" id="profile-switch-button" type="button"><strong id="active-profile-name"></strong></button>
+            <span class="top-level-value" id="top-level-value" lang="en" hidden>Level <b id="top-level-number"></b></span>
+          </div>
+          <div class="top-image-buttons" aria-label="ゲームを始めるメニュー">
+            <button class="top-image-button" id="start-button" type="button" aria-label="はじめる"><img id="top-start-button-image" src="./assets/ui/top/top_button_start.webp" width="1024" height="341" decoding="async" alt=""></button>
+            <button class="top-image-button" id="top-collection-button" type="button" aria-label="コレクションを見る"><img id="top-collection-button-image" src="./assets/ui/top/top_button_collection.webp" width="1024" height="341" decoding="async" alt="コレクションを見る"></button>
+          </div>
         </div>
         <div class="top-footer-tools" aria-label="設定とバージョン">
-          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
-          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
-          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
           <p class="start-version" id="app-version" aria-label="アプリのバージョン"></p>
+          <button class="top-reload-button" id="top-reload-button" type="button" aria-label="アプリを再読み込み" title="再読み込み">↻</button>
+          <button class="parent-settings-button" id="parent-settings-button" type="button">おうちの人へ</button>
+        </div>
+        <!-- 開発者だけが使う。ユーザーに配る時は、この枠ごと外す。 -->
+        <div class="top-footer-tools top-developer-tools" aria-label="開発者向け">
+          <p class="start-version" id="app-commit" aria-label="コミット"></p>
+          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
         </div>
       </div>
     </section>
@@ -88,7 +118,7 @@
     </div>
     <section class="screen mode-select-screen" id="mode-select-screen" aria-label="学習モードを選ぶ">
       <div class="mode-select-stage">
-        <img id="mode-select-image" src="./assets/ui/top/mode_select_background.webp" width="1400" height="1050" decoding="async" alt="">
+        <img loading="lazy" id="mode-select-image" src="./assets/ui/top/mode_select_background.webp" width="1400" height="1050" decoding="async" alt="">
         <button class="mode-select-hit mode-select-back" id="mode-select-back" type="button" aria-label="もどる"></button>
         <div class="mode-select-mission-complete" id="mode-select-mission-complete" hidden>
           <strong><ruby>今日<rt>きょう</rt></ruby>のミッション、<span class="mission-title-line"><ruby>全部<rt>ぜんぶ</rt></ruby>クリア！</span></strong>
@@ -99,92 +129,7 @@
         <div class="mode-select-energy-guide" aria-hidden="true">
           <span>エネルギーの<br>たまりやすさ</span>
         </div>
-        <div class="mode-select-list" id="mode-select-list">
-          <button class="mode-select-choice mode-select-number-cards" id="mode-select-number-cards" type="button" data-mode="numbercards">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-counting-1" id="mode-select-counting-1" type="button" data-mode="counting1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-counting-2" id="mode-select-counting-2" type="button" data-mode="counting2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-addition1" type="button" data-mode="addition1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-addition2" type="button" data-mode="addition2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction1" type="button" data-mode="subtraction1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction2" type="button" data-mode="subtraction2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction" type="button" data-mode="subtraction">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-multiplication" type="button" data-mode="multiplication">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2" type="button" data-mode="multiplication2x2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2-unguided" type="button" data-mode="multiplication2x2-unguided">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2-zero" type="button" data-mode="multiplication2x2-zero">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-3x2" type="button" data-mode="multiplication3x2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-normal" id="mode-select-normal" type="button" data-mode="normal">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-long-division" id="mode-select-long-division" type="button" data-mode="longdivision">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-1" type="button" data-mode="phonics-part-1" data-phonics-lesson="part-1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-2" type="button" data-mode="phonics-part-2" data-phonics-lesson="part-2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-3" type="button" data-mode="phonics-part-3" data-phonics-lesson="part-3">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-4" type="button" data-mode="phonics-part-4" data-phonics-lesson="part-4">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-5" type="button" data-mode="phonics-part-5" data-phonics-lesson="part-5">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-review" type="button" data-mode="phonics-review" data-phonics-lesson="review">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-words" type="button" data-mode="phonics-words">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-basic" type="button" data-mode="dolch-basic">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part2" type="button" data-mode="dolch-part2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part3" type="button" data-mode="dolch-part3">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-test" type="button" data-mode="dolch-basic-test">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part2-test" type="button" data-mode="dolch-part2-test">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part3-test" type="button" data-mode="dolch-part3-test">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-        </div>
+        <div class="mode-select-list" id="mode-select-list"></div>
       </div>
     </section>
 
@@ -204,7 +149,7 @@
           </div>
           <div class="phonics-intro-cta">
             <p class="phonics-intro-gesture"><ruby>手<rt>て</rt></ruby>と<ruby>口<rt>くち</rt></ruby>のうごきも、まねしてみよう！</p>
-            <img class="phonics-intro-gesture-child" src="./assets/ui/phonics/phonics_intro_gesture_child.webp" alt="まねをしている子どものイラスト">
+            <img loading="lazy" class="phonics-intro-gesture-child" src="./assets/ui/phonics/phonics_intro_gesture_child.webp" alt="まねをしている子どものイラスト">
             <p class="phonics-intro-status" id="phonics-intro-status" role="status"></p>
             <button class="phonics-intro-start" id="phonics-intro-start" type="button" disabled>ちょっとまってね</button>
           </div>
@@ -224,7 +169,7 @@
 
     <section class="screen phonics-youtube-screen" id="phonics-youtube-screen" aria-label="フォニックス パート2 GからK">
       <div class="phonics-youtube-stage" id="phonics-youtube-stage">
-        <img class="phonics-youtube-background" src="./assets/ui/top/mode_select_background.webp" width="1400" height="1050" decoding="async" alt="">
+        <img loading="lazy" class="phonics-youtube-background" src="./assets/ui/top/mode_select_background.webp" width="1400" height="1050" decoding="async" alt="">
         <div class="phonics-youtube-player-frame" aria-label="YouTube フォニックス動画">
           <div class="phonics-youtube-player-scale">
             <div id="phonics-youtube-player"></div>
@@ -234,6 +179,12 @@
         <p class="phonics-youtube-status" id="phonics-youtube-status" role="status" hidden></p>
         <button class="phonics-youtube-start" id="phonics-youtube-start" type="button" hidden>再生する</button>
         <button class="phonics-youtube-end is-pending" id="phonics-youtube-end" type="button">動画を見たよ</button>
+        <div class="phonics-youtube-confirm" id="phonics-youtube-confirm" role="dialog" aria-label="動画の確認" hidden>
+          <p id="phonics-youtube-finished-question"><ruby>動画<rt>どうが</rt></ruby>はおわった？</p>
+          <p id="phonics-youtube-quit-question" hidden>とちゅうだけど、やめていい？</p>
+          <button class="phonics-youtube-confirm-stay" id="phonics-youtube-confirm-stay" type="button">まだ<ruby>見<rt>み</rt></ruby>てるよ</button>
+          <button class="phonics-youtube-confirm-leave" id="phonics-youtube-confirm-leave" type="button">おわったよ</button>
+        </div>
       </div>
     </section>
 
@@ -344,9 +295,9 @@
       <button class="assist-button" id="assist-button">ヒントを見る</button>
       <div class="idle-guide" id="idle-guide" hidden aria-hidden="true">☝️</div>
       <div class="incorrect-next-vehicle-notice" id="incorrect-next-vehicle-notice" hidden aria-live="assertive">
-        <img src="./assets/ui/reward_popup/vehicle_transition_miss.webp" alt="おしい…！ つぎののりものをさがしにいこう！">
+        <img loading="lazy" src="./assets/ui/reward_popup/vehicle_transition_miss.webp" alt="おしい…！ つぎののりものをさがしにいこう！">
       </div>
-      <img class="vehicle-transition-five-clear" id="vehicle-transition-five-clear" src="./assets/ui/reward_popup/vehicle_transition_five_clear.webp" alt="5問クリア！ つぎののりものをさがしにいこう！" hidden>
+      <img loading="lazy" class="vehicle-transition-five-clear" id="vehicle-transition-five-clear" src="./assets/ui/reward_popup/vehicle_transition_five_clear.webp" alt="5問クリア！ つぎののりものをさがしにいこう！" hidden>
       </div>
     </section>
 
@@ -371,9 +322,20 @@
       </div>
     </div>
 
+    <div class="answer-confirm quit-confirm" id="lesson-quit-confirm" role="dialog" aria-modal="true" aria-labelledby="lesson-quit-title" hidden>
+      <div class="answer-confirm-card quit-confirm-card">
+        <h2 id="lesson-quit-title">えいごをやめる？</h2>
+        <p><span>やめると、のりものを<br><ruby>育<rt>そだ</rt></ruby>てられないよ。</span><strong>やめていい？</strong></p>
+        <div class="answer-confirm-actions quit-confirm-actions">
+          <button class="quit-confirm-cancel" id="lesson-quit-cancel" type="button">やめる</button>
+          <button class="quit-confirm-continue" id="lesson-quit-continue" type="button">つづける</button>
+        </div>
+      </div>
+    </div>
+
     <section class="screen transition-screen" id="transition-screen" aria-live="polite">
       <div class="transition-stage">
-        <img class="transition-background" src="./assets/ui/top/top_background.webp" width="1400" height="1050" decoding="async" alt="">
+        <img loading="lazy" class="transition-background" src="./assets/ui/top/top_background.webp" width="1400" height="1050" decoding="async" alt="">
         <div class="transition-card">
           <h2 class="retry-title">ふくしゅう問題</h2>
           <p id="retry-count">あと2問！</p>
@@ -392,19 +354,18 @@
           <strong id="reward-vehicle-name"></strong>
           <span id="reward-vehicle-rarity"></span>
         </div>
-        <img class="reward-next-vehicle-overlay" id="reward-next-vehicle-overlay" src="./assets/ui/reward_popup/vehicle_transition_next.webp" alt="さあ、新しいのりものをさがしに行こう!!" hidden>
       </div>
     </section>
 
     <div class="collection-time collection-time-panel result-countdown" id="result-countdown" role="timer" aria-label="コレクションまでの時間" hidden>あと<strong id="result-seconds">30</strong>秒</div>
     <section class="screen result-screen" id="result-screen" aria-labelledby="result-title">
       <div class="result-stage result-screen-new">
-        <img class="result-background" id="result-background" src="./assets/ui/top/top_background.webp" width="1400" height="1050" decoding="async" alt="">
+        <img loading="lazy" class="result-background" id="result-background" src="./assets/ui/top/top_background.webp" width="1400" height="1050" decoding="async" alt="">
         <main class="result-new-content">
           <header class="result-new-hero">
-            <img src="./assets/collection/01_vehicle/01_patrol_car_vehicle.webp" alt="" decoding="async">
+            <img loading="lazy" src="./assets/collection/01_vehicle/01_patrol_car_vehicle.webp" alt="" decoding="async">
             <h2 id="result-title">ぜんぶできた！</h2>
-            <img src="./assets/collection/01_vehicle/02_fire_engine_vehicle.webp" alt="" decoding="async">
+            <img loading="lazy" src="./assets/collection/01_vehicle/02_fire_engine_vehicle.webp" alt="" decoding="async">
           </header>
 
           <section class="result-new-score" aria-label="今回のせいせき">
@@ -434,16 +395,24 @@
     <section class="screen collection-screen" id="collection-screen" aria-label="コレクション">
       <div class="collection-stage" id="collection-stage">
         <header class="collection-header">
-          <h2 id="collection-header-title">ロボット<ruby>秘密基地<rt>ひみつきち</rt></ruby></h2>
-          <button class="collection-item-button" id="collection-item-button" type="button" aria-label="アイテム（0個）" aria-haspopup="dialog" aria-controls="collection-item-dialog"><span class="collection-item-symbol" aria-hidden="true"><img src="./assets/ui/collection/garage_icons/icon_items.webp" width="34" height="34" alt=""></span><span id="collection-item-count" data-empty="true" aria-hidden="true">0</span></button>
-          <button id="incubator-room-button" type="button" aria-label="インキュベータールーム" hidden><img src="./assets/ui/collection/garage_icons/icon_incubator.webp" alt=""></button><div class="medal-count" id="collection-medal-count-block"><svg class="ui-icon master-medal-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#master-medal"></use></svg><span>マスターメダル<br><strong id="medal-count">0 / 20</strong></span></div>
-          <button class="collection-end collection-close-icon" id="collection-exit" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button>
+          <button class="collection-player-plate" id="collection-player-plate" type="button" aria-haspopup="dialog" aria-controls="player-detail">
+            <img loading="lazy" src="./assets/ui/collection/player/player-plate.webp" width="296" height="140" decoding="async" alt="">
+            <span class="collection-player-slot collection-player-level"><b id="collection-player-level" data-fit-width></b></span>
+            <span class="collection-player-slot collection-player-rank"><b id="collection-player-rank" data-fit-width></b></span>
+          </button>
+          <img class="collection-player-avatar" id="collection-player-avatar" width="512" height="724" decoding="async" alt="" hidden>
+          <h2 id="collection-header-title"><ruby>秘密基地<rt>ひみつきち</rt></ruby></h2>
+          <button class="collection-item-button" id="collection-item-button" type="button" aria-label="アイテム（0個）" aria-haspopup="dialog" aria-controls="collection-item-dialog"><span class="collection-item-symbol" aria-hidden="true"><img loading="lazy" src="./assets/ui/collection/garage_icons/icon_items.webp" width="34" height="34" alt=""></span><span id="collection-item-count" data-empty="true" aria-hidden="true">0</span></button>
+          <button id="incubator-room-button" type="button" aria-label="インキュベータールーム" hidden><img loading="lazy" src="./assets/ui/collection/garage_icons/icon_incubator.webp" alt=""></button><button id="fusion-lab-button" type="button" aria-label="合体研究所" hidden><img loading="lazy" src="./assets/ui/collection/garage_icons/icon_fusion_lab.webp" alt=""></button><div class="medal-count" id="collection-medal-count-block"><svg class="ui-icon master-medal-icon" aria-hidden="true"><use href="./assets/ui/icons/ui-icons.svg#master-medal"></use></svg><span>マスターメダル<br><strong id="medal-count">0 / 20</strong></span></div>
+          <button class="collection-end collection-close-icon" id="collection-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="collection-back" type="button" aria-label="前の画面へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
         </header>
-        <section id="incubator-room" aria-label="インキュベータールーム" hidden><div class="incubator-room-backdrop" aria-hidden="true"></div><div class="incubator-room-content"><header><button type="button" id="incubator-room-back">ガレージへもどる</button></header><div class="incubator-slots"></div></div><button class="collection-end collection-close-icon" id="incubator-room-exit" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button></section><div class="collection-item-dialog" id="collection-item-dialog" role="dialog" aria-modal="true" aria-label="アイテム" hidden>
+        <section id="incubator-room" aria-label="インキュベータールーム" hidden><div class="incubator-room-backdrop" aria-hidden="true"></div><div class="incubator-room-content"><header><button class="collection-back-icon" id="incubator-room-back" type="button" aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></header><div class="incubator-slots"></div></div><button class="collection-end collection-close-icon" id="incubator-room-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button></section><div class="collection-item-dialog" id="collection-item-dialog" role="dialog" aria-modal="true" aria-label="アイテム" hidden>
+          <button class="collection-close-icon" id="collection-item-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="collection-item-back" type="button" aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
           <div class="collection-item-panel" id="collection-item-panel">
-            <button type="button" class="collection-item-close" id="collection-item-close" aria-label="アイテム一覧を閉じる">×</button>
             <h3>アイテム</h3>
-            <img class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt="">
+            <img loading="lazy" class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt="">
             <h4>エネルギーカプセル <span id="collection-item-owned"></span></h4>
             <p>好きなのりものにエネルギーを20チャージ！</p>
             <p id="collection-item-status" aria-live="polite"></p>
@@ -455,6 +424,26 @@
             <div class="answer-confirm-actions quit-confirm-actions">
               <button type="button" class="quit-confirm-cancel" id="collection-item-cancel">やめる</button>
               <button type="button" class="quit-confirm-continue" id="collection-item-select-start">のりものを<br>えらぶ</button>
+            </div>
+          </div>
+        </div>
+        <div class="player-detail" id="player-detail" role="dialog" aria-modal="true" aria-labelledby="player-detail-name" hidden>
+          <div class="player-detail-card">
+            <img class="player-detail-frame" loading="lazy" src="./assets/ui/collection/player/player-detail-frame.webp" width="1536" height="1024" decoding="async" alt="">
+            <div class="player-detail-heading"><div data-fit-width><b id="player-detail-level"></b><b id="player-detail-rank"></b></div></div>
+            <button class="collection-back-icon" id="player-detail-back-button" type="button" aria-label="コレクションへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
+            <h3 class="player-detail-name"><span id="player-detail-name" data-fit-width></span></h3>
+            <div class="player-detail-avatar is-front"><img id="player-detail-front" width="512" height="724" decoding="sync" alt="" hidden><canvas id="player-detail-blink" aria-hidden="true" hidden></canvas></div>
+            <div class="player-detail-avatar is-back"><img id="player-detail-back" width="512" height="724" decoding="sync" alt="" hidden></div>
+            <div class="player-detail-progress" id="player-detail-progress">
+              <p class="player-detail-points-label">いまのポイント</p>
+              <p class="player-detail-points"><strong id="player-detail-points" data-fit-width></strong></p>
+              <div class="player-detail-next" id="player-detail-next">
+                <p class="player-detail-remaining"><span data-fit-width>あと<strong id="player-detail-remaining"></strong>ポイントで</span></p>
+                <p class="player-detail-next-level" id="player-detail-next-level"></p>
+                <div class="player-detail-gauge" id="player-detail-gauge" role="progressbar" aria-label="つぎのレベルまで" aria-valuemin="0" aria-valuemax="100"></div>
+                <p class="player-detail-goal" id="player-detail-goal"></p>
+              </div>
             </div>
           </div>
         </div>
@@ -504,19 +493,22 @@
         </div>
       </div>
       <nav class="collection-categories collection-screen-nav" aria-label="コレクションのカテゴリ">
-          <button class="category-button category-button-summary selected" data-category="summary" aria-label="サマリ" aria-pressed="true"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_summary.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="vehicle" aria-label="乗り物" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_vehicle.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="robot" aria-label="ロボット" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_robot.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="super-robot" aria-label="スーパーロボット" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_super_robot.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="equipment" aria-label="スペシャル装備" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_special_equipment.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="medal" aria-label="マスターメダル" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_master_medal.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button category-button-summary selected" data-category="summary" aria-label="サマリ" aria-pressed="true"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_summary.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="vehicle" aria-label="乗り物" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_vehicle.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="robot" aria-label="ロボット" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_robot.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="super-robot" aria-label="スーパーロボット" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_super_robot.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="equipment" aria-label="スペシャル装備" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_special_equipment.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="medal" aria-label="マスターメダル" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_master_medal.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="buddy" aria-label="バディ" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_buddy.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="beast" aria-label="ビースト" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_beast.png" alt="" aria-hidden="true" decoding="async"></button>
         </nav>
     </section>
 
     <section class="screen collection-detail-screen" id="collection-detail-screen" aria-label="コレクション詳細">
       <div class="collection-detail-stage">
         <header class="detail-header">
-          <button class="collection-close-icon" id="detail-back" type="button" aria-label="コレクションを閉じる"><span aria-hidden="true"></span></button>
+          <button class="collection-close-icon" id="detail-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
+          <button class="collection-back-icon" id="detail-back" type="button" aria-label="前の画面へもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
           <div class="collection-time collection-time-panel">あと<strong id="detail-seconds">60</strong>秒</div>
         </header>
         <div class="detail-view">
@@ -527,8 +519,12 @@
             <img class="detail-vehicle-logo" id="detail-vehicle-logo" alt="" hidden>
             <aside class="vehicle-progress-ui detail-progress-ui" id="detail-progress-ui" hidden aria-label="こののりものの進化までの進みぐあい"></aside>
             <div class="detail-master-medal-display" id="detail-master-medal-display" hidden>
-              <img class="detail-master-medal-hologram" src="./assets/ui/collection_detail/master_medal_hologram_pedestal.webp" alt="" decoding="async">
+              <img loading="lazy" class="detail-master-medal-hologram" src="./assets/ui/collection_detail/master_medal_hologram_pedestal.webp" alt="" decoding="async">
               <div class="detail-medal-animated-art"><img class="detail-master-medal-art" id="detail-master-medal-art" alt="" decoding="async"></div>
+            </div>
+            <div class="detail-mode-switch" id="detail-mode-switch" role="group" aria-label="すがたの切り替え" hidden>
+              <button type="button" data-detail-mode="super-robot" aria-label="スーパーロボットとバディを見る" aria-pressed="false"><img loading="lazy" src="./assets/ui/collection_tabs/collection_tab_super_robot.png" alt="" aria-hidden="true"></button>
+              <button type="button" data-detail-mode="beast" aria-label="ビーストを見る" aria-pressed="true"><img loading="lazy" src="./assets/ui/collection_tabs/collection_tab_beast.png" alt="" aria-hidden="true"></button>
             </div>
             <div class="detail-evolution-layout" id="detail-evolution-layout" hidden>
               <article class="detail-evolution-slot detail-slot-vehicle">
@@ -543,6 +539,7 @@
               <div class="detail-evolution-chevron detail-chevron-two" aria-hidden="true"><i></i><i></i></div>
               <article class="detail-evolution-slot detail-slot-super">
                 <div class="detail-art-box"><img class="detail-character" id="detail-super-art" alt=""></div>
+                <i class="detail-form-flash" aria-hidden="true"></i>
                 <div class="detail-evolution-label detail-evolution-label-long"><span>スーパーロボット</span></div>
               </article>
             </div>
@@ -551,14 +548,28 @@
         
       </div>
       <nav class="collection-categories collection-screen-nav collection-categories-detail" aria-label="コレクションのカテゴリ">
-          <button class="category-button category-button-summary" data-category="summary" aria-label="サマリ" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_summary.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="vehicle" aria-label="乗り物" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_vehicle.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="robot" aria-label="ロボット" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_robot.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="super-robot" aria-label="スーパーロボット" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_super_robot.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="equipment" aria-label="スペシャル装備" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_special_equipment.png" alt="" aria-hidden="true" decoding="async"></button>
-          <button class="category-button" data-category="medal" aria-label="マスターメダル" aria-pressed="false"><img class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_master_medal.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button category-button-summary" data-category="summary" aria-label="サマリ" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_summary.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="vehicle" aria-label="乗り物" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_vehicle.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="robot" aria-label="ロボット" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_robot.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="super-robot" aria-label="スーパーロボット" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_super_robot.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="equipment" aria-label="スペシャル装備" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_special_equipment.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="medal" aria-label="マスターメダル" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_master_medal.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="buddy" aria-label="バディ" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_buddy.png" alt="" aria-hidden="true" decoding="async"></button>
+          <button class="category-button" data-category="beast" aria-label="ビースト" aria-pressed="false"><img loading="lazy" class="collection-tab-icon" src="./assets/ui/collection_tabs/collection_tab_beast.png" alt="" aria-hidden="true" decoding="async"></button>
         </nav>
     </section>
+
+    <!-- MQ-154：保存に失敗したことを、落ち着いた場面で知らせる。出し方は scripts/save-failure-notice.js。 -->
+    <div class="answer-confirm quit-confirm save-failure-notice" id="save-failure-notice" role="dialog" aria-modal="true" aria-labelledby="save-failure-notice-title" aria-describedby="save-failure-notice-child save-failure-notice-parent" hidden>
+      <div class="answer-confirm-card quit-confirm-card">
+        <h2 id="save-failure-notice-title">ごめんね、きろくを<br>ほぞん できなかったよ。</h2>
+        <p id="save-failure-notice-child"><span data-save-failure-cause="quota">タブレットの なかが いっぱい みたい。</span><span data-save-failure-cause="other" hidden>きろくが のこせなかったみたい。</span><strong>つぎに マイクエを する まえに、<br>おうちの ひとに この がめんを みせてね。</strong></p>
+        <p class="save-failure-notice-parent" id="save-failure-notice-parent"><span data-save-failure-cause="quota">保護者の方へ：端末の空き容量が足りず、学習の記録を保存できませんでした。写真や使っていないアプリを整理して、空きを増やしてください。</span><span data-save-failure-cause="other" hidden>保護者の方へ：この端末の設定により、学習の記録を保存できませんでした。プライベートブラウズを使っている場合は解除し、ホーム画面のアイコンから開き直してください。</span></p>
+        <div class="answer-confirm-actions quit-confirm-actions">
+          <button class="quit-confirm-continue" id="save-failure-notice-close" type="button">わかった</button>
+        </div>
+      </div>
+    </div>
 
     <div class="time-up" id="time-up" hidden>じかんだよ！<br><span>またつぎにみよう！</span></div>
   </main>
@@ -696,7 +707,6 @@
         <button class="admin-action-button" id="admin-reenable-opening-movie" type="button">開始時ムービーを今日もう一度再生できるようにする</button>
       </div>
       <p class="admin-action-status" id="admin-action-status" role="status" hidden></p>
-      <button class="admin-reset-button" id="admin-reset-button" type="button">このプレイヤーのデータを消す</button>
       <button class="profile-close-button" id="admin-panel-close" type="button">もどる</button>
     </section>
   </div>
@@ -715,16 +725,6 @@
       <button class="profile-close-button" id="admin-points-close" type="button">開発者ツールにもどる</button>
     </section>
   </div>
-  <div class="profile-overlay" id="admin-reset-confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-reset-question" hidden>
-    <section class="profile-card admin-card admin-confirm-card">
-      <h2 id="admin-reset-question">このプレイヤーのデータと<br>コレクションを消しますか？</h2>
-      <p>元に戻せません。</p>
-      <div class="admin-confirm-actions">
-        <button id="admin-reset-confirm" type="button">消す</button>
-        <button id="admin-reset-cancel" type="button">やめる</button>
-      </div>
-    </section>
-  </div>
   <script src="./scripts/profile-storage.js"></script>
   <script src="./scripts/artwork-metrics.js"></script>
   <script>
@@ -738,13 +738,13 @@
       "./assets/collection/01_vehicle/03_ambulance_vehicle.webp"
     ];
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    // MQ-1: wait only for the pictures of the top screen.
     const preloadPaths = [
-      "./assets/ui/top/top_key_visual.webp",
-      "./assets/ui/top/top_background.webp",
+      "./assets/ui/top/top_key_visual_v4.webp",
       "./assets/ui/top/top_button_start.webp",
-      "./assets/ui/top/top_button_collection.webp",
-      "./assets/ui/top/top_button_no_collection.webp"
+      "./assets/ui/top/player_plate_blue.webp"
     ];
+    const assetTimeoutMs = 8000;
     let finished = false;
     let animation = null;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -789,7 +789,13 @@
     }
     const start=performance.now();
     car.src=chosen;
-    const assetsReady=Promise.all(preloadPaths.map(prepare));
+    const domReady = new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, {once:true}));
+    // app.js has chosen which collection button to show today by the time the DOM is ready.
+    const collectionButtonReady = domReady.then(() => prepare(document.getElementById("top-collection-button-image").src));
+    // A stalled download must not trap the app here. Count from the end of the scripts, so a
+    // slow but working connection still gets a complete first screen.
+    const assetsTimedOut = domReady.then(() => new Promise((resolve) => setTimeout(resolve, assetTimeoutMs)));
+    const assetsReady=Promise.race([Promise.all([...preloadPaths.map(prepare), collectionButtonReady]), assetsTimedOut]);
     const motionReady = move().catch((error) => {
       console.error("Startup loading animation failed", error);
       // On animation errors, put the vehicle offscreen before hiding the loader.
@@ -803,18 +809,35 @@
   })();
   </script>
   <script src="./scripts/level-system.js"></script>
+  <script src="./scripts/player-avatar.js"></script>
+  <script src="./scripts/avatar-blink.js"></script>
+  <script src="./scripts/level-up-notice.js"></script>
+  <script src="./scripts/collection-player.js"></script>
+  <script src="./scripts/save-failure-notice.js"></script>
+  <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">
   <script src="./scripts/dolch-test.js"></script>
+  <link rel="stylesheet" href="./scripts/word-lesson.css">
+  <script src="./scripts/word-lesson.js"></script>
+  <link rel="stylesheet" href="./scripts/english-talk.css">
+  <script src="./scripts/english-talk-art.js"></script>
+  <script src="./scripts/english-talk.js"></script>
+  <script src="./scripts/rarity-badge.js"></script>
   <script src="./scripts/buddy-hatch.js"></script>
   <script src="./scripts/beast-fusion.js"></script>
   <script src="./scripts/incubator.js"></script>
+  <script src="./scripts/fusion-lab.js"></script>
+  <script src="./scripts/fusion-lab-scene.js"></script>
   <link rel="stylesheet" href="./scripts/vehicle-request.css">
   <script src="./scripts/vehicle-request-master.js"></script>
   <script src="./scripts/vehicle-request.js"></script>
   <script src="./scripts/acquisition-movie.js"></script>
   <script src="./scripts/charge.js"></script>
   <script src="./app.js"></script>
+  <script src="./scripts/family-sync.js"></script>
+  <script src="./scripts/family-account.js"></script>
   <script src="./scripts/profile-transfer.js"></script>
+  <script src="./scripts/player-delete.js"></script>
 </body>
 </html>

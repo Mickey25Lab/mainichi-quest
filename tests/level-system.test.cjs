@@ -2,7 +2,7 @@ const test=require("node:test");const assert=require("node:assert/strict");const
 function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
 test("thresholds, profiles and exact display units",()=>{assert.deepEqual(levels.thresholds,[0,100,400,900,1600,2900,4200,5800,7500,9300]);assert.equal(levels.requiredPoints(11),11300);assert.equal(levels.requiredPoints(50),89300);assert.equal(levels.levelAt(2772),5);assert.equal(levels.levelAt(1528),4);assert.equal(levels.levelAt(99),1);assert.equal(levels.levelAt(100),2);assert.equal(levels.formatPoints(2772),"2772");assert.equal(levels.formatPoints(12700),"1万2700");assert.equal(levels.formatPoints(10000),"1万");assert.equal(levels.titles.length,50);assert.match(levels.titleHtml(5),/旅人<rt>たびびと<\/rt>/);});
 test("level acknowledgment persists per profile and is cleared on reset",()=>{const p=createProfileStorage(storage());p.createProfile("A");assert.equal(p.getLevelAcknowledged(),null);p.setLevelAcknowledged(5);assert.equal(p.getLevelAcknowledged(),5);p.createProfile("B");assert.equal(p.getLevelAcknowledged(),null);p.setLevelAcknowledged(4);let first=p.listProfiles().find(x=>x.displayName==="A");p.setActiveProfile(first.profileId);assert.equal(p.getLevelAcknowledged(),5);p.resetActiveProfileData();assert.equal(p.getLevelAcknowledged(),null);});
-test("startup celebration uses existing fanfare and waits until next launch",()=>{const app=fs.readFileSync("dist/app.js","utf8"),html=fs.readFileSync("dist/index.html","utf8");assert.match(app,/mique-startup-finished/);assert.match(app,/playFanfareSound\(\)/);assert.match(app,/getLevelAcknowledged/);assert.match(app,/setLevelAcknowledged/);assert.match(html,/id="level-up-overlay"/);assert.match(html,/id="top-level-panel"/);});
+test("startup celebration uses existing fanfare and waits until next launch",()=>{const app=fs.readFileSync("dist/app.js","utf8"),html=fs.readFileSync("dist/index.html","utf8");assert.match(app,/mique-startup-finished/);assert.match(app,/playFanfareSound\(\)/);assert.match(app,/getLevelAcknowledged/);assert.match(app,/setLevelAcknowledged/);assert.match(html,/id="level-up-overlay"/);assert.match(html,/id="top-level-value"/);});
 
 test("all 50 titles use ruby for every kanji and never display reading parentheses",()=>{
   for(let level=1;level<=50;level++){
@@ -90,4 +90,22 @@ test("capsule selection reuses garage cards and phonics-style confirmation",()=>
   assert.match(app,/capsuleDisabled = capsuleSelecting/);
   assert.match(app,/if \(capsuleSelecting\) \{ if \(capsuleEligibleIndexes\(\)\.includes\(vehicleIndex\)\) useCapsuleOnVehicle\(vehicleIndex\); \}/);
   assert.match(css,/\.collection-card\.is-capsule-disabled/);
+});
+
+test("次のレベルまで80%以上の時だけ、残りのポイントを返す",()=>{
+  // Lv12は13,300、Lv13は15,300（Kimiの指示書の判定例）。
+  for(const [points,left] of [[13300,null],[14300,null],[14899,null],[14900,400],[15120,180],[15299,1],[15300,null],[0,null],[79,null],[80,20],[89299,1],[89300,null],[200000,null]])assert.equal(levels.remainingWhenNear(points),left,String(points));
+  for(let level=1;level<50;level++){const from=levels.requiredPoints(level),to=levels.requiredPoints(level+1),at=Math.ceil(from+(to-from)*.8);assert.equal(levels.remainingWhenNear(at),to-at);assert.equal(levels.remainingWhenNear(at-1),null);}
+});
+
+test("次のレベルまでの残りと進みは、到達ポイントの定義から計算する（MQ-142）",()=>{
+  assert.deepEqual(levels.progress(20850),{level:15,next:{level:16,goal:21300,remaining:450,ratio:.775}});
+  assert.deepEqual(levels.progress(19300).next,{level:16,goal:21300,remaining:2000,ratio:0}); // 到達した直後
+  assert.equal(levels.progress(21299).next.remaining,1);
+  assert.deepEqual(levels.progress(21300),{level:16,next:{level:17,goal:23300,remaining:2000,ratio:0}});
+  assert.deepEqual(levels.progress(undefined),{level:1,next:{level:2,goal:100,remaining:100,ratio:0}});
+  assert.equal(levels.progress(89299).level,49);
+  for(const points of [89300,1e7])assert.deepEqual(levels.progress(points),{level:50,next:null});
+  // 到達ポイントが欠けている、または順番がおかしい時は、割合を出さない。
+  for(const broken of [()=>undefined,()=>NaN,()=>500,(level)=>-level])assert.equal(levels.progress(20850,broken).next,null);
 });

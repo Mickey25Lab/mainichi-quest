@@ -14,8 +14,25 @@
 - 画像は [画像生成パイプライン](asset-pipeline/画像生成パイプライン.md) に従い、WebPを再圧縮しない。
 - Jiraは着手時に進行中、確認可能時にレビュー中とし、部分対応では閉じない。既存の優先度・重要度は維持し、新規の重要度は指定がなければ「-」。
 
+### Jiraの自動更新
+
+PRのタイトルにあるMQ番号をもとに、GitHubの自動チェックがJiraを更新する（`.github/scripts/sync-jira-status.mjs`、AIは使わない）。
+
+| きっかけ | Jiraの更新 |
+| --- | --- |
+| 下書きのPR | To Doなら進行中 |
+| レビュー可能なPR | To Do・進行中ならレビュー中 |
+| マージ後、本番への反映を確認 | 版数と完全SHAをコメント。ステータスは変えない |
+| 上に加え、PR本文に独立行 `Jira完了: MQ-番号` がある | 完了（同じチケットの公開中のPRがあれば変えない） |
+
+- 公開中のPRの更新は、ブラウザ確認の終了時と6時間ごとに動く。PRのリンクもJiraに残す。
+- PRを作る前の「進行中」と、上の表にない変更は手で行う。同じPRの同じ段階は1回しか処理しないため、手で直したステータスは上書きされない。
+- 完了したチケットを戻すこと、優先度・重要度・説明文の変更はしない。
+- 鍵はGitHubのActions secrets `JIRA_EMAIL` と `JIRA_API_TOKEN`（権限は `read:jira-work` と `write:jira-work`、期限は最長1年）。未登録なら何もしない。期限が切れると、6時間ごとの `Report PR CI completion` が失敗して知らせる。
+- 止めるときは `JIRA_API_TOKEN` を削除する。再開するときは登録し直す。必須チェックの合否には影響しない。
+
 ## 公開と復旧
 
 [Versionの計算](cloudflare-release-identification.md) はビルドに任せる。文書のみでもmainの履歴で進む。appVersionの手動変更や番号専用pushはしない。本番は `Version <version>`、Previewは `Version <version>_P_<ブランチ先頭15文字>_<SHA先頭7文字>` を1行表示する。
 
-`verify-cloudflare-production.yml` の結果で本番 release-meta.json の production/main・Version・完全SHA・releaseCommit を最新mainと照合し、対象変更の反映も確かめる。不具合は保存データを維持した復旧PRで戻す。作業領域の削除前に対象PRの反映・Preview・未保存ファイルと残す成果物を確認する。
+`verify-cloudflare-production.yml` の結果で本番 release-meta.json の production/main・Version・完全SHA・releaseCommit を最新mainと照合し、続けて本番の `/api/v1/health` でAPIの応答とデータベースの反映漏れを確かめ、対象変更の反映も確かめる。不具合は保存データを維持した復旧PRで戻す。作業領域の削除前に対象PRの反映・Preview・未保存ファイルと残す成果物を確認する。

@@ -73,6 +73,97 @@
       "webp_bytes": 143354,
       "webp_sha256": "4f7de7b96fd178974607eb866c378b747aa0d9bcf62e9618af5eda8202caf7e5",
       "dist_sha256": "4f7de7b96fd178974607eb866c378b747aa0d9bcf62e9618af5eda8202caf7e5"
+    },
+    {
+      "name": "11_buddy_01_meadow_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4633055,
+      "png_sha256": "a3d5c2a0f4a905d9eb6dd9badb12b0cf4e78e930b4f0886a0f4668b0a577bfdd",
+      "webp_bytes": 269106,
+      "webp_sha256": "4f336e7ab0920214dcc2ebf45024ad34dd6f2c038a141dadccf7c522835d0eb1",
+      "dist_sha256": "4f336e7ab0920214dcc2ebf45024ad34dd6f2c038a141dadccf7c522835d0eb1"
+    },
+    {
+      "name": "11_buddy_02_forest_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4222325,
+      "png_sha256": "83d202319b3bb1632dced881bdcf89284df19da2799ce0807a6398fedeeb1efe",
+      "webp_bytes": 165176,
+      "webp_sha256": "163a3cc419a5d14ea19852572382cdbe0f72a58c2fafde88bd145b608234bccf",
+      "dist_sha256": "163a3cc419a5d14ea19852572382cdbe0f72a58c2fafde88bd145b608234bccf"
+    },
+    {
+      "name": "12_beast_01_canyon_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-29",
+      "png_bytes": 4119460,
+      "png_sha256": "b21b4b5091fc68598c0d3ae8cae2936ca5af0605b2bafe83ad81619462666686",
+      "webp_bytes": 149956,
+      "webp_sha256": "819aa4c43ebd384f205bc6633e98d964d73f6675c3118f902d821a79dc455bae",
+      "dist_sha256": "819aa4c43ebd384f205bc6633e98d964d73f6675c3118f902d821a79dc455bae"
+    },
+    {
+      "name": "12_beast_02_jungle_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4564267,
+      "png_sha256": "207b28d558496eeacfa54a00b187a4c83f4002d6c11ed3d84e99f0ac868de24d",
+      "webp_bytes": 231256,
+      "webp_sha256": "0546309fc0f9718b32564b0c0c2b1650ca441713350585019f467e501f932408",
+      "dist_sha256": "0546309fc0f9718b32564b0c0c2b1650ca441713350585019f467e501f932408"
+    },
+    {
+      "name": "12_beast_03_ocean_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4372497,
+      "png_sha256": "32e9343628e05e021f5c19dc1d9c584220991921df592d7818ce5e7d28a10e37",
+      "webp_bytes": 205908,
+      "webp_sha256": "586a098c1549cae8d8062045b45a4d66e64eb3158487f44b7e66d4954a3c866f",
+      "dist_sha256": "586a098c1549cae8d8062045b45a4d66e64eb3158487f44b7e66d4954a3c866f"
+    },
+    {
+      "name": "12_beast_04_snow_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4270652,
+      "png_sha256": "48dca03a4e93cefb2f33365d15c12acb2ede448d765abaf21f14198edab2aaac",
+      "webp_bytes": 168558,
+      "webp_sha256": "17d14907598484fa835dae0fe0cac112340575f9b463ec67495b2810ebded472",
+      "dist_sha256": "17d14907598484fa835dae0fe0cac112340575f9b463ec67495b2810ebded472"
+    },
+    {
+      "name": "12_beast_05_sky_collection_background",
+      "canvas": [
+        1400,
+        1050
+      ],
+      "adopted_at": "2026-12-28",
+      "png_bytes": 4113053,
+      "png_sha256": "945baedd54e8badf90f441d83afe6b212b2eb5ffdf8fa01b88900467092d8a46",
+      "webp_bytes": 150212,
+      "webp_sha256": "8d70480940b91d8c1c63423f93435c205e2c6f144b6b916f913c356a8ad2b105",
+      "dist_sha256": "8d70480940b91d8c1c63423f93435c205e2c6f144b6b916f913c356a8ad2b105"
     }
   ]
 }

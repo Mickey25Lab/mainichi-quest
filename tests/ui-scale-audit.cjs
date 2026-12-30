@@ -10,7 +10,7 @@ const targets={
 "play-screen":["#quit-button","#bgm-toggle-button","#assist-button",".progress-badge",".elapsed-time"],
 "result-screen":["#again-button","#finish-button","#collection-button"],
 "collection-screen":["#collection-exit","#collection-series-prev","#collection-series-next",".category-button",".collection-time"],
-"collection-detail-screen":["#detail-back","#detail-prev","#detail-next",".category-button",".collection-time"]
+"collection-detail-screen":["#detail-exit","#detail-back","#detail-prev","#detail-next",".category-button",".collection-time"]
 };
 (async()=>{
 fs.mkdirSync(output,{recursive:true});

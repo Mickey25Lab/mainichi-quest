@@ -4,10 +4,11 @@ import { readFileSync, readdirSync } from "node:fs";
 
 const migrations = new URL("../../server/migrations/", import.meta.url);
 
-export function createTestDb() {
+// upTo を渡すと、その番号までの変更だけを反映する（データベースの反映が遅れた状態を作る）。
+export function createTestDb({ upTo = Infinity } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  for (const name of readdirSync(migrations).sort()) sqlite.exec(readFileSync(new URL(name, migrations), "utf8"));
+  for (const name of readdirSync(migrations).sort().slice(0, upTo)) sqlite.exec(readFileSync(new URL(name, migrations), "utf8"));
   const statement = (sql, values = []) => ({
     bind: (...next) => statement(sql, next),
     first: async () => sqlite.prepare(sql).get(...values) ?? null,
@@ -30,4 +31,10 @@ export function createTestDb() {
       }
     }
   };
+}
+
+// 端末を1台ログインさせて、セッションのIDを返す。招待だと、その家庭のほかの端末がログアウトする。
+export async function signIn({ family, forOperator }, accountId) {
+  const { token } = await family.redeemCode(await forOperator("test").createInvite(accountId));
+  return (await family.authenticate(token)).sessionId;
 }

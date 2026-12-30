@@ -7,46 +7,75 @@
   // Separate parent and admin PIN settings intentionally. They happen to share
   // the same digits today, but can diverge later without changing either flow.
   const parentPin = "3710";
+  // One entry per learning mode: the single place that decides the mode's
+  // order, names, mode-select button and how a tap starts it.
+  //   button        … the button's id is "mode-select-" + button
+  //   look          … the button's CSS class is "mode-select-" + look
+  //   start         … key of modeLaunchers (how a tap starts the mode)
+  //   phonicsLesson … video lesson id, only for start:"phonics-video"
+  //   play          … which play-screen panel and input a start:"game" mode uses
+  //                   (numbercards / counting / column / column2x2 / division / longdivision)
+  //   horizontal    … true when a play:"column" mode shows the sum on one line
+  //   wordLessonPart … part id in word-lesson.js, only for start:"word-lesson"
   const parentModeDefinitions = Object.freeze([
-    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"" }),
-    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"" }),
-    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"" }),
-    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1" }),
-    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2" }),
-    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1" }),
-    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2" }),
-    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1" }),
-    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた" }),
-    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）" }),
-    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2" }),
-    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）" }),
-    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）" }),
-    Object.freeze({ id:"normal", label:"わり算計算", detail:"" }),
-    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"" }),
-    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F" }),
-    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K" }),
-    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P" }),
-    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U" }),
-    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z" }),
-    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z" }),
-    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことばをよもう", detail:"パート１　きほんの名詞　12 words" }),
-    Object.freeze({ id:"dolch-part2", label:"えいごのことばをよもう", detail:"パート２　きほんの名詞　16 words" }),
-    Object.freeze({ id:"dolch-part3", label:"えいごのことばをよもう", detail:"パート３　きほんの名詞　20 words" }),
-    Object.freeze({ id:"dolch-basic-test", label:"えいごのことばテスト", detail:"パート１　きほんの名詞　12 words" }),
-    Object.freeze({ id:"dolch-part2-test", label:"えいごのことばテスト", detail:"パート２　きほんの名詞　16 words" }),
-    Object.freeze({ id:"dolch-part3-test", label:"えいごのことばテスト", detail:"パート３　きほんの名詞　20 words" })
+    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards" }),
+    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting" }),
+    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting" }),
+    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true }),
+    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true }),
+    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true }),
+    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true }),
+    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column" }),
+    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column" }),
+    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
+    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game", play:"column2x2" }),
+    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game", play:"column2x2" }),
+    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
+    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game", play:"division" }),
+    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game", play:"longdivision" }),
+    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" }),
+    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2" }),
+    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3" }),
+    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4" }),
+    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" }),
+    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review" }),
+    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words" }),
+    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1" }),
+    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2" }),
+    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3" }),
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk" })
   ]);
+  // The mode-select buttons are made from the table above, before anything
+  // else looks them up. The markup (including whitespace) is kept identical to
+  // the buttons that used to be written by hand in index.html.
+  function modeSelectButtonsMarkup(definitions) {
+    const spans = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>';
+    return "\n" + definitions.map((mode) => {
+      const lesson = mode.phonicsLesson ? ` data-phonics-lesson="${mode.phonicsLesson}"` : "";
+      const open = `<button class="mode-select-choice mode-select-${mode.look}" id="mode-select-${mode.button}" type="button" data-mode="${mode.id}"${lesson}>`;
+      return `          ${open}\n            ${spans}\n          </button>\n`;
+    }).join("") + "        ";
+  }
+  $("mode-select-list").innerHTML = modeSelectButtonsMarkup(parentModeDefinitions);
+  // Lookups made from the table, so code asks "which kind of mode is this?"
+  // instead of listing mode ids. An id that is not in the table matches nothing.
+  const modeDefinitionById = new Map(parentModeDefinitions.map((mode) => [mode.id, mode]));
+  const modePlayOf = (modeId) => modeDefinitionById.get(modeId)?.play;
+  const isColumnMode = (modeId) => modePlayOf(modeId) === "column";
+  const isColumn2x2Mode = (modeId) => modePlayOf(modeId) === "column2x2";
+  const isCountingMode = (modeId) => modePlayOf(modeId) === "counting";
+  const isHorizontalArithmeticMode = (modeId) => modeDefinitionById.get(modeId)?.horizontal === true;
+  const wordLessonPartOf = (modeId) => modeDefinitionById.get(modeId)?.wordLessonPart;
   const parentEnergyLevels = Object.freeze([
     Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
     Object.freeze({ id:"small", label:"小" }),
     Object.freeze({ id:"medium", label:"中" }),
     Object.freeze({ id:"large", label:"大" })
   ]);
-  const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "dolch-test-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
+  const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "word-lesson-screen", "dolch-test-screen", "english-talk-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
   const fanfareSoundPaths = ["./assets/audio/correct-grand-fanfare.wav", "./assets/audio/correct-arcade-celebration.wav", "./assets/audio/correct-applause-cheer.wav"];
   const startSoundPath = "./assets/audio/warizan-start-powerup.wav";
-  const startKeyVisualPath = "./assets/ui/top/top_key_visual.webp";
+  const startKeyVisualPath = "./assets/ui/top/top_key_visual_v4.webp";
   const topBackgroundPath = "./assets/ui/top/top_background.webp";
   const topStartButtonPath = "./assets/ui/top/top_button_start.webp";
   const topCollectionButtonPath = "./assets/ui/top/top_button_collection.webp";
@@ -124,7 +153,9 @@
   const progressGainTotalDurationMs = progressGainHoldDurationMs + progressGainAnimationDurationMs;
   const progressGainCleanupDurationMs = 40;
   const vehicleDustCleanupMs = 980;
-  const energyFullDisplayDurationMs = 240;
+  const gaugeFillDurationMs = 320;
+  // MQ-130: a full gauge sparkles this long before its acquisition starts.
+  const fullGaugeFlashDurationMs = 1500;
   // Temporary, Minato-only rule.  Keep the thresholds, amount, modes, and
   // copy together so the whole feature can be removed or tuned in one place.
   const timeBonusConfig = Object.freeze({
@@ -143,12 +174,13 @@
     tracks: Object.freeze({
       game: Object.freeze({ filePath: "./assets/audio/bgm_pynchon.mp3", normalVolume: 0.15 }),
       // The file repeats 0.5s of the loop on both sides so the seam does not depend
-      // on MP3 decoder delay. Generated by scripts/encode-loop-bgm.sh.
+      // on MP3 decoder delay. Generated by scripts/level-loop-bgm.py and
+      // scripts/encode-loop-bgm.sh.
       heroic: Object.freeze({
-        filePath: "./assets/audio/heroic_loop.mp3", normalVolume: 0.08,
+        filePath: "./assets/audio/heroic_loop.mp3", normalVolume: 0.063,
         loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 })
       }),
-      collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.08 })
+      collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 })
     }),
     screenGroups: Object.freeze({
       "start-screen": "heroic",
@@ -178,8 +210,23 @@
     robot: "./assets/collection/category_backgrounds/02_robot_collection_background.webp",
     "super-robot": "./assets/collection/category_backgrounds/03_super_robot_collection_background.webp",
     equipment: "./assets/collection/category_backgrounds/05_special_equipment_collection_background.webp",
-    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp"
+    medal: "./assets/collection/category_backgrounds/06_master_medal_collection_background.webp",
+    // One background per page. Every page of a category shares the same platform coordinates.
+    buddy: Object.freeze(["11_buddy_01_meadow", "11_buddy_02_forest"].map(collectionPageBackgroundPath)),
+    beast: Object.freeze(["12_beast_01_canyon", "12_beast_02_jungle", "12_beast_03_ocean", "12_beast_04_snow", "12_beast_05_sky"].map(collectionPageBackgroundPath))
   });
+  function collectionPageBackgroundPath(name) { return `./assets/collection/category_backgrounds/${name}_collection_background.webp`; }
+  function collectionCategoryBackgroundPath(category, page = 0) {
+    const path = collectionCategoryBackgroundPaths[category];
+    return Array.isArray(path) ? path[page % path.length] : path;
+  }
+  // Paged categories load only the backgrounds of the pages this child has reached.
+  function collectionCategoryBackgroundsInUse(category) {
+    const path = collectionCategoryBackgroundPaths[category];
+    if (!Array.isArray(path)) return [path];
+    const owned = vehicles.filter((_, index) => collectionSceneQualifies(index, category)).length;
+    return path.slice(0, Math.ceil(owned / collectionCategoryPageSize(category)));
+  }
   const vehicleCollectionRows = Object.freeze([
     Object.freeze({ ids:[16,17,18,19,20], size:160, contactY:360, centers:[354.4,527.2,700,872.8,1045.6] }),
     Object.freeze({ ids:[11,12,13,14,15], size:190, contactY:508, centers:[289.6,494.8,700,905.2,1110.4] }),
@@ -191,6 +238,28 @@
     Object.freeze({ localIds:[6,7,8], size:250, contactY:499, centers:[325,700,1075] }),
     Object.freeze({ localIds:[4,5], size:295, contactY:676, centers:[460,940] }),
     Object.freeze({ localIds:[1,2,3], size:340, contactY:908, centers:[250,700,1150] })
+  ]);
+  // The feet of every buddy and beast sit at 93.8% of its square canvas.
+  const buddyCollectionRows = Object.freeze([
+    Object.freeze({ localIds:[9,10], size:190, contactY:381, anchorY:.938, shadowWidth:112, centers:[520,880] }),
+    Object.freeze({ localIds:[6,7,8], size:220, contactY:487, anchorY:.938, shadowWidth:130, centers:[342,700,1058] }),
+    Object.freeze({ localIds:[4,5], size:255, contactY:626, anchorY:.938, shadowWidth:152, centers:[491,909] }),
+    Object.freeze({ localIds:[1,2,3], size:315, contactY:822, anchorY:.938, shadowWidth:190, centers:[288,700,1112] })
+  ]);
+  // Beasts that break the shared stance everywhere they are shown: the racing bike, helicopter
+  // and jet fly above the ground, and the giraffe is drawn larger so that it towers.
+  // rise is a fraction of the artwork size; zoom multiplies the shared size, feet in place.
+  const beastPoses = Object.freeze({
+    7:Object.freeze({ rise:0, listZoom:1.2, detailZoom:1.17 }),
+    16:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    18:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 })
+  });
+  const beastCollectionSlots = Object.freeze([
+    Object.freeze({ x:357, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:1047, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
+    Object.freeze({ x:386, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" }),
+    Object.freeze({ x:1016, contactY:453, size:360, anchorY:.938, shadowWidth:290, shadowHeight:40, shadowOffsetY:-16, shadowVariant:"rear" })
   ]);
   const superRobotCollectionSlots = Object.freeze([
     Object.freeze({ x:250, contactY:690, size:595, anchorY:.9338, shadowWidth:387, shadowHeight:54, shadowOffsetY:-7, shadowVariant:"front" }),
@@ -252,6 +321,7 @@
   const rewardArtwork = [null, "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/05_equipment"];
   const rewardArtworkSuffix = [null, "vehicle", "robot", "super_robot", "equipment"];
   const imagePreparationTimeoutMs = 8000;
+  const backgroundReadAheadLimit = 20;
   const answerArtFolders = [null, "", "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/04_super_robot_equipped"];
   const answerArtSuffixes = [null, "", "vehicle", "robot", "super_robot", "super_robot_equipped"];
   const answerBubbleFiles = [null, null, "stage2_vehicle_speech_bubble.webp", "stage3_robot_speech_bubble.webp", "stage4_super_robot_speech_bubble.webp", "stage5_super_robot_equipped_speech_bubble.webp"];
@@ -263,7 +333,8 @@
   document.documentElement.style.setProperty("--equipped-super-robot-eye-scale", String(equippedSuperRobotEyeScale));
   // These settings plus the one shared eye scale are the only placement inputs
   // for the two super-robot series. They deliberately describe the full square
-  // image canvas; vehicle identity and visible alpha bounds never participate.
+  // image canvas; visible alpha bounds never participate. The only per-vehicle
+  // exception is the horizontal nudge in equippedSuperRobotDetailX (MQ-14).
   const superRobotDisplaySettings = Object.freeze({
     answer: Object.freeze({
       superRobot: Object.freeze({ scale:0.65, x:58.15, y:227.9 }),
@@ -271,9 +342,13 @@
     }),
     collectionDetail: Object.freeze({
       superRobot: Object.freeze({ scale:2, x:"10.5%", y:"8%" }),
-      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" })
+      superRobotEquipped: Object.freeze({ scale:2 * equippedSuperRobotEyeScale, x:"10.5%", y:"8%" }),
+      // Small enough to keep the whole beast, tail included, inside the picture.
+      beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
+  // MQ-14: the mail van's cannon reaches past the right edge, so only it stands further left.
+  const equippedSuperRobotDetailX = (vehicleIndex) => vehicleIndex === 4 ? "-4%" : superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
   const listedTwoDigitQuotientProblems = [
     [20, 2], [22, 2], [24, 2], [26, 2], [28, 2], [40, 2], [42, 2], [44, 2], [46, 2], [48, 2],
     [60, 2], [62, 2], [64, 2], [66, 2], [68, 2], [80, 2], [82, 2], [84, 2], [86, 2], [88, 2],
@@ -289,7 +364,7 @@
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
-    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, preparedNextQuestionVisual: null, pendingNextVehicleOverlay: null,
+    collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
@@ -316,22 +391,31 @@
       ...(hasEgg ? { egg: true } : {}),
       ...(hasEgg && value.hatched === true && Number(value.energy) >= 200 ? {
         hatched: true,
-        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {})
+        ...(Number(value.fusionEnergy) > 0 ? { fusionEnergy: Math.min(300, Math.floor(Number(value.fusionEnergy))) } : {}),
+        ...(Number(value.fusionEnergy) >= 300 && Number.isFinite(value.beastEnergy) ? { beastEnergy: Math.max(0, Math.min(1000, Math.floor(value.beastEnergy))) } : {})
       } : {})
     };
+  }
+  // 保存済みの一覧を、この版の乗り物の台数にそろえる。台数が違っても、保存済みを捨てない。
+  // 短いとき（乗り物が増えた）は、足りない末尾を「まだ出会っていない」で補う。
+  // 長いとき（新しい版で保存したデータ）は、知っている範囲だけを使う。
+  // 知らない末尾は profile-storage.js が保存のたびに元のまま残す。
+  function isSavedVehicleList(saved) { return Array.isArray(saved) && saved.length > 0; }
+  function fitSavedVehicleList(saved, normalize) {
+    return Array.from({ length: vehicles.length }, (_, index) => normalize(saved[index]));
   }
   function loadRewardProgress() {
     incubatorPending = null;
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
-      const saved = Array.isArray(qaSaved) && qaSaved.length === vehicles.length ? qaSaved : profileStore.getRewardProgress();
-      if (Array.isArray(saved) && saved.length === vehicles.length) state.rewardProgress = saved.map(normalizeVehicleProgress);
+      const saved = isSavedVehicleList(qaSaved) ? qaSaved : profileStore.getRewardProgress();
+      if (isSavedVehicleList(saved)) state.rewardProgress = fitSavedVehicleList(saved, normalizeVehicleProgress);
       else {
         const legacyCollection = profileStore.getCollectionStages();
-        if (Array.isArray(legacyCollection) && legacyCollection.length === vehicles.length && legacyCollection.some((value) => Number(value) > 0)) {
+        if (isSavedVehicleList(legacyCollection) && legacyCollection.some((value) => Number(value) > 0)) {
           const converted = window.MQProfileStorage.rewardProgressFromCollectionStages(legacyCollection);
-          state.rewardProgress = converted.map(normalizeVehicleProgress);
+          state.rewardProgress = fitSavedVehicleList(converted, normalizeVehicleProgress);
           profileStore.setRewardProgress(state.rewardProgress);
       const currentQa = profileStore.getActiveQaState();
       if (currentQa.timeEnergyRewardProgress) profileStore.setActiveQaState({ ...currentQa, timeEnergyRewardProgress:state.rewardProgress });
@@ -440,7 +524,7 @@
   // vehicle's progress. Initialize before attaching; paint the number and
   // fill on the same frame without a second CSS interpolation.
   function energyCapsuleHeight(needed) {
-    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374 })[needed] || 194;
+    return ({ 30:194, 50:254, 100:314, 200:374, 300:374, 500:374, 1000:374 })[needed] || 194;
   }
   function prepareChargeProgressPanel(panel, progress) {
     if (!progress.friendly) {
@@ -471,6 +555,7 @@
     const panel = $(progress.friendly ? "energy-progress" : "friendship-progress").cloneNode(true);
     panel.hidden = false;
     panel.removeAttribute("id");
+    panel.classList.remove("is-gauge-full");
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     const holder = document.createElement("div");
     holder.className = "phonics-scan-progress";
@@ -483,17 +568,23 @@
       if (gauge) gauge.paint(gauge.initial + delta);
       else hearts.forEach((heart, i) => heart.classList.toggle("is-filled",
         i >= 5 - Math.min(5, progress.friendship + delta)));
+      // MQ-135: a Beast gauge has no acquisition after it, so it never sparkles.
+      if (gauge ? !isFused(progress) && gauge.initial + delta >= gauge.needed : progress.friendship + delta >= 5) panel.classList.add("is-gauge-full");
     };
     const clock = makeTimeEnergyHourglass();
     clock.classList.add("time-energy-discharge");
     const egg = target.querySelector(".card-egg");
     const art = egg || target.querySelector(".card-vehicle");
     const form = progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage));
+    // MQ-140: with or without equipment the robot itself is one size. "foot" is where the feet are in the picture.
+    const large = egg ? null : isFused(progress) ? { size:.76, foot:.937 }
+      : form === 4 ? { size:.74, foot:.932 } : form === 5 ? { size:.74 * equippedSuperRobotEyeScale, foot:.927 } : null;
     try {
       await window.MQCharge({
         kind, amount, label: gauge ? String(gain) : "♥" + gain,
         art: art?.src || answerArtworkPath(vehicleIndex, form),
-        artHeight: egg ? .43 : [0, 0, .435, .41, .55, .43][form],
+        artHeight: egg ? .43 : [0, 0, .435, .41][form], large,
+        medalPath: progress.masterMedal && !egg && !isFused(progress) ? masterMedalArtworkPath(vehicleIndex) : null,
         logoPath: vehicleLogoTitlePath(vehicleIndex), holder, clock, paint,
         getAudio: audioContext, stageScaleFor
       });
@@ -558,7 +649,7 @@
     }
     try {
       const before = state.rewardProgress[vehicleIndex];
-      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched)));
+      const chargedEggOrBuddy = (!before.egg && progress.egg) || (before.egg && !isFused(before) && (activeEnergy(progress) > activeEnergy(before) || (!before.hatched && progress.hatched) || isFused(progress)));
       const model = window.MQIncubator.unlock(window.MQIncubator.reconcile(incubatorState(), state.rewardProgress, next), next, chargedEggOrBuddy);
       const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
       if (!committed) return false;
@@ -664,16 +755,20 @@
     const scenario = qaDailyBonusScenario();
     return scenario ? scenario.questClaimDate || null : profileStore.getQuestBonusClaimDate();
   }
-  async function playFusion(index) {
+  function vehicleRarityBadge(index) {
+    return { label: vehicles[index].rarityLabel, stars: vehicles[index].rarityStars };
+  }
+  async function playFusion(index, retainFrame = null) {
     if ($("beast-fusion")) return;
     stopBackgroundMusic({ clearDesired:false });
     try {
       await window.BeastFusion.play({
         name: vehicles[index].nameJa,
+        rarity: vehicleRarityBadge(index),
         urls: [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src,
           beastPath(index), vehicleLogoTitlePath(index)],
         options: vehicles[index].fusionOptions,
-        audioContext, decodeAudio
+        audioContext, decodeAudio, retainFrame
       });
     } finally {
       startBackgroundMusic();
@@ -713,6 +808,17 @@
       } catch (error) { console.error(error); setAdminActionStatus("投票データを出力できませんでした。"); }
     });
     menu.append(exportVotes);
+    for (const [sample, label] of [[{ rounds:0 }, "1回目（3回ずつまねする）"], [{ rounds:3 }, "4回目（1回ずつまねして、テスト）"], [{ rounds:3, testFirstOn:"sample" }, "テストから始める段階"]]) {
+      const words = document.createElement("button");
+      words.type = "button";
+      words.textContent = "QA：えいごのことば パート3 " + label;
+      words.addEventListener("click", () => {
+        if (menu.hidden) return;
+        closeAdminPanel();
+        startWordLessonMode("dolch-part3", sample);
+      });
+      menu.append(words);
+    }
 
     const scenarios = {
       "vehicle-request": "QA：のりものリクエスト・ランキング",
@@ -730,7 +836,12 @@
       "incubator-purple": "QA：紫インキュベーター解放直前",
       "incubator-gold": "QA：金インキュベーター解放直前",
       "incubator-all": "QA：インキュベーター全3台解放済み",
-      "incubator-growth": "QA：インキュベーター孵化・合体直前"
+      "incubator-growth": "QA：インキュベーター孵化・合体直前",
+      "fusion-lab-invite": "QA：合体研究所の招待状が とどく",
+      "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
+      "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
+      "fusion-lab-6": "QA：合体研究所 光6 → ボーナスをもらう！（完成）",
+      "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
@@ -768,6 +879,15 @@
           return;
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
+        if (key.startsWith("fusion-lab-")) {
+          const today = japanDateKey(), charge = /[0-6]$/.test(key);
+          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
+            timeEnergy:{ balance:0, allocation:null, completed:[] }, ...(charge ? { dailyBonusScenario:{ date:today, questClaimDate:null } } : {}) });
+          if (!charge) { void openCollection({ showSessionMarkers:false, durationMs:300000 }); return; }
+          dailyBonusFlow = false;
+          endToModeSelect();
+          return;
+        }
         if (key.startsWith("incubator-")) {
           const preset = window.MQIncubator.qaScenario(key);
           profileStore.setActiveQaState({ ...qa, timeEnergyRewardProgress:preset.progress, incubator:preset.state, timeEnergy:{balance:0,allocation:null,completed:[]} });
@@ -784,6 +904,9 @@
         }
         if (key === "character-info") {
           const sample=vehicles.map((_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,energy:0,...(i%4===1?{egg:true}:i%4===2?{egg:true,hatched:true,fusionEnergy:0}:i%4===3?{egg:true,hatched:true,fusionEnergy:300}:{})}));
+          // Eggs, buddies and beasts only exist past the unlock, so all three incubators are open.
+          profileStore.setActiveQaState({...qa,incubator:window.MQIncubator.qaScenario("incubator-all").state});
+          incubatorPending=null;
           state.rewardProgress=sample;state.collection=sample.map(collectionStageForProgress);
           void openCollection({showSessionMarkers:false,durationMs:300000});
           return;
@@ -855,22 +978,27 @@
   }
   function saveRewardProgress() {
     if (roundTransaction) return;
+    // The crystal light is saved together with the day's quest claim.
+    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
       if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
+      if (fusionLight) qaNext.fusionLab = fusionLight.state;
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
       profileStore.setActiveQaState(qaNext);
+      if (fusionLight) fusionLightToShow = fusionLight;
       incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
+    if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
@@ -884,14 +1012,16 @@
     const progress = vehicleProgress(vehicleIndex);
     return progress.discovered ? progress.stage : 1;
   }
-  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300 });
+  const energyRequirementsByStage = Object.freeze({ 2: 30, 3: 50, 4: 100, 5: 200, 6: 500, 7: 200, 8: 300, 9: 1000 });
   function requiredEnergyForStage(stage) { return energyRequirementsByStage[stage] || 0; }
   function isFused(progress) { return Boolean(progress.hatched && progress.fusionEnergy >= 300); }
-  function activeEnergy(progress) { return progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
+  // After fusion a separate 0-1000 gauge starts; fusionEnergy stays 300 as proof of the Beast.
+  function isBeastEnergyFull(progress) { return isFused(progress) && progress.beastEnergy >= 1000; }
+  function activeEnergy(progress) { return isFused(progress) ? progress.beastEnergy || 0 : progress.hatched ? progress.fusionEnergy || 0 : progress.energy; }
   function beastPath(index) {
     return window.BuddyHatch.get(index).src.replace("/11_beast_pet/", "/12_beast_mode/").replace(".webp", "_beast_mode.webp");
   }
-  function energyStageForProgress(progress) { return progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
+  function energyStageForProgress(progress) { return isFused(progress) ? 9 : progress.hatched ? 8 : progress.egg ? 7 : progress.masterMedal ? 6 : progress.stage; }
   function requiredEnergyForProgress(progress) { return requiredEnergyForStage(energyStageForProgress(progress)); }
   function energyStageForRequired(required) { return ({ 30: 2, 50: 3, 100: 4, 200: 5 })[required] || 0; }
   function progressSpeechBubbleSpec(vehicleIndex) {
@@ -908,7 +1038,7 @@
   function loadCollection() {
     try {
       const saved = profileStore.getCollectionStages();
-      if (Array.isArray(saved) && saved.length === 20) state.collection = saved.map((value) => Math.max(0, Math.min(5, Number(value) || 0)));
+      if (isSavedVehicleList(saved)) state.collection = fitSavedVehicleList(saved, (value) => Math.max(0, Math.min(5, Number(value) || 0)));
     } catch (_) {}
   }
   function saveCollection() {
@@ -1051,13 +1181,53 @@
     button.disabled = true;
     openCollection({ showSessionMarkers: false, durationMs: 60000 });
   }
+  // MQ-86: show at once that a quest tap was accepted, and ignore further taps
+  // while it is being prepared. Every screen change ends this state; the time
+  // limit keeps the list usable even if a preparation never finishes.
+  let questStartTimer = null;
+  function endQuestStart() {
+    if (questStartTimer === null) return;
+    window.clearTimeout(questStartTimer);
+    questStartTimer = null;
+    document.querySelectorAll(".mode-select-choice.is-starting").forEach((button) => button.classList.remove("is-starting"));
+  }
+  function acceptQuestStart(mode) {
+    if (questStartTimer !== null) return false;
+    document.querySelector(`.mode-select-choice[data-mode="${mode}"]`)?.classList.add("is-starting");
+    questStartTimer = window.setTimeout(endQuestStart, 10000);
+    return true;
+  }
+  // MQ-154：保存に失敗したことを知らせてよい、落ち着いた場面か。問題の途中、起動の絵の途中、QA・記録を差し替えている間、
+  // ほかのダイアログやミッション達成の流れの途中では出さない。
+  const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
+  function saveFailureNoticeAllowed() {
+    if (!gameInitialized || startupScreenActive() || questStartTimer !== null || dailyBonusFlow) return false;
+    const active = screens.filter((screenId) => $(screenId).classList.contains("active"));
+    if (active.length !== 1 || !saveFailureCalmScreens.includes(active[0])) return false;
+    if (!profileStore.getActiveProfileId() || Object.keys(profileStore.getActiveQaState()).length) return false;
+    if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden && node.id !== "save-failure-notice")) return false;
+    return !document.querySelector("dialog[open]");
+  }
+  const saveFailureNotice = window.MQSaveFailureNotice.createNotice({
+    overlay: $("save-failure-notice"),
+    storage: window.localStorage,
+    getRecords: () => [...profileStore.getStoredSaveFailureDiagnostics(), ...window.MQProfileStorage.getSaveFailureDiagnostics()],
+    canShow: saveFailureNoticeAllowed,
+    defer: (run) => window.setTimeout(run, 0),
+    doc: document
+  });
+  window.addEventListener("mique-startup-finished", () => saveFailureNotice.request());
   function showScreen(id) {
+    endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
+    collectionPlayer.close();
+    if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
+    clearRewardCurtain();
     if (id === "start-screen" && gameInitialized) {
       prepareLevelCelebration();
       // The next TOP visit, including navigation back from another screen,
@@ -1068,6 +1238,29 @@
     setDesiredBgmGroup(bgmConfig.screenGroups[id] || null);
     checkIdleBgmTimeout();
     recordVisualDiagnostic("show-screen", { screenId: id });
+    if (saveFailureCalmScreens.includes(id)) saveFailureNotice.request();
+    else saveFailureNotice.hide();
+  }
+  // MQ-130: the last acquisition picture covers the finished vehicle's play
+  // screen until showScreen reveals whatever comes next.
+  function holdRewardCurtain(node = null) {
+    clearRewardCurtain();
+    let curtain = node;
+    if (!node || node.tagName !== "DIALOG") {
+      curtain = document.createElement("div");
+      curtain.id = "reward-curtain";
+      if (node) curtain.append(node);
+      document.body.append(curtain);
+    }
+    state.rewardCurtain = curtain;
+    return curtain;
+  }
+  function clearRewardCurtain() {
+    const curtain = state.rewardCurtain;
+    state.rewardCurtain = null;
+    if (!curtain) return;
+    if (curtain.open) curtain.close();
+    curtain.remove();
   }
   function showRewardOverPlay() {
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === "play-screen" || screenId === "reward-screen"));
@@ -1115,6 +1308,8 @@
     $("phonics-youtube-start").hidden = true;
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.remove("is-pending");
+    // The video has really ended, so the "is it over?" question is settled.
+    if (phonicsYoutubeConfirmKind === "finished") closePhonicsYoutubeConfirm();
   }
   function runPhonicsYoutubeCheckpointPoll() {
     stopPhonicsYoutubePolling();
@@ -1344,7 +1539,8 @@
   }
   function showPhonicsIntro(lessonId, modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
-    if (!selectPhonicsYoutubeLesson(lessonId)) return;
+    if (!acceptQuestStart(modeId)) return;
+    if (!selectPhonicsYoutubeLesson(lessonId)) { endQuestStart(); return; }
     phonicsYoutube.activeModeId = modeId;
     const introRequestId = ++visualRequestId;
     beginDailyMissionAttempt(modeId);
@@ -1418,6 +1614,7 @@
     clearPhonicsCountdown();
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
+    closePhonicsYoutubeConfirm();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1440,8 +1637,57 @@
     // sees playVideo() after the user-gesture window has expired and blocks it.
     preparePhonicsYoutubePlayback();
   }
-  function startPhonicsWordMode(modeId = "phonics-words") {
+  // MQ-117: confirm before leaving an English word lesson, like arithmetic.
+  let lessonQuit = null;
+  function openLessonQuitConfirmation(lesson) {
+    if (lessonQuit) return;
+    lessonQuit = lesson;
+    lesson.pause?.();
+    $("lesson-quit-confirm").hidden = false;
+    $("lesson-quit-continue").focus();
+  }
+  function closeLessonQuitConfirmation() {
+    const lesson = lessonQuit;
+    lessonQuit = null;
+    $("lesson-quit-confirm").hidden = true;
+    lesson?.resume?.();
+  }
+  function confirmLessonQuit() {
+    const lesson = lessonQuit;
+    closeLessonQuitConfirmation();
+    lesson?.quit();
+  }
+  // The video keeps playing: this panel sits below the player and never covers it.
+  let phonicsYoutubeConfirmKind = null;
+  function openPhonicsYoutubeConfirm(kind) {
+    phonicsYoutubeConfirmKind = kind;
+    const finished = kind === "finished";
+    $("phonics-youtube-finished-question").hidden = !finished;
+    $("phonics-youtube-quit-question").hidden = finished;
+    // The safe choice is where the tapped button was, so a double tap cannot leave.
+    $("phonics-youtube-confirm").classList.toggle("is-quit", !finished);
+    $("phonics-youtube-confirm-leave").textContent = finished ? "おわったよ" : "やめる";
+    $("phonics-youtube-confirm").hidden = false;
+    $("phonics-youtube-confirm-stay").focus();
+  }
+  function closePhonicsYoutubeConfirm() {
+    phonicsYoutubeConfirmKind = null;
+    $("phonics-youtube-confirm").hidden = true;
+  }
+  function leaveFromPhonicsYoutubeConfirm() {
+    const kind = phonicsYoutubeConfirmKind;
+    closePhonicsYoutubeConfirm();
+    if (kind === "finished") completePhonicsYoutubeAndLeave();
+    else if (kind === "quit") leavePhonicsYoutube();
+  }
+  function pressPhonicsYoutubeEnd() {
+    if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
+    else completePhonicsYoutubeAndLeave();
+  }
+  function startPhonicsWordMode() {
+    const modeId = "phonics-words";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
@@ -1462,11 +1708,11 @@
         schedulePlayStageSize("phonics-words");
       });
     const readingFontsReady = window.MQPhonicsWords.start({
-      mode:modeId,
       onComplete: () => {
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
+      onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
         cancelDailyMissionAttempt();
         renderModeSelectMission();
@@ -1474,30 +1720,93 @@
       }
     });
   }
-  function startDolchTestMode(modeId = "dolch-basic-test") {
-    const part = modeId === "dolch-part3-test" ? "part3" : modeId === "dolch-part2-test" ? "part2" : "part1";
+  // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
+  // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
+  // jumped はPreviewの×の横のボタンで先の段階に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
+  function startWordLessonMode(modeId, sample = null, jumped = false) {
+    const qa = Boolean(sample) && !jumped;
+    if (!sample) {
+      if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+      if (!acceptQuestStart(modeId)) return;
+      beginDailyMissionAttempt(modeId);
+    }
+    const requestId = ++visualRequestId;
+    const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const artworkReady = window.MQWordLesson.start({
+      part:wordLessonPartOf(modeId),
+      profileId:profileStore.getActiveProfileId(),
+      today:japanDateKey(),
+      sample,
+      onJump:$("app-version").classList.contains("is-preview") ? (target) => startWordLessonMode(modeId, target, !qa) : null,
+      show:(screenId) => {
+        showScreen(screenId);
+        schedulePlayStageSize(screenId);
+      },
+      onComplete:() => {
+        if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
+        completeDailyMissionRound(modeId);
+        openPhonicsRewardSelection();
+      },
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQWordLesson),
+      onQuit:() => {
+        cancelDailyMissionAttempt();
+        renderModeSelectMission();
+        showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
+      }
+    });
+    void preloadDecodedImage(backgroundPath)
+      .then(() => Promise.all(["word-lesson-background", "dolch-test-background"].map((id) => decodeImageElement($(id), backgroundPath))))
+      .then(async () => {
+        await artworkReady;
+        if (requestId === visualRequestId) window.MQWordLesson.begin();
+      })
+      .catch((error) => {
+        console.warn("Word lesson background failed", error);
+        if (requestId === visualRequestId) window.MQWordLesson.quit();
+      });
+  }
+  // 最後の画面で応援する絵。獲得済みの乗り物とバディから選ぶ。読むだけで、記録は変えない。
+  // 1台もないときは、起動画面と同じ3台から選ぶ。
+  function englishTalkFriends() {
+    const owned = vehicles.map((_, index) => index).filter((index) => vehicleProgress(index).discovered);
+    if (!owned.length) return [0, 1, 2].map(vehicleArtworkPath);
+    return [...owned.map(vehicleArtworkPath), ...owned.filter((index) => vehicleProgress(index).hatched).map((index) => window.BuddyHatch.get(index).src)];
+  }
+  // えいごで おはなし（MQ-22）：問いかけ・まね・おはなしは english-talk.js が続けて進める。
+  function startEnglishTalkMode() {
+    const modeId = "english-talk-part1";
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
-    const background = $("dolch-test-background");
-    void preloadDecodedImage(backgroundPath).then(() => decodeImageElement(background, backgroundPath)).then(async loaded => {
-      if (loaded === false || requestId !== visualRequestId) return;
-      await fontReady;
-      if (requestId !== visualRequestId) return;
-      showScreen("dolch-test-screen");
-      schedulePlayStageSize("dolch-test");
-    }).catch(error => {
-      console.warn("Dolch test background failed",error);
-      if (requestId === visualRequestId) window.MQDolchTest.quit();
+    const artworkReady = window.MQEnglishTalk.start({
+      friends:englishTalkFriends(),
+      show:(screenId) => {
+        showScreen(screenId);
+        schedulePlayStageSize(screenId);
+      },
+      onComplete:() => {
+        completeDailyMissionRound(modeId);
+        openPhonicsRewardSelection();
+      },
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQEnglishTalk),
+      onQuit:() => {
+        cancelDailyMissionAttempt();
+        renderModeSelectMission();
+        showFixedScreenWhenReady("mode-select-screen");
+      }
     });
-    const fontReady = window.MQDolchTest.start({
-      part,
-      getAudio:audioContext,
-      profileId:profileStore.getActiveProfileId(),
-      onComplete:() => {completeDailyMissionRound(modeId);openPhonicsRewardSelection();},
-      onQuit:() => {cancelDailyMissionAttempt();renderModeSelectMission();showFixedScreenWhenReady("mode-select-screen");}
-    });
+    void preloadDecodedImage(backgroundPath)
+      .then(() => decodeImageElement($("english-talk-background"), backgroundPath))
+      .then(async () => {
+        await artworkReady;
+        if (requestId === visualRequestId) window.MQEnglishTalk.begin();
+      })
+      .catch((error) => {
+        console.warn("English talk background failed", error);
+        if (requestId === visualRequestId) window.MQEnglishTalk.quit();
+      });
   }
   function completePhonicsYoutubeAndLeave() {
     if (phonicsYoutube.activeModeId) completeDailyMissionRound(phonicsYoutube.activeModeId);
@@ -1527,7 +1836,7 @@
       document.querySelector(".collection-detail-stage")?.style.setProperty("--stage-scale-inverse", String(scale > 0 ? 1 / scale : 1));
       $("play-stage").style.setProperty("--stage-scale", String(scale));
       $("phonics-intro-stage")?.style.setProperty("--stage-scale", String(scale));
-      document.querySelector(".phonics-words-stage")?.style.setProperty("--stage-scale", String(scale));
+      document.querySelectorAll(".phonics-words-stage").forEach((stage) => stage.style.setProperty("--stage-scale", String(scale)));
       document.querySelector(".dt-stage")?.style.setProperty("--stage-scale", String(scale));
       $("phonics-youtube-stage")?.style.setProperty("--stage-scale", String(scale));
     }
@@ -1743,6 +2052,7 @@
   function decodeImageElement(element, path) {
     const decodeStartedAt = performance.now();
     recordVisualDiagnostic("element-decode-start", { path, kind: visualPathKind(path), elementId: element.id });
+    element.loading = "eager"; // decode() never settles for a lazy image on a hidden screen.
     element.src = path;
     let ready;
     if (typeof element.decode === "function") ready = element.decode();
@@ -1787,9 +2097,9 @@
   function eggArtworkPath(index) {
     return `./assets/collection/10_egg/egg_${vehicles[index].eggColor}.webp`;
   }
-  function updateEgg(parent, className, index, visible) {
+  function updateEgg(parent, className, index, visible, showAfterFusion = false) {
     const existing = parent.querySelector("." + className);
-    if (!visible || isFused(vehicleProgress(index))) { existing?.remove(); return; }
+    if (!visible || (isFused(vehicleProgress(index)) && !showAfterFusion)) { existing?.remove(); return; }
     const egg = existing || document.createElement("img");
     // Progress refresh runs on impact. Preserve the active absorption animation.
     if (!existing) {
@@ -1845,6 +2155,7 @@
     scene.classList.add("reward-complete-detail");
     scene.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
     scene.querySelectorAll("button").forEach((node) => node.remove());
+    scene.querySelectorAll("img").forEach((image) => { image.loading = "eager"; }); // Decoded before it is attached.
     scene.querySelector(".detail-background").src = playBackgroundPath(vehicleIndex);
     const logo = scene.querySelector(".detail-vehicle-logo");
     logo.hidden = false;
@@ -1871,13 +2182,19 @@
     const shared = superRobotDisplaySettings.collectionDetail.superRobotEquipped;
     superArt.dataset.displaySeries = "superRobotEquipped";
     superArt.style.setProperty("--detail-super-scale", String(shared.scale));
-    superArt.style.setProperty("--detail-super-x", shared.x);
+    superArt.style.setProperty("--detail-super-x", equippedSuperRobotDetailX(vehicleIndex));
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
   }
-  function preloadNormalQuestionBackgrounds() {
-    vehicles.filter((vehicle) => vehicle.rarity === "normal")
-      .forEach((vehicle) => preloadDecodedImage(playBackgroundPath(vehicle.index), "low").catch(() => {}));
+  // MQ-1: one at a time, so the picture a child is waiting for is never queued behind a
+  // batch. A hit only saves a wait: preloadVehicleVisuals and preloadQuestionVisuals still
+  // load whatever this has not reached. The limit keeps traffic flat as vehicles are added.
+  async function readAheadQuestionBackgrounds() {
+    const paths = shuffle(vehicles.filter((vehicle) => vehicle.rarity === "normal"))
+      .map((vehicle) => playBackgroundPath(vehicle.index))
+      .filter((path) => !hasPreloadedImage(path))
+      .slice(0, backgroundReadAheadLimit);
+    for (const path of paths) await preloadImage(path, "low").catch(() => {});
   }
   function preloadRemainingVehicleArtwork() {
     vehicles.forEach((vehicle) => {
@@ -1886,7 +2203,7 @@
     });
   }
   function preloadCollectionVehicleArtwork() {
-    const categoryBackgrounds = Object.values(collectionCategoryBackgroundPaths);
+    const categoryBackgrounds = Object.keys(collectionCategoryBackgroundPaths).flatMap(collectionCategoryBackgroundsInUse);
     categoryBackgrounds.forEach((path) => preloadDecodedImage(path, "low").catch(() => null));
     const artwork = vehicles.flatMap((vehicle) => {
       const progress = vehicleProgress(vehicle.index);
@@ -1901,7 +2218,23 @@
       );
       return paths.filter(Boolean);
     });
+    preloadDecodedImage("./assets/ui/collection/player/player-detail-frame.webp", "low").catch(() => null);
+    artwork.push("./assets/ui/collection/player/player-plate.webp");
     return Promise.all(artwork.map((path) => preloadDecodedImage(path).catch(() => null)));
+  }
+  // Some browsers never settle document.fonts.ready while a picture of the page is stalled, so
+  // the wait ends with one shared limit, counted from the first call (right after startup).
+  let modeSelectFontsTimedOut = null;
+  function loadModeSelectFonts() {
+    if (!document.fonts) return Promise.resolve();
+    modeSelectFontsTimedOut ??= new Promise((resolve) => window.setTimeout(resolve, imagePreparationTimeoutMs));
+    const loaded = (async () => {
+      await window.__modeFontStylesReady;
+      const sample = $("mode-select-screen").textContent;
+      await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
+      await document.fonts.ready;
+    })();
+    return Promise.race([loaded, modeSelectFontsTimedOut]);
   }
   function showFixedScreenWhenReady(screenId, extraPaths = [], onShown = null) {
     const requestId = ++visualRequestId;
@@ -1922,12 +2255,7 @@
       }
       if (screenId === "mode-select-screen") {
         await decodeImageElement($("mode-select-image"), modeSelectPath);
-        if (document.fonts) {
-          await window.__modeFontStylesReady;
-          const sample = $("mode-select-screen").textContent;
-          await Promise.allSettled([400,700,800,900].map(weight => document.fonts.load(`${weight} 16px "Noto Sans JP"`, sample)));
-          await document.fonts.ready;
-        }
+        await loadModeSelectFonts();
       }
       if (screenId === "result-screen") await decodeImageElement($("result-background"), topBackgroundPath);
       if (requestId !== visualRequestId || runId !== state.runId) return false;
@@ -1967,10 +2295,36 @@
     }
     return shuffled;
   }
-  function preloadImages() {
-    [startKeyVisualPath, topBackgroundPath, topStartButtonPath, topCollectionButtonPath, topCollectionUsedButtonPath, modeSelectPath, discoveryBubblePath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp"].forEach((path) => preloadDecodedImage(path).catch(() => {}));
-    rewardBackplates.slice(1).forEach((file) => preloadDecodedImage(`./assets/ui/reward_popup/${file}`, "low").catch(() => {}));
-    preloadNormalQuestionBackgrounds();
+  // MQ-1: the startup screen loads only what the next screen shows. Everything else
+  // waits here until it has closed, in the order a child is likely to need it.
+  function startupScreenActive() { return $("startup-loader")?.hidden === false; }
+  function whenStartupFinished(callback) {
+    if (startupScreenActive()) window.addEventListener("mique-startup-finished", callback, { once:true });
+    else callback();
+  }
+  // Pictures of hidden screens are marked loading="lazy" in index.html. Load them one by
+  // one before their screen opens, so they do not pop in.
+  async function loadDeferredScreenImages() {
+    for (const image of document.querySelectorAll('img[loading="lazy"][src]')) {
+      image.loading = "eager";
+      await image.decode().catch(() => {});
+    }
+  }
+  // The music file is large. On a slow connection it must not delay the quest list for a
+  // child who taps はじめる at once, so it starts after what the first quest needs.
+  let backgroundMusicMayLoad = false;
+  async function preloadAfterStartup() {
+    const firstQuest = Promise.all([...[modeSelectPath, discoveryBubblePath].map((path) => preloadImage(path).catch(() => {})), loadModeSelectFonts()]);
+    await withTimeout(firstQuest, imagePreparationTimeoutMs, "First quest preparation").catch(() => {});
+    backgroundMusicMayLoad = true;
+    syncBackgroundMusicForActiveScreen();
+    preloadStartSound();
+    await loadDeferredScreenImages();
+    const paths = [topBackgroundPath, topCollectionButtonPath, topCollectionUsedButtonPath, "./assets/ui/reward_popup/reward_stage01_nakayoshi.webp",
+      ...rewardBackplates.slice(1).map((file) => `./assets/ui/reward_popup/${file}`)];
+    for (const path of paths) await preloadImage(path, "low").catch(() => {});
+    await readAheadQuestionBackgrounds();
+    await loadCharacterInfoEntries().catch((error) => recordVisualError("character-info-data", error));
   }
   let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
@@ -2217,7 +2571,8 @@
         if (/^[a-f0-9]{40}$/.test(String(release.commit || "")) &&
             /^\d+\.\d+\.\d+$/.test(String(release.version || "")) &&
             ["production", "preview"].includes(release.environment)) {
-          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""} | ${release.commit.slice(0, 7)}`;
+          versionLabel.textContent = `Version ${release.version}${release.environment === "preview" ? "_P" : ""}`;
+          $("app-commit").textContent = release.commit.slice(0, 7);
           versionLabel.classList.toggle("is-preview", release.environment === "preview");
           return;
         }
@@ -2232,7 +2587,8 @@
       if (metadata?.environment !== "preview") return;
       const branch = String(metadata.branch || "branch").slice(0, 15);
       const commit = String(metadata.shortCommit || metadata.commit || "").slice(0, 7);
-      versionLabel.textContent = `Version ${appVersion}_P_${branch}${commit ? `_${commit}` : ""}`;
+      versionLabel.textContent = `Version ${appVersion}_P_${branch}`;
+      $("app-commit").textContent = commit;
       versionLabel.classList.add("is-preview");
     } catch (_) {
       // GitHub Pages / local builds do not generate preview metadata.
@@ -2596,10 +2952,14 @@
     const currentCharacter = $("answer-character");
     const currentBubble = $("answer-bubble");
     const currentStage = Number(currentCharacter.dataset.answerStage || 0);
-    if (currentStage === 2) {
+    // MQ-86: after leaving a quest the old character stays behind the hidden
+    // play screen. Nobody can see its exit there, so never wait for it.
+    // MQ-130: the same applies behind an acquisition's last picture.
+    const onScreen = $("play-screen").classList.contains("active") && !state.rewardCurtain;
+    if (onScreen && currentStage === 2) {
       playVehicleDust(currentCharacter, "exiting");
       await waitForCharacterAnimation(currentCharacter, "is-vehicle-exiting", 720);
-    } else if (currentStage === 3) {
+    } else if (onScreen && currentStage === 3) {
       playRobotDissolveSparkle(currentCharacter, "exit");
       await waitForCharacterAnimation(currentCharacter, "is-robot-exiting", 780);
       clearRobotDissolveSparkle();
@@ -2753,7 +3113,7 @@
       prepared.backgroundCommitted = true;
       return;
     }
-    const hasOutgoingBackground = !background.hidden && Boolean(background.src);
+    const hasOutgoingBackground = !state.rewardCurtain && !background.hidden && Boolean(background.src);
     stagedBackground.style.visibility = "";
     stagedBackground.hidden = false;
     stagedBackground.style.zIndex = "1";
@@ -3187,9 +3547,9 @@
   function setGameMode(mode) {
     const isLongDivision = mode === "longdivision";
     const isNumberCards = mode === "numbercards";
-    const isMultiplication = mode === "multiplication" || mode === "subtraction" || mode === "addition1" || mode === "addition2" || mode === "subtraction1" || mode === "subtraction2";
-    const isMultiplication2x2 = (mode === "multiplication3x2" || mode === "multiplication2x2" || mode === "multiplication2x2-unguided" || mode === "multiplication2x2-zero");
-    const isCounting = mode === "counting1" || mode === "counting2";
+    const isMultiplication = isColumnMode(mode);
+    const isMultiplication2x2 = isColumn2x2Mode(mode);
+    const isCounting = isCountingMode(mode);
     state.mode = isLongDivision ? "longdivision" : isNumberCards ? "numbercards" : isMultiplication ? mode : isMultiplication2x2 ? mode : isCounting ? mode : "normal";
     state.longDivision = null;
     state.numberCards = null;
@@ -3213,7 +3573,7 @@
     $("counting-dots").replaceChildren();
     $("counting-keypad-grid").hidden = !isCounting;
     $("multiplication-panel").hidden = !isMultiplication;
-    $("multiplication-panel").classList.toggle("is-horizontal-arithmetic", ["addition1","addition2","subtraction1","subtraction2"].includes(mode));
+    $("multiplication-panel").classList.toggle("is-horizontal-arithmetic", isHorizontalArithmeticMode(mode));
     $("multiplication-2x2-panel").hidden = !isMultiplication2x2;
     $("multiplication-2x2-multiplicand").replaceChildren();
     $("multiplication-2x2-multiplier").replaceChildren();
@@ -3253,12 +3613,12 @@
   }
   function setQuestionCardState(kind = "") {
     $("question-answer-card").querySelector(".time-bonus-fast-label")?.remove();
-    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${state.mode === "longdivision" ? " long-division-mode" : ""}${state.mode === "numbercards" ? " number-card-mode" : ""}${(state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2") ? " multiplication-mode" : ""}${((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero")) ? " multiplication-2x2-mode" : ""}${(state.mode === "counting1" || state.mode === "counting2") ? " counting-mode" : ""}${state.mode === "counting1" ? " counting1-mode" : ""}`;
+    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${state.mode === "longdivision" ? " long-division-mode" : ""}${state.mode === "numbercards" ? " number-card-mode" : ""}${isColumnMode(state.mode) ? " multiplication-mode" : ""}${isColumn2x2Mode(state.mode) ? " multiplication-2x2-mode" : ""}${isCountingMode(state.mode) ? " counting-mode" : ""}${state.mode === "counting1" ? " counting1-mode" : ""}`;
   }
   function setProgress() {
     const isRetry = state.phase === "retry";
     const number = isRetry ? state.retrySetPosition : state.initialIndex + 1;
-    const total = isRetry ? state.retrySetTotal : ((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero")) ? state.questions.length : 10;
+    const total = isRetry ? state.retrySetTotal : isColumn2x2Mode(state.mode) ? state.questions.length : 10;
     $("progress-mode").hidden = !isRetry;
     $("progress-badge").classList.toggle("is-retry", isRetry);
     $("progress-count").textContent = `${Math.min(number, total)} / ${total}`;
@@ -3330,18 +3690,14 @@
       resetAnswerCard(); setProgress();
       if (state.mode === "longdivision") setupLongDivision(question);
       if (state.mode === "numbercards") setupNumberCards(question);
-      if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) setupMultiplication(question);
-      if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) setupTwoDigitMultiplication(question);
-      if ((state.mode === "counting1" || state.mode === "counting2")) setupCounting(question);
+      if (isColumnMode(state.mode)) setupMultiplication(question);
+      if (isColumn2x2Mode(state.mode)) setupTwoDigitMultiplication(question);
+      if (isCountingMode(state.mode)) setupCounting(question);
       state.energyDisplayOverride = null;
       commitQuestionVisuals(prepared);
       recordVisualDiagnostic("display-question-character-ready", { vehicleIndex: question.vehicleIndex, characterStage: prepared.characterStage || null, durationMs: Math.round(performance.now() - displayStartedAt) });
       renderVehicleProgressUi(question.vehicleIndex, { immediate: true });
       $("incorrect-next-vehicle-notice").hidden = true;
-      if (state.pendingNextVehicleOverlay) {
-        state.pendingNextVehicleOverlay.hidden = true;
-        state.pendingNextVehicleOverlay = null;
-      }
       showScreen("play-screen");
       updateTimeEnergyHourglass();
       recordVisualDiagnostic("display-question-play-screen-visible", { vehicleIndex: question.vehicleIndex, durationMs: Math.round(performance.now() - displayStartedAt) });
@@ -3360,7 +3716,7 @@
       // Number cards are initially rendered while the next-question transition is
       // locked. Reflect the unlock immediately, independently of hint rendering.
       if (state.mode === "numbercards") renderNumberCards();
-      if ((state.mode === "counting1" || state.mode === "counting2")) renderCounting();
+      if (isCountingMode(state.mode)) renderCounting();
       updateAssistButton();
       resumeGameTimer();
       resetIdleGuideTimer();
@@ -3374,10 +3730,8 @@
     beginRoundTransaction();
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : ["addition1","addition2","subtraction1","subtraction2"].includes(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : isHorizontalArithmeticMode(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : isColumn2x2Mode(state.mode) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
     state.finalElapsedMs = 0; state.confirmingAnswer = false;
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
@@ -3608,6 +3962,7 @@
       profileStore.setDailyMission(mission);
     }
     questBonusSelecting = true;
+    if (window.MQFusionLab.normalize(savedFusionLab()).invited) void window.MQFusionLabScene.preload();
     void openPhonicsRewardSelection({ quest: true });
     return true;
   }
@@ -3643,30 +3998,32 @@
   $("quest-bonus-continue").addEventListener("click", beginDailyBonusFlow);
   function startGameFromGesture(mode) {
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); return; }
+    if (!acceptQuestStart(mode)) return;
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
-    primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); preloadFanfareSounds(); beginRound(mode);
+    primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); resumeAudioContext(); preloadFanfareSounds();
+    if (mode === "numbercards") window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
+    beginRound(mode);
   }
-  function startApp() { startGameFromGesture("normal"); }
-  function startLongDivisionApp() { startGameFromGesture("longdivision"); }
-  function startNumberCardApp() { startGameFromGesture("numbercards"); }
-  function startMultiplicationApp() { startGameFromGesture("multiplication"); }
-  function startThreeDigitGuidedMultiplicationApp() { startGameFromGesture("multiplication3x2"); }
-  function startTwoDigitMultiplicationApp() { startGameFromGesture("multiplication2x2"); }
-  function startTwoDigitMultiplicationUnguidedApp() { startGameFromGesture("multiplication2x2-unguided"); }
-  function startTwoDigitMultiplicationZeroApp() { startGameFromGesture("multiplication2x2-zero"); }
-  function startCounting1App() { startGameFromGesture("counting1"); }
-  function startCounting2App() { startGameFromGesture("counting2"); }
+  // How a tap on a mode-select button starts each kind of mode. Every launcher
+  // checks today's mission and accepts only the first tap by itself.
+  const modeLaunchers = Object.freeze({
+    "game": (mode) => startGameFromGesture(mode.id),
+    "phonics-video": (mode) => showPhonicsIntro(mode.phonicsLesson, mode.id),
+    "phonics-words": () => startPhonicsWordMode(),
+    "word-lesson": (mode) => startWordLessonMode(mode.id),
+    "english-talk": () => startEnglishTalkMode()
+  });
   function formatAnswer(answer) { return answer.usedRemainder ? `${answer.quotient}…${answer.remainder}` : String(answer.quotient); }
   function setKeypadDisabled(disabled) { $("keypad").setAttribute("aria-busy", disabled ? "true" : "false"); }
   function updateAssistButton() {
-    if (state.mode === "numbercards" || (state.mode === "counting1" || state.mode === "counting2")) {
+    if (state.mode === "numbercards" || isCountingMode(state.mode)) {
       $("assist-button").textContent = "ヒントを見る";
       $("assist-button").classList.remove("is-answer");
       $("assist-button").disabled = state.transitioning || state.confirmingAnswer;
       return;
     }
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) {
+    if (isColumn2x2Mode(state.mode)) {
       const model = state.multiplication2x2;
       const showAnswer = Boolean(model && model.inputStep >= model.inputOrder.length);
       $("assist-button").textContent = showAnswer ? "答えを見る" : "ヒントを見る";
@@ -3674,7 +4031,7 @@
       $("assist-button").disabled = state.transitioning || state.confirmingAnswer;
       return;
     }
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) {
+    if (isColumnMode(state.mode)) {
       const model = state.multiplication;
       const showAnswer = Boolean(model && model.hintableIndexes?.every((index) => model.cells[index]));
       $("assist-button").textContent = showAnswer ? "答えを見る" : "ヒントを見る";
@@ -3688,10 +4045,10 @@
     $("assist-button").disabled = state.transitioning || state.confirmingAnswer;
   }
   function renderInput() {
-    if ((state.mode === "counting1" || state.mode === "counting2")) return;
+    if (isCountingMode(state.mode)) return;
     if (state.mode === "numbercards") { renderNumberCards(); return; }
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) { renderMultiplication(); return; }
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) { renderTwoDigitMultiplication(); return; }
+    if (isColumnMode(state.mode)) { renderMultiplication(); return; }
+    if (isColumn2x2Mode(state.mode)) { renderTwoDigitMultiplication(); return; }
     if (state.mode === "longdivision") { renderLongDivision(); return; }
     if (!state.quotientInput) { $("answer-text").textContent = ""; return; }
     $("answer-text").textContent = state.inputMode === "remainder" ? `${state.quotientInput}…${state.remainderInput || "_"}` : state.quotientInput;
@@ -3812,12 +4169,12 @@
       card.disabled = correct || state.transitioning || number === model.wrongNumber;
     });
   }
+  // Only the first question of a round explains the rule aloud (MQ-163). iPad may
+  // refuse its own speech this long after the tap, so a recorded voice plays instead.
+  const numberCardVoice = "guide/number-cards";
   function speakNumberCardInstruction() {
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance("1から じゅんばんに おしてね！");
-    utterance.lang = "ja-JP"; utterance.rate = .88;
-    window.speechSynthesis.speak(utterance);
+    if (state.initialIndex !== 0) return;
+    window.MQEnglishVoice.speak("", { clip:numberCardVoice, japanese:"1から じゅんばんに おしてね！" });
   }
   function chooseNumberCard(number) {
     const model = state.numberCards;
@@ -3847,7 +4204,7 @@
     state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
-    let reward = null;
+    let reward = null, progression = null;
     state.current.resultType = assistedCorrect ? "hint_correct" : "self_correct";
     if (state.phase === "initial") {
       if (!assistedCorrect) {
@@ -3855,26 +4212,29 @@
         if (state.current.hadWrong) state.correctStreak = 0;
         else state.correctStreak += 1;
       }
-      const progression = progressCollectionForCorrect(state.current);
+      progression = progressCollectionForCorrect(state.current);
       reward = progression.reward;
-      if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
+      if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship", onArrive: () => {
+        renderVehicleProgressUi(state.current?.vehicleIndex);
+        if (reward) flashFullGauge("friendship");
+      } });
       else if (progression.energyGain) playEnergyOrbFlight("blue", () => {
         // Same hold as calculation modes: never show the next stage's empty gauge first.
         if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
         renderVehicleProgressUi();
-        if (reward) flashEnergyCapsule();
+        if (reward) flashFullGauge();
       });
     }
     if (reward && reward.stage < 5) preloadRewardVisuals(reward.stage, reward.vehicleIndex, reward.kind).catch(() => {});
     playSimpleCorrectSound();
     const runId = state.runId;
-    window.setTimeout(() => {
+    window.setTimeout(() => afterFullGaugeFlash(() => {
       if (runId !== state.runId) return;
       runAnswerTransition(() => {
         if (state.phase === "initial") finishInitialQuestion({ reward, challengeEnds: challengeMustEndAfterCorrect(state.current, reward) });
         else advance();
       });
-    }, Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160 + (reward?.stage >= 2 ? energyFullDisplayDurationMs : 0)));
+    }), Math.max(correctFeedbackDurationMs, progressGainTotalDurationMs + rewardSparkleDelayMs + 160, fullGaugeWaitMs(progression, reward)));
   }
 
   function makeMultiplicationDigits(holder, value) {
@@ -4221,6 +4581,8 @@
       judge({ quotient:Number(state.quotientInput), remainder:Number(state.remainderInput), usedRemainder:true }); return;
     }
     if (model.history.length >= model.slots) return;
+    // MQ-134: a zero before the first quotient digit is not written; it skips the slot like the arrow key.
+    if (number === "0" && model.history.length < model.slots - String(state.current.quotient).length && !model.quotientDigits) { skipLongDivisionSlot(); return; }
     model.remainderUnused=false; model.cells[model.history.length]=number; model.history.push({kind:"digit", value:number}); model.quotientDigits += 1;
     if (longDivisionCompleteQuotient()) model.phase="remainder";
     renderLongDivision();
@@ -4247,8 +4609,8 @@
   function inputNumber(number) {
     if (state.transitioning) return;
     noteQuestionActivity();
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) { inputMultiplicationNumber(number); return; }
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) { inputTwoDigitMultiplicationNumber(number); return; }
+    if (isColumnMode(state.mode)) { inputMultiplicationNumber(number); return; }
+    if (isColumn2x2Mode(state.mode)) { inputTwoDigitMultiplicationNumber(number); return; }
     if (state.mode === "longdivision") { inputLongDivisionNumber(number); return; }
     if (state.current.hintUsed && state.inputMode === "quotient") {
       state.inputMode = "remainder"; state.remainderInput = number;
@@ -4280,8 +4642,8 @@
   function clearInput() {
     if (state.transitioning) return;
     noteQuestionActivity();
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) { clearMultiplicationInput(); return; }
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) { clearTwoDigitMultiplicationInput(); return; }
+    if (isColumnMode(state.mode)) { clearMultiplicationInput(); return; }
+    if (isColumn2x2Mode(state.mode)) { clearTwoDigitMultiplicationInput(); return; }
     if (state.mode === "longdivision") { clearLongDivisionInput(); return; }
     state.inputMode = "quotient"; state.quotientInput = state.current.hintUsed ? String(state.current.quotient) : ""; state.remainderInput = "";
     renderInput();
@@ -4307,7 +4669,7 @@
   }
   function useHint() {
     if (state.transitioning || !state.current) return;
-    if ((state.mode === "counting1" || state.mode === "counting2")) {
+    if (isCountingMode(state.mode)) {
       state.current.hintUsed = true;
       state.counting.hinted = true;
       renderCounting();
@@ -4319,7 +4681,7 @@
       renderNumberCards();
       return;
     }
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) {
+    if (isColumn2x2Mode(state.mode)) {
       const model = state.multiplication2x2;
       const step = model?.inputOrder[model.inputStep];
       if (model?.sumTransitionPending && step?.rowIndex === 2) return;
@@ -4339,7 +4701,7 @@
       updateAssistButton();
       return;
     }
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) {
+    if (isColumnMode(state.mode)) {
       state.current.hintUsed = true;
       const model = state.multiplication;
       const nextHintIndex = model.hintableIndexes.find((index) => !model.cells[index]);
@@ -4399,8 +4761,8 @@
     return question.remainder === 0 ? `${question.quotient}（あまりなし）` : `${question.quotient}…${question.remainder}`;
   }
   function renderRevealedAnswer(question) {
-    if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) { fillTwoDigitMultiplicationAnswer(question); return; }
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2")) {
+    if (isColumn2x2Mode(state.mode)) { fillTwoDigitMultiplicationAnswer(question); return; }
+    if (isColumnMode(state.mode)) {
       const model = state.multiplication;
       if (model) {
         model.cells = String(question.product).split("");
@@ -4445,7 +4807,7 @@
   function useAssist() {
     if (state.transitioning || state.confirmingAnswer || !state.current) return;
     noteQuestionActivity();
-    if (state.mode === "numbercards" || (state.mode === "counting1" || state.mode === "counting2") || (state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2") || ((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero"))) { useHint(); return; }
+    if (state.mode === "numbercards" || isCountingMode(state.mode) || isColumnMode(state.mode) || isColumn2x2Mode(state.mode)) { useHint(); return; }
     if (!state.current.hintUsed) { useHint(); return; }
     if (state.current.isReview || state.phase === "retry") revealAnswer(); else openAnswerConfirmation();
   }
@@ -4453,6 +4815,7 @@
   let playGaugeFrame = null, playGaugeIdentity = null;
   function renderVehicleProgressUi(vehicleIndex = state.current?.vehicleIndex ?? state.currentVehicleIndex, { immediate = false } = {}) {
     if (playGaugeFrame !== null) cancelAnimationFrame(playGaugeFrame);
+    if (immediate) [$("friendship-progress"), $("energy-progress")].forEach((panel) => panel.classList.remove("is-gauge-full"));
     playGaugeFrame = null;
     const root = $("vehicle-progress-ui"), friendship = $("friendship-progress"), energy = $("energy-progress");
     const progress = vehicleProgress(vehicleIndex);
@@ -4499,7 +4862,7 @@
     } else {
       const start = performance.now();
       const tick = now => {
-        const ratio = Math.min(1, (now - start) / 320);
+        const ratio = Math.min(1, (now - start) / gaugeFillDurationMs);
         paint(previous + (target - previous) * ratio);
         playGaugeFrame = ratio < 1 ? requestAnimationFrame(tick) : null;
       };
@@ -4530,11 +4893,28 @@
       .catch(() => {});
   }
 
-  function flashEnergyCapsule() {
-    const capsule = $("energy-capsule");
-    capsule.classList.remove("is-complete");
-    void capsule.offsetWidth;
-    capsule.classList.add("is-complete");
+  // Sparkle the gauge that just became full, once its last units are painted.
+  function flashFullGauge(kind = "energy") {
+    const runId = state.runId, question = state.current;
+    window.setTimeout(() => {
+      if (runId !== state.runId || question !== state.current) return;
+      const panel = $(kind === "friendship" ? "friendship-progress" : "energy-progress");
+      panel.classList.remove("is-gauge-full");
+      void panel.offsetWidth;
+      panel.classList.add("is-gauge-full");
+      state.gaugeFlashUntil = performance.now() + fullGaugeFlashDurationMs;
+    }, kind === "friendship" ? 0 : gaugeFillDurationMs);
+  }
+  // A slow device may start the sparkle late; never cut it short.
+  function afterFullGaugeFlash(step) {
+    const remaining = state.gaugeFlashUntil - performance.now();
+    if (remaining > 0) window.setTimeout(step, remaining);
+    else step();
+  }
+  // From the correct answer until a full gauge has sparkled for its whole hold.
+  function fullGaugeWaitMs(progression, reward) {
+    if (!reward || !(progression?.friendshipGain || progression?.energyGain)) return 0;
+    return progressGainTotalDurationMs + (progression.friendshipGain ? 0 : rewardSparkleDelayMs + gaugeFillDurationMs) + fullGaugeFlashDurationMs;
   }
   function playProgressGainAnimation({ kind, amount = null, completed = false, holdDurationMs = progressGainHoldDurationMs, onArrive = null, onComplete = null, sparkleOnly = false, flightDurationMs = progressGainAnimationDurationMs }) {
     const visualRun = state.runId;
@@ -4641,7 +5021,7 @@
       }
       if (onArrive) onArrive();
       else renderVehicleProgressUi();
-      if (completed) flashEnergyCapsule();
+      if (completed) flashFullGauge();
       window.setTimeout(() => { gain.remove(); if (onComplete) onComplete(); }, progressGainCleanupDurationMs);
     };
     const startFlight = () => {
@@ -4752,7 +5132,7 @@
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
     if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
-    if (!progress.friendly || isFused(progress)) return null;
+    if (!progress.friendly || isBeastEnergyFull(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
     const inputCellCount = twoDigitMultiplicationInputCellCount(question);
     const limitMs = question.kind === "multiplication2x2"
@@ -4833,9 +5213,14 @@
   function chargeMedalOrEgg(progress, amount) {
     const required = requiredEnergyForProgress(progress);
     const appliedEnergy = Math.min(required, activeEnergy(progress) + amount);
+    if (isFused(progress)) {
+      progress.beastEnergy = appliedEnergy;
+      return { acquired:false, hatched:false, fused:false, required, appliedEnergy };
+    }
     if (progress.hatched) {
-      const fused = !isFused(progress) && amount > 0 && appliedEnergy >= required;
+      const fused = amount > 0 && appliedEnergy >= required;
       progress.fusionEnergy = appliedEnergy;
+      if (fused) progress.beastEnergy = 0;
       return { acquired:false, hatched:false, fused, required, appliedEnergy };
     }
     const acquired = !progress.egg && amount > 0 && appliedEnergy >= required;
@@ -4875,7 +5260,7 @@
         if (progress.egg && progress.energy > before) markIncubatorTrigger();
         return { required, appliedEnergy: progress.energy, reward: null };
       }
-      const wasEgg = progress.egg;
+      const wasEgg = progress.egg && !isFused(progress);
       const beforeEnergy = activeEnergy(progress);
       const gain = chargeMedalOrEgg(progress, amount);
       if (gain.fused) releaseIncubatorTarget(vehicleIndex);
@@ -4917,13 +5302,13 @@
         state.energyDisplayOverride = resolved.energyVisual;
         renderVehicleProgressUi(deferred.vehicleIndex);
         showProgressSpeechBubbleForCurrentQuestion(deferred.vehicleIndex);
-        if (timeBonusReward) flashEnergyCapsule();
+        if (timeBonusReward) flashFullGauge();
       },
       onComplete: () => {
         if (runId !== state.runId) return;
         window.setTimeout(() => {
           if (runId === state.runId) onResolved(timeBonusReward);
-        }, timeBonusReward ? energyFullDisplayDurationMs : 0);
+        }, timeBonusReward ? gaugeFillDurationMs + fullGaugeFlashDurationMs : 0);
       }
     }), 600);
   }
@@ -4944,7 +5329,7 @@
         // screen until the next question's visuals replace them.
         if (reward) state.energyDisplayOverride = { vehicleIndex, friendshipComplete: true };
       }
-    } else if (!isFused(progress)) {
+    } else if (!isBeastEnergyFull(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
       const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
@@ -4980,7 +5365,7 @@
       return;
     }
     if (!finalQuestion && challengeEnds) {
-      if (state.current?.hadWrong && state.mode !== "numbercards" && (state.mode !== "counting1" && state.mode !== "counting2")) { showIncorrectNextVehicleNotice(); return; }
+      if (state.current?.hadWrong && state.mode !== "numbercards" && !isCountingMode(state.mode)) { showIncorrectNextVehicleNotice(); return; }
       if (state.vehicleChallengeQuestionCount >= 5) { showFiveQuestionClearTransition(); return; }
       startNextVehicleChallenge();
     }
@@ -5181,7 +5566,7 @@
   }
   function showWrongDigitCorrections() {
     const question = state.current;
-    if (!question || ["numbercards", "counting1", "counting2"].includes(state.mode)) return;
+    if (!question || (state.mode === "numbercards" || isCountingMode(state.mode))) return;
     const markDigit = (slot, expected, placement) => {
       if (!slot || slot.textContent.trim() === String(expected)) return;
       const original = document.createElement("span");
@@ -5196,7 +5581,7 @@
       slot.replaceChildren(original, cross, correction);
       slot.classList.add("has-digit-correction");
     };
-    if ((state.mode === "multiplication" || state.mode === "subtraction" || state.mode === "addition1" || state.mode === "addition2" || state.mode === "subtraction1" || state.mode === "subtraction2") && state.multiplication) {
+    if (isColumnMode(state.mode) && state.multiplication) {
       const expected = String(question.product ?? question.quotient);
       removeMultiplicationCorrectionOverlays();
       Array.from($("multiplication-answer-row").children).forEach((slot, i) => {
@@ -5207,7 +5592,7 @@
           addMultiplicationCorrectionOverlay(slot, expected[i] ?? "");
         }
       });
-    } else if (((state.mode === "multiplication3x2" || state.mode === "multiplication2x2" || state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero")) && state.multiplication2x2) {
+    } else if (isColumn2x2Mode(state.mode) && state.multiplication2x2) {
       removeMultiplicationCorrectionOverlays();
       const multiplicationModel = state.multiplication2x2;
       const additionHintIndex = findMultiplicationInsteadOfAdditionIndex(multiplicationModel);
@@ -5280,7 +5665,10 @@
         }
         progression = progressCollectionForCorrect(state.current);
         reward = progression.reward;
-        if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship" });
+        if (progression.friendshipGain) playProgressGainAnimation({ kind: "friendship", onArrive: () => {
+          renderVehicleProgressUi(state.current?.vehicleIndex);
+          if (reward) flashFullGauge("friendship");
+        } });
         else if (progression.energyGain && !progression.deferredTimeBonus) {
           const visualRun = state.runId;
           if (progression.pinkGain) {
@@ -5294,7 +5682,7 @@
             if (progression.energyVisual) state.energyDisplayOverride = progression.energyVisual;
             renderVehicleProgressUi(state.current.vehicleIndex);
             showProgressSpeechBubbleForCurrentQuestion(state.current.vehicleIndex);
-            if (reward) flashEnergyCapsule();
+            if (reward) flashFullGauge();
           });
           if (progression.pinkGain) {
             const visualQuestion = state.current;
@@ -5330,25 +5718,34 @@
       return;
     }
     const runId = state.runId;
-    const next = () => {
+    const next = () => afterFullGaugeFlash(() => {
       if (runId !== state.runId) return;
       runAnswerTransition(() => {
         if (state.phase === "initial") {
           finishInitialQuestion({ reward, challengeEnds: correct ? challengeMustEndAfterCorrect(state.current, reward) : true });
         } else advance();
       });
-    };
-    if (!correct && !["numbercards", "counting1", "counting2"].includes(state.mode)) {
+    });
+    if (!correct && !(state.mode === "numbercards" || isCountingMode(state.mode))) {
       startWrongAnswerReview(next);
     } else {
       window.setTimeout(next, correct ? Math.max(
         correctFeedbackDurationMs,
-        (progression?.pinkGain ? Math.max(rewardSparkleDelayMs + progressGainTotalDurationMs, pinkFlightDelayMs + pinkFlightDurationMs) + 240 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)) + (reward && progression?.energyGain ? energyFullDisplayDurationMs : 0)
+        (progression?.pinkGain ? Math.max(rewardSparkleDelayMs + progressGainTotalDurationMs, pinkFlightDelayMs + pinkFlightDurationMs) + 240 : progressGainTotalDurationMs + (progression?.energyGain ? rewardSparkleDelayMs + 160 : 0)),
+        fullGaugeWaitMs(progression, reward)
       ) : wrongFeedbackDurationMs);
     }
     } catch (error) { state.transitioning = false; throw error; }
   }
-  function showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone) {
+  function loadNextVehicleOverlay() {
+    const overlay = new Image();
+    overlay.className = "reward-next-vehicle-overlay";
+    overlay.alt = "さあ、新しいのりものをさがしに行こう!!";
+    overlay.src = rewardNextVehicleOverlayPath;
+    return overlay.decode().then(() => overlay)
+      .catch((error) => { console.error("Next vehicle overlay failed to load", error); return null; });
+  }
+  function showEggDiscovery(vehicleIndex, prepareNextVisuals, finishAfter, onDone) {
     const dialog = document.createElement("dialog");
     dialog.id = "egg-discovery";
     dialog.className = "time-up";
@@ -5378,51 +5775,47 @@
         dialog.querySelector("p").hidden = false;
         await scanPause(1500);
       }
-      await Promise.all([showGrowingTip(), prepareNextVisuals()]);
-      if (drawAfterReward && run === state.runId) {
-        const next = new Image();
-        next.src = rewardNextVehicleOverlayPath;
-        next.alt = "さあ、新しいのりものをさがしに行こう!!";
-        try {
-          await next.decode();
-          dialog.replaceChildren(next);
-          next.className = "egg-next";
-          await scanPause(rewardNextVehicleOverlayDurationMs);
-        } catch (_) { /* Continue even if transition artwork is unavailable. */ }
+      const nextVisualsReady = prepareNextVisuals();
+      await Promise.all([showGrowingTip(), nextVisualsReady]);
+      setBackgroundMusicDucked(false);
+      if (!onDone && dialog.open && run === state.runId) {
+        // Leave the egg on screen; the next question replaces it directly.
+        holdRewardCurtain(dialog);
+        finishAfter(0, nextVisualsReady);
+        return;
       }
       dialog.close();
       dialog.remove();
-      setBackgroundMusicDucked(false);
-      if (run !== state.runId) return;
-      if (onDone) onDone();
-      else runAnswerTransition(advance);
+      if (run === state.runId && onDone) onDone();
     }
   }
   function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
+    const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
+    const nextVehicleOverlayReady = (isNew || replay) && drawAfterReward && hasNextInitialQuestion
+      ? loadNextVehicleOverlay() : Promise.resolve(null);
+    // Every acquisition over the play screen leaves its last picture in place.
+    const keepLastPicture = (canvas) => {
+      if (onDone || runId !== state.runId) return false;
+      canvas.removeAttribute("id");
+      canvas.style.position = "absolute";
+      canvas.style.zIndex = "auto";
+      holdRewardCurtain(canvas);
+      return true;
+    };
     if (kind === "buddy" || kind === "fusion") {
       if (!onDone) pauseGameTimer();
       setBackgroundMusicDucked(true);
-      return (kind === "fusion" ? playFusion(vehicleIndex) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio))
+      return (kind === "fusion" ? playFusion(vehicleIndex, keepLastPicture) : window.BuddyHatch.play(vehicleIndex, vehicle.nameJa, eggArtworkPath(vehicleIndex), audioContext, decodeAudio, vehicleRarityBadge(vehicleIndex), keepLastPicture))
         .catch(error => console.warn("Buddy animation unavailable", error))
-        .then(prepareNextVisuals)
         .finally(() => {
           setBackgroundMusicDucked(false);
-          if (runId !== state.runId) return;
-          if (onDone) onDone();
-          else runAnswerTransition(advance);
+          if (runId === state.runId) finishAfter(0, prepareNextVisuals());
         });
     }
-    if (kind === "egg") return showEggDiscovery(vehicleIndex, drawAfterReward, prepareNextVisuals, onDone);
-    const nextVehicleOverlay = $("reward-next-vehicle-overlay");
+    if (kind === "egg") return showEggDiscovery(vehicleIndex, prepareNextVisuals, finishAfter, onDone);
     const rewardMeta = $("reward-vehicle-meta");
-    const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
-    const shouldShowNextVehicleOverlay = (isNew || replay) && drawAfterReward && hasNextInitialQuestion;
-    const nextVehicleOverlayPath = rewardNextVehicleOverlayPath;
-    const nextVehicleOverlayAlt = "さあ、新しいのりものをさがしに行こう!!";
-    nextVehicleOverlay.hidden = true;
-    nextVehicleOverlay.alt = nextVehicleOverlayAlt;
     const useMovie = (isNew || replay) && stage >= 1 && stage <= 5 && window.AcquisitionMovie;
     rewardMeta.hidden = Boolean(useMovie) || stage === 5;
     if (!onDone && !replay && isNew && stage >= 2) {
@@ -5444,14 +5837,9 @@
     $("reward-image").alt = `${vehicle.nameJa}の獲得演出`;
     $("reward-screen").classList.toggle("reward-overlay", stage <= 5);
     $("reward-screen").classList.toggle("phonics-reward-overlay", Boolean(onDone) && state.collectionMode === "phonics-reward-select");
+    $("reward-screen").classList.toggle("is-movie-over-play", Boolean(useMovie) && !onDone);
     // Every acquisition uses the same decoded fanfares, including collection rewards.
     const fanfareReady = (isNew || replay) ? preloadFanfareSounds().catch(() => []) : Promise.resolve([]);
-    const nextVehicleOverlayReady = shouldShowNextVehicleOverlay
-      ? preloadDecodedImage(nextVehicleOverlayPath)
-        .then(() => decodeImageElement(nextVehicleOverlay, nextVehicleOverlayPath))
-        .then(() => true)
-        .catch((error) => { console.error("Next vehicle overlay failed to load", error); return false; })
-      : Promise.resolve(false);
     function prepareNextVisuals() {
       if (!drawAfterReward || runId !== state.runId) return Promise.resolve();
       // Every acquisition/evolution closes its vehicle challenge.  Pick the
@@ -5469,25 +5857,17 @@
       return preloadImage(startKeyVisualPath).catch(() => null);
     }
     function finishAfter(duration, nextVisualsReady) {
-      window.setTimeout(() => {
+      window.setTimeout(async () => {
+        const overlay = await nextVehicleOverlayReady;
         if (runId !== state.runId) return;
-        Promise.all([nextVisualsReady, nextVehicleOverlayReady]).then(([, overlayReady]) => {
-          if (runId !== state.runId) return;
-          if (!overlayReady) {
-            if (onDone) onDone();
-            else runAnswerTransition(advance);
-            return;
-          }
-          nextVehicleOverlay.hidden = false;
-          window.requestAnimationFrame(() => {
-            if (runId !== state.runId) { nextVehicleOverlay.hidden = true; return; }
-            window.setTimeout(() => {
-              if (runId !== state.runId) return;
-              state.pendingNextVehicleOverlay = nextVehicleOverlay;
-              runAnswerTransition(advance);
-            }, rewardNextVehicleOverlayDurationMs);
-          });
-        });
+        if (overlay) {
+          (state.rewardCurtain || holdRewardCurtain()).append(overlay);
+          await scanPause(rewardNextVehicleOverlayDurationMs);
+        }
+        await nextVisualsReady;
+        if (runId !== state.runId) return;
+        if (onDone) onDone();
+        else runAnswerTransition(advance);
       }, duration);
     }
     if (useMovie) {
@@ -5507,8 +5887,9 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
+          if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;
           canvas.removeAttribute("id");
           canvas.style.position = "absolute";
@@ -5672,7 +6053,7 @@
       if (state.initialIndex < state.questions.length) {
         displayQuestion(state.questions[state.initialIndex]); return;
       }
-      if (state.mode === "numbercards" || (state.mode === "counting1" || state.mode === "counting2")) { finishRound(); return; }
+      if (state.mode === "numbercards" || isCountingMode(state.mode)) { finishRound(); return; }
       if (state.missed.length === 0) { finishRound(); return; }
       state.phase = "retry"; state.queue = [...state.missed]; state.retrySetPosition = 1; state.retrySetTotal = state.queue.length;
       $("retry-count").textContent = `あと${state.queue.length}問！`;
@@ -5847,7 +6228,7 @@
     const stage = $("play-stage");
     const target = state.mode === "numbercards"
       ? $("number-card-grid").querySelector(`.number-card[data-number="${state.numberCards?.nextNumber}"]`)
-      : (state.mode === "counting1" || state.mode === "counting2")
+      : isCountingMode(state.mode)
         ? $("counting-keypad-grid").querySelector(`.counting-key[data-counting-number="${state.current?.value}"]`)
         : $("assist-button");
     if (!target || target.disabled) return;
@@ -5877,8 +6258,6 @@
   function handleQuestionTimeout() {
     stopQuestionTimeout(); saveCollection();
     silenceBackgroundMusicForIdle();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; state.transitioning = false; state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.current = null;
     state.confirmingAnswer = false; state.quotientInput = ""; state.remainderInput = ""; state.inputMode = "quotient";
@@ -5890,13 +6269,11 @@
   }
   function endToStart({ keepTimeUp = false } = {}) {
     resetCapsuleDialog();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
     setCollectionPresentationMode("browse");
-    window.speechSynthesis?.cancel();
+    window.MQEnglishVoice.stop();
     prepareInitialVehicle();
     $("answer-confirm").hidden = true; $("quit-confirm").hidden = true;
     if (!keepTimeUp) $("time-up").hidden = true;
@@ -5916,12 +6293,10 @@
     $("collection-exit-confirm").hidden = true;
     stopResultTimer();
     resetCapsuleDialog();
-    if (state.pendingNextVehicleOverlay) state.pendingNextVehicleOverlay.hidden = true;
-    state.pendingNextVehicleOverlay = null;
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
-    window.speechSynthesis?.cancel();
+    window.MQEnglishVoice.stop();
     prepareInitialVehicle();
     $("answer-confirm").hidden = true; $("quit-confirm").hidden = true;
     if (!keepTimeUp) $("time-up").hidden = true;
@@ -5956,8 +6331,19 @@
     const rt = document.createElement("rt");
     rt.textContent = "ひみつきち";
     ruby.append(rt);
-    title.replaceChildren(document.createTextNode(`${playerName}のロボット`), ruby);
+    title.replaceChildren(document.createTextNode(`${playerName}の`), ruby);
+    collectionPlayer.setHeader(true);
   }
+  // MQ-142: the garage header and the player sheet always describe the active player.
+  const collectionPlayer = window.MQCollectionPlayer.create({
+    stage: $("collection-stage"),
+    getPlayer() {
+      const profile = profileStore.getActiveProfile();
+      return profile && { name:profile.displayName || "プレイヤー", person:window.MQPlayerAvatar.personOf(profile, window.localStorage), points:profileStore.getPointLedger()?.total || 0 };
+    },
+    canOpen: () => state.collectionMode === "browse" && state.collectionCategory === "summary" && !state.collectionClosing && !capsuleSelecting
+      && activeScreenId() === "collection-screen" && Date.now() < state.collectionDeadline && $("collection-exit-confirm").hidden
+  });
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
     closeIncubatorRoom();
@@ -5970,6 +6356,7 @@
     if (!selectionMode) $("collection-screen").classList.remove("is-quest-reward-select");
     if (selectionMode) $("collection-header-title").innerHTML = "どののりものが<ruby>育<rt>そだ</rt></ruby>つかな？";
     else renderCollectionBaseTitle();
+    if (selectionMode) collectionPlayer.setHeader(false);
     if (!selectionMode) {
       $("phonics-grow-confirm").hidden = true;
       $("phonics-reward-intro").hidden = true;
@@ -6156,10 +6543,10 @@
   // A browse session starts only after the entry movie and its fade.
   let garageEntryPending = null;
   let garageEntryBgmBlocked = false;
-  function playGarageEntryMovie(prepare, durationMs) {
+  function playGarageEntryMovie(prepare, durationMs, coverScene = null) {
     if (garageEntryPending) return garageEntryPending;
     garageEntryPending = (async()=>{
-      let unlockScene=null;
+      let unlockScene=null, invitation=null;
       try {
         const runId=state.runId;
         await playGarageEntryTransition(async()=>{
@@ -6167,14 +6554,19 @@
           // Prepare the entire notification before the garage is exposed, even
           // if the movie cannot play. A single in-stage layer owns scrim and panel.
           unlockScene=prepareIncubatorUnlock(runId);
+          // One notice at a time: the invitation waits for a later visit.
+          const inviting=unlockScene?null:prepareFusionInvitation();
           await prepare();
-        },{beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
+          invitation=await inviting;
+        },{coverScrim:coverScene,beforeReveal:()=>Boolean(unlockScene),protectUnlock:incubatorState().unlocked>incubatorState().announced});
+        coverScene?.remove();
         if(unlockScene)await announceIncubatorUnlock(runId,unlockScene);
+        if(invitation&&runId===state.runId)await runFusionScene(invitation);
         if(runId!==state.runId||activeScreenId()!=="collection-screen")return;
         state.collectionDeadline=Date.now()+durationMs;
         updateCollectionClock();
         state.collectionTimerId=window.setInterval(updateCollectionClock,200);
-      }finally{unlockScene?.scrim.remove();garageEntryPending=null;}
+      }finally{coverScene?.remove();invitation?.remove();unlockScene?.scrim.remove();garageEntryPending=null;}
     })();
     return garageEntryPending;
   }
@@ -6323,8 +6715,8 @@
         events.forEach(type => window.removeEventListener(type, block, true));
       }
   }
-  function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs) {
-    if (garageEntryPending) return;
+  function openNormalCollectionAfterPhonicsReward(durationMs = normalCollectionDurationMs, coverScene = null) {
+    if (garageEntryPending) { coverScene?.remove(); return; }
     return playGarageEntryMovie(() => {
       stopCollectionTimer();
       state.collectionClosing = false;
@@ -6373,6 +6765,7 @@
             card.append(energy);
           }
           updateEgg(card, "card-egg", idx, progress.egg);
+          updateCardMode(card, progress);
           const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
           if (Number(card.dataset.stage) !== correctStage) {
             card.dataset.stage = String(correctStage);
@@ -6384,7 +6777,7 @@
       });
       sizeCollectionStage();
       showScreen("collection-screen");
-    }, durationMs);
+    }, durationMs, coverScene);
   }
   let vehicleRequestHandoff = null;
   function finishDailyQuestBonusToCollection() {
@@ -6393,7 +6786,10 @@
       try { window.MQVehicleRequest.markPending(localStorage, vehicleRequestHandoff); } catch (error) { console.error("Vehicle request pending save failed", error); }
     }
     dailyBonusFlow = false;
-    openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs);
+    const light = fusionLightToShow;
+    fusionLightToShow = null;
+    if (!light) { openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs); return; }
+    void playFusionLight(light).then(scene => openNormalCollectionAfterPhonicsReward(missionCollectionDurationMs, scene));
   }
   function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => openNormalCollectionAfterPhonicsReward()) {
     if (!Number.isInteger(vehicleIndex)) return;
@@ -6587,6 +6983,81 @@
   function refreshIncubatorButton() {
     const button = $("incubator-room-button");
     if (button) button.hidden = !incubatorState().unlocked || state.collectionMode !== "browse";
+    refreshFusionLabButton();
+  }
+  // MQ-80: fusion lab. The rules are in fusion-lab.js, the drawing in fusion-lab-scene.js.
+  let fusionLightToShow = null;
+  let fusionLabOpening = false;
+  function savedFusionLab() {
+    return qaProgressModeEnabled() ? profileStore.getActiveQaState().fusionLab : profileStore.getFusionLab();
+  }
+  function saveFusionLab(value) {
+    if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), fusionLab:value });
+    else profileStore.setFusionLab(value);
+    refreshFusionLabButton();
+  }
+  function refreshFusionLabButton() {
+    const button = $("fusion-lab-button");
+    if (button) button.hidden = !window.MQFusionLab.normalize(savedFusionLab()).invited || state.collectionMode !== "browse";
+  }
+  function fusionLabLevel() {
+    if (qaProgressModeEnabled()) return profileStore.getActiveQaState().fusionLabLevel || 0;
+    return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
+  }
+  function mountFusionScene(options, parent = $("app")) {
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+  }
+  async function runFusionScene(scene) {
+    setBackgroundMusicDucked(true);
+    try { await scene.begin(); await scene.fadeOut(); }
+    catch (error) { console.error("Fusion lab scene stopped", error); }
+    finally { scene.remove(); setBackgroundMusicDucked(false); }
+  }
+  // If the pictures are not ready in time, the invitation simply comes on the next visit.
+  async function prepareFusionInvitation() {
+    if (!window.MQFusionLab.canInvite(savedFusionLab(), fusionLabLevel())) return null;
+    if (!await window.MQFusionLabScene.ready(6000)) return null;
+    const profileId = profileStore.getActiveProfileId();
+    return mountFusionScene({ kind:"invite", lights:0, onInvited() {
+      if (profileId === profileStore.getActiveProfileId()) saveFusionLab(window.MQFusionLab.invite());
+    } });
+  }
+  // Later visits are part of the garage: its clock keeps running and stays on show,
+  // so the scene sits inside the garage stage, below the clock and the exit question.
+  let fusionLabVisit = null;
+  function closeFusionLabVisit() {
+    const visit = fusionLabVisit;
+    fusionLabVisit = null;
+    $("collection-screen").classList.remove("is-fusion-lab");
+    visit?.remove();
+  }
+  async function openFusionLab() {
+    const open = () => !state.collectionClosing && state.collectionMode === "browse" && !capsuleSelecting
+      && activeScreenId() === "collection-screen" && Date.now() < state.collectionDeadline;
+    const saved = window.MQFusionLab.normalize(savedFusionLab());
+    const runId = state.runId;
+    if (fusionLabOpening || fusionLabVisit || !saved.invited || !open()) return;
+    fusionLabOpening = true;
+    try {
+      if (!await window.MQFusionLabScene.ready(10000) || runId !== state.runId || !open()) return;
+      const today = japanDateKey(), shown = window.MQFusionLab.view(saved, today);
+      cancelCollectionDrag({ restore:true });
+      $("collection-screen").classList.add("is-fusion-lab");
+      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, onExit:exitCollection, onArrived() {
+        if (shown.lost) saveFusionLab(window.MQFusionLab.acknowledgeLoss(saved, today));
+      } }, $("collection-stage"));
+      await runFusionScene(fusionLabVisit);
+    } finally { fusionLabOpening = false; closeFusionLabVisit(); }
+  }
+  // The light is already saved, so a picture that cannot load only skips the scene.
+  async function playFusionLight({ from }) {
+    if (!await window.MQFusionLabScene.ready(4000)) return null;
+    const scene = mountFusionScene({ kind:"charge", lights:from });
+    setBackgroundMusicDucked(true);
+    try { await scene.begin(); }
+    catch (error) { console.error("Fusion lab scene stopped", error); }
+    finally { setBackgroundMusicDucked(false); }
+    return scene; // It covers the bonus screen until the garage movie starts.
   }
   let incubatorViewed = null;
   function setIncubatorRoomVisible(visible) {
@@ -6626,14 +7097,14 @@
         if(!p.hatched){
           const vehicle=document.createElement("img");vehicle.className="incubator-mini-vehicle";vehicle.src=vehicleArtworkPath(target);vehicle.alt=vehicles[target].nameJa;chamber.append(vehicle);
         }
-        const status=document.createElement("span");status.className="incubator-energy-digital";status.setAttribute("aria-label",activeEnergy(p)+"/"+requiredEnergyForProgress(p));
-        const numerator=document.createElement("span");numerator.textContent=String(activeEnergy(p));
-        const denominator=document.createElement("span");denominator.textContent=String(requiredEnergyForProgress(p));
+        const status=document.createElement("span");status.className="incubator-energy-digital";const incubated=p.hatched?p.fusionEnergy||0:p.energy, incubationMax=requiredEnergyForStage(p.hatched?8:7);status.setAttribute("aria-label",incubated+"/"+incubationMax);
+        const numerator=document.createElement("span");numerator.textContent=String(incubated);
+        const denominator=document.createElement("span");denominator.textContent=String(incubationMax);
         const before=window.MQIncubator.previousEnergy(model,target,p);
         if(before!==null){
           const previous=document.createElement("span");previous.className="incubator-energy-previous";previous.textContent=String(before);
           const arrow=document.createElement("span");arrow.className="incubator-energy-arrow";arrow.textContent="▼";arrow.setAttribute("aria-hidden","true");
-          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+activeEnergy(p)+"/"+requiredEnergyForProgress(p));
+          status.classList.add("has-growth");status.setAttribute("aria-label",before+" → "+incubated+"/"+incubationMax);
           status.append(previous,arrow);
         }
         numerator.className="incubator-energy-current";denominator.className="incubator-energy-max";
@@ -6666,36 +7137,42 @@
     }
     return true;
   }
+  // Shared by the first tap on an incubator and the "つかいかた" button of its picker (MQ-74).
+  // The collection clock stops while the guide is open and resumes with the same time left.
+  async function playIncubatorTutorial(rate, firstTime) {
+    if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive||$("incubator-room").hidden)return false;
+    const runId=state.runId, profileId=profileStore.getActiveProfileId();
+    const remaining=Math.max(0,state.collectionDeadline-Date.now());
+    stopCollectionTimer();
+    incubatorTutorialActive=true;
+    try {
+      if(!await showIncubatorTutorial(runId,rate))return false;
+      if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return false;
+      if(firstTime)persistIncubatorState({...incubatorState(),tutorialPending:false});
+    }finally{
+      incubatorTutorialActive=false;
+      if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
+        state.collectionDeadline=Date.now()+remaining;
+        updateCollectionClock();
+        if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
+    return runId===state.runId&&!state.collectionClosing&&!$("incubator-room").hidden;
+  }
   async function openIncubatorPicker(index) {
     if(state.collectionClosing||Date.now()>=state.collectionDeadline||incubatorTutorialActive)return;
     const model=incubatorState(), room=$("incubator-room");
     if(index>=model.unlocked)return;
-    if(model.tutorialPending){
-      const runId=state.runId, profileId=profileStore.getActiveProfileId();
-      const remaining=Math.max(0,state.collectionDeadline-Date.now());
-      stopCollectionTimer();
-      incubatorTutorialActive=true;
-      try {
-        if(!await showIncubatorTutorial(runId))return;
-        if(runId!==state.runId||profileId!==profileStore.getActiveProfileId())return;
-        persistIncubatorState({...incubatorState(),tutorialPending:false});
-      }finally{
-        incubatorTutorialActive=false;
-        if(runId===state.runId&&profileId===profileStore.getActiveProfileId()&&!state.collectionClosing){
-          state.collectionDeadline=Date.now()+remaining;
-          updateCollectionClock();
-          if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
-        }
-      }
-      if(runId!==state.runId||state.collectionClosing||room.hidden)return;
-    }
+    const rate=window.MQIncubator.slots[index].rate;
+    if(model.tutorialPending&&!await playIncubatorTutorial(rate,true))return;
     const panel=document.createElement("section");panel.className="incubator-picker";panel.setAttribute("role","dialog");panel.setAttribute("aria-label","そだてるたまご・バディ");
-    const heading=document.createElement("h3");heading.textContent=window.MQIncubator.slots[index].rate+"%インキュベーター";panel.append(heading);
+    const heading=document.createElement("h3");heading.textContent=rate+"%インキュベーター";panel.append(heading);
     const instruction=document.createElement("p");instruction.className="incubator-picker-instruction";instruction.textContent="そだてるたまご・バディをえらぼう";panel.append(instruction);
     const back=$("incubator-room-back");
-    const close=back.cloneNode(true);close.removeAttribute("id");close.className="incubator-picker-close";close.textContent="もどる";close.setAttribute("aria-label","インキュベータールームへもどる");
-    close.style.width=back.offsetWidth+"px";close.style.height=back.offsetHeight+"px";
+    const close=back.cloneNode(true);close.removeAttribute("id");close.className="collection-back-icon incubator-picker-close";close.setAttribute("aria-label","インキュベータールームへもどる");
     close.onclick=()=>panel.remove();panel.append(close);
+    const guide=document.createElement("button");guide.type="button";guide.className="incubator-guide-button";guide.textContent="つかいかた";
+    guide.onclick=()=>void playIncubatorTutorial(rate,false);panel.append(guide);
     const grid=document.createElement("div");grid.className="incubator-picker-grid";panel.append(grid);
     let picking=false;
     const pick=async target=>{
@@ -6763,13 +7240,14 @@
       }
     }
   }
-  async function showIncubatorTutorial(runId) {
+  // Two pages: what setting an egg or buddy does, then what this incubator's own percentage means.
+  async function showIncubatorTutorial(runId, rate) {
     const dialog=createIncubatorDialog("incubator-tutorial");
     dialog.querySelector(".incubator-unlock-art").innerHTML='<img alt="" src="./assets/ui/collection/garage_icons/icon_incubator.webp">';
     try{
-      setIncubatorDialog(dialog,"インキュベーターを<ruby>使<rt>つか</rt></ruby>えるよ！","<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディを<br>「インキュベーター」にセットしよう！<br><br>いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
+      setIncubatorDialog(dialog,"<ruby>育<rt>そだ</rt></ruby>てたい <ruby>卵<rt>たまご</rt></ruby>やバディをセットしよう！","いつものクエストで エネルギーをゲットすると、<br>インキュベーターにセットした<ruby>卵<rt>たまご</rt></ruby>やバディにも、<br><ruby>自動<rt>じどう</rt></ruby>でエネルギーがたまるんだ！","つぎへ");
       dialog.showModal();await waitIncubatorDialog(dialog);if(runId!==state.runId)return false;
-      setIncubatorDialog(dialog,"10%のエネルギーが たまるよ！","10％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「10エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
+      setIncubatorDialog(dialog,rate+"%のエネルギーが たまるよ！",rate+"％（パーセントとよむよ）のインキュベーターだから、<br>いつものクエストでエネルギーを100ゲットすると、<br>ここにも「"+rate+"エネルギー」がたまるよ！<br><br>インキュベーターを<ruby>上手<rt>じょうず</rt></ruby>に<ruby>使<rt>つか</rt></ruby>って、<br>お<ruby>気<rt>き</rt></ruby>に<ruby>入<rt>い</rt></ruby>りのバディを<ruby>育<rt>そだ</rt></ruby>てよう！","OK");
       await waitIncubatorDialog(dialog);return runId===state.runId;
     }finally{if(dialog.open)dialog.close();dialog.remove();}
   }
@@ -6806,11 +7284,13 @@
   }
   document.addEventListener("click",event=>{
     if(event.target.closest("#incubator-room-button"))openIncubatorRoom();
+    if(event.target.closest("#fusion-lab-button"))void openFusionLab();
     if(event.target.closest("#incubator-room-back"))closeIncubatorRoom();
-    if(event.target.closest("#incubator-room-exit")&&!state.collectionClosing&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
+    if(event.target.closest("#incubator-room-exit")&&!$("incubator-room").classList.contains("is-incubator-achievement"))exitCollection();
   });
 
   function updateCapsuleHeader() {
+    collectionPlayer.refresh(); // Charging adds points, so the level can change here too.
     refreshIncubatorButton();
     const count = availableEnergyCapsuleCount();
     $("collection-item-count").textContent = String(count);
@@ -6846,7 +7326,7 @@
     $("collection-item-status").textContent = capsuleEligibleIndexes().length
       ? "" : "つかえるのりものがまだいないよ";
     updateCapsuleHeader();
-    $("collection-item-close").focus();
+    $("collection-item-back").focus();
   }
   function closeCapsuleInventory() {
     if (capsuleSelecting) return; // Selection is explicitly canceled with the back button.
@@ -6867,6 +7347,8 @@
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
     finishCapsuleSelectionUi();
+    // The vehicle choice hides the whole dialog; canceling always returns to the item panel.
+    $("collection-item-dialog").hidden = false;
     $("collection-item-panel").hidden = false;
     $("collection-item-status").textContent = "つかうのをやめたよ";
     updateCapsuleHeader();
@@ -6932,6 +7414,7 @@
           image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
         }
         if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+        updateCardMode(chargedCard, current);
         const meter = chargedCard.querySelector(".collection-card-energy");
         if (meter) {
           const maxEnergy = requiredEnergyForProgress(current);
@@ -6986,6 +7469,7 @@
     $("collection-item-dialog").hidden = true;
     $("collection-screen").classList.add("is-capsule-select");
     $("collection-header-title").textContent = "どののりものにチャージする？";
+    collectionPlayer.setHeader(false);
     setCollectionCategory("summary");
     renderCollectionGrid({ showSessionMarkers: false });
     $("collection-capsule-time").hidden = true;
@@ -7025,6 +7509,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    collectionPlayer.close();
     closeIncubatorRoom();
     $("collection-exit-confirm").hidden = true;
     closeCharacterInfo();
@@ -7063,8 +7548,71 @@
     $("collection-grid").hidden = categoryView;
     $("collection-category-scene").hidden = !categoryView;
     if (categoryView) {
-      preloadDecodedImage(collectionCategoryBackgroundPaths[normalizedCategory]).catch(() => null);
+      collectionCategoryBackgroundsInUse(normalizedCategory).forEach((path) => preloadDecodedImage(path).catch(() => null));
       renderCollectionCategoryScene(normalizedCategory);
+      void showCollectionGuide();
+    }
+  }
+  // MQ-58: once every 7 days, the first category list a child opens explains its three touches.
+  const collectionGuideIntervalDays = 7;
+  const collectionGuideShownThisLaunch = new Map();
+  let collectionGuideActive = false;
+  function collectionGuideDue() {
+    const key = profileStore.getActiveProfileId() + (qaProgressModeEnabled() ? ":qa" : "");
+    let last = collectionGuideShownThisLaunch.get(key) || null;
+    // Developer mode never writes to the child's record.
+    if (!last && !qaProgressModeEnabled()) try { last = profileStore.getCollectionGuideLastShownJst(); } catch (_) {}
+    const days = last ? (Date.parse(japanDateKey()) - Date.parse(last)) / 86400000 : NaN;
+    return !(days >= 0 && days < collectionGuideIntervalDays);
+  }
+  function rememberCollectionGuide() {
+    const today = japanDateKey(), qa = qaProgressModeEnabled();
+    collectionGuideShownThisLaunch.set(profileStore.getActiveProfileId() + (qa ? ":qa" : ""), today);
+    if (!qa) try { profileStore.setCollectionGuideLastShownJst(today); } catch (_) {}
+  }
+  function collectionGuideAllowed(runId, profileId) {
+    return runId === state.runId && profileId === profileStore.getActiveProfileId() && activeScreenId() === "collection-screen"
+      && state.collectionMode === "browse" && state.collectionCategory !== "summary" && !state.collectionClosing
+      && state.collectionTimerId !== null && Date.now() < state.collectionDeadline && !capsuleSelecting
+      && !characterInfoDialog && !collectionDrag && $("collection-exit-confirm").hidden;
+  }
+  async function showCollectionGuide() {
+    if (collectionGuideActive || state.collectionMode !== "browse" || !collectionGuideDue()) return;
+    if (qaProgressModeEnabled() && profileStore.getActiveQaState().garagePhoto) return;
+    collectionGuideActive = true;
+    const runId = state.runId, profileId = profileStore.getActiveProfileId();
+    const dialog = document.createElement("dialog");
+    dialog.className = "collection-guide";
+    dialog.setAttribute("aria-labelledby", "collection-guide-title");
+    const art = (path, name) => `<img class="${name}" alt="" src="${path}">`;
+    const hand = '<svg class="guide-hand" viewBox="-3 0 104 128" aria-hidden="true"><path d="M30 6c7 0 12 5 12 12v34l30 7c9 2 14 9 13 18l-4 26c-2 11-9 17-20 17H42c-8 0-13-3-18-9L4 86c-4-6-3-12 2-15 5-4 11-3 15 1l-3-3V18C18 11 23 6 30 6z"/></svg>';
+    const ring = '<i class="guide-ring"></i>';
+    dialog.innerHTML = `<h2 id="collection-guide-title">のりものを <b>さわって</b> みよう！</h2><div class="guide-cards">
+      <section class="is-tap"><h3>1かい タッチ</h3><div class="guide-art">${art(vehicleArtworkPath(0), "guide-main")}${ring}${hand}</div><p>せつめいが<br>よめるよ！</p></section>
+      <section class="is-double"><h3>トントンと 2かい</h3><div class="guide-art">${art(vehicleArtworkPath(1), "guide-main")}${art(robotArtworkPath(1), "guide-after")}<svg class="guide-chevron" viewBox="0 0 40 44" aria-hidden="true"><path d="M4 4l14 18L4 40M20 4l14 18-14 18"/></svg>${ring}<i class="guide-ring is-outer"></i>${hand}</div><p>へんしんの ページに<br>いけるよ！</p></section>
+      <section class="is-drag"><h3>ながく おして ひっぱる</h3><div class="guide-art">${art(vehicleArtworkPath(2), "guide-from")}${art(vehicleArtworkPath(2), "guide-main")}${art(vehicleArtworkPath(0), "guide-after")}<svg class="guide-path" viewBox="0 0 300 190" aria-hidden="true"><path class="guide-line" d="M62 168Q140 206 226 176"/><path class="guide-head" d="M216 160l24 11-19 19z"/></svg>${hand}</div><p>ばしょを<br>いれかえられるよ！</p></section>
+    </div><button type="button">わかった！</button>`;
+    let remaining = null;
+    try {
+      await Promise.allSettled([...dialog.querySelectorAll("img")].map(image => image.decode()));
+      if (!collectionGuideAllowed(runId, profileId)) return;
+      cancelCharacterInfoTap();
+      // Reading the guide never uses up the child's viewing time.
+      remaining = state.collectionDeadline - Date.now();
+      stopCollectionTimer();
+      document.body.append(dialog);
+      dialog.showModal();
+      rememberCollectionGuide();
+      await waitIncubatorDialog(dialog);
+    } finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      collectionGuideActive = false;
+      if (remaining !== null && runId === state.runId && profileId === profileStore.getActiveProfileId() && !state.collectionClosing) {
+        state.collectionDeadline = Date.now() + remaining;
+        updateCollectionClock();
+        if (state.collectionTimerId === null) state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      }
     }
   }
   function collectionSceneSlots(rows, idKey) {
@@ -7074,7 +7622,8 @@
   }
   const vehicleCollectionSlots = Object.freeze(collectionSceneSlots(vehicleCollectionRows, "ids"));
   const robotCollectionSlots = Object.freeze(collectionSceneSlots(robotCollectionRows, "localIds"));
-  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal"]);
+  const buddyCollectionSlots = Object.freeze(collectionSceneSlots(buddyCollectionRows, "localIds"));
+  const collectionSceneOrderKeys = Object.freeze(["vehicle", "robot", "super-robot", "equipment", "medal", "buddy", "beast"]);
 
   function collectionSceneQualifies(vehicleIndex, kind) {
     const progress = vehicleProgress(vehicleIndex);
@@ -7083,6 +7632,8 @@
     if (kind === "super-robot") return progress.discovered && progress.stage >= 4;
     if (kind === "equipment") return progress.discovered && progress.stage >= 5;
     if (kind === "medal") return progress.discovered && progress.masterMedal;
+    if (kind === "buddy") return Boolean(progress.discovered && progress.hatched);
+    if (kind === "beast") return progress.discovered && isFused(progress);
     return false;
   }
   function collectionCategoryAvailable(category) {
@@ -7131,10 +7682,10 @@
     renderCollectionCategoryTabs();
   }
   function collectionSceneAcquisitionType(kind) {
-    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal" })[kind];
+    return ({ vehicle:"vehicle_discovered", robot:"robot", "super-robot":"super_robot", equipment:"super_robot_equipped", medal:"master_medal", buddy:"buddy", beast:"beast" })[kind];
   }
   function emptyCollectionSceneOrder() {
-    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[] };
+    return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] };
   }
   function automaticCollectionSceneOrder(kind) {
     const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
@@ -7399,7 +7950,7 @@
     }
   }
   function collectionCategoryPageSize(category) {
-    return ({ robot:10, "super-robot":4, equipment:4 })[category] || 20;
+    return ({ robot:10, "super-robot":4, equipment:4, buddy:10, beast:4 })[category] || 20;
   }
   function collectionCategoryPageCount(category) {
     return Math.max(1, Math.ceil(collectionSceneOrder(category).length / collectionCategoryPageSize(category)));
@@ -7412,16 +7963,19 @@
       robot:robotArtworkPath,
       "super-robot":(index) => vehicleProgress(index).stage >= 5 ? equippedSuperRobotArtworkPath(index) : superRobotArtworkPath(index),
       equipment:equipmentArtworkPath,
-      medal:masterMedalArtworkPath
+      medal:masterMedalArtworkPath,
+      buddy:(index) => window.BuddyHatch.get(index).src,
+      beast:beastPath
     })[kind](vehicleIndex);
     const anchorY = layout.anchorY ?? (kind === "vehicle" ? .925 : .955);
     const shadowWidth = layout.shadowWidth ?? (kind === "vehicle" ? layout.size * .70 : layout.size * .88);
     const shadowHeight = layout.shadowHeight ?? (kind === "vehicle" ? layout.size * .075 : Math.max(16, layout.size * .13));
     const shadowY = layout.contactY + (layout.shadowOffsetY ?? (kind === "vehicle" ? 0 : -7));
-    const top = layout.contactY - layout.size * anchorY;
+    const top = layout.contactY - layout.size * anchorY - (layout.rise || 0);
     const rowDepth = Math.round(layout.contactY);
     const newKinds = { vehicle: ["vehicle_discovered", "friendship_complete"], robot: ["robot"], "super-robot": ["super_robot", "super_robot_equipped"], equipment: ["super_robot_equipped"], medal: ["master_medal"] };
-    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage])));
+    const sessionKind = ({ buddy:"buddy", beast:"fusion" })[kind];
+    const isNew = state.collectionShowSessionMarkers && state.sessionResultGets.some((item) => item.vehicleIndex === vehicleIndex && (sessionKind ? item.kind === sessionKind : newKinds[kind].includes((item.stage === 1 ? item.kind === "discovery" ? "vehicle_discovered" : "friendship_complete" : ({ 2:"robot", 3:"super_robot", 4:"super_robot_equipped", 5:"master_medal" })[item.stage]))));
     const shadow = kind === "medal" ? "" : '<span class="collection-scene-shadow"></span>';
     const artClasses = `collection-scene-art${grayscale ? " is-pre-friendship" : ""}${layout.flip ? " is-flipped" : ""}`;
     const shadowClass = layout.shadowVariant ? ` is-${layout.shadowVariant}` : "";
@@ -7438,10 +7992,18 @@
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
     return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "robot", robotCollectionSlots[position])).join("");
   }
+  function renderBuddyCollectionScene() {
+    const first = state.collectionCategoryPage * buddyCollectionSlots.length;
+    return collectionSceneOrder("buddy").slice(first, first + buddyCollectionSlots.length)
+      .map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, "buddy", buddyCollectionSlots[position])).join("");
+  }
   function renderFourUpCollectionScene(category, slots) {
     const order = collectionSceneOrder(category), pageSize = 4;
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
-    return pageItems.map((vehicleIndex, position) => collectionItemMarkup(vehicleIndex, category, slots[position])).join("");
+    return pageItems.map((vehicleIndex, position) => {
+      const slot = slots[position], pose = category === "beast" && beastPoses[vehicleIndex];
+      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
+    }).join("");
   }
   function renderMedalCollectionScene() {
     return collectionSceneOrder("medal").slice(0, medalCollectionSlots.length)
@@ -7449,7 +8011,7 @@
   }
   function renderCollectionPageIndicator(category, pageCount) {
     const indicator = $("collection-page-indicator");
-    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備" };
+    const labels = { robot:"ロボット", "super-robot":"スーパーロボット", equipment:"スペシャル装備", buddy:"バディ", beast:"ビースト" };
     indicator.setAttribute("dir", "ltr");
     indicator.setAttribute("aria-label", `${labels[category] || "一覧"}のページ`);
     indicator.innerHTML = Array.from({ length:pageCount }, (_, page) =>
@@ -7482,26 +8044,28 @@
     const items = $("collection-category-items");
     const indicator = $("collection-page-indicator");
     scene.dataset.category = category;
-    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPaths[category]}")`;
-    items.style.backgroundImage = scene.style.backgroundImage;
     const pageCount = collectionCategoryPageCount(category);
     if (state.collectionCategoryPage >= pageCount) state.collectionCategoryPage = 0;
+    scene.style.backgroundImage = `url("${collectionCategoryBackgroundPath(category, state.collectionCategoryPage)}")`;
+    items.style.backgroundImage = scene.style.backgroundImage;
     items.classList.add("is-art-loading");
     items.innerHTML = category === "vehicle" ? renderVehicleCollectionScene()
       : category === "robot" ? renderRobotCollectionScene()
       : category === "super-robot" ? renderFourUpCollectionScene(category, superRobotCollectionSlots)
       : category === "equipment" ? renderFourUpCollectionScene(category, equipmentCollectionSlots)
       : category === "medal" ? renderMedalCollectionScene()
+      : category === "buddy" ? renderBuddyCollectionScene()
+      : category === "beast" ? renderFourUpCollectionScene(category, beastCollectionSlots)
       : "";
-    const paged = ["robot", "super-robot", "equipment"].includes(category) && pageCount > 1;
+    const paged = ["robot", "super-robot", "equipment", "buddy", "beast"].includes(category) && pageCount > 1;
     indicator.hidden = !paged;
     if (paged) renderCollectionPageIndicator(category, pageCount);
     else indicator.innerHTML = "";
     $("collection-series-prev").hidden = !paged;
     $("collection-series-next").hidden = !paged;
     items.querySelectorAll(".collection-scene-item").forEach((item) => item.addEventListener("click", () => { const index=Number(item.dataset.vehicle); activateCharacterInfo(index,category,() => openVehicleDetail(index),"collection-screen"); }));
-    if (category === "super-robot") {
-      for (const item of items.querySelectorAll(".collection-scene-item-super-robot")) {
+    if (category === "super-robot" || category === "beast") {
+      for (const item of items.querySelectorAll(".collection-scene-item")) {
         const hit = document.createElement("span");
         hit.className = "collection-super-hit " + (item.classList.contains("is-rear") ? "is-rear" : "is-front");
         hit.dataset.vehicle = item.dataset.vehicle;
@@ -7581,8 +8145,37 @@
     showScreen("collection-screen");
   }
   // QA-only information overlay. Category order is independent of vehicle navigation.
-  const characterInfoEntries = Object.freeze({"0:vehicle":{"title":"パトカー","text":"<ruby>毎日<rt>まいにち</rt></ruby>まちをパトロールして、みんなの<ruby>安全<rt>あんぜん</rt></ruby>を<ruby>守<rt>まも</rt></ruby>る<ruby>車<rt>くるま</rt></ruby>。<ruby>事件<rt>じけん</rt></ruby>が<ruby>起<rt>お</rt></ruby>きると、サイレンを<ruby>鳴<rt>な</rt></ruby>らしてすぐにかけつけるぞ！","titleHtml":"パトカー"},"0:robot":{"title":"ロボット","text":"パトカーが<ruby>変形<rt>へんけい</rt></ruby>したロボット。<ruby>正<rt>ただ</rt></ruby>しいことを<ruby>大切<rt>たいせつ</rt></ruby>にし、こまっている<ruby>人<rt>ひと</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけると、<ruby>危険<rt>きけん</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>勇気<rt>ゆうき</rt></ruby>を<ruby>出<rt>だ</rt></ruby>して<ruby>助<rt>たす</rt></ruby>けに<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"ロボット"},"0:super-robot":{"title":"スーパーロボット","text":"<ruby>大<rt>おお</rt></ruby>きなトラックもかるがると<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げるほどの<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。どんなに<ruby>強<rt>つよ</rt></ruby>い<ruby>敵<rt>てき</rt></ruby>が<ruby>現<rt>あらわ</rt></ruby>れても、まちの<ruby>平和<rt>へいわ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るために<ruby>立<rt>た</rt></ruby>ち<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"スーパーロボット"},"0:equipment":{"title":"スターポリス・シールド","label":"スペシャル装備","text":"<ruby>強力<rt>きょうりょく</rt></ruby>な<ruby>攻撃<rt>こうげき</rt></ruby>を<ruby>受<rt>う</rt></ruby>け<ruby>止<rt>と</rt></ruby>める<ruby>特別<rt>とくべつ</rt></ruby>なたて。エネルギーを<ruby>解放<rt>かいほう</rt></ruby>すると<ruby>大<rt>おお</rt></ruby>きなバリアが<ruby>広<rt>ひろ</rt></ruby>がり、たくさんの<ruby>仲間<rt>なかま</rt></ruby>を<ruby>一度<rt>いちど</rt></ruby>に<ruby>守<rt>まも</rt></ruby>ることができるぞ！","titleHtml":"スターポリス・シールド"},"0:medal":{"title":"マスターメダル","text":"<ruby>正義<rt>せいぎ</rt></ruby>と<ruby>勇気<rt>ゆうき</rt></ruby>のしるしとなる<ruby>伝説<rt>でんせつ</rt></ruby>のメダル。どんな<ruby>困難<rt>こんなん</rt></ruby>にも<ruby>負<rt>ま</rt></ruby>けず、<ruby>努力<rt>どりょく</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>が<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた、<ruby>最高<rt>さいこう</rt></ruby>の<ruby>守<rt>まも</rt></ruby>り<ruby>手<rt>て</rt></ruby>の<ruby>証<rt>あかし</rt></ruby>として<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"1:vehicle":{"title":"消防車","text":"<ruby>火事<rt>かじ</rt></ruby>がおきると、<ruby>消防士<rt>しょうぼうし</rt></ruby>を<ruby>乗<rt>の</rt></ruby>せてかけつける<ruby>車<rt>くるま</rt></ruby>。ポンプで<ruby>水<rt>みず</rt></ruby>を<ruby>出<rt>だ</rt></ruby>し、<ruby>消火<rt>しょうか</rt></ruby>の<ruby>仕事<rt>しごと</rt></ruby>をするぞ！","titleHtml":"<ruby>消防車<rt>しょうぼうしゃ</rt></ruby>"},"2:vehicle":{"title":"救急車","text":"<ruby>病気<rt>びょうき</rt></ruby>やけがをした<ruby>人<rt>ひと</rt></ruby>を<ruby>病院<rt>びょういん</rt></ruby>へ<ruby>運<rt>はこ</rt></ruby>ぶ<ruby>車<rt>くるま</rt></ruby>。<ruby>救急隊<rt>きゅうきゅうたい</rt></ruby>が<ruby>車<rt>くるま</rt></ruby>の<ruby>中<rt>なか</rt></ruby>で<ruby>手当<rt>てあ</rt></ruby>てをしながら、できるだけ<ruby>早<rt>はや</rt></ruby>くかけつけるぞ！","titleHtml":"<ruby>救急車<rt>きゅうきゅうしゃ</rt></ruby>"},"3:vehicle":{"title":"宅配車","text":"お<ruby>店<rt>みせ</rt></ruby>やそうこから<ruby>荷物<rt>にもつ</rt></ruby>を<ruby>受<rt>う</rt></ruby>け<ruby>取<rt>と</rt></ruby>り、<ruby>待<rt>ま</rt></ruby>っている<ruby>人<rt>ひと</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>までとどける<ruby>車<rt>くるま</rt></ruby>。<ruby>配達先<rt>はいたつさき</rt></ruby>をたしかめながら、<ruby>毎日<rt>まいにち</rt></ruby>まちを<ruby>走<rt>はし</rt></ruby>るぞ！","titleHtml":"<ruby>宅配車<rt>たくはいしゃ</rt></ruby>"},"4:vehicle":{"title":"郵便車","text":"ポストや<ruby>郵便局<rt>ゆうびんきょく</rt></ruby>から<ruby>手紙<rt>てがみ</rt></ruby>や<ruby>荷物<rt>にもつ</rt></ruby>を<ruby>集<rt>あつ</rt></ruby>める<ruby>車<rt>くるま</rt></ruby>。<ruby>遠<rt>とお</rt></ruby>くに<ruby>住<rt>す</rt></ruby>む<ruby>人<rt>ひと</rt></ruby>のもとにも、<ruby>手紙<rt>てがみ</rt></ruby>をとどけるぞ！","titleHtml":"<ruby>郵便車<rt>ゆうびんしゃ</rt></ruby>"},"5:vehicle":{"title":"ごみ収集車","text":"<ruby>家<rt>いえ</rt></ruby>やお<ruby>店<rt>みせ</rt></ruby>から<ruby>出<rt>で</rt></ruby>るゴミを<ruby>集<rt>あつ</rt></ruby>め、<ruby>処理<rt>しょり</rt></ruby>する<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>運<rt>はこ</rt></ruby>ぶ<ruby>車<rt>くるま</rt></ruby>。まちをきれいにして、みんなの<ruby>生活<rt>せいかつ</rt></ruby>をささえるぞ！","titleHtml":"ごみ<ruby>収集車<rt>しゅうしゅうしゃ</rt></ruby>"},"6:vehicle":{"title":"レッカー車","text":"<ruby>故障<rt>こしょう</rt></ruby>や<ruby>事故<rt>じこ</rt></ruby>で<ruby>動<rt>うご</rt></ruby>けない<ruby>車<rt>くるま</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるぞ。フックで<ruby>引<rt>ひ</rt></ruby>いて、<ruby>車<rt>くるま</rt></ruby>をなおすところまで<ruby>運<rt>はこ</rt></ruby>ぶんだ！","titleHtml":"レッカー<ruby>車<rt>しゃ</rt></ruby>"},"13:vehicle":{"title":"幼稚園バス","text":"<ruby>子<rt>こ</rt></ruby>どもたちを<ruby>園<rt>えん</rt></ruby>まで<ruby>送<rt>おく</rt></ruby>りむかえするバス。<ruby>決<rt>き</rt></ruby>められた<ruby>場所<rt>ばしょ</rt></ruby>を<ruby>順番<rt>じゅんばん</rt></ruby>に<ruby>回<rt>まわ</rt></ruby>り、みんなが<ruby>安心<rt>あんしん</rt></ruby>して<ruby>乗<rt>の</rt></ruby>れるように<ruby>走<rt>はし</rt></ruby>るぞ！","titleHtml":"<ruby>幼稚園<rt>ようちえん</rt></ruby>バス"},"14:vehicle":{"title":"観光バス","text":"<ruby>旅行<rt>りょこう</rt></ruby>をする<ruby>人<rt>ひと</rt></ruby>たちを<ruby>観光地<rt>かんこうち</rt></ruby>まで<ruby>運<rt>はこ</rt></ruby>ぶバス。<ruby>大<rt>おお</rt></ruby>きなまどから<ruby>外<rt>そと</rt></ruby>の<ruby>景色<rt>けしき</rt></ruby>を<ruby>楽<rt>たの</rt></ruby>しみながら、<ruby>思<rt>おも</rt></ruby>い<ruby>出<rt>だ</rt></ruby>にのこる<ruby>旅<rt>たび</rt></ruby>ができるぞ！","titleHtml":"<ruby>観光<rt>かんこう</rt></ruby>バス"},"12:vehicle":{"title":"散水車","text":"タンクの<ruby>水<rt>みず</rt></ruby>を<ruby>道路<rt>どうろ</rt></ruby>や<ruby>工事<rt>こうじ</rt></ruby>の<ruby>場所<rt>ばしょ</rt></ruby>にまく<ruby>車<rt>くるま</rt></ruby>。ほこりが<ruby>広<rt>ひろ</rt></ruby>がるのをふせぎ、<ruby>暑<rt>あつ</rt></ruby>い<ruby>日<rt>ひ</rt></ruby>の<ruby>地面<rt>じめん</rt></ruby>をひやす<ruby>仕事<rt>しごと</rt></ruby>をするぞ！","titleHtml":"<ruby>散水車<rt>さんすいしゃ</rt></ruby>"},"11:vehicle":{"title":"タンクローリー","text":"<ruby>大<rt>おお</rt></ruby>きなタンクに<ruby>燃料<rt>ねんりょう</rt></ruby>や<ruby>水<rt>みず</rt></ruby>を<ruby>入<rt>い</rt></ruby>れて<ruby>運<rt>はこ</rt></ruby>ぶ<ruby>車<rt>くるま</rt></ruby>。<ruby>中<rt>なか</rt></ruby>の<ruby>液体<rt>えきたい</rt></ruby>がこぼれないように<ruby>気<rt>き</rt></ruby>をつけながら、<ruby>待<rt>ま</rt></ruby>っている<ruby>人<rt>ひと</rt></ruby>のもとへ<ruby>走<rt>はし</rt></ruby>るぞ！","titleHtml":"タンクローリー"},"8:vehicle":{"title":"ミキサー車","text":"<ruby>生<rt>なま</rt></ruby>コンクリートを<ruby>工事<rt>こうじ</rt></ruby>の<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>運<rt>はこ</rt></ruby>ぶ<ruby>車<rt>くるま</rt></ruby>。<ruby>大<rt>おお</rt></ruby>きなドラムを<ruby>回<rt>まわ</rt></ruby>して<ruby>材料<rt>ざいりょう</rt></ruby>をまぜ、<ruby>道路<rt>どうろ</rt></ruby>などを<ruby>作<rt>つく</rt></ruby>る<ruby>人<rt>ひと</rt></ruby>にとどけるぞ！","titleHtml":"ミキサー<ruby>車<rt>しゃ</rt></ruby>"},"7:vehicle":{"title":"クレーン車","text":"<ruby>長<rt>なが</rt></ruby>いアームとフックで<ruby>重<rt>おも</rt></ruby>い<ruby>物<rt>もの</rt></ruby>を<ruby>上<rt>あ</rt></ruby>げる<ruby>車<rt>くるま</rt></ruby>。<ruby>工事<rt>こうじ</rt></ruby>で<ruby>鉄骨<rt>てっこつ</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>び、<ruby>家<rt>いえ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>る<ruby>人<rt>ひと</rt></ruby>をしっかり<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"クレーン<ruby>車<rt>しゃ</rt></ruby>"},"9:vehicle":{"title":"ブルドーザー","text":"<ruby>前<rt>まえ</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きな<ruby>板<rt>いた</rt></ruby>で<ruby>土<rt>つち</rt></ruby>やすなをおして、<ruby>地面<rt>じめん</rt></ruby>を<ruby>整<rt>ととの</rt></ruby>える<ruby>工事<rt>こうじ</rt></ruby>の<ruby>車<rt>くるま</rt></ruby>。ベルトのような<ruby>足<rt>あし</rt></ruby>で、でこぼこの<ruby>土地<rt>とち</rt></ruby>も<ruby>力強<rt>ちからづよ</rt></ruby>く<ruby>進<rt>すす</rt></ruby>むぞ！","titleHtml":"ブルドーザー"},"10:vehicle":{"title":"ロードローラー","text":"<ruby>重<rt>おも</rt></ruby>いローラーをころがして<ruby>地面<rt>じめん</rt></ruby>をかためる<ruby>工事<rt>こうじ</rt></ruby>の<ruby>車<rt>くるま</rt></ruby>。<ruby>道路<rt>どうろ</rt></ruby>を<ruby>平<rt>たい</rt></ruby>らにして、<ruby>車<rt>くるま</rt></ruby>が<ruby>安全<rt>あんぜん</rt></ruby>に<ruby>走<rt>はし</rt></ruby>れる<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ！","titleHtml":"ロードローラー"},"15:vehicle":{"title":"フォーミュラカー","text":"<ruby>速<rt>はや</rt></ruby>さを<ruby>競<rt>きそ</rt></ruby>うために<ruby>作<rt>つく</rt></ruby>られたレーシングカー。<ruby>空気<rt>くうき</rt></ruby>の<ruby>流<rt>なが</rt></ruby>れを<ruby>考<rt>かんが</rt></ruby>えた<ruby>形<rt>かたち</rt></ruby>とレース<ruby>用<rt>よう</rt></ruby>のタイヤで、コースを<ruby>全速力<rt>ぜんそくりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>るぞ！","titleHtml":"フォーミュラカー"},"16:vehicle":{"title":"レーシングバイク","text":"レースで<ruby>速<rt>はや</rt></ruby>さを<ruby>競<rt>きそ</rt></ruby>う<ruby>二<rt>ふた</rt></ruby>つのタイヤの<ruby>乗<rt>の</rt></ruby>り<ruby>物<rt>もの</rt></ruby>。カーブでは<ruby>体<rt>からだ</rt></ruby>をかたむけ、まっすぐな<ruby>道<rt>みち</rt></ruby>では<ruby>一気<rt>いっき</rt></ruby>に<ruby>加速<rt>かそく</rt></ruby>して<ruby>走<rt>はし</rt></ruby>るぞ！","titleHtml":"レーシングバイク"},"17:vehicle":{"title":"スノーモービル","text":"<ruby>雪<rt>ゆき</rt></ruby>の<ruby>上<rt>うえ</rt></ruby>を<ruby>走<rt>はし</rt></ruby>るために<ruby>作<rt>つく</rt></ruby>られた<ruby>乗<rt>の</rt></ruby>り<ruby>物<rt>もの</rt></ruby>。<ruby>前<rt>まえ</rt></ruby>のスキーと<ruby>後<rt>うし</rt></ruby>ろのベルトのような<ruby>足<rt>あし</rt></ruby>で、<ruby>深<rt>ふか</rt></ruby>い<ruby>雪道<rt>ゆきみち</rt></ruby>も<ruby>力強<rt>ちからづよ</rt></ruby>く<ruby>進<rt>すす</rt></ruby>めるぞ！","titleHtml":"スノーモービル"},"18:vehicle":{"title":"ヘリコプター","text":"<ruby>頭<rt>あたま</rt></ruby>の<ruby>上<rt>うえ</rt></ruby>のプロペラで<ruby>空<rt>そら</rt></ruby>をとぶ<ruby>乗<rt>の</rt></ruby>り<ruby>物<rt>もの</rt></ruby>。<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>止<rt>と</rt></ruby>まれるので、<ruby>救助<rt>きゅうじょ</rt></ruby>をしたり<ruby>荷物<rt>にもつ</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>んだりできるぞ！","titleHtml":"ヘリコプター"},"19:vehicle":{"title":"ジェット機","text":"<ruby>大<rt>おお</rt></ruby>きな<ruby>羽<rt>はね</rt></ruby>とエンジンの<ruby>力<rt>ちから</rt></ruby>で<ruby>空<rt>そら</rt></ruby>をとぶ<ruby>乗<rt>の</rt></ruby>り<ruby>物<rt>もの</rt></ruby>。<ruby>人<rt>ひと</rt></ruby>や<ruby>荷物<rt>にもつ</rt></ruby>を<ruby>乗<rt>の</rt></ruby>せ、<ruby>海<rt>うみ</rt></ruby>をこえて<ruby>遠<rt>とお</rt></ruby>い<ruby>国<rt>くに</rt></ruby>へ<ruby>短<rt>みじか</rt></ruby>い<ruby>時間<rt>じかん</rt></ruby>でとどけるぞ！","titleHtml":"ジェット<ruby>機<rt>き</rt></ruby>"},"0:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"0:buddy":{"title":"テリー","text":"<ruby>勇気<rt>ゆうき</rt></ruby>いっぱいのオオカミのバディ、テリー。<ruby>耳<rt>みみ</rt></ruby>と<ruby>鼻<rt>はな</rt></ruby>がよく、<ruby>遠<rt>とお</rt></ruby>くの<ruby>危険<rt>きけん</rt></ruby>にも<ruby>気<rt>き</rt></ruby>づくぞ。パトカーといっしょに<ruby>見回<rt>みまわ</rt></ruby>るのが<ruby>大好<rt>だいす</rt></ruby>きだ！","label":"バディ","titleHtml":"テリー"},"0:beast":{"title":"ビーストモード","text":"スーパーロボットとテリーが<ruby>合体<rt>がったい</rt></ruby>した<ruby>姿<rt>すがた</rt></ruby>。オオカミの<ruby>鋭<rt>するど</rt></ruby>い<ruby>感覚<rt>かんかく</rt></ruby>とすばやさを<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れ、<ruby>険<rt>けわ</rt></ruby>しい<ruby>山道<rt>やまみち</rt></ruby>も<ruby>全速力<rt>ぜんそくりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>りぬける。にげる<ruby>敵<rt>てき</rt></ruby>は<ruby>見<rt>み</rt></ruby>のがさないぞ！","titleHtml":"ビーストモード"},"1:robot":{"title":"ロボット","text":"<ruby>仲間<rt>なかま</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるために、すぐに<ruby>行動<rt>こうどう</rt></ruby>する<ruby>熱<rt>あつ</rt></ruby>い<ruby>心<rt>こころ</rt></ruby>のロボット。<ruby>毎日<rt>まいにち</rt></ruby>、<ruby>消火<rt>しょうか</rt></ruby>や<ruby>救助<rt>きゅうじょ</rt></ruby>の<ruby>訓練<rt>くんれん</rt></ruby>をして、いつでも<ruby>出動<rt>しゅつどう</rt></ruby>できるようにしているぞ！","titleHtml":"ロボット"},"1:super-robot":{"title":"スーパーロボット","text":"<ruby>高温<rt>こうおん</rt></ruby>に<ruby>強<rt>つよ</rt></ruby>い<ruby>体<rt>からだ</rt></ruby>を<ruby>持<rt>も</rt></ruby>ち、<ruby>火<rt>ひ</rt></ruby>が<ruby>広<rt>ひろ</rt></ruby>がる<ruby>建物<rt>たてもの</rt></ruby>にも<ruby>仲間<rt>なかま</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けに<ruby>入<rt>はい</rt></ruby>る。けむりの<ruby>中<rt>なか</rt></ruby>でも<ruby>冷静<rt>れいせい</rt></ruby>に<ruby>考<rt>かんが</rt></ruby>え、<ruby>安全<rt>あんぜん</rt></ruby>に<ruby>外<rt>そと</rt></ruby>へ<ruby>出<rt>で</rt></ruby>る<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ！","titleHtml":"スーパーロボット"},"1:equipment":{"title":"レスキュー・ブレード","text":"<ruby>炎<rt>ほのお</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>をまとった<ruby>大<rt>おお</rt></ruby>きな<ruby>剣<rt>つるぎ</rt></ruby>。<ruby>一<rt>ひと</rt></ruby>ふりで<ruby>火<rt>ひ</rt></ruby>のエネルギーを<ruby>放<rt>はな</rt></ruby>ち、<ruby>敵<rt>てき</rt></ruby>のかたい<ruby>体<rt>からだ</rt></ruby>を<ruby>切<rt>き</rt></ruby>りさくぞ！<ruby>救助<rt>きゅうじょ</rt></ruby>のじゃまになる<ruby>物<rt>もの</rt></ruby>も<ruby>取<rt>と</rt></ruby>りのぞける。","label":"スペシャル装備","titleHtml":"レスキュー・ブレード"},"1:medal":{"title":"マスターメダル","text":"<ruby>勇気<rt>ゆうき</rt></ruby>を<ruby>出<rt>だ</rt></ruby>して<ruby>人<rt>ひと</rt></ruby>を<ruby>助<rt>たす</rt></ruby>ける<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。どんなに<ruby>大変<rt>たいへん</rt></ruby>な<ruby>時<rt>とき</rt></ruby>も、<ruby>救助<rt>きゅうじょ</rt></ruby>のために<ruby>努力<rt>どりょく</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>の<ruby>強<rt>つよ</rt></ruby>い<ruby>心<rt>こころ</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"1:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"1:buddy":{"title":"レオ","text":"ライオンのバディ、レオ。<ruby>大<rt>おお</rt></ruby>きな<ruby>鳴<rt>な</rt></ruby>き<ruby>声<rt>こえ</rt></ruby>で<ruby>仲間<rt>なかま</rt></ruby>を<ruby>元気<rt>げんき</rt></ruby>づけるぞ。<ruby>毎日<rt>まいにち</rt></ruby>ロボットと<ruby>訓練<rt>くんれん</rt></ruby>して、<ruby>力<rt>ちから</rt></ruby>をつけるのが<ruby>得意<rt>とくい</rt></ruby>だ！","label":"バディ","titleHtml":"レオ"},"1:beast":{"title":"ビーストモード","text":"レオと<ruby>合体<rt>がったい</rt></ruby>し、ライオンの<ruby>力強<rt>ちからづよ</rt></ruby>さを<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>背中<rt>せなか</rt></ruby>の<ruby>装置<rt>そうち</rt></ruby>から<ruby>大量<rt>たいりょう</rt></ruby>の<ruby>水<rt>みず</rt></ruby>を<ruby>放<rt>はな</rt></ruby>ち、<ruby>炎<rt>ほのお</rt></ruby>をおさえて<ruby>仲間<rt>なかま</rt></ruby>の<ruby>救助<rt>きゅうじょ</rt></ruby>に<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"ビーストモード"},"2:robot":{"title":"ロボット","text":"<ruby>仲間<rt>なかま</rt></ruby>の<ruby>小<rt>ちい</rt></ruby>さな<ruby>変化<rt>へんか</rt></ruby>にも<ruby>気<rt>き</rt></ruby>づく、<ruby>思<rt>おも</rt></ruby>いやりのあるロボット。<ruby>元気<rt>げんき</rt></ruby>がない<ruby>仲間<rt>なかま</rt></ruby>のそばにいて、<ruby>笑顔<rt>えがお</rt></ruby>になれるように<ruby>助<rt>たす</rt></ruby>けてくれるぞ。","titleHtml":"ロボット"},"2:super-robot":{"title":"スーパーロボット","text":"<ruby>特別<rt>とくべつ</rt></ruby>なセンサーで<ruby>仲間<rt>なかま</rt></ruby>の<ruby>体<rt>からだ</rt></ruby>の<ruby>異常<rt>いじょう</rt></ruby>をすぐに<ruby>見<rt>み</rt></ruby>つける。どんな<ruby>時<rt>とき</rt></ruby>も<ruby>落<rt>お</rt></ruby>ち<ruby>着<rt>つ</rt></ruby>いて<ruby>救助<rt>きゅうじょ</rt></ruby>し、こわれたロボットを<ruby>直<rt>なお</rt></ruby>すぞ！","titleHtml":"スーパーロボット"},"2:equipment":{"title":"メディカル・ニードル","text":"<ruby>先<rt>さき</rt></ruby>の<ruby>部分<rt>ぶぶん</rt></ruby>にエネルギーを<ruby>集中<rt>しゅうちゅう</rt></ruby>させ、<ruby>敵<rt>てき</rt></ruby>のかたい<ruby>体<rt>からだ</rt></ruby>をつらぬくニードル。<ruby>力<rt>ちから</rt></ruby>を<ruby>切<rt>き</rt></ruby>りかえると、<ruby>故障<rt>こしょう</rt></ruby>した<ruby>仲間<rt>なかま</rt></ruby>を<ruby>修理<rt>しゅうり</rt></ruby>することもできるぞ！","label":"スペシャル装備","titleHtml":"メディカル・ニードル"},"2:medal":{"title":"マスターメダル","text":"<ruby>命<rt>いのち</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>と<ruby>思<rt>おも</rt></ruby>いやりを<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>仲間<rt>なかま</rt></ruby>を<ruby>救<rt>すく</rt></ruby>うために<ruby>努力<rt>どりょく</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>のやさしさにこたえ、<ruby>温<rt>あたた</rt></ruby>かな<ruby>光<rt>ひかり</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つぞ！","titleHtml":"マスターメダル"},"2:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"2:buddy":{"title":"フィン","text":"イルカのバディ、フィン。<ruby>音<rt>おと</rt></ruby>がはね<ruby>返<rt>かえ</rt></ruby>る<ruby>力<rt>ちから</rt></ruby>を<ruby>使<rt>つか</rt></ruby>い、<ruby>周<rt>まわ</rt></ruby>りの<ruby>様子<rt>ようす</rt></ruby>を<ruby>知<rt>し</rt></ruby>るのが<ruby>得意<rt>とくい</rt></ruby>だ。こまった<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけると<ruby>知<rt>し</rt></ruby>らせてくれるぞ！","label":"バディ","titleHtml":"フィン"},"2:beast":{"title":"ビーストモード","text":"フィンと<ruby>合体<rt>がったい</rt></ruby>した<ruby>水中救助<rt>すいちゅうきゅうじょ</rt></ruby>の<ruby>名人<rt>めいじん</rt></ruby>。<ruby>音<rt>おと</rt></ruby>の<ruby>反響<rt>はんきょう</rt></ruby>を<ruby>使<rt>つか</rt></ruby>って<ruby>暗<rt>くら</rt></ruby>い<ruby>水<rt>みず</rt></ruby>の<ruby>中<rt>なか</rt></ruby>でも<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけ、<ruby>力強<rt>ちからづよ</rt></ruby>いひれで<ruby>流<rt>なが</rt></ruby>れの<ruby>速<rt>はや</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>にも<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"ビーストモード"},"3:robot":{"title":"ロボット","text":"<ruby>約束<rt>やくそく</rt></ruby>を<ruby>守<rt>まも</rt></ruby>ることを<ruby>大切<rt>たいせつ</rt></ruby>にするロボット。<ruby>荷物<rt>にもつ</rt></ruby>をていねいにあつかい、<ruby>遠<rt>とお</rt></ruby>くの<ruby>仲間<rt>なかま</rt></ruby>にも<ruby>笑顔<rt>えがお</rt></ruby>をとどけるぞ。<ruby>道<rt>みち</rt></ruby>を<ruby>覚<rt>おぼ</rt></ruby>えるのも<ruby>上手<rt>じょうず</rt></ruby>だ。","titleHtml":"ロボット"},"3:super-robot":{"title":"スーパーロボット","text":"たくさんの<ruby>物資<rt>ぶっし</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>べる<ruby>力持<rt>ちからも</rt></ruby>ち。<ruby>災害<rt>さいがい</rt></ruby>で<ruby>道<rt>みち</rt></ruby>が<ruby>通<rt>とお</rt></ruby>れなくなっても、<ruby>仲間<rt>なかま</rt></ruby>のために<ruby>食料<rt>しょくりょう</rt></ruby>や<ruby>部品<rt>ぶひん</rt></ruby>をとどけるぞ！","titleHtml":"スーパーロボット"},"3:equipment":{"title":"パーセル・ランチャー","text":"12の<ruby>発射口<rt>はっしゃこう</rt></ruby>からエネルギーの<ruby>玉<rt>たま</rt></ruby>を<ruby>連続<rt>れんぞく</rt></ruby>で<ruby>放<rt>はな</rt></ruby>つランチャー。たくさんの<ruby>敵<rt>てき</rt></ruby>を<ruby>一気<rt>いっき</rt></ruby>にむかえうち、<ruby>仲間<rt>なかま</rt></ruby>に<ruby>救助用<rt>きゅうじょよう</rt></ruby>のカプセルもとどけるぞ！","label":"スペシャル装備","titleHtml":"パーセル・ランチャー"},"3:medal":{"title":"マスターメダル","text":"<ruby>信頼<rt>しんらい</rt></ruby>と<ruby>責任<rt>せきにん</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。あずかった<ruby>物<rt>もの</rt></ruby>を<ruby>必<rt>かなら</rt></ruby>ずとどけるという<ruby>約束<rt>やくそく</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>に、<ruby>感謝<rt>かんしゃ</rt></ruby>の<ruby>光<rt>ひかり</rt></ruby>を<ruby>送<rt>おく</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"3:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"3:buddy":{"title":"ベアード","text":"クマのバディ、ベアード。<ruby>力持<rt>ちからも</rt></ruby>ちだけどおだやかで、<ruby>荷物<rt>にもつ</rt></ruby>をそっと<ruby>運<rt>はこ</rt></ruby>ぶのが<ruby>得意<rt>とくい</rt></ruby>だ。<ruby>配達<rt>はいたつ</rt></ruby>を<ruby>手伝<rt>てつだ</rt></ruby>うのが<ruby>大好<rt>だいす</rt></ruby>きだぞ！","label":"バディ","titleHtml":"ベアード"},"3:beast":{"title":"ビーストモード","text":"ベアードと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>巨大<rt>きょだい</rt></ruby>な<ruby>荷物<rt>にもつ</rt></ruby>も<ruby>運<rt>はこ</rt></ruby>べる<ruby>力<rt>ちから</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>強<rt>つよ</rt></ruby>い<ruby>両<rt>りょう</rt></ruby>うでと<ruby>安定<rt>あんてい</rt></ruby>した<ruby>足取<rt>あしど</rt></ruby>りで、<ruby>険<rt>けわ</rt></ruby>しい<ruby>山道<rt>やまみち</rt></ruby>にも<ruby>救助<rt>きゅうじょ</rt></ruby>の<ruby>物資<rt>ぶっし</rt></ruby>をとどけるぞ！","titleHtml":"ビーストモード"},"4:robot":{"title":"ロボット","text":"<ruby>手紙<rt>てがみ</rt></ruby>にこめられた<ruby>気持<rt>きも</rt></ruby>ちを<ruby>大切<rt>たいせつ</rt></ruby>にするロボット。<ruby>仲間<rt>なかま</rt></ruby>からの<ruby>伝言<rt>でんごん</rt></ruby>を<ruby>正確<rt>せいかく</rt></ruby>にとどけるため、<ruby>知<rt>し</rt></ruby>らない<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>道<rt>みち</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるぞ！","titleHtml":"ロボット"},"4:super-robot":{"title":"スーパーロボット","text":"<ruby>遠<rt>とお</rt></ruby>くの<ruby>仲間<rt>なかま</rt></ruby>と<ruby>通信<rt>つうしん</rt></ruby>できる<ruby>特別<rt>とくべつ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>声<rt>こえ</rt></ruby>がとどかない<ruby>場所<rt>ばしょ</rt></ruby>にも<ruby>出<rt>で</rt></ruby>かけ、<ruby>集<rt>あつ</rt></ruby>めた<ruby>情報<rt>じょうほう</rt></ruby>を<ruby>伝<rt>つた</rt></ruby>えてみんなを<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"スーパーロボット"},"4:equipment":{"title":"レター・ビームライフル","text":"<ruby>強<rt>つよ</rt></ruby>いエネルギーのビームを<ruby>放<rt>はな</rt></ruby>つライフル。<ruby>遠<rt>とお</rt></ruby>くの<ruby>敵<rt>てき</rt></ruby>にも<ruby>正確<rt>せいかく</rt></ruby>に<ruby>攻撃<rt>こうげき</rt></ruby>できるぞ！ビームに<ruby>情報<rt>じょうほう</rt></ruby>をのせて<ruby>仲間<rt>なかま</rt></ruby>に<ruby>伝言<rt>でんごん</rt></ruby>を<ruby>送<rt>おく</rt></ruby>ることもできる。","label":"スペシャル装備","titleHtml":"レター・ビームライフル"},"4:medal":{"title":"マスターメダル","text":"<ruby>遠<rt>とお</rt></ruby>くにいる<ruby>仲間<rt>なかま</rt></ruby>との<ruby>絆<rt>きずな</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にするメダル。どんな<ruby>時<rt>とき</rt></ruby>も<ruby>思<rt>おも</rt></ruby>いをとどけ、<ruby>約束<rt>やくそく</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"4:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"4:buddy":{"title":"メル","text":"ハトのバディ、メル。<ruby>方向<rt>ほうこう</rt></ruby>を<ruby>覚<rt>おぼ</rt></ruby>えるのが<ruby>上手<rt>じょうず</rt></ruby>で、<ruby>遠<rt>とお</rt></ruby>くへ<ruby>飛<rt>と</rt></ruby>んでも<ruby>帰<rt>かえ</rt></ruby>り<ruby>道<rt>みち</rt></ruby>が<ruby>分<rt>わ</rt></ruby>かるぞ。<ruby>郵便<rt>ゆうびん</rt></ruby>のお<ruby>手<rt>て</rt></ruby>つだいが<ruby>好<rt>す</rt></ruby>きだ！","label":"バディ","titleHtml":"メル"},"4:beast":{"title":"ビーストモード","text":"メルと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>空<rt>そら</rt></ruby>から<ruby>知<rt>し</rt></ruby>らせをとどける<ruby>姿<rt>すがた</rt></ruby>。<ruby>方向感覚<rt>ほうこうかんかく</rt></ruby>と<ruby>大<rt>おお</rt></ruby>きな<ruby>翼<rt>つばさ</rt></ruby>を<ruby>使<rt>つか</rt></ruby>い、<ruby>地上<rt>ちじょう</rt></ruby>の<ruby>道<rt>みち</rt></ruby>が<ruby>通<rt>とお</rt></ruby>れない<ruby>時<rt>とき</rt></ruby>も<ruby>仲間<rt>なかま</rt></ruby>のもとへ<ruby>飛<rt>と</rt></ruby>んでいくぞ！","titleHtml":"ビーストモード"},"5:robot":{"title":"ロボット","text":"きれい<ruby>好<rt>す</rt></ruby>きで、<ruby>使<rt>つか</rt></ruby>える<ruby>物<rt>もの</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にするロボット。こわれた<ruby>道具<rt>どうぐ</rt></ruby>を<ruby>直<rt>なお</rt></ruby>すのが<ruby>上手<rt>じょうず</rt></ruby>で、<ruby>仲間<rt>なかま</rt></ruby>にゴミの<ruby>分別<rt>ぶんべつ</rt></ruby>を<ruby>教<rt>おし</rt></ruby>えるぞ！","titleHtml":"ロボット"},"5:super-robot":{"title":"スーパーロボット","text":"いらなくなった<ruby>物<rt>もの</rt></ruby>から<ruby>再利用<rt>さいりよう</rt></ruby>できる<ruby>資源<rt>しげん</rt></ruby>を<ruby>見<rt>み</rt></ruby>つける<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>災害<rt>さいがい</rt></ruby>の<ruby>後<rt>あと</rt></ruby>にはがれきを<ruby>集<rt>あつ</rt></ruby>め、まちを<ruby>元気<rt>げんき</rt></ruby>にするぞ！","titleHtml":"スーパーロボット"},"5:equipment":{"title":"リサイクル・キャノン","text":"いらなくなった<ruby>材料<rt>ざいりょう</rt></ruby>をエネルギーに<ruby>変<rt>か</rt></ruby>え、<ruby>光<rt>ひかり</rt></ruby>の<ruby>玉<rt>たま</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つキャノン。<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>で<ruby>敵<rt>てき</rt></ruby>の<ruby>守<rt>まも</rt></ruby>りを<ruby>破<rt>やぶ</rt></ruby>り、<ruby>仲間<rt>なかま</rt></ruby>にエネルギーを<ruby>補給<rt>ほきゅう</rt></ruby>することもできるぞ！","label":"スペシャル装備","titleHtml":"リサイクル・キャノン"},"5:medal":{"title":"マスターメダル","text":"<ruby>資源<rt>しげん</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>と<ruby>工夫<rt>くふう</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。いらないと<ruby>思<rt>おも</rt></ruby>われた<ruby>物<rt>もの</rt></ruby>にも<ruby>使<rt>つか</rt></ruby>い<ruby>道<rt>みち</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけ、<ruby>未来<rt>みらい</rt></ruby>のために<ruby>努力<rt>どりょく</rt></ruby>した<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>をたたえるぞ！","titleHtml":"マスターメダル"},"5:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"5:buddy":{"title":"クルル","text":"アライグマのバディ、クルル。<ruby>器用<rt>きよう</rt></ruby>な<ruby>前足<rt>まえあし</rt></ruby>で<ruby>小<rt>ちい</rt></ruby>さな<ruby>部品<rt>ぶひん</rt></ruby>をひろうのが<ruby>上手<rt>じょうず</rt></ruby>だ。<ruby>使<rt>つか</rt></ruby>える<ruby>物<rt>もの</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるのが<ruby>大好<rt>だいす</rt></ruby>きだぞ！","label":"バディ","titleHtml":"クルル"},"5:beast":{"title":"ビーストモード","text":"クルルと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>器用<rt>きよう</rt></ruby>な<ruby>動<rt>うご</rt></ruby>きと<ruby>回収<rt>かいしゅう</rt></ruby>する<ruby>力<rt>ちから</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>大<rt>おお</rt></ruby>きなしっぽの<ruby>装置<rt>そうち</rt></ruby>で<ruby>散<rt>ち</rt></ruby>らばった<ruby>物<rt>もの</rt></ruby>を<ruby>集<rt>あつ</rt></ruby>め、せまい<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>資源<rt>しげん</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるぞ！","titleHtml":"ビーストモード"},"6:robot":{"title":"ロボット","text":"<ruby>仲間<rt>なかま</rt></ruby>にたよられるとうれしいロボット。<ruby>動<rt>うご</rt></ruby>けなくなった<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるとすぐに<ruby>手<rt>て</rt></ruby>をかし、<ruby>最後<rt>さいご</rt></ruby>まで<ruby>責任<rt>せきにん</rt></ruby>を<ruby>持<rt>も</rt></ruby>って<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"ロボット"},"6:super-robot":{"title":"スーパーロボット","text":"<ruby>重<rt>おも</rt></ruby>い<ruby>車<rt>くるま</rt></ruby>を<ruby>引<rt>ひ</rt></ruby>き<ruby>上<rt>あ</rt></ruby>げる<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>と、<ruby>安定<rt>あんてい</rt></ruby>した<ruby>足<rt>あし</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。ぬかるみや<ruby>急<rt>きゅう</rt></ruby>な<ruby>坂道<rt>さかみち</rt></ruby>でも、<ruby>動<rt>うご</rt></ruby>けなくなった<ruby>仲間<rt>なかま</rt></ruby>を<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>引<rt>ひ</rt></ruby>きもどすぞ！","titleHtml":"スーパーロボット"},"6:equipment":{"title":"レスキューフック・ランス","text":"<ruby>二本<rt>にほん</rt></ruby>のフックで<ruby>敵<rt>てき</rt></ruby>をつかまえ、<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>で<ruby>引<rt>ひ</rt></ruby>きよせる<ruby>装備<rt>そうび</rt></ruby>。<ruby>左右<rt>さゆう</rt></ruby>のフックを<ruby>自由<rt>じゆう</rt></ruby>に<ruby>動<rt>うご</rt></ruby>かし、<ruby>動<rt>うご</rt></ruby>けなくなった<ruby>仲間<rt>なかま</rt></ruby>を<ruby>救出<rt>きゅうしゅつ</rt></ruby>することもできるぞ！","label":"スペシャル装備","titleHtml":"レスキューフック・ランス"},"6:medal":{"title":"マスターメダル","text":"<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>すてない<ruby>強<rt>つよ</rt></ruby>い<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。どんなに<ruby>困難<rt>こんなん</rt></ruby>な<ruby>救助<rt>きゅうじょ</rt></ruby>でも、<ruby>最後<rt>さいご</rt></ruby>まであきらめずにやりとげた<ruby>君<rt>きみ</rt></ruby>の<ruby>努力<rt>どりょく</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"6:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"6:buddy":{"title":"ロックス","text":"サイのバディ、ロックス。かたい<ruby>体<rt>からだ</rt></ruby>と<ruby>力強<rt>ちからづよ</rt></ruby>い<ruby>足<rt>あし</rt></ruby>が<ruby>自<rt>じ</rt></ruby>まんだ。<ruby>仲間<rt>なかま</rt></ruby>と<ruby>協力<rt>きょうりょく</rt></ruby>するのが<ruby>好<rt>す</rt></ruby>きで、レッカー<ruby>車<rt>くるま</rt></ruby>の<ruby>荷物<rt>にもつ</rt></ruby>を<ruby>後<rt>うし</rt></ruby>ろからささえるぞ！","label":"バディ","titleHtml":"ロックス"},"6:beast":{"title":"ビーストモード","text":"ロックスと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>強<rt>つよ</rt></ruby>い<ruby>足<rt>あし</rt></ruby>とフックのような<ruby>角<rt>つの</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>背中<rt>せなか</rt></ruby>の<ruby>巻<rt>ま</rt></ruby>き<ruby>取<rt>と</rt></ruby>り<ruby>装置<rt>そうち</rt></ruby>も<ruby>使<rt>つか</rt></ruby>って、<ruby>巨大<rt>きょだい</rt></ruby>な<ruby>車<rt>くるま</rt></ruby>を<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>引<rt>ひ</rt></ruby>きよせるぞ！","titleHtml":"ビーストモード"},"13:robot":{"title":"ロボット","text":"<ruby>子<rt>こ</rt></ruby>どもたちと<ruby>遊<rt>あそ</rt></ruby>ぶのが<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>泣<rt>な</rt></ruby>いている<ruby>子<rt>こ</rt></ruby>を<ruby>楽<rt>たの</rt></ruby>しい<ruby>話<rt>はなし</rt></ruby>で<ruby>元気<rt>げんき</rt></ruby>づけ、みんなが<ruby>仲良<rt>なかよ</rt></ruby>くなれるように<ruby>見守<rt>みまも</rt></ruby>るぞ！","titleHtml":"ロボット"},"13:super-robot":{"title":"スーパーロボット","text":"<ruby>広<rt>ひろ</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>のきけんに<ruby>気<rt>き</rt></ruby>づき、<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>る<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>を<ruby>受<rt>う</rt></ruby>けても<ruby>仲間<rt>なかま</rt></ruby>をかばい、<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>案内<rt>あんない</rt></ruby>するぞ！","titleHtml":"スーパーロボット"},"13:equipment":{"title":"ハッピー・ガードウイング","text":"<ruby>大<rt>おお</rt></ruby>きな<ruby>羽<rt>はね</rt></ruby>を<ruby>広<rt>ひろ</rt></ruby>げると<ruby>光<rt>ひかり</rt></ruby>のかべができ、<ruby>敵<rt>てき</rt></ruby>の<ruby>攻撃<rt>こうげき</rt></ruby>を<ruby>防<rt>ふせ</rt></ruby>ぐ<ruby>装備<rt>そうび</rt></ruby>。<ruby>羽<rt>はね</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>で<ruby>空<rt>そら</rt></ruby>を<ruby>飛<rt>と</rt></ruby>び、<ruby>仲間<rt>なかま</rt></ruby>を<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>所<rt>ところ</rt></ruby>へ<ruby>運<rt>はこ</rt></ruby>ぶぞ！","label":"スペシャル装備","titleHtml":"ハッピー・ガードウイング"},"13:medal":{"title":"マスターメダル","text":"<ruby>安心<rt>あんしん</rt></ruby>と<ruby>笑顔<rt>えがお</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>小<rt>ちい</rt></ruby>さな<ruby>仲間<rt>なかま</rt></ruby>の<ruby>成長<rt>せいちょう</rt></ruby>を<ruby>喜<rt>よろこ</rt></ruby>び、いつもやさしく<ruby>見守<rt>みまも</rt></ruby>ってきた<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>にこたえて<ruby>温<rt>あたた</rt></ruby>かく<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"13:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"13:buddy":{"title":"パンタ","text":"パンダのバディ、パンタ。のんびりした<ruby>性格<rt>せいかく</rt></ruby>で、<ruby>仲間<rt>なかま</rt></ruby>と<ruby>遊<rt>あそ</rt></ruby>んだり<ruby>休<rt>やす</rt></ruby>んだりするのが<ruby>大好<rt>だいす</rt></ruby>きだ。<ruby>子<rt>こ</rt></ruby>どもたちを<ruby>笑顔<rt>えがお</rt></ruby>にしてくれるぞ！","label":"バディ","titleHtml":"パンタ"},"13:beast":{"title":"ビーストモード","text":"パンタと<ruby>合体<rt>がったい</rt></ruby>し、かたい<ruby>体<rt>からだ</rt></ruby>と<ruby>高<rt>たか</rt></ruby>い<ruby>防御力<rt>ぼうぎょりょく</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>大<rt>おお</rt></ruby>きな<ruby>体<rt>からだ</rt></ruby>で<ruby>仲間<rt>なかま</rt></ruby>をかばい、きけんな<ruby>場所<rt>ばしょ</rt></ruby>からの<ruby>避難<rt>ひなん</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"ビーストモード"},"14:robot":{"title":"ロボット","text":"<ruby>初<rt>はじ</rt></ruby>めての<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>出<rt>で</rt></ruby>かけるのが<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>新<rt>あたら</rt></ruby>しい<ruby>発見<rt>はっけん</rt></ruby>にわくわくし、まちの<ruby>歴史<rt>れきし</rt></ruby>や<ruby>景色<rt>けしき</rt></ruby>を<ruby>仲間<rt>なかま</rt></ruby>に<ruby>教<rt>おし</rt></ruby>えるぞ！","titleHtml":"ロボット"},"14:super-robot":{"title":"スーパーロボット","text":"<ruby>広<rt>ひろ</rt></ruby>い<ruby>土地<rt>とち</rt></ruby>の<ruby>地形<rt>ちけい</rt></ruby>を<ruby>覚<rt>おぼ</rt></ruby>え、<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>道<rt>みち</rt></ruby>を<ruby>見<rt>み</rt></ruby>つける<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>仲間<rt>なかま</rt></ruby>が<ruby>知<rt>し</rt></ruby>らない<ruby>場所<rt>ばしょ</rt></ruby>でまよっても、<ruby>目的地<rt>もくてきち</rt></ruby>まで<ruby>案内<rt>あんない</rt></ruby>するぞ！","titleHtml":"スーパーロボット"},"14:equipment":{"title":"ガイディング・シールド","text":"<ruby>敵<rt>てき</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>を<ruby>受<rt>う</rt></ruby>け<ruby>止<rt>と</rt></ruby>め、<ruby>衝撃<rt>しょうげき</rt></ruby>を<ruby>吸収<rt>きゅうしゅう</rt></ruby>するたて。まわりの<ruby>地形<rt>ちけい</rt></ruby>を<ruby>映<rt>うつ</rt></ruby>し<ruby>出<rt>だ</rt></ruby>し、<ruby>戦<rt>たたか</rt></ruby>いの<ruby>中<rt>なか</rt></ruby>でも<ruby>仲間<rt>なかま</rt></ruby>を<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>所<rt>ところ</rt></ruby>へみちびくぞ！","label":"スペシャル装備","titleHtml":"ガイディング・シールド"},"14:medal":{"title":"マスターメダル","text":"<ruby>新<rt>あたら</rt></ruby>しい<ruby>発見<rt>はっけん</rt></ruby>や<ruby>冒険<rt>ぼうけん</rt></ruby>を<ruby>楽<rt>たの</rt></ruby>しむ<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>知<rt>し</rt></ruby>らない<ruby>世界<rt>せかい</rt></ruby>へ<ruby>勇気<rt>ゆうき</rt></ruby>を<ruby>出<rt>だ</rt></ruby>して<ruby>進<rt>すす</rt></ruby>み、その<ruby>楽<rt>たの</rt></ruby>しさを<ruby>仲間<rt>なかま</rt></ruby>と<ruby>分<rt>わ</rt></ruby>け<ruby>合<rt>あ</rt></ruby>った<ruby>君<rt>きみ</rt></ruby>のために<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"14:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"14:buddy":{"title":"ジュエル","text":"クジャクのバディ、ジュエル。<ruby>美<rt>うつく</rt></ruby>しい<ruby>羽<rt>はね</rt></ruby>を<ruby>広<rt>ひろ</rt></ruby>げて<ruby>仲間<rt>なかま</rt></ruby>を<ruby>楽<rt>たの</rt></ruby>しませるぞ。<ruby>観光<rt>かんこう</rt></ruby>バスと<ruby>旅<rt>たび</rt></ruby>をして、めずらしい<ruby>景色<rt>けしき</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるのが<ruby>大好<rt>だいす</rt></ruby>き！","label":"バディ","titleHtml":"ジュエル"},"14:beast":{"title":"ビーストモード","text":"ジュエルと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>美<rt>うつく</rt></ruby>しい<ruby>尾羽<rt>おば</rt></ruby>を<ruby>広<rt>ひろ</rt></ruby>げた<ruby>姿<rt>すがた</rt></ruby>。<ruby>色<rt>いろ</rt></ruby>とりどりの<ruby>光<rt>ひかり</rt></ruby>を<ruby>放<rt>はな</rt></ruby>って<ruby>遠<rt>とお</rt></ruby>くからも<ruby>見<rt>み</rt></ruby>える<ruby>目印<rt>めじるし</rt></ruby>を<ruby>作<rt>つく</rt></ruby>り、<ruby>迷<rt>まよ</rt></ruby>った<ruby>仲間<rt>なかま</rt></ruby>を<ruby>集合場所<rt>しゅうごうばしょ</rt></ruby>へ<ruby>案内<rt>あんない</rt></ruby>するぞ！","titleHtml":"ビーストモード"},"12:robot":{"title":"ロボット","text":"<ruby>植物<rt>しょくぶつ</rt></ruby>や<ruby>水辺<rt>みずべ</rt></ruby>の<ruby>生<rt>い</rt></ruby>き<ruby>物<rt>もの</rt></ruby>が<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>元気<rt>げんき</rt></ruby>のない<ruby>花<rt>はな</rt></ruby>に<ruby>水<rt>みず</rt></ruby>をとどけるぞ。<ruby>水<rt>みず</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>に<ruby>使<rt>つか</rt></ruby>う<ruby>工夫<rt>くふう</rt></ruby>も<ruby>上手<rt>じょうず</rt></ruby>だ！","titleHtml":"ロボット"},"12:super-robot":{"title":"スーパーロボット","text":"<ruby>水<rt>みず</rt></ruby>の<ruby>量<rt>りょう</rt></ruby>や<ruby>流<rt>なが</rt></ruby>れを<ruby>自由<rt>じゆう</rt></ruby>に<ruby>調整<rt>ちょうせい</rt></ruby>できる<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>広<rt>ひろ</rt></ruby>い<ruby>土地<rt>とち</rt></ruby>を<ruby>冷<rt>ひ</rt></ruby>やしたり、かわいた<ruby>場所<rt>ばしょ</rt></ruby>に<ruby>水<rt>みず</rt></ruby>をとどけたりして<ruby>自然<rt>しぜん</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るぞ！","titleHtml":"スーパーロボット"},"12:equipment":{"title":"アクアノズル・キャノン","text":"<ruby>二<rt>ふた</rt></ruby>つのノズルから<ruby>強<rt>つよ</rt></ruby>い<ruby>水流<rt>すいりゅう</rt></ruby>を<ruby>放<rt>はな</rt></ruby>ち、<ruby>敵<rt>てき</rt></ruby>を<ruby>一気<rt>いっき</rt></ruby>にふき<ruby>飛<rt>と</rt></ruby>ばすキャノン。<ruby>水<rt>みず</rt></ruby>の<ruby>勢<rt>いきお</rt></ruby>いを<ruby>調整<rt>ちょうせい</rt></ruby>して、<ruby>火災<rt>かさい</rt></ruby>の<ruby>火<rt>ひ</rt></ruby>を<ruby>消<rt>け</rt></ruby>したりどろを<ruby>洗<rt>あら</rt></ruby>ったりできるぞ！","label":"スペシャル装備","titleHtml":"アクアノズル・キャノン"},"12:medal":{"title":"マスターメダル","text":"<ruby>自然<rt>しぜん</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り、<ruby>水<rt>みず</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>限<rt>かぎ</rt></ruby>りある<ruby>水<rt>みず</rt></ruby>をむだにせず、<ruby>緑豊<rt>みどりゆた</rt></ruby>かな<ruby>場所<rt>ばしょ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>の<ruby>努力<rt>どりょく</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"12:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"12:buddy":{"title":"ケロ","text":"カエルのバディ、ケロ。<ruby>高<rt>たか</rt></ruby>く<ruby>飛<rt>と</rt></ruby>び<ruby>上<rt>あ</rt></ruby>がるのが<ruby>得意<rt>とくい</rt></ruby>で、<ruby>水<rt>みず</rt></ruby>たまりで<ruby>遊<rt>あそ</rt></ruby>ぶと<ruby>大<rt>おお</rt></ruby>よろこびだ。<ruby>植物<rt>しょくぶつ</rt></ruby>に<ruby>水<rt>みず</rt></ruby>をとどけるのも<ruby>好<rt>す</rt></ruby>きだぞ！","label":"バディ","titleHtml":"ケロ"},"12:beast":{"title":"ビーストモード","text":"ケロと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>大<rt>おお</rt></ruby>きなジャンプ<ruby>力<rt>ちから</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>高<rt>たか</rt></ruby>い<ruby>段差<rt>だんさ</rt></ruby>も<ruby>飛<rt>と</rt></ruby>びこえ、<ruby>背中<rt>せなか</rt></ruby>の<ruby>二<rt>ふた</rt></ruby>つのノズルで<ruby>近<rt>ちか</rt></ruby>づきにくい<ruby>場所<rt>ばしょ</rt></ruby>にも<ruby>放水<rt>ほうすい</rt></ruby>できるぞ！","titleHtml":"ビーストモード"},"11:robot":{"title":"ロボット","text":"<ruby>仲間<rt>なかま</rt></ruby>が<ruby>元気<rt>げんき</rt></ruby>に<ruby>動<rt>うご</rt></ruby>けるよう<ruby>気<rt>き</rt></ruby>を<ruby>配<rt>くば</rt></ruby>るロボット。エネルギーを<ruby>確認<rt>かくにん</rt></ruby>し、<ruby>旅<rt>たび</rt></ruby>に<ruby>出<rt>で</rt></ruby>る<ruby>仲間<rt>なかま</rt></ruby>の<ruby>準備<rt>じゅんび</rt></ruby>を<ruby>手<rt>て</rt></ruby>つだうぞ！","titleHtml":"ロボット"},"11:super-robot":{"title":"スーパーロボット","text":"<ruby>大<rt>おお</rt></ruby>きなタンクにたくさんのエネルギーをためる<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>長<rt>なが</rt></ruby>い<ruby>時間<rt>じかん</rt></ruby><ruby>活動<rt>かつどう</rt></ruby>してつかれた<ruby>仲間<rt>なかま</rt></ruby>に<ruby>力<rt>ちから</rt></ruby>を<ruby>補給<rt>ほきゅう</rt></ruby>し、<ruby>救助<rt>きゅうじょ</rt></ruby>の<ruby>仕事<rt>しごと</rt></ruby>を<ruby>支<rt>ささ</rt></ruby>えるぞ！","titleHtml":"スーパーロボット"},"11:equipment":{"title":"フューエル・キャノン","text":"ためたエネルギーを<ruby>一気<rt>いっき</rt></ruby>に<ruby>解放<rt>かいほう</rt></ruby>し、<ruby>大<rt>おお</rt></ruby>きな<ruby>光<rt>ひかり</rt></ruby>の<ruby>玉<rt>たま</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つキャノン。<ruby>強<rt>つよ</rt></ruby>い<ruby>威力<rt>いりょく</rt></ruby>で<ruby>敵<rt>てき</rt></ruby>の<ruby>守<rt>まも</rt></ruby>りを<ruby>破<rt>やぶ</rt></ruby>り、<ruby>仲間<rt>なかま</rt></ruby>に<ruby>力<rt>ちから</rt></ruby>を<ruby>補給<rt>ほきゅう</rt></ruby>することもできるぞ！","label":"スペシャル装備","titleHtml":"フューエル・キャノン"},"11:medal":{"title":"マスターメダル","text":"<ruby>仲間<rt>なかま</rt></ruby>を<ruby>支<rt>ささ</rt></ruby>える<ruby>力<rt>ちから</rt></ruby>と<ruby>持久力<rt>じきゅうりょく</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>自分<rt>じぶん</rt></ruby>のためだけでなく、<ruby>仲間<rt>なかま</rt></ruby>のためにも<ruby>力<rt>ちから</rt></ruby>をため、<ruby>必要<rt>ひつよう</rt></ruby>な<ruby>時<rt>とき</rt></ruby>に<ruby>分<rt>わ</rt></ruby>け<ruby>合<rt>あ</rt></ruby>った<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>にこたえるぞ！","titleHtml":"マスターメダル"},"11:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"11:buddy":{"title":"バルーン","text":"クジラのバディ、バルーン。<ruby>遠<rt>とお</rt></ruby>くまでひびく<ruby>歌声<rt>うたごえ</rt></ruby>が<ruby>自<rt>じ</rt></ruby>まんだ。おだやかな<ruby>性格<rt>せいかく</rt></ruby>で、つかれた<ruby>仲間<rt>なかま</rt></ruby>を<ruby>歌<rt>うた</rt></ruby>で<ruby>元気<rt>げんき</rt></ruby>づけるぞ！","label":"バディ","titleHtml":"バルーン"},"11:beast":{"title":"ビーストモード","text":"バルーンと<ruby>合体<rt>がったい</rt></ruby>した<ruby>海<rt>うみ</rt></ruby>の<ruby>補給<rt>ほきゅう</rt></ruby>ロボット。クジラの<ruby>持久力<rt>じきゅうりょく</rt></ruby>と<ruby>大<rt>おお</rt></ruby>きなタンクを<ruby>生<rt>い</rt></ruby>かして<ruby>長<rt>なが</rt></ruby>い<ruby>距離<rt>きょり</rt></ruby>を<ruby>泳<rt>およ</rt></ruby>ぎ、<ruby>海<rt>うみ</rt></ruby>の<ruby>仲間<rt>なかま</rt></ruby>にエネルギーをとどけるぞ！","titleHtml":"ビーストモード"},"8:robot":{"title":"ロボット","text":"<ruby>物作<rt>ものづく</rt></ruby>りが<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>材料<rt>ざいりょう</rt></ruby>の<ruby>組<rt>く</rt></ruby>み<ruby>合<rt>あ</rt></ruby>わせを<ruby>考<rt>かんが</rt></ruby>え、<ruby>仲間<rt>なかま</rt></ruby>と<ruby>協力<rt>きょうりょく</rt></ruby>して<ruby>家<rt>いえ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ。<ruby>完成<rt>かんせい</rt></ruby>するととてもうれしそうだ！","titleHtml":"ロボット"},"8:super-robot":{"title":"スーパーロボット","text":"<ruby>特別<rt>とくべつ</rt></ruby>な<ruby>建築材料<rt>けんちくざいりょう</rt></ruby>をすばやく<ruby>作<rt>つく</rt></ruby>る<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。こわれた<ruby>道路<rt>どうろ</rt></ruby>を<ruby>修理<rt>しゅうり</rt></ruby>し、<ruby>仲間<rt>なかま</rt></ruby>が<ruby>安心<rt>あんしん</rt></ruby>して<ruby>歩<rt>ある</rt></ruby>ける<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ！","titleHtml":"スーパーロボット"},"8:equipment":{"title":"セメント・ハンマー","text":"<ruby>地面<rt>じめん</rt></ruby>がゆれるほどの<ruby>強<rt>つよ</rt></ruby>い<ruby>一撃<rt>いちげき</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つ<ruby>大<rt>おお</rt></ruby>きなハンマー。<ruby>敵<rt>てき</rt></ruby>のかたい<ruby>体<rt>からだ</rt></ruby>も<ruby>打<rt>う</rt></ruby>ちこわせるぞ！<ruby>力<rt>ちから</rt></ruby>を<ruby>調整<rt>ちょうせい</rt></ruby>して<ruby>材料<rt>ざいりょう</rt></ruby>や<ruby>地面<rt>じめん</rt></ruby>を<ruby>整<rt>ととの</rt></ruby>えることもできる。","label":"スペシャル装備","titleHtml":"セメント・ハンマー"},"8:medal":{"title":"マスターメダル","text":"<ruby>物<rt>もの</rt></ruby>を<ruby>作<rt>つく</rt></ruby>る<ruby>喜<rt>よろこ</rt></ruby>びと、<ruby>最後<rt>さいご</rt></ruby>まで<ruby>続<rt>つづ</rt></ruby>ける<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>小<rt>ちい</rt></ruby>さな<ruby>材料<rt>ざいりょう</rt></ruby>を<ruby>積<rt>つ</rt></ruby>み<ruby>重<rt>かさ</rt></ruby>ね、<ruby>大<rt>おお</rt></ruby>きな<ruby>物<rt>もの</rt></ruby>を<ruby>完成<rt>かんせい</rt></ruby>させた<ruby>君<rt>きみ</rt></ruby>の<ruby>努力<rt>どりょく</rt></ruby>をたたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"8:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"8:buddy":{"title":"マルボン","text":"アルマジロのバディ、マルボン。かたいせなかで<ruby>体<rt>からだ</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り、せまい<ruby>場所<rt>ばしょ</rt></ruby>を<ruby>探検<rt>たんけん</rt></ruby>するのが<ruby>大好<rt>だいす</rt></ruby>きだ。<ruby>工事<rt>こうじ</rt></ruby>を<ruby>見学<rt>けんがく</rt></ruby>するのも<ruby>好<rt>す</rt></ruby>きだぞ！","label":"バディ","titleHtml":"マルボン"},"8:beast":{"title":"ビーストモード","text":"マルボンと<ruby>合体<rt>がったい</rt></ruby>し、かたい<ruby>装甲<rt>そうこう</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>背中<rt>せなか</rt></ruby>を<ruby>丸<rt>まる</rt></ruby>めて<ruby>身<rt>み</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り、<ruby>工事<rt>こうじ</rt></ruby>へ<ruby>材料<rt>ざいりょう</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>んで<ruby>復旧<rt>ふっきゅう</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"ビーストモード"},"7:robot":{"title":"ロボット","text":"<ruby>細<rt>こま</rt></ruby>かな<ruby>作業<rt>さぎょう</rt></ruby>に<ruby>集中<rt>しゅうちゅう</rt></ruby>できるロボット。<ruby>荷物<rt>にもつ</rt></ruby>や<ruby>仲間<rt>なかま</rt></ruby>の<ruby>動<rt>うご</rt></ruby>きをよく<ruby>見<rt>み</rt></ruby>て、みんなと<ruby>協力<rt>きょうりょく</rt></ruby>して<ruby>安全<rt>あんぜん</rt></ruby>に<ruby>仕事<rt>しごと</rt></ruby>をするぞ！","titleHtml":"ロボット"},"7:super-robot":{"title":"スーパーロボット","text":"<ruby>遠<rt>とお</rt></ruby>くや<ruby>高<rt>たか</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>正確<rt>せいかく</rt></ruby>に<ruby>力<rt>ちから</rt></ruby>を<ruby>伝<rt>つた</rt></ruby>えることができる。<ruby>大<rt>おお</rt></ruby>きな<ruby>建物<rt>たてもの</rt></ruby>の<ruby>部品<rt>ぶひん</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>び、<ruby>手<rt>て</rt></ruby>がとどかない<ruby>場所<rt>ばしょ</rt></ruby>にいる<ruby>仲間<rt>なかま</rt></ruby>の<ruby>救出<rt>きゅうしゅつ</rt></ruby>もするぞ！","titleHtml":"スーパーロボット"},"7:equipment":{"title":"パワークレーン・アーム","text":"<ruby>長<rt>なが</rt></ruby>くのびるアームで<ruby>遠<rt>とお</rt></ruby>くの<ruby>敵<rt>てき</rt></ruby>をつかまえ、<ruby>力強<rt>ちからづよ</rt></ruby>く<ruby>投<rt>な</rt></ruby>げ<ruby>飛<rt>と</rt></ruby>ばす<ruby>装備<rt>そうび</rt></ruby>。<ruby>細<rt>こま</rt></ruby>かな<ruby>力<rt>ちから</rt></ruby>の<ruby>調整<rt>ちょうせい</rt></ruby>もでき、<ruby>高<rt>たか</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>にいる<ruby>仲間<rt>なかま</rt></ruby>の<ruby>救出<rt>きゅうしゅつ</rt></ruby>にも<ruby>役立<rt>やくだ</rt></ruby>つぞ！","label":"スペシャル装備","titleHtml":"パワークレーン・アーム"},"7:medal":{"title":"マスターメダル","text":"<ruby>正確<rt>せいかく</rt></ruby>な<ruby>仕事<rt>しごと</rt></ruby>と<ruby>協力<rt>きょうりょく</rt></ruby>する<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>大<rt>おお</rt></ruby>きな<ruby>仕事<rt>しごと</rt></ruby>にも<ruby>落<rt>お</rt></ruby>ち<ruby>着<rt>つ</rt></ruby>いて<ruby>取<rt>と</rt></ruby>り<ruby>組<rt>く</rt></ruby>み、<ruby>仲間<rt>なかま</rt></ruby>と<ruby>力<rt>ちから</rt></ruby>を<ruby>合<rt>あ</rt></ruby>わせて<ruby>完成<rt>かんせい</rt></ruby>させた<ruby>君<rt>きみ</rt></ruby>の<ruby>技術<rt>ぎじゅつ</rt></ruby>をたたえるぞ！","titleHtml":"マスターメダル"},"7:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"7:buddy":{"title":"キッキー","text":"キリンのバディ、キッキー。<ruby>長<rt>なが</rt></ruby>い<ruby>首<rt>くび</rt></ruby>で<ruby>遠<rt>とお</rt></ruby>くの<ruby>様子<rt>ようす</rt></ruby>を<ruby>見<rt>み</rt></ruby>わたすのが<ruby>上手<rt>じょうず</rt></ruby>だ。クレーン<ruby>車<rt>くるま</rt></ruby>が<ruby>高<rt>たか</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>で<ruby>作業<rt>さぎょう</rt></ruby>する<ruby>時<rt>とき</rt></ruby>に<ruby>見守<rt>みまも</rt></ruby>るぞ！","label":"バディ","titleHtml":"キッキー"},"7:beast":{"title":"ビーストモード","text":"キッキーと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>高<rt>たか</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>での<ruby>作業<rt>さぎょう</rt></ruby>が<ruby>上手<rt>じょうず</rt></ruby>になった<ruby>姿<rt>すがた</rt></ruby>。<ruby>長<rt>なが</rt></ruby>い<ruby>首<rt>くび</rt></ruby>で<ruby>遠<rt>とお</rt></ruby>くを<ruby>確認<rt>かくにん</rt></ruby>し、しっぽのクレーンで<ruby>物<rt>もの</rt></ruby>を<ruby>運<rt>はこ</rt></ruby>んで<ruby>仲間<rt>なかま</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"ビーストモード"},"9:robot":{"title":"ロボット","text":"<ruby>力持<rt>ちからも</rt></ruby>ちで、むずかしい<ruby>仕事<rt>しごと</rt></ruby>にもねばり<ruby>強<rt>つよ</rt></ruby>く<ruby>取<rt>と</rt></ruby>り<ruby>組<rt>く</rt></ruby>むロボット。<ruby>大<rt>おお</rt></ruby>きな<ruby>石<rt>いし</rt></ruby>や<ruby>土<rt>つち</rt></ruby>を<ruby>動<rt>うご</rt></ruby>かし、<ruby>仲間<rt>なかま</rt></ruby>が<ruby>通<rt>とお</rt></ruby>れる<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るのが<ruby>得意<rt>とくい</rt></ruby>だ！","titleHtml":"ロボット"},"9:super-robot":{"title":"スーパーロボット","text":"たくさんの<ruby>土<rt>つち</rt></ruby>やすなを<ruby>動<rt>うご</rt></ruby>かせる<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>を<ruby>持<rt>も</rt></ruby>つ。<ruby>道<rt>みち</rt></ruby>をふさぐ<ruby>障害物<rt>しょうがいぶつ</rt></ruby>を<ruby>取<rt>と</rt></ruby>りのぞき、<ruby>災害<rt>さいがい</rt></ruby>で<ruby>道<rt>みち</rt></ruby>がなくなった<ruby>場所<rt>ばしょ</rt></ruby>にも<ruby>進<rt>すす</rt></ruby>めるぞ！","titleHtml":"スーパーロボット"},"9:equipment":{"title":"ドーザー・ブレード","text":"<ruby>二枚<rt>にまい</rt></ruby>のブレードで<ruby>敵<rt>てき</rt></ruby>の<ruby>攻撃<rt>こうげき</rt></ruby>を<ruby>受<rt>う</rt></ruby>け<ruby>流<rt>なが</rt></ruby>し、<ruby>強<rt>つよ</rt></ruby>い<ruby>力<rt>ちから</rt></ruby>でおし<ruby>飛<rt>と</rt></ruby>ばす<ruby>装備<rt>そうび</rt></ruby>。たくさんの<ruby>土砂<rt>どしゃ</rt></ruby>やじゃまな<ruby>物<rt>もの</rt></ruby>を<ruby>取<rt>と</rt></ruby>りのぞき、<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>れるぞ！","label":"スペシャル装備","titleHtml":"ドーザー・ブレード"},"9:medal":{"title":"マスターメダル","text":"<ruby>新<rt>あたら</rt></ruby>しい<ruby>道<rt>みち</rt></ruby>を<ruby>切<rt>き</rt></ruby>り<ruby>開<rt>ひら</rt></ruby>く<ruby>勇気<rt>ゆうき</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。どんな<ruby>困難<rt>こんなん</rt></ruby>にもくじけず、<ruby>仲間<rt>なかま</rt></ruby>のために<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>のねばり<ruby>強<rt>つよ</rt></ruby>さをたたえるぞ！","titleHtml":"マスターメダル"},"9:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"9:buddy":{"title":"カブト","text":"カブトムシのバディ、カブト。<ruby>大<rt>おお</rt></ruby>きな<ruby>角<rt>つの</rt></ruby>で<ruby>物<rt>もの</rt></ruby>を<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げるのが<ruby>得意<rt>とくい</rt></ruby>だ。<ruby>小<rt>ちい</rt></ruby>さな<ruby>体<rt>からだ</rt></ruby>でも<ruby>力持<rt>ちからも</rt></ruby>ちで、ブルドーザーと<ruby>力比<rt>ちからくら</rt></ruby>べをするのが<ruby>大好<rt>だいす</rt></ruby>き！","label":"バディ","titleHtml":"カブト"},"9:beast":{"title":"ビーストモード","text":"カブトと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>大<rt>おお</rt></ruby>きな<ruby>角<rt>つの</rt></ruby>と<ruby>六本<rt>ろっぽん</rt></ruby>の<ruby>力強<rt>ちからづよ</rt></ruby>い<ruby>足<rt>あし</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>固<rt>かた</rt></ruby>い<ruby>障害物<rt>しょうがいぶつ</rt></ruby>を<ruby>持<rt>も</rt></ruby>ち<ruby>上<rt>あ</rt></ruby>げ、<ruby>背中<rt>せなか</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きな<ruby>板<rt>いた</rt></ruby>で<ruby>険<rt>けわ</rt></ruby>しい<ruby>土地<rt>とち</rt></ruby>に<ruby>新<rt>あたら</rt></ruby>しい<ruby>道<rt>みち</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ！","titleHtml":"ビーストモード"},"10:robot":{"title":"ロボット","text":"ゆっくりでもていねいに<ruby>仕事<rt>しごと</rt></ruby>を<ruby>進<rt>すす</rt></ruby>めるロボット。でこぼこの<ruby>場所<rt>ばしょ</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけると、<ruby>仲間<rt>なかま</rt></ruby>が<ruby>歩<rt>ある</rt></ruby>きやすいように<ruby>地面<rt>じめん</rt></ruby>を<ruby>平<rt>たい</rt></ruby>らにするぞ！","titleHtml":"ロボット"},"10:super-robot":{"title":"スーパーロボット","text":"<ruby>地面<rt>じめん</rt></ruby>の<ruby>固<rt>かた</rt></ruby>さを<ruby>感<rt>かん</rt></ruby>じ<ruby>取<rt>と</rt></ruby>り、<ruby>力<rt>ちから</rt></ruby>を<ruby>調整<rt>ちょうせい</rt></ruby>して<ruby>広<rt>ひろ</rt></ruby>い<ruby>土地<rt>とち</rt></ruby>を<ruby>固<rt>かた</rt></ruby>める。<ruby>重<rt>おも</rt></ruby>い<ruby>仲間<rt>なかま</rt></ruby>が<ruby>通<rt>とお</rt></ruby>ってもしずみにくい、しっかりした<ruby>道路<rt>どうろ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>るぞ！","titleHtml":"スーパーロボット"},"10:equipment":{"title":"ローリング・ブレイカー","text":"<ruby>高速回転<rt>こうそくかいてん</rt></ruby>する<ruby>大<rt>おお</rt></ruby>きなローラーで<ruby>敵<rt>てき</rt></ruby>のかたい<ruby>体<rt>からだ</rt></ruby>を<ruby>打<rt>う</rt></ruby>ちこわす<ruby>装備<rt>そうび</rt></ruby>。<ruby>回転<rt>かいてん</rt></ruby>の<ruby>勢<rt>いきお</rt></ruby>いを<ruby>調整<rt>ちょうせい</rt></ruby>すれば、でこぼこの<ruby>地面<rt>じめん</rt></ruby>を<ruby>平<rt>たい</rt></ruby>らに<ruby>整<rt>ととの</rt></ruby>えられるぞ！","label":"スペシャル装備","titleHtml":"ローリング・ブレイカー"},"10:medal":{"title":"マスターメダル","text":"ていねいな<ruby>仕事<rt>しごと</rt></ruby>と<ruby>確<rt>たし</rt></ruby>かな<ruby>土台<rt>どだい</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>目立<rt>めだ</rt></ruby>たない<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>手<rt>て</rt></ruby>をぬかず、みんなの<ruby>安全<rt>あんぜん</rt></ruby>を<ruby>支<rt>ささ</rt></ruby>えてきた<ruby>君<rt>きみ</rt></ruby>の<ruby>努力<rt>どりょく</rt></ruby>をたたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"10:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"10:buddy":{"title":"ジャンボ","text":"ゾウのバディ、ジャンボ。<ruby>長<rt>なが</rt></ruby>い<ruby>鼻<rt>はな</rt></ruby>で<ruby>物<rt>もの</rt></ruby>をつかむのが<ruby>得意<rt>とくい</rt></ruby>で、<ruby>落<rt>お</rt></ruby>ち<ruby>着<rt>つ</rt></ruby>いた<ruby>性格<rt>せいかく</rt></ruby>だ。まちの<ruby>道<rt>みち</rt></ruby>をきれいにするのが<ruby>好<rt>す</rt></ruby>きだぞ！","label":"バディ","titleHtml":"ジャンボ"},"10:beast":{"title":"ビーストモード","text":"ジャンボと<ruby>合体<rt>がったい</rt></ruby>した<ruby>大<rt>おお</rt></ruby>きく<ruby>力強<rt>ちからづよ</rt></ruby>い<ruby>姿<rt>すがた</rt></ruby>。<ruby>長<rt>なが</rt></ruby>い<ruby>鼻<rt>はな</rt></ruby>で<ruby>作業<rt>さぎょう</rt></ruby>のじゃまになる<ruby>物<rt>もの</rt></ruby>を<ruby>移動<rt>いどう</rt></ruby>させ、<ruby>前足<rt>まえあし</rt></ruby>の<ruby>大<rt>おお</rt></ruby>きなローラーで<ruby>地面<rt>じめん</rt></ruby>を<ruby>固<rt>かた</rt></ruby>めるぞ！","titleHtml":"ビーストモード"},"15:robot":{"title":"ロボット","text":"<ruby>負<rt>ま</rt></ruby>けずぎらいで、<ruby>新<rt>あたら</rt></ruby>しい<ruby>記録<rt>きろく</rt></ruby>にいどむのが<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>失敗<rt>しっぱい</rt></ruby>しても<ruby>練習<rt>れんしゅう</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>け、<ruby>速<rt>はや</rt></ruby>さも<ruby>動<rt>うご</rt></ruby>きも<ruby>上手<rt>じょうず</rt></ruby>になっていくぞ！","titleHtml":"ロボット"},"15:super-robot":{"title":"スーパーロボット","text":"ものすごい<ruby>加速力<rt>かそくりょく</rt></ruby>とすばやい<ruby>反応<rt>はんのう</rt></ruby>が<ruby>得意<rt>とくい</rt></ruby>だ。<ruby>動<rt>うご</rt></ruby>きの<ruby>速<rt>はや</rt></ruby>い<ruby>相手<rt>あいて</rt></ruby>にもすぐに<ruby>対応<rt>たいおう</rt></ruby>し、<ruby>急<rt>いそ</rt></ruby>いでいる<ruby>仲間<rt>なかま</rt></ruby>のもとへかけつけるぞ！","titleHtml":"スーパーロボット"},"15:equipment":{"title":"ターボ・ツインソード","text":"<ruby>二本<rt>にほん</rt></ruby>のソードを<ruby>高速<rt>こうそく</rt></ruby>でふり、いなずまのような<ruby>光<rt>ひかり</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つ<ruby>装備<rt>そうび</rt></ruby>。<ruby>連続攻撃<rt>れんぞくこうげき</rt></ruby>が<ruby>得意<rt>とくい</rt></ruby>で、<ruby>飛<rt>と</rt></ruby>んでくるエネルギーの<ruby>玉<rt>たま</rt></ruby>もはじき<ruby>返<rt>かえ</rt></ruby>すぞ！","label":"スペシャル装備","titleHtml":"ターボ・ツインソード"},"15:medal":{"title":"マスターメダル","text":"<ruby>挑戦<rt>ちょうせん</rt></ruby>する<ruby>心<rt>こころ</rt></ruby>と、もっと<ruby>上手<rt>じょうず</rt></ruby>になりたい<ruby>気持<rt>きも</rt></ruby>ちを<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>勝<rt>か</rt></ruby>つだけでなく、<ruby>自分<rt>じぶん</rt></ruby>の<ruby>限界<rt>げんかい</rt></ruby>をこえるために<ruby>努力<rt>どりょく</rt></ruby>した<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>にこたえるぞ！","titleHtml":"マスターメダル"},"15:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"15:buddy":{"title":"ライトニング","text":"チーターのバディ、ライトニング。<ruby>走<rt>はし</rt></ruby>り<ruby>出<rt>だ</rt></ruby>した<ruby>時<rt>とき</rt></ruby>の<ruby>加速力<rt>かそくりょく</rt></ruby>が<ruby>自<rt>じ</rt></ruby>まんだ。<ruby>短<rt>みじか</rt></ruby>いきょりのかけっこが<ruby>大好<rt>だいす</rt></ruby>きで、フォーミュラカーと<ruby>競走<rt>きょうそう</rt></ruby>するぞ！","label":"バディ","titleHtml":"ライトニング"},"15:beast":{"title":"ビーストモード","text":"ライトニングと<ruby>合体<rt>がったい</rt></ruby>し、チーターのしなやかな<ruby>体<rt>からだ</rt></ruby>とすごい<ruby>加速力<rt>かそくりょく</rt></ruby>を<ruby>手<rt>て</rt></ruby>に<ruby>入<rt>い</rt></ruby>れた<ruby>姿<rt>すがた</rt></ruby>。<ruby>急<rt>きゅう</rt></ruby>に<ruby>方向<rt>ほうこう</rt></ruby>を<ruby>変<rt>か</rt></ruby>えながら、<ruby>全速力<rt>ぜんそくりょく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けるぞ！","titleHtml":"ビーストモード"},"16:robot":{"title":"ロボット","text":"<ruby>身軽<rt>みがる</rt></ruby>で<ruby>集中力<rt>しゅうちゅうりょく</rt></ruby>のあるロボット。せまい<ruby>場所<rt>ばしょ</rt></ruby>をすばやく<ruby>通<rt>とお</rt></ruby>り、<ruby>仲間<rt>なかま</rt></ruby>と<ruby>練習<rt>れんしゅう</rt></ruby>を<ruby>重<rt>かさ</rt></ruby>ねて<ruby>新<rt>あたら</rt></ruby>しい<ruby>技<rt>わざ</rt></ruby>を<ruby>身<rt>み</rt></ruby>につけるぞ！","titleHtml":"ロボット"},"16:super-robot":{"title":"スーパーロボット","text":"すぐれたバランス<ruby>感覚<rt>かんかく</rt></ruby>で、<ruby>速<rt>はや</rt></ruby>く<ruby>動<rt>うご</rt></ruby>いても<ruby>正確<rt>せいかく</rt></ruby>に<ruby>行動<rt>こうどう</rt></ruby>できる。じゃまな<ruby>物<rt>もの</rt></ruby>が<ruby>多<rt>おお</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>もすばやく<ruby>進<rt>すす</rt></ruby>み、<ruby>仲間<rt>なかま</rt></ruby>の<ruby>救助<rt>きゅうじょ</rt></ruby>に<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"スーパーロボット"},"16:equipment":{"title":"スピード・スピア","text":"<ruby>両<rt>りょう</rt></ruby>はしにエネルギーを<ruby>集中<rt>しゅうちゅう</rt></ruby>させ、すばやくつくことができるやり。<ruby>高速回転<rt>こうそくかいてん</rt></ruby>させれば、<ruby>敵<rt>てき</rt></ruby>の<ruby>攻撃<rt>こうげき</rt></ruby>から<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>れるぞ！","label":"スペシャル装備","titleHtml":"スピード・スピア"},"16:medal":{"title":"マスターメダル","text":"<ruby>集中力<rt>しゅうちゅうりょく</rt></ruby>と<ruby>技<rt>わざ</rt></ruby>を<ruby>大切<rt>たいせつ</rt></ruby>にする<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>速<rt>はや</rt></ruby>さだけにたよらず、<ruby>一<rt>ひと</rt></ruby>つ<ruby>一<rt>ひと</rt></ruby>つの<ruby>動<rt>うご</rt></ruby>きを<ruby>練習<rt>れんしゅう</rt></ruby>し、<ruby>挑戦<rt>ちょうせん</rt></ruby>を<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>の<ruby>努力<rt>どりょく</rt></ruby>をたたえるぞ！","titleHtml":"マスターメダル"},"16:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"16:buddy":{"title":"ファルク","text":"ハヤブサのバディ、ファルク。<ruby>空<rt>そら</rt></ruby>から<ruby>急降下<rt>きゅうこうか</rt></ruby>する<ruby>速<rt>はや</rt></ruby>さが<ruby>自<rt>じ</rt></ruby>まんだ。<ruby>動<rt>うご</rt></ruby>く<ruby>物<rt>もの</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけるのが<ruby>上手<rt>じょうず</rt></ruby>で、レーシングバイクと<ruby>競走<rt>きょうそう</rt></ruby>するぞ！","label":"バディ","titleHtml":"ファルク"},"16:beast":{"title":"ビーストモード","text":"ファルクと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>急加速<rt>きゅうかそく</rt></ruby>できる<ruby>姿<rt>すがた</rt></ruby>。<ruby>高<rt>たか</rt></ruby>い<ruby>空<rt>そら</rt></ruby>から<ruby>目的地<rt>もくてきち</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけ、すばやく<ruby>方向<rt>ほうこう</rt></ruby>を<ruby>変<rt>か</rt></ruby>えながら<ruby>風<rt>かぜ</rt></ruby>を<ruby>切<rt>き</rt></ruby>って<ruby>仲間<rt>なかま</rt></ruby>のもとへ<ruby>飛<rt>と</rt></ruby>ぶぞ！","titleHtml":"ビーストモード"},"17:robot":{"title":"ロボット","text":"<ruby>寒<rt>さむ</rt></ruby>さに<ruby>強<rt>つよ</rt></ruby>く、<ruby>雪<rt>ゆき</rt></ruby>の<ruby>世界<rt>せかい</rt></ruby>が<ruby>大好<rt>だいす</rt></ruby>きなロボット。<ruby>雪<rt>ゆき</rt></ruby>が<ruby>強<rt>つよ</rt></ruby>くふる<ruby>日<rt>ひ</rt></ruby>も<ruby>仲間<rt>なかま</rt></ruby>を<ruby>気<rt>き</rt></ruby>にかけ、うもれた<ruby>物<rt>もの</rt></ruby>をさがして<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>道<rt>みち</rt></ruby>を<ruby>教<rt>おし</rt></ruby>えるぞ！","titleHtml":"ロボット"},"17:super-robot":{"title":"スーパーロボット","text":"とても<ruby>寒<rt>さむ</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>力<rt>ちから</rt></ruby>を<ruby>発揮<rt>はっき</rt></ruby>するロボット。<ruby>深<rt>ふか</rt></ruby>い<ruby>雪<rt>ゆき</rt></ruby>を<ruby>進<rt>すす</rt></ruby>み、<ruby>動<rt>うご</rt></ruby>けなくなった<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけて<ruby>安全<rt>あんぜん</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>へ<ruby>運<rt>はこ</rt></ruby>ぶぞ！","titleHtml":"スーパーロボット"},"17:equipment":{"title":"フロスト・スラスター","text":"<ruby>二<rt>ふた</rt></ruby>つの<ruby>装備<rt>そうび</rt></ruby>から<ruby>冷気<rt>れいき</rt></ruby>をふき<ruby>出<rt>だ</rt></ruby>し、<ruby>敵<rt>てき</rt></ruby>の<ruby>体<rt>からだ</rt></ruby>をこおらせて<ruby>動<rt>うご</rt></ruby>けなくするぞ！<ruby>冷気<rt>れいき</rt></ruby>を<ruby>放<rt>はな</rt></ruby>つ<ruby>力<rt>ちから</rt></ruby>で、<ruby>雪<rt>ゆき</rt></ruby>や<ruby>氷<rt>こおり</rt></ruby>の<ruby>上<rt>うえ</rt></ruby>を<ruby>高速<rt>こうそく</rt></ruby>で<ruby>走<rt>はし</rt></ruby>ることもできる。","label":"スペシャル装備","titleHtml":"フロスト・スラスター"},"17:medal":{"title":"マスターメダル","text":"<ruby>寒<rt>さむ</rt></ruby>さに<ruby>負<rt>ま</rt></ruby>けない<ruby>心<rt>こころ</rt></ruby>と<ruby>助<rt>たす</rt></ruby>け<ruby>合<rt>あ</rt></ruby>う<ruby>気持<rt>きも</rt></ruby>ちを<ruby>表<rt>あらわ</rt></ruby>すメダル。どんなに<ruby>厳<rt>きび</rt></ruby>しい<ruby>時<rt>とき</rt></ruby>も<ruby>希望<rt>きぼう</rt></ruby>を<ruby>失<rt>うしな</rt></ruby>わず、<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>り<ruby>続<rt>つづ</rt></ruby>けた<ruby>君<rt>きみ</rt></ruby>の<ruby>勇気<rt>ゆうき</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"17:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"17:buddy":{"title":"ブラン","text":"ホッキョクグマのバディ、ブラン。<ruby>寒<rt>さむ</rt></ruby>さに<ruby>強<rt>つよ</rt></ruby>く、<ruby>雪<rt>ゆき</rt></ruby>の<ruby>中<rt>なか</rt></ruby>で<ruby>遊<rt>あそ</rt></ruby>ぶのが<ruby>大好<rt>だいす</rt></ruby>きだ。<ruby>鼻<rt>はな</rt></ruby>がよく、<ruby>雪<rt>ゆき</rt></ruby>にかくれた<ruby>物<rt>もの</rt></ruby>を<ruby>発見<rt>はっけん</rt></ruby>して<ruby>知<rt>し</rt></ruby>らせるぞ！","label":"バディ","titleHtml":"ブラン"},"17:beast":{"title":"ビーストモード","text":"ブランと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>雪<rt>ゆき</rt></ruby>の<ruby>中<rt>なか</rt></ruby>での<ruby>救助<rt>きゅうじょ</rt></ruby>が<ruby>得意<rt>とくい</rt></ruby>になった<ruby>姿<rt>すがた</rt></ruby>。<ruby>広<rt>ひろ</rt></ruby>い<ruby>足<rt>あし</rt></ruby>とベルトのような<ruby>足回<rt>あしまわ</rt></ruby>りで<ruby>深<rt>ふか</rt></ruby>い<ruby>雪<rt>ゆき</rt></ruby>を<ruby>進<rt>すす</rt></ruby>み、すぐれた<ruby>鼻<rt>はな</rt></ruby>で<ruby>仲間<rt>なかま</rt></ruby>を<ruby>探<rt>さが</rt></ruby>し<ruby>出<rt>だ</rt></ruby>すぞ！","titleHtml":"ビーストモード"},"18:robot":{"title":"ロボット","text":"<ruby>高<rt>たか</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>から<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見守<rt>みまも</rt></ruby>るロボット。<ruby>観察力<rt>かんさつりょく</rt></ruby>があり、<ruby>危険<rt>きけん</rt></ruby>に<ruby>気<rt>き</rt></ruby>づくとすぐに<ruby>知<rt>し</rt></ruby>らせるぞ。<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>細<rt>こま</rt></ruby>かく<ruby>動<rt>うご</rt></ruby>くのも<ruby>上手<rt>じょうず</rt></ruby>だ！","titleHtml":"ロボット"},"18:super-robot":{"title":"スーパーロボット","text":"<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>安定<rt>あんてい</rt></ruby>した<ruby>動<rt>うご</rt></ruby>きをしながら<ruby>広<rt>ひろ</rt></ruby>い<ruby>場所<rt>ばしょ</rt></ruby>を<ruby>調査<rt>ちょうさ</rt></ruby>できる。<ruby>地上<rt>ちじょう</rt></ruby>から<ruby>近<rt>ちか</rt></ruby>づけない<ruby>場所<rt>ばしょ</rt></ruby>でも<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけ、<ruby>助<rt>たす</rt></ruby>けに<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"スーパーロボット"},"18:equipment":{"title":"スカイ・シューター","text":"<ruby>二<rt>ふた</rt></ruby>つの<ruby>発射口<rt>はっしゃこう</rt></ruby>からビームを<ruby>連続<rt>れんぞく</rt></ruby>で<ruby>放<rt>はな</rt></ruby>ち、<ruby>空<rt>そら</rt></ruby>の<ruby>敵<rt>てき</rt></ruby>をむかえうつ<ruby>装備<rt>そうび</rt></ruby>。<ruby>暗<rt>くら</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>を<ruby>照<rt>て</rt></ruby>らし、<ruby>仲間<rt>なかま</rt></ruby>に<ruby>合図<rt>あいず</rt></ruby>も<ruby>送<rt>おく</rt></ruby>れるぞ！","label":"スペシャル装備","titleHtml":"スカイ・シューター"},"18:medal":{"title":"マスターメダル","text":"<ruby>観察<rt>かんさつ</rt></ruby>する<ruby>力<rt>ちから</rt></ruby>と<ruby>冷静<rt>れいせい</rt></ruby>に<ruby>考<rt>かんが</rt></ruby>える<ruby>心<rt>こころ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>周<rt>まわ</rt></ruby>りをよく<ruby>見<rt>み</rt></ruby>て<ruby>危険<rt>きけん</rt></ruby>に<ruby>気<rt>き</rt></ruby>づき、<ruby>仲間<rt>なかま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>るために<ruby>行動<rt>こうどう</rt></ruby>した<ruby>君<rt>きみ</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>をたたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"18:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"18:buddy":{"title":"アクセル","text":"トンボのバディ、アクセル。<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>急<rt>きゅう</rt></ruby>に<ruby>止<rt>と</rt></ruby>まったり<ruby>方向<rt>ほうこう</rt></ruby>を<ruby>変<rt>か</rt></ruby>えたりするのが<ruby>上手<rt>じょうず</rt></ruby>だ。ヘリコプターと<ruby>飛<rt>と</rt></ruby>びながら<ruby>仲間<rt>なかま</rt></ruby>を<ruby>見守<rt>みまも</rt></ruby>るぞ！","label":"バディ","titleHtml":"アクセル"},"18:beast":{"title":"ビーストモード","text":"アクセルと<ruby>合体<rt>がったい</rt></ruby>し、<ruby>四枚<rt>よんまい</rt></ruby>の<ruby>羽<rt>はね</rt></ruby>で<ruby>自由<rt>じゆう</rt></ruby>に<ruby>飛<rt>と</rt></ruby>ぶ<ruby>姿<rt>すがた</rt></ruby>。<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>急停止<rt>きゅうていし</rt></ruby>や<ruby>方向転換<rt>ほうこうてんかん</rt></ruby>ができ、せまい<ruby>所<rt>ところ</rt></ruby>でも<ruby>仲間<rt>なかま</rt></ruby>を<ruby>助<rt>たす</rt></ruby>けるぞ！","titleHtml":"ビーストモード"},"19:robot":{"title":"ロボット","text":"<ruby>広<rt>ひろ</rt></ruby>い<ruby>世界<rt>せかい</rt></ruby>にあこがれる<ruby>旅<rt>たび</rt></ruby><ruby>好<rt>ず</rt></ruby>きのロボット。<ruby>地図<rt>ちず</rt></ruby>を<ruby>見<rt>み</rt></ruby>て<ruby>新<rt>あたら</rt></ruby>しい<ruby>行<rt>い</rt></ruby>き<ruby>先<rt>さき</rt></ruby>を<ruby>考<rt>かんが</rt></ruby>え、<ruby>遠<rt>とお</rt></ruby>くの<ruby>仲間<rt>なかま</rt></ruby>に<ruby>会<rt>あ</rt></ruby>いに<ruby>行<rt>い</rt></ruby>くのを<ruby>楽<rt>たの</rt></ruby>しみにしているぞ！","titleHtml":"ロボット"},"19:super-robot":{"title":"スーパーロボット","text":"<ruby>強<rt>つよ</rt></ruby>い<ruby>飛行能力<rt>ひこうのうりょく</rt></ruby>で<ruby>長<rt>なが</rt></ruby>いきょりを<ruby>一気<rt>いっき</rt></ruby>に<ruby>移動<rt>いどう</rt></ruby>できる。<ruby>広<rt>ひろ</rt></ruby>い<ruby>空<rt>そら</rt></ruby>から<ruby>周<rt>まわ</rt></ruby>りを<ruby>見<rt>み</rt></ruby>わたし、<ruby>遠<rt>とお</rt></ruby>くで<ruby>仲間<rt>なかま</rt></ruby>がこまった<ruby>時<rt>とき</rt></ruby>も<ruby>助<rt>たす</rt></ruby>けに<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"スーパーロボット"},"19:equipment":{"title":"ジェット・ニンジャスター","text":"<ruby>高速回転<rt>こうそくかいてん</rt></ruby>しながら<ruby>空<rt>そら</rt></ruby>を<ruby>飛<rt>と</rt></ruby>び、<ruby>敵<rt>てき</rt></ruby>のかたい<ruby>体<rt>からだ</rt></ruby>を<ruby>切<rt>き</rt></ruby>りさく<ruby>手裏剣<rt>しゅりけん</rt></ruby>。<ruby>空中<rt>くうちゅう</rt></ruby>で<ruby>方向<rt>ほうこう</rt></ruby>を<ruby>変<rt>か</rt></ruby>え、<ruby>仲間<rt>なかま</rt></ruby>に<ruby>向<rt>む</rt></ruby>かう<ruby>敵<rt>てき</rt></ruby>の<ruby>力<rt>ちから</rt></ruby>をはじくこともできるぞ！","label":"スペシャル装備","titleHtml":"ジェット・ニンジャスター"},"19:medal":{"title":"マスターメダル","text":"<ruby>自由<rt>じゆう</rt></ruby>な<ruby>心<rt>こころ</rt></ruby>と<ruby>大<rt>おお</rt></ruby>きな<ruby>夢<rt>ゆめ</rt></ruby>を<ruby>表<rt>あらわ</rt></ruby>すメダル。<ruby>広<rt>ひろ</rt></ruby>い<ruby>世界<rt>せかい</rt></ruby>へ<ruby>勇気<rt>ゆうき</rt></ruby>を<ruby>出<rt>だ</rt></ruby>して<ruby>進<rt>すす</rt></ruby>み、<ruby>遠<rt>とお</rt></ruby>くの<ruby>仲間<rt>なかま</rt></ruby>とのつながりを<ruby>大切<rt>たいせつ</rt></ruby>にした<ruby>君<rt>きみ</rt></ruby>の<ruby>心<rt>こころ</rt></ruby>にこたえて<ruby>光<rt>ひか</rt></ruby>るぞ！","titleHtml":"マスターメダル"},"19:egg":{"title":"ふしぎなたまご","text":"<ruby>不思議<rt>ふしぎ</rt></ruby>な<ruby>力<rt>ちから</rt></ruby>をひめたたまご。エネルギーを<ruby>送<rt>おく</rt></ruby>ると、<ruby>中<rt>なか</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>命<rt>いのち</rt></ruby>の<ruby>音<rt>おと</rt></ruby>が<ruby>聞<rt>き</rt></ruby>こえてくる。どんななかまが<ruby>生<rt>う</rt></ruby>まれるかな？","titleHtml":"ふしぎなたまご"},"19:buddy":{"title":"スカイホーク","text":"ワシのバディ、スカイホーク。<ruby>高<rt>たか</rt></ruby>い<ruby>空<rt>そら</rt></ruby>から<ruby>小<rt>ちい</rt></ruby>さな<ruby>物<rt>もの</rt></ruby>を<ruby>見<rt>み</rt></ruby>つける<ruby>視力<rt>しりょく</rt></ruby>が<ruby>自<rt>じ</rt></ruby>まんだ。<ruby>雲<rt>くも</rt></ruby>の<ruby>上<rt>うえ</rt></ruby>を<ruby>飛<rt>と</rt></ruby>び、<ruby>新<rt>あたら</rt></ruby>しい<ruby>景色<rt>けしき</rt></ruby>をさがすのが<ruby>好<rt>す</rt></ruby>きだ！","label":"バディ","titleHtml":"スカイホーク"},"19:beast":{"title":"ビーストモード","text":"スカイホークと<ruby>合体<rt>がったい</rt></ruby>した<ruby>大空<rt>おおぞら</rt></ruby>の<ruby>守<rt>まも</rt></ruby>り<ruby>手<rt>て</rt></ruby>。<ruby>大<rt>おお</rt></ruby>きな<ruby>翼<rt>つばさ</rt></ruby>とジェットの<ruby>力<rt>ちから</rt></ruby>で<ruby>高<rt>たか</rt></ruby>く<ruby>舞<rt>ま</rt></ruby>い<ruby>上<rt>あ</rt></ruby>がり、すぐれた<ruby>視力<rt>しりょく</rt></ruby>で<ruby>遠<rt>とお</rt></ruby>くの<ruby>危険<rt>きけん</rt></ruby>を<ruby>見<rt>み</rt></ruby>つけて<ruby>救助<rt>きゅうじょ</rt></ruby>に<ruby>向<rt>む</rt></ruby>かうぞ！","titleHtml":"ビーストモード"}});
   const characterInfoOrder = Object.freeze(["vehicle","robot","super-robot","equipment","medal","egg","buddy","beast"]);
+  // MQ-1: the texts live in scripts/character-info.js and are loaded after startup, or on the
+  // first tap if that comes earlier. app.js must not grow with the number of characters.
+  const characterInfoScriptPath = "./scripts/character-info.js";
+  const characterInfoLoadTimeoutMs = 8000;
+  let characterInfoEntries = null, characterInfoLoad = null;
+  function loadCharacterInfoEntries() {
+    // A file that arrived after its attempt had timed out is still good.
+    if (!characterInfoEntries && window.MQCharacterInfo) characterInfoEntries = window.MQCharacterInfo;
+    if (characterInfoEntries) return Promise.resolve(characterInfoEntries);
+    if (characterInfoLoad) return characterInfoLoad;
+    const script = document.createElement("script");
+    characterInfoLoad = new Promise((resolve, reject) => {
+      const timeoutId = setTimeout(() => reject(new Error("Character information timed out.")), characterInfoLoadTimeoutMs);
+      script.onload = () => { clearTimeout(timeoutId); if (window.MQCharacterInfo) resolve(window.MQCharacterInfo); else reject(new Error("Character information is empty.")); };
+      script.onerror = () => { clearTimeout(timeoutId); reject(new Error("Character information could not be loaded.")); };
+      script.src = characterInfoScriptPath;
+      script.async = true;
+      document.head.appendChild(script);
+    }).then(
+      (entries) => { characterInfoEntries = entries; return entries; },
+      // Forget the failed attempt so that the next tap tries again.
+      (error) => { characterInfoLoad = null; script.onload = script.onerror = null; script.remove(); throw error; }
+    );
+    return characterInfoLoad;
+  }
+  // Every character has a text for each of these categories, so a tap may open the sheet
+  // before the texts have arrived. Once they are here, the entry itself decides.
+  function characterInfoHasEntry(index, category) {
+    return characterInfoEntries ? Boolean(characterInfoEntries[index + ":" + category]) : characterInfoOrder.includes(category);
+  }
   const characterInfoPanelPath="./assets/ui/collection/character_info_panel.webp";
   let characterInfoPending=null, characterInfoDialog=null, characterInfoRequest=0, characterInfoPointerInput=true;
   document.addEventListener("pointerdown",()=>{characterInfoPointerInput=true;},true);
@@ -7592,6 +8185,7 @@
     if(!characterInfoDialog)return;
     const timer=characterInfoDialog.querySelector(".collection-time-panel");
     if(timer) characterInfoDialog.timerAnchor.replaceWith(timer);
+    restoreCollectionExitDialog();
     characterInfoDialog.close();
     characterInfoDialog.remove();
     characterInfoDialog=null;
@@ -7619,7 +8213,7 @@
   function characterInfoEligible(index,category){
     const p=vehicleProgress(index);
     const acquired=category==="egg"?p.egg:category==="buddy"?p.hatched:category==="beast"?isFused(p):collectionSceneQualifies(index,category);
-    return state.collectionMode==="browse" && !state.collectionClosing && !capsuleSelecting && acquired && Boolean(characterInfoEntries[index+":"+category]);
+    return state.collectionMode==="browse" && !state.collectionClosing && !capsuleSelecting && acquired && characterInfoHasEntry(index,category);
   }
   function characterInfoArt(index,category){
     return ({vehicle:vehicleArtworkPath,robot:robotArtworkPath,"super-robot":i=>vehicleProgress(i).stage>=5?equippedSuperRobotArtworkPath(i):superRobotArtworkPath(i),equipment:equipmentArtworkPath,medal:masterMedalArtworkPath,egg:eggArtworkPath,buddy:i=>window.BuddyHatch.get(i).src,beast:beastPath})[category](index);
@@ -7639,6 +8233,11 @@
   async function openCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
     const request=++characterInfoRequest;
+    if(!characterInfoEntries){
+      try{await loadCharacterInfoEntries();}
+      catch(error){recordVisualError("character-info-data",error);return;}
+      if(request!==characterInfoRequest||!characterInfoEligible(index,category)||!$(sourceScreen).classList.contains("active"))return;
+    }
     const entry=characterInfoEntries[index+":"+category];
     const stage=sourceScreen==="collection-detail-screen"?document.querySelector(".collection-detail-stage"):$("collection-stage");
     const dialog=document.createElement("dialog");
@@ -7646,7 +8245,7 @@
     if(category==="vehicle")dialog.classList.add("mq-info-vehicle");
     dialog.setAttribute("aria-label",entry.title);
     dialog.style.cssText="position:fixed;inset:auto;margin:0;max-width:none;max-height:none;border:0;padding:0;background:rgba(0,19,48,.84);color:white;overflow:hidden;touch-action:pan-y;";
-    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-close{position:absolute;top:28px;right:28px;z-index:10;width:56px;min-width:56px;height:65px;min-height:65px;padding:0;display:grid;place-items:center;border:2px solid #a5eaff;border-radius:12px;background:linear-gradient(#214e80,#0c294f);box-shadow:inset 0 0 12px rgba(255,255,255,.16),0 5px 0 #06152c,0 0 13px rgba(67,196,255,.35);color:#fff;line-height:1}.mq-info-canvas .mq-info-close>span{position:relative;display:block;width:29px;height:29px;flex:0 0 29px}.mq-info-canvas .mq-info-close>span::before,.mq-info-canvas .mq-info-close>span::after{content:"";position:absolute;top:13px;left:0;width:29px;height:3px;border-radius:2px;background:currentColor;transform:rotate(45deg)}.mq-info-canvas .mq-info-close>span::after{transform:rotate(-45deg)}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-close" type="button" aria-label="閉じる"><span aria-hidden="true"></span></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
+    dialog.innerHTML='<style>.mq-character-info::backdrop{background:transparent}.mq-info-underlying{visibility:hidden!important}.mq-info-canvas{position:absolute;left:0;top:0;width:1400px;height:1050px;transform:scale(var(--mq-scale));transform-origin:top left}.mq-info-art{position:absolute;left:12%;top:-1%;width:76%;height:70%;object-fit:contain;touch-action:pan-y;cursor:pointer}.mq-info-panel{position:absolute;left:12%;bottom:4%;width:76%;height:33%;box-sizing:border-box;padding:23px 49px 35px;display:flex;flex-direction:column;gap:12px;text-shadow:0 2px 3px #000}.mq-info-frame{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.mq-info-panel{isolation:isolate}.mq-info-heading{display:flex;align-items:center;gap:12px;height:70px;flex:none;border-bottom:2px solid #41bfff;padding-bottom:2px}.mq-info-logo{width:40%;height:100%;object-fit:contain;object-position:right bottom;order:2}.mq-info-title{font-size:39px;font-weight:900;line-height:1.15;white-space:nowrap;flex:1;text-align:left;min-width:0}.mq-info-title small{font-size:23px;margin-right:10px}.mq-character-info.mq-info-vehicle .mq-info-heading{position:relative}.mq-character-info.mq-info-vehicle .mq-info-title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;flex:none}.mq-character-info.mq-info-vehicle .mq-info-logo{margin-left:auto}.mq-info-body{font-size:32px;font-weight:700;text-align:center;line-height:1.93;word-break:normal;overflow-wrap:normal}.mq-info-body rt{font-size:.48em;line-height:1}.mq-info-length{position:absolute;left:28px;top:28px;background:#102b50;color:white;border:1px solid #9bdfff;border-radius:8px;font-weight:bold;font-size:19px;padding:10px;cursor:pointer}.mq-info-canvas .mq-info-arrow{z-index:10001}.mq-info-canvas .mq-info-arrow:disabled{visibility:hidden}</style><div class="mq-info-canvas"><img class="mq-info-art" alt=""><section class="mq-info-panel"><img class="mq-info-frame" alt=""><header class="mq-info-heading"><img class="mq-info-logo" alt=""><div class="mq-info-title"></div></header><div class="mq-info-body"></div></section><button class="collection-nav-chevron collection-nav-chevron-left detail-nav-chevron mq-info-arrow prev" type="button" aria-label="前のキャラクター"><span aria-hidden="true"></span></button><button class="collection-nav-chevron collection-nav-chevron-right detail-nav-chevron mq-info-arrow next" type="button" aria-label="次のキャラクター"><span aria-hidden="true"></span></button><button class="collection-close-icon mq-info-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button><button class="collection-back-icon mq-info-close" type="button" aria-label="前の画面へもどる"></button><button class="mq-info-length" type="button">QA 80文字</button></div>';
     const art=dialog.querySelector(".mq-info-art"),logo=dialog.querySelector(".mq-info-logo"),frame=dialog.querySelector(".mq-info-frame");
     const title=dialog.querySelector(".mq-info-title");
     if(entry.label){const small=document.createElement("small");small.innerHTML=category==="equipment"?"スペシャル<ruby>装備<rt>そうび</rt></ruby>":"バディ（あいぼう）";title.append(small);}
@@ -7678,7 +8277,7 @@
     }
     let swipeStart=null,suppressClickUntil=0;
     dialog.addEventListener("pointerdown",event=>{
-      if(!event.isPrimary||event.button!==0||event.target.closest("button"))return;
+      if(!event.isPrimary||event.button!==0||event.target.closest("button,#collection-exit-confirm"))return;
       swipeStart={id:event.pointerId,x:event.clientX,y:event.clientY};
     });
     dialog.addEventListener("pointercancel",()=>{swipeStart=null;});
@@ -7697,9 +8296,11 @@
       if(characterInfoPointerInput&&event.target.closest("button"))event.target.closest("button").blur();
     });
     art.addEventListener("click",()=>characterInfoOverlayTap(navigate));
+    dialog.querySelector(".mq-info-close").innerHTML=$("collection-back").innerHTML;
     dialog.querySelector(".mq-info-close").addEventListener("click",closeCharacterInfo);
+    dialog.querySelector(".mq-info-exit").addEventListener("click",exitCollection);
     dialog.addEventListener("click",event=>{if(event.target===dialog||event.target.classList.contains("mq-info-canvas"))closeCharacterInfo();});
-    dialog.addEventListener("cancel",event=>{event.preventDefault();closeCharacterInfo();});
+    dialog.addEventListener("cancel",event=>{event.preventDefault();if(dialog.contains($("collection-exit-confirm")))closeCollectionExit();else closeCharacterInfo();});
     try{
       await Promise.all([decodeImageElement(art,characterInfoArt(index,category)),decodeImageElement(logo,vehicleLogoTitlePath(index)),decodeImageElement(frame,characterInfoPanelPath),document.fonts?.ready]);
     }catch(error){recordVisualError("character-info-preparation",error);return;}
@@ -7716,7 +8317,7 @@
     if(characterInfoPointerInput)document.activeElement?.blur?.();
     document.body.append(dialog);characterInfoDialog=dialog;dialog.showModal();
     if(characterInfoPointerInput)document.activeElement?.blur?.();
-    stage.querySelectorAll(".collection-close-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
+    stage.querySelectorAll(".collection-close-icon,.collection-back-icon,.detail-nav-chevron").forEach(el=>el.classList.add("mq-info-underlying"));
   }
   function activateCharacterInfo(index,category,navigate,sourceScreen){
     if(!characterInfoEligible(index,category)){navigate();return;}
@@ -7738,9 +8339,9 @@
       if(performance.now()<detailSwipeSuppressUntil)return;
       const i=state.detailVehicleIndex,p=vehicleProgress(i);
       const companion=event.target.closest(".detail-egg");
-      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&isFused(p)?"beast":category;
+      const kind=companion?(p.hatched?"buddy":"egg"):category==="super-robot"&&detailShowsBeast(i)?"beast":category;
       if(companion){if(characterInfoEligible(i,kind))activateCharacterInfo(i,kind,()=>characterInfoNavigate(i,kind,"collection-detail-screen"),"collection-detail-screen");return;}
-      activateCharacterInfo(i,kind,activate,"collection-detail-screen");
+      activateCharacterInfo(i,kind,kind==="beast"?()=>openCollectionCategoryFromDetail(kind):activate,"collection-detail-screen");
     });
     element.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -7756,25 +8357,73 @@
     if (progress.stage >= 3) return "robot";
     return "vehicle";
   }
+  // The exit confirmation is one shared element. It moves to the visible surface
+  // and must return to the collection stage before a temporary surface is removed.
+  function restoreCollectionExitDialog() {
+    const dialog = $("collection-exit-confirm");
+    if (!characterInfoDialog?.contains(dialog)) return;
+    dialog.hidden = true;
+    $("collection-stage").append(dialog);
+  }
   function exitCollection() {
     cancelCollectionDrag({ restore:true });
-    if (state.collectionMode === "phonics-reward-select") return;
+    if (state.collectionMode === "phonics-reward-select" || state.collectionClosing) return;
+    // A pending single tap must not open an information sheet over the confirmation.
+    ++characterInfoRequest; cancelCharacterInfoTap();
     const dialog = $("collection-exit-confirm");
-    const stage = activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage");
+    const stage = characterInfoDialog?.querySelector(".mq-info-canvas")
+      || (activeScreenId() === "collection-detail-screen" ? document.querySelector(".collection-detail-stage") : $("collection-stage"));
     stage.append(dialog);
     dialog.hidden = false; $("collection-exit-no").focus();
   }
   function closeCollectionExit() {
+    restoreCollectionExitDialog();
     $("collection-exit-confirm").hidden = true;
-    $(activeScreenId() === "collection-detail-screen" ? "detail-back" : !$("incubator-room").hidden ? "incubator-room-exit" : "collection-exit").focus();
+    const exit = characterInfoDialog ? characterInfoDialog.querySelector(".mq-info-exit")
+      : $(activeScreenId() === "collection-detail-screen" ? "detail-exit" : !$("incubator-room").hidden ? "incubator-room-exit" : !$("collection-item-dialog").hidden ? "collection-item-exit" : "collection-exit");
+    exit.focus();
+  }
+  // Back always returns one step: vehicle choice -> items, detail -> its source, list -> garage top.
+  function goBackInCollection() {
+    if (state.collectionMode !== "browse" || state.collectionClosing) return;
+    if (capsuleSelecting) { cancelCapsuleSelection(); return; }
+    const origin = activeScreenId() === "collection-detail-screen" ? state.detailOrigin : null;
+    setCollectionCategory(origin?.category || "summary");
+    if (origin && state.collectionCategory === origin.category && origin.category !== "summary") {
+      state.collectionCategoryPage = origin.page;
+      renderCollectionCategoryScene(origin.category);
+    }
+    sizeCollectionStage();
+    showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
     if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
-    const terminal = isFused(progress);
+    const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
     const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
+  }
+  // One small medal per mode reached after the master medal, stacked from the top left.
+  function cardModeMedals(progress) {
+    return isFused(progress) ? '<span class="card-mode-medals"><i role="img" aria-label="ビースト"><img src="./assets/ui/collection_tabs/collection_tab_beast.png" alt=""></i></span>' : "";
+  }
+  // Garage portrait of each beast, by vehicle index: size against the shared 0.72 canvas, and how
+  // far down the artwork (0 to 1) the name band cuts it. Tuned by eye so that the face clears the
+  // band and the master medal behind stays readable. Unlisted beasts keep the shared portrait.
+  // The flying beasts sit one name-band height (30px) higher.
+  const beastCardPortraits = Object.freeze({
+    2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 7:[1.35,.71], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
+    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30]
+  });
+  function cardPortrait(index, progress) {
+    const [size, cut, rise = 0] = (isFused(progress) && beastCardPortraits[index]) || [];
+    return size ? { "--summary-canvas-scale":(.72 * size).toFixed(4), "--summary-canvas-bottom-offset":`${((cut - 1) * 166.8 * size + rise).toFixed(1)}px` } : {};
+  }
+  function updateCardMode(card, progress) {
+    Object.entries(cardPortrait(Number(card.dataset.vehicle), progress)).forEach(([name, value]) => card.style.setProperty(name, value));
+    card.querySelector(".card-mode-medals")?.remove();
+    card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
   }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
@@ -7802,15 +8451,15 @@
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
-      const energyGrew = progress.stage === before.stage && activeEnergy(progress) > activeEnergy(before);
+      const energyGrew = progress.stage === before.stage && (activeEnergy(progress) > activeEnergy(before) || (before.hatched && !isFused(before) && isFused(progress)));
       const isUp = showSessionMarkers && !isNew && (friendshipGrew || energyGrew);
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
-      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color}">
+      return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
         <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
-        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
+        ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
     }).join("");
     revealCollectionArtworkTogether($("collection-grid"), ".card-vehicle, .card-master-medal-bg, .card-silhouette-image, .card-super-robot-ghost, .card-equipment-feature");
     document.querySelectorAll(".collection-card").forEach((card) => card.addEventListener("click", () => {
@@ -7835,6 +8484,8 @@
     const panel = source.cloneNode(true);
     panel.removeAttribute("id");
     panel.removeAttribute("hidden");
+    // MQ-135: the play gauge keeps its sparkle until the next question; never copy it here.
+    panel.classList.remove("is-gauge-full");
     panel.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
     if (progress.friendly) {
       const needed = requiredEnergyForProgress(progress);
@@ -7852,12 +8503,41 @@
   }
   let vehicleDetailRenderRequestId = 0;
   function openVehicleDetail(index) {
+    if (activeScreenId() !== "collection-detail-screen") state.detailOrigin = { category:state.collectionCategory, page:state.collectionCategoryPage };
     state.detailVehicleIndex = index;
+    state.detailMode = "beast";
     setCollectionCategory(null);
     renderVehicleDetail();
     showScreen("collection-detail-screen");
   }
-  async function renderVehicleDetail() {
+  function detailShowsBeast(index) { return isFused(vehicleProgress(index)) && state.detailMode === "beast"; }
+  // MQ-30: the robot and buddy merge into the beast (or split again) in under a second. The artwork is
+  // decoded during the first half and swapped under the flash; the last of several quick taps wins.
+  let detailFormSwitchId = 0;
+  async function setDetailMode(mode) {
+    const index = state.detailVehicleIndex;
+    if (state.collectionClosing || mode === state.detailMode || !isFused(vehicleProgress(index))) return;
+    cancelCharacterInfoTap();
+    state.detailMode = mode;
+    renderDetailModeSwitch(index);
+    const switchId = ++detailFormSwitchId;
+    const layout = $("detail-evolution-layout");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!still) layout.dataset.formSwitch = `${mode}-out`;
+    const paths = mode === "beast" ? [beastPath(index)] : [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src];
+    await Promise.all([...paths.map((path) => preloadDecodedImage(path).catch(() => null)), new Promise((resolve) => window.setTimeout(resolve, still ? 0 : 380))]);
+    if (switchId !== detailFormSwitchId || index !== state.detailVehicleIndex || activeScreenId() !== "collection-detail-screen") return;
+    await renderVehicleDetail({ keepVisible:true });
+    if (switchId !== detailFormSwitchId || !layout.dataset.formSwitch) return;
+    layout.dataset.formSwitch = `${mode}-in`;
+    window.setTimeout(() => { if (switchId === detailFormSwitchId) delete layout.dataset.formSwitch; }, 480);
+  }
+  function renderDetailModeSwitch(index) {
+    const group = $("detail-mode-switch");
+    group.hidden = !isFused(vehicleProgress(index));
+    group.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.detailMode === state.detailMode)));
+  }
+  async function renderVehicleDetail({ keepVisible = false } = {}) {
     const requestId = ++vehicleDetailRenderRequestId;
     const vehicleIndex = state.detailVehicleIndex;
     const vehicle = vehicles[vehicleIndex];
@@ -7868,8 +8548,14 @@
     const layout = $("detail-evolution-layout");
     const logo = $("detail-vehicle-logo");
     const medalDisplay = $("detail-master-medal-display");
-    medalDisplay.classList.remove("is-animated");
+    if (!keepVisible) {
+      medalDisplay.classList.remove("is-animated");
+      detailFormSwitchId += 1;
+      delete layout.dataset.formSwitch;
+    }
     renderDetailProgressUi(progress);
+    renderDetailModeSwitch(vehicleIndex);
+    const showsBeast = detailShowsBeast(vehicleIndex);
     const medalHologram = medalDisplay.querySelector(".detail-master-medal-hologram");
     const medalArt = $("detail-master-medal-art");
     const vehicleArt = $("detail-vehicle-art");
@@ -7883,23 +8569,22 @@
     background.src = playBackgroundPath(vehicleIndex);
     background.alt = `${vehicle.nameJa}の背景`;
     picture.className = `detail-picture ${threeUp ? "is-three-up" : "is-two-up"}${discovered ? "" : " is-undiscovered"}`;
-    logo.style.visibility = "hidden";
-    layout.style.visibility = "hidden";
-    medalDisplay.style.visibility = "hidden";
+    if (!keepVisible) [logo, layout, medalDisplay].forEach((element) => { element.style.visibility = "hidden"; });
     logo.hidden = !discovered;
     layout.hidden = !discovered;
     medalDisplay.hidden = !discovered || !progress.masterMedal;
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;
-    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}`;
+    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}${progress.stage >= 3 ? " has-robot" : ""}${showsBeast ? " shows-beast" : ""}`;
     vehicleArt.alt = vehicle.nameJa;
     vehicleArt.className = `detail-character${progress.friendly ? "" : " is-grayscale"}`;
     robotArt.alt = `${vehicle.nameJa}のロボット`;
     robotArt.className = `detail-character${progress.stage >= 3 ? "" : " is-silhouette"}`;
     superArt.className = `detail-character${equippedSuperRobotVisible ? " is-equipped-super-robot" : ""}`;
-    superArt.classList.toggle("is-beast-mode", isFused(progress));
-    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg);
+    superArt.classList.toggle("is-beast-mode", showsBeast);
+    updateEgg(superArt.parentElement, "detail-egg", vehicleIndex, progress.egg && !showsBeast, true);
+    layout.querySelector(".detail-slot-super .detail-evolution-label span").textContent = showsBeast ? "ビーストモード" : "スーパーロボット";
     layout.querySelector(".detail-slot-super").hidden = !threeUp;
     layout.querySelector(".detail-chevron-two").hidden = !threeUp;
 
@@ -7907,7 +8592,7 @@
     const vehiclePath = vehicleArtworkPath(vehicleIndex);
     const robotPath = robotArtworkPath(vehicleIndex);
     const superPath = threeUp
-      ? (isFused(progress) ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
+      ? (showsBeast ? beastPath(vehicleIndex) : progress.stage >= 5 ? equippedSuperRobotArtworkPath(vehicleIndex) : superRobotArtworkPath(vehicleIndex))
       : null;
     const medalPath = progress.masterMedal ? masterMedalArtworkPath(vehicleIndex) : null;
     const medalHologramPath = progress.masterMedal
@@ -7919,16 +8604,17 @@
       medalArt.removeAttribute("src");
       medalArt.alt = "";
     }
-    if (threeUp) superArt.alt = progress.stage >= 5
+    if (threeUp) superArt.alt = showsBeast ? `${vehicle.nameJa}のビースト` : progress.stage >= 5
       ? `${vehicle.nameJa}のスペシャル装備付きスーパーロボット`
       : `${vehicle.nameJa}のスーパーロボット`;
     if (threeUp) {
-      const superRobotSeries = progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
+      const superRobotSeries = showsBeast ? "beast" : progress.stage >= 5 ? "superRobotEquipped" : "superRobot";
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
-      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale));
-      superArt.style.setProperty("--detail-super-x", sharedDisplay.x);
-      superArt.style.setProperty("--detail-super-y", sharedDisplay.y);
+      const pose = showsBeast && beastPoses[vehicleIndex];
+      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
+      superArt.style.setProperty("--detail-super-x", superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailX(vehicleIndex) : sharedDisplay.x);
+      superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
       delete superArt.dataset.displaySeries;
       superArt.style.removeProperty("--detail-super-scale");
@@ -7953,7 +8639,11 @@
         if (requestId !== vehicleDetailRenderRequestId || vehicleIndex !== state.detailVehicleIndex) return;
         logo.style.visibility = "";
         layout.style.visibility = "";
-        if (progress.masterMedal) {
+        // MQ-30: restart the relay from the vehicle on every open and form switch.
+        layout.classList.remove("is-animated");
+        void layout.offsetWidth;
+        layout.classList.add("is-animated");
+        if (progress.masterMedal && !keepVisible) {
           medalDisplay.style.visibility = "";
           // Reset the shared 20-second medal animation on every detail open.
           void medalDisplay.offsetWidth;
@@ -8069,7 +8759,7 @@
   function restoreAudioGainAfterVisibility() {
     const ctx = state.audio, gain = state.bgmGain;
     if (audioHandoffActive || !audioMutedForBackground || !ctx || ctx.state !== "running" || document.hidden) return;
-    rampAudioParam(ctx, ctx.mqOutput.gain, 1, 0.06);
+    rampAudioParam(ctx, ctx.mqMaster.gain, 1, 0.06);
     if (gain) rampAudioParam(ctx, gain.gain, backgroundMusicVolume(), 0.06);
     audioMutedForBackground = false;
   }
@@ -8109,6 +8799,7 @@
   // it before they fire. Let the audio clock report the end of the fade; the
   // timer is only a fallback.
   function scheduleAudioSuspendAfterFade(ctx) {
+    const endsAt = audioHandoffFadeEndsAt;
     audioVisibilitySuspendTimer = window.setTimeout(suspendAudioNow, 40);
     try {
       const marker = ctx.createOscillator(), silence = ctx.createGain();
@@ -8116,9 +8807,11 @@
       marker.connect(silence).connect(ctx.destination);
       marker.onended = () => {
         marker.disconnect(); silence.disconnect();
-        if (audioHandoffActive && ctx.currentTime >= audioHandoffFadeEndsAt) suspendAudioNow();
+        // Match the handoff, not the clock: ctx.currentTime can still read a moment
+        // earlier here, and a frozen page has no timer left to try again.
+        if (endsAt === audioHandoffFadeEndsAt) suspendAudioNow();
       };
-      marker.start(); marker.stop(audioHandoffFadeEndsAt);
+      marker.start(); marker.stop(endsAt);
     } catch (_) {}
   }
   // blur, visibilitychange and pagehide often arrive together. The first one
@@ -8141,7 +8834,7 @@
 
     audioHandoffFadeEndsAt = ctx.currentTime + audioHandoffFadeSeconds;
     if (state.bgmGain) cancelBgmGainAutomation(ctx, state.bgmGain);
-    rampAudioParam(ctx, ctx.mqOutput.gain, 0, audioHandoffFadeSeconds);
+    rampAudioParam(ctx, ctx.mqMaster.gain, 0, audioHandoffFadeSeconds);
     audioMutedForBackground = true;
     if (ctx.state === "running") scheduleAudioSuspendAfterFade(ctx);
     else suspendAudioNow();
@@ -8186,13 +8879,23 @@
     audioHandoffActive = false;
     if (!document.hidden) restoreForegroundBackgroundMusic();
   }
+  // Everything except the read-aloud voice plays through this shared output at
+  // about a third of its level (MQ-156). The recorded voice is already at the digital maximum,
+  // so lowering the rest is the only way to make it clearly louder than the BGM.
+  const backgroundSoundLevel = 0.32;
+  function connectSoundOutput(ctx) {
+    // Every sound, the voice included, leaves through mqMaster, so leaving the
+    // app can fade all of them (MQ-92). Never connect to ctx.destination directly.
+    ctx.mqMaster = ctx.createGain();
+    ctx.mqMaster.connect(ctx.destination);
+    ctx.mqOutput = ctx.createGain();
+    ctx.mqOutput.gain.value = backgroundSoundLevel;
+    ctx.mqOutput.connect(ctx.mqMaster);
+  }
   function audioContext() {
     if (!state.audio) {
       state.audio = new (window.AudioContext || window.webkitAudioContext)();
-      // Every sound goes through this one output, so leaving the app can fade
-      // all of them. Effect modules reach it as ctx.mqOutput.
-      state.audio.mqOutput = state.audio.createGain();
-      state.audio.mqOutput.connect(state.audio.destination);
+      connectSoundOutput(state.audio);
       state.audio.addEventListener?.("statechange", handleAudioStateChange);
     }
     return state.audio;
@@ -8416,6 +9119,7 @@
     return (state.phase === "initial" || state.phase === "retry") && Boolean(state.current);
   }
   function startBackgroundMusic(group = state.desiredBgmGroup) {
+    if (!backgroundMusicMayLoad) return; // MQ-1: preloadAfterStartup starts the music.
     if (!canPlayBackgroundMusic(group)) return;
     if (state.bgmSource && state.bgmGroup === group) return;
     const requestId = ++state.bgmRequestId;
@@ -8538,7 +9242,6 @@
   function playNumberCardCorrectSound() { tone(620, 0, .12, "sine", .238); tone(880, .065, .12, "sine", .179); }
   function playFinishSound() { tone(523, 0, .14); tone(659, .14, .14); tone(784, .28, .3); }
   function playCollectionEndSound() { tone(660, 0, .22, "sine", .12); tone(523, .2, .24, "sine", .12); tone(392, .4, .35, "sine", .1); }
-  let adminResetInProgress = false;
   let gameInitialized = false;
   let parentSettingsProfileId = null;
   let parentSettingsDrafts = new Map();
@@ -8549,18 +9252,17 @@
   const levelSystem = window.MiqueLevelSystem;
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
+  const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
+  $("top-player-avatar").addEventListener("load", (event) => window.MQLevelUpNotice.place($("level-up-notice"), event.target));
+  // 名前・レベル・アバターは、いつも同じ選択中のプレイヤーから決める。
   function refreshTopLevel() {
-    const ledger = profileStore.getPointLedger();
-    const panel = $("top-level-panel");
-    panel.hidden = !ledger;
-    if (!ledger) return;
-    const currentLevel = levelSystem.levelAt(ledger.total);
-    $("top-level-value").textContent = `レベル${currentLevel}`;
-    $("top-level-title").innerHTML = levelSystem.titleHtml(currentLevel);
-    $("top-points-value").textContent = levelSystem.formatPoints(ledger.total);
-    $("top-next-level").textContent = currentLevel >= 50
-      ? "さいこうレベル！"
-      : `つぎのレベルまで あと${(levelSystem.requiredPoints(currentLevel + 1) - ledger.total).toLocaleString("ja-JP")}ポイント`;
+    const profile = profileStore.getActiveProfile();
+    const points = profileStore.getPointLedger()?.total || 0;
+    const level = levelSystem.levelAt(points);
+    $("top-level-value").hidden = !profile;
+    $("top-level-number").textContent = profile ? String(level) : "";
+    showTopAvatar(profile ? window.MQPlayerAvatar.personOf(profile, window.localStorage) : null, level);
+    window.MQLevelUpNotice.render($("level-up-notice"), profile ? levelSystem.remainingWhenNear(points) : null);
   }
   function prepareLevelCelebration() {
     refreshTopLevel();
@@ -8628,10 +9330,28 @@
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {
     const profile = profileStore.getActiveProfile();
-    const button = $("profile-switch-button");
-    button.hidden = !profile;
-    $("active-profile-name").textContent = profile?.displayName || "";
+    const name = profile?.displayName || "";
+    $("top-player-plate").hidden = !profile;
+    $("active-profile-name").textContent = name;
+    $("profile-switch-button").setAttribute("aria-label", `${name}　プレイヤーを切り替える`);
+    fitActiveProfileName();
   }
+  // 名前は必ず1行で全部見せる。長い時だけ、文字を小さくする。
+  function fitActiveProfileName() {
+    const name = $("active-profile-name");
+    name.style.fontSize = "";
+    const available = $("profile-switch-button").clientWidth - 24;
+    const width = name.offsetWidth;
+    if (available > 0 && width > available) name.style.fontSize = `${parseFloat(getComputedStyle(name).fontSize) * available / width}px`;
+  }
+  const fitTopTexts = () => { fitActiveProfileName(); window.MQLevelUpNotice.fit($("level-up-notice")); };
+  document.fonts?.ready.then(fitTopTexts);
+  document.fonts?.addEventListener?.("loadingdone", fitTopTexts);
+  window.addEventListener("resize", fitTopTexts);
+  // styles.css はこの処理より後に届く。届いてプレートの大きさが決まった時に、測り直す。
+  // 書体の読み込みの合図だけに頼ると、iPad では名前が小さいまま残る。
+  const topTextSizes = new ResizeObserver(fitTopTexts);
+  ["top-player-plate", "level-up-notice"].forEach((id) => topTextSizes.observe($(id)));
   function renderProfileList() {
     const list = $("profile-list");
     const activeId = profileStore.getActiveProfileId();
@@ -8663,7 +9383,15 @@
     document.querySelector("[data-admin-pin-digit]")?.focus();
   }
 
+  // 「よもう」と「テスト」は1つにまとめた。どちらかの回数が設定されていれば引き継ぐ（MQ-77）。
+  const mergedModeIds = Object.freeze({ "dolch-basic":"dolch-basic-test", "dolch-part2":"dolch-part2-test", "dolch-part3":"dolch-part3-test" });
   function parentModeSetting(settings, modeId) {
+    const own = storedModeSetting(settings, modeId);
+    if (!mergedModeIds[modeId]) return own;
+    const target = Math.max(own.target, storedModeSetting(settings, mergedModeIds[modeId]).target);
+    return { ...own, enabled:target > 0, target };
+  }
+  function storedModeSetting(settings, modeId) {
     const legacyPhonicsSetting = modeId.startsWith("phonics-part-")
       && settings.dailyTargetCounts?.[modeId] === undefined
       && settings.enabledModes?.[modeId] === undefined;
@@ -8673,7 +9401,7 @@
     const rawTarget = Number(settings.dailyTargetCounts?.[settingsKey]);
     const hasStoredTarget = Number.isInteger(rawTarget);
     // Newly introduced modes must not silently add a daily requirement to existing children.
-    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test")
+    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test" || modeId === "english-talk-part1")
       && settings.enabledModes?.[settingsKey] === undefined;
     const target = hasStoredTarget
       ? Math.max(0, Math.min(9, rawTarget))
@@ -8746,7 +9474,8 @@
       name.append(strong);
       if (mode.detail) {
         const small = document.createElement("small");
-        small.textContent = mode.detail;
+        const graduated = mode.wordLessonPart && window.MQWordLesson.isGraduated(parentSettingsProfileId, mode.wordLessonPart);
+        small.textContent = mode.detail + (graduated ? "　そつぎょう！" : "");
         name.append(small);
       }
 
@@ -8819,9 +9548,11 @@
     const settings = parentDraftForProfile(parentSettingsProfileId);
     const current = parentModeSetting(settings, modeId);
     const next = updater(current);
-    settings.enabledModes[modeId] = next.target > 0;
-    settings.energyMultipliers[modeId] = next.energy;
-    settings.dailyTargetCounts[modeId] = next.target;
+    for (const id of [modeId, mergedModeIds[modeId]].filter(Boolean)) {
+      settings.enabledModes[id] = next.target > 0;
+      settings.energyMultipliers[id] = next.energy;
+      settings.dailyTargetCounts[id] = next.target;
+    }
     renderParentModeSettings();
   }
 
@@ -8844,6 +9575,9 @@
     for (const mode of parentModeDefinitions) {
       settings.dailyTargetCounts[mode.id] = 0;
       settings.enabledModes[mode.id] = false;
+      if (!mergedModeIds[mode.id]) continue;
+      settings.dailyTargetCounts[mergedModeIds[mode.id]] = 0;
+      settings.enabledModes[mergedModeIds[mode.id]] = false;
     }
     renderParentModeSettings();
   }
@@ -8980,7 +9714,7 @@
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
       const cells = [vehicle.nameJa,
-        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
+        !state.discovered ? "未発見" : isFused(state) ? "ビーストモード・エネルギー" + activeEnergy(state) + "/1000" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];
       cells.forEach((value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
@@ -9035,8 +9769,6 @@
     state.previewQaInitialVehicleIndex = previewQaInitialVehicleIndex;
     setNeutralBackground();
     prepareInitialVehicle();
-    preloadImages();
-    preloadStartSound();
     updateTopCollectionButton();
     schedulePlayStageSize("initial");
   }
@@ -9053,42 +9785,20 @@
     $("profile-setup-overlay").hidden = false;
     $("profile-setup-name").focus();
   }
-  function closeAdminResetConfirm() {
-    if (adminResetInProgress) return;
-    $("admin-reset-confirm-overlay").hidden = true;
-    $("admin-reset-button").focus();
-  }
-  function resetActiveProfileFromAdmin() {
-    if (adminResetInProgress) return;
-    adminResetInProgress = true;
-    $("admin-reset-confirm").disabled = true;
-    $("admin-reset-cancel").disabled = true;
-    try {
-      profileStore.resetActiveProfileData();
-      profileStore.setActiveQaState({});
-    } catch (error) {
-      console.error("Active profile data reset failed", error);
-      adminResetInProgress = false;
-      $("admin-reset-confirm").disabled = false;
-      $("admin-reset-cancel").disabled = false;
-      return;
-    }
-    const url = new URL(window.location.href);
-    url.searchParams.delete("qa");
-    url.searchParams.delete("reset");
-    window.location.assign(url.toString());
-  }
 
   setupVisualDiagnostics();
   setupViewportDiagnostics();
   // Set before the first AudioContext or media element starts playing.
   allowAudioInSilentMode();
+  window.MQEnglishVoice.connect(audioContext);
+  window.MQDolchTest?.connect(audioContext);
   setupBgmDiagnostics();
   state.bgmEnabled = loadBgmEnabledPreference();
   updateBgmToggleButton();
   syncBackgroundMusicForActiveScreen();
   updateVersionLabelWithPreviewMetadata();
   beginProfileExperience();
+  whenStartupFinished(() => { void preloadAfterStartup(); });
   window.setInterval(updateTopCollectionButton, 60000);
   window.setInterval(checkIdleBgmTimeout, 1000);
   // Shared five-minute, user-input-based timeout across every activity screen.
@@ -9116,8 +9826,10 @@
     lastModeInputAt = Date.now();
     // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
     ++visualRequestId;
-    if (activeScreenId() === "dolch-test-screen") window.MQDolchTest?.quit();
+    closeLessonQuitConfirmation();
+    if (["word-lesson-screen", "dolch-test-screen"].includes(activeScreenId())) window.MQWordLesson?.quit();
     if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
+    if (activeScreenId() === "english-talk-screen") window.MQEnglishTalk?.quit();
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;
     clearPhonicsIntroTimer();
@@ -9183,7 +9895,11 @@
     scheduleViewportOrientationRecovery("visualViewport.resize");
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
-  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startPhonicsWordMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startPhonicsWordMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startPhonicsWordMode("dolch-part3")); $("mode-select-dolch-test").addEventListener("click", () => startDolchTestMode("dolch-basic-test")); $("mode-select-dolch-part2-test").addEventListener("click", () => startDolchTestMode("dolch-part2-test")); $("mode-select-dolch-part3-test").addEventListener("click", () => startDolchTestMode("dolch-part3-test")); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", leavePhonicsYoutube); $("phonics-youtube-end").addEventListener("click", completePhonicsYoutubeAndLeave); $("again-button").addEventListener("click", () => {
+  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen"));
+  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => modeLaunchers[mode.start](mode)));
+  $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
+  $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
+  $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();
     const mode = state.mode || "normal";
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
@@ -9193,8 +9909,10 @@
   $("top-collection-button").addEventListener("click", openTopCollection);
   $("finish-button").addEventListener("click", endToModeSelect); $("quit-button").addEventListener("click", openQuitConfirmation); $("bgm-toggle-button").addEventListener("click", toggleBackgroundMusic);
   $("collection-button").addEventListener("click", openCollection); $("collection-exit").addEventListener("click", exitCollection);
+  $("collection-back").addEventListener("click", goBackInCollection);
   $("collection-item-button").addEventListener("click", openCapsuleInventory);
-  $("collection-item-close").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-back").addEventListener("click", closeCapsuleInventory);
+  $("collection-item-exit").addEventListener("click", exitCollection);
   $("collection-item-use").addEventListener("click", startCapsuleSelection);
   $("collection-item-select-start").addEventListener("click", beginCapsuleVehicleChoice);
   $("collection-item-cancel").addEventListener("click", cancelCapsuleSelection);
@@ -9248,9 +9966,6 @@
   $("admin-bgm-diagnostics-toggle").addEventListener("click", toggleBgmDiagnostics);
   $("parent-reenable-collection").addEventListener("click", reenableTopCollectionForActiveProfile);
   $("admin-reenable-opening-movie").addEventListener("click", reenableOpeningMovieForActiveProfile);
-  $("admin-reset-button").addEventListener("click", () => { $("admin-reset-confirm-overlay").hidden = false; $("admin-reset-cancel").focus(); });
-  $("admin-reset-cancel").addEventListener("click", closeAdminResetConfirm);
-  $("admin-reset-confirm").addEventListener("click", resetActiveProfileFromAdmin);
   $("level-up-close").addEventListener("click", closeLevelCelebration);
   $("profile-switch-button").addEventListener("click", openProfileManager);
   $("profile-manager-close").addEventListener("click", () => { $("profile-manager-overlay").hidden = true; });
@@ -9259,26 +9974,28 @@
   const dismissibleOverlays = [
     "profile-manager-overlay", "admin-pin-overlay", "parent-pin-overlay",
     "admin-panel-overlay", "parent-settings-overlay",
-    "admin-points-overlay", "admin-reset-confirm-overlay"
+    "admin-points-overlay"
   ];
   dismissibleOverlays.forEach((id) => {
     $(id).addEventListener("click", (event) => {
-      if (event.target !== event.currentTarget || adminResetInProgress) return;
+      if (event.target !== event.currentTarget) return;
       if (!$("parent-settings-overlay").hidden) closeParentSettings();
       if (!$("parent-pin-overlay").hidden) closeParentPin();
-      if (!$("admin-reset-confirm-overlay").hidden) closeAdminResetConfirm();
       if (!$("admin-points-overlay").hidden) closePointsDiagnostics();
       if (!$("admin-panel-overlay").hidden) closeAdminPanel();
       if (!$("admin-pin-overlay").hidden) closeAdminPin();
       $("profile-manager-overlay").hidden = true;
     });
   });
+  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+  window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
+  window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const name = $("profile-setup-name").value;
     try {
       if (profileStore.hasLegacyChildData()) profileStore.migrateLegacyProfile(name);
-      else profileStore.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+      else createNewPlayer(name);
       setProfileError($("profile-setup-error"), "");
       $("profile-setup-overlay").hidden = true;
       initializeGameForActiveProfile();
@@ -9290,7 +10007,7 @@
   $("profile-add-form").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
-      profileStore.createProfile($("profile-add-name").value, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+      createNewPlayer($("profile-add-name").value);
       window.location.reload();
     } catch (error) {
       console.error("Profile creation failed", error);
@@ -9351,9 +10068,11 @@
   attachDetailCategoryLink(document.querySelector(".detail-slot-robot"), "robot");
   attachDetailCategoryLink(document.querySelector(".detail-slot-super"), "super-robot");
   attachDetailCategoryLink($("detail-master-medal-display"), "medal");
+  document.querySelectorAll("[data-detail-mode]").forEach((button) => button.addEventListener("click", () => { void setDetailMode(button.dataset.detailMode); }));
   $("detail-prev").addEventListener("click", () => moveVehicleDetail(-1));
   $("detail-next").addEventListener("click", () => moveVehicleDetail(1));
-  $("detail-back").addEventListener("click", exitCollection);
+  $("detail-exit").addEventListener("click", exitCollection);
+  $("detail-back").addEventListener("click", goBackInCollection);
   document.querySelectorAll(".number-key").forEach((button) => button.addEventListener("click", () => inputNumber(button.dataset.number)));
   document.querySelectorAll(".counting-key").forEach((button) => button.addEventListener("click", () => inputCountingAnswer(Number(button.dataset.countingNumber))));
   $("clear-key").addEventListener("click", clearInput); $("long-division-skip-key").addEventListener("click", skipLongDivisionSlot); $("remainder-key").addEventListener("click", chooseRemainder); $("no-remainder-key").addEventListener("click", chooseNoRemainder);
@@ -9362,9 +10081,13 @@
   $("answer-confirm-proceed").addEventListener("click", revealAnswer);
   $("quit-confirm-cancel").addEventListener("click", confirmQuitToModeSelect);
   $("quit-confirm-continue").addEventListener("click", closeQuitConfirmation);
+  $("lesson-quit-cancel").addEventListener("click", confirmLessonQuit);
+  $("lesson-quit-continue").addEventListener("click", closeLessonQuitConfirmation);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (state.confirmingQuit) closeQuitConfirmation();
+    else if (lessonQuit) closeLessonQuitConfirmation();
+    else if (phonicsYoutubeConfirmKind) closePhonicsYoutubeConfirm();
     else if (state.confirmingAnswer) closeAnswerConfirmation();
   });
   document.addEventListener("visibilitychange", () => {
