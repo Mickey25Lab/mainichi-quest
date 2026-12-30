@@ -122,14 +122,35 @@
       return JSON.parse(text, (key, item) => (UNSAFE_FIELD_NAMES.has(key) ? undefined : item));
     } catch (_) { return undefined; }
   }
-  function keepUnknownFields(saved, known) {
+  // knownNames：確かめて落とした「知っている項目」を、知らない項目として写し直さないための名前。
+  function keepUnknownFields(saved, known, knownNames = []) {
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return known;
     for (const key of Object.keys(saved)) {
-      if (UNSAFE_FIELD_NAMES.has(key) || Object.prototype.hasOwnProperty.call(known, key)) continue;
+      if (UNSAFE_FIELD_NAMES.has(key) || Object.prototype.hasOwnProperty.call(known, key) || knownNames.includes(key)) continue;
       const copy = copyUnknownValue(saved[key]);
       if (copy !== undefined) known[key] = copy;
     }
     return known;
+  }
+  // 配列の1件を、項目の並びを変えずに写す。知っている項目はそのまま、知らない項目は安全な値だけを写す。
+  function copyItemKeepingUnknownFields(item, knownNames) {
+    const copy = {};
+    for (const key of Object.keys(item)) {
+      if (UNSAFE_FIELD_NAMES.has(key)) continue;
+      if (knownNames.includes(key)) { copy[key] = item[key]; continue; }
+      const value = copyUnknownValue(item[key]);
+      if (value !== undefined) copy[key] = value;
+    }
+    return copy;
+  }
+  const DAILY_MISSION_FIELD_NAMES = ["date", "completedCounts", "questRewardLevel"];
+  const TIME_ENERGY_COMPLETED_FIELD_NAMES = ["id", "amount", "vehicleIndex"];
+  function normalizeDailyMission(value) {
+    return keepUnknownFields(value, {
+      date: typeof value?.date === "string" ? value.date : null,
+      completedCounts: value?.completedCounts && typeof value.completedCounts === "object" ? clone(value.completedCounts) : {},
+      ...(Number.isInteger(value?.questRewardLevel) && value.questRewardLevel >= 1 ? { questRewardLevel:value.questRewardLevel } : {})
+    }, DAILY_MISSION_FIELD_NAMES);
   }
 
   function normalizeTimeEnergy(value) {
@@ -138,12 +159,13 @@
     const allocation = raw.allocation && typeof raw.allocation === "object"
       && typeof raw.allocation.id === "string" && Number.isSafeInteger(raw.allocation.amount)
       && raw.allocation.amount > 0 && Number.isFinite(raw.allocation.deadline)
-      ? { id:raw.allocation.id, amount:raw.allocation.amount, deadline:raw.allocation.deadline,
-        vehicleIndex:Number.isInteger(raw.allocation.vehicleIndex) ? raw.allocation.vehicleIndex : null } : null;
+      ? keepUnknownFields(raw.allocation, { id:raw.allocation.id, amount:raw.allocation.amount, deadline:raw.allocation.deadline,
+        vehicleIndex:Number.isInteger(raw.allocation.vehicleIndex) ? raw.allocation.vehicleIndex : null }) : null;
     const completed = Array.isArray(raw.completed) ? raw.completed.filter((item) =>
       item && typeof item.id === "string" && Number.isInteger(item.vehicleIndex)
-      && Number.isSafeInteger(item.amount) && item.amount > 0).slice(-100) : [];
-    return { balance, allocation, completed };
+      && Number.isSafeInteger(item.amount) && item.amount > 0).slice(-100)
+      .map((item) => copyItemKeepingUnknownFields(item, TIME_ENERGY_COMPLETED_FIELD_NAMES)) : [];
+    return keepUnknownFields(raw, { balance, allocation, completed });
   }
 
   function emptyProfile(displayName, profileId, timestamp) {
@@ -197,7 +219,7 @@
       if (!vehicleId || !acquisitionType || !mode || !eventKey || seen.has(eventKey)) return history;
       seen.add(eventKey);
       const displayStage = Number(raw.displayStage);
-      history.push({
+      history.push(keepUnknownFields(raw, {
         eventKey,
         sequence: history.length + 1,
         timestamp: typeof raw.timestamp === "string" ? raw.timestamp : new Date(0).toISOString(),
@@ -207,7 +229,7 @@
         acquisitionType,
         displayForm: typeof raw.displayForm === "string" ? raw.displayForm : null,
         displayStage: Number.isInteger(displayStage) && displayStage >= 1 && displayStage <= 5 ? displayStage : null
-      });
+      }));
       return history;
     }, []);
   }
@@ -244,12 +266,7 @@
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
     profile.progress.fusionLab = value.progress?.fusionLab && typeof value.progress.fusionLab === "object" ? clone(value.progress.fusionLab) : null;
-    const dailyMission = value.progress?.dailyMission;
-    profile.progress.dailyMission = {
-      date: typeof dailyMission?.date === "string" ? dailyMission.date : null,
-      completedCounts: dailyMission?.completedCounts && typeof dailyMission.completedCounts === "object" ? clone(dailyMission.completedCounts) : {},
-      ...(Number.isInteger(dailyMission?.questRewardLevel) && dailyMission.questRewardLevel >= 1 ? { questRewardLevel:dailyMission.questRewardLevel } : {})
-    };
+    profile.progress.dailyMission = normalizeDailyMission(value.progress?.dailyMission);
     profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value.progress?.collectionSceneOrder);
     profile.progress.collectionManualOrder = normalizeCollectionManualOrder(value.progress?.collectionManualOrder);
     const collectionCategorySeen = value.progress?.collectionCategorySeen;
@@ -724,11 +741,12 @@
     function setDailyMission(value) {
       const mission = value && typeof value === "object" ? value : {};
       return mutateActiveProfile((profile) => {
-        profile.progress.dailyMission = {
-          date: typeof mission.date === "string" ? mission.date : null,
-          completedCounts: mission.completedCounts && typeof mission.completedCounts === "object" ? clone(mission.completedCounts) : {},
-          ...(Number.isInteger(mission.questRewardLevel) && mission.questRewardLevel >= 1 ? { questRewardLevel:mission.questRewardLevel } : {})
-        };
+        // 呼び出し元が渡した知らない項目を優先する。保存済みの知らない項目は、同じ日付の記録を
+        // 書き直すときだけ引き継ぐ。日付が変わった記録には、前の日の項目を持ち越さない（MQ-151）。
+        const stored = profile.progress.dailyMission;
+        const next = normalizeDailyMission(mission);
+        if (next.date !== null && stored && typeof stored === "object" && stored.date === next.date) keepUnknownFields(stored, next, DAILY_MISSION_FIELD_NAMES);
+        profile.progress.dailyMission = next;
       });
     }
     function getProfileLearningSettings(profileId) {
