@@ -8340,7 +8340,7 @@
     if (!discovered) return;
 
     const equippedSuperRobotVisible = threeUp && progress.stage >= 5;
-    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}${progress.stage >= 3 ? " has-robot" : ""}`;
+    layout.className = `detail-evolution-layout ${threeUp ? "is-three-up" : "is-two-up"}${equippedSuperRobotVisible ? " has-equipped-super-robot" : ""}${progress.stage >= 3 ? " has-robot" : ""}${showsBeast ? " shows-beast" : ""}`;
     vehicleArt.alt = vehicle.nameJa;
     vehicleArt.className = `detail-character${progress.friendly ? "" : " is-grayscale"}`;
     robotArt.alt = `${vehicle.nameJa}のロボット`;

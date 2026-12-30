@@ -6915,70 +6915,143 @@ html.mq-viewport-landscape-pinned body {
 }
 #incubator-room .incubator-guide-button:focus-visible{outline:3px solid #91eaff;outline-offset:3px}
 
-/* MQ-30: on the vehicle detail, the earned forms move one after another in evolution order, in one shared 8s loop.
-   Only translate / rotate / scale / opacity animate; the sizes and positions set by transform stay untouched. */
-@keyframes mq-detail-vehicle-turn {
-  0%,3%,17%,100% { translate:0 0; rotate:0deg; }
-  5% { translate:-9px 0; rotate:-1.2deg; }
-  8% { translate:14px -7px; rotate:1.5deg; }
-  11% { translate:-7px 0; rotate:-.8deg; }
-  14% { translate:5px -3px; rotate:.4deg; }
+/* MQ-30: motion of the earned forms. The vehicle detail replays the motions of the vehicle, robot and super robot
+   lists one after another in evolution order (the list keyframes, repeated every 10s). The beast and the buddy
+   move the same way on the detail and on their lists. */
+@keyframes mq-detail-vehicle-sway {
+  0%,10.2%,100% { translate:0 0; }
+  2.1% { translate:-5px 0; }
+  4.8% { translate:5px 0; }
+  7.5% { translate:-3px 0; }
 }
-@keyframes mq-detail-robot-turn {
-  0%,20%,36%,100% { translate:0 0; scale:1 1; }
-  22% { translate:0 0; scale:1.04 .95; }
-  26% { translate:0 -34px; scale:.98 1.03; }
-  29% { translate:0 -38px; scale:1 1; }
-  33% { translate:0 0; scale:1.04 .95; }
+@keyframes mq-detail-robot-jump {
+  0%,9.6%,100% { translate:0 0; }
+  2.1% { translate:0 -17px; }
+  6.9% { translate:0 -21px; }
 }
 @keyframes mq-detail-robot-dust {
-  0%,32.5%,42%,100% { opacity:0; scale:.3; }
-  34.5% { opacity:.95; scale:1; }
-  41.9% { opacity:0; scale:1.5; }
+  0%,8.4%,100% { opacity:0; transform:translateX(-100%) scale(.25); }
+  9.9% { opacity:.65; transform:translateX(-100%) scale(.9); }
+  15% { opacity:0; transform:translateX(-100%) scale(1.45); }
 }
-/* Crouch, then spring back: never above full size, because the tallest art almost touches the edges. */
-@keyframes mq-detail-super-turn {
-  0%,42%,60%,100% { scale:1 1; }
-  47% { scale:1 .94; }
-  51% { scale:1 1; }
-  55.5% { scale:1 .98; }
+/* An egg about to hatch rocks on its base like a roly-poly toy. */
+@keyframes mq-egg-wobble {
+  0%,20%,100% { rotate:0deg; }
+  2.5% { rotate:-7deg; }
+  6% { rotate:6.5deg; }
+  9.5% { rotate:-5deg; }
+  13% { rotate:3.5deg; }
+  16.5% { rotate:-1.5deg; }
 }
-@keyframes mq-detail-super-glow {
-  0%,43%,64%,100% { opacity:0; }
-  51% { opacity:.9; }
-  57% { opacity:.7; }
+/* A buddy shivers with excitement, then gives one small hop. */
+@keyframes mq-buddy-hop {
+  0%,17%,100% { translate:0 0; rotate:0deg; }
+  1%,3%,5% { translate:-2.5px 0; rotate:-1.2deg; }
+  2%,4%,6% { translate:2.5px 0; rotate:1.2deg; }
+  7.5% { translate:0 0; rotate:0deg; }
+  10% { translate:0 -14px; }
+  12.5% { translate:0 0; }
+  14.5% { translate:0 -5px; }
 }
-@keyframes mq-detail-companion-turn {
-  0%,63%,79%,100% { translate:0 0; scale:1 1; }
-  65% { translate:0 0; scale:1.05 .93; }
-  68% { translate:0 -24px; scale:1 1.03; }
-  71% { translate:0 0; scale:1.04 .95; }
-  74% { translate:0 -13px; scale:1 1; }
-  77% { translate:0 0; scale:1 1; }
+/* Light from six directions gathers in the beast; it draws itself in, then swells with power. */
+@keyframes mq-beast-power {
+  0%,3%,18%,100% { scale:1; filter:var(--beast-filter); }
+  6.5% { scale:.93; filter:var(--beast-filter) brightness(1.1); }
+  8.5% { scale:1.08; filter:var(--beast-filter) brightness(1.45); }
+  12% { scale:1.06; filter:var(--beast-filter) brightness(1.28); }
 }
+@keyframes mq-beast-rays {
+  0% { opacity:0; scale:1.25; }
+  2% { opacity:1; scale:1; }
+  6.5% { opacity:1; scale:.12; }
+  7.5%,100% { opacity:0; scale:.05; }
+}
+@keyframes mq-beast-flash {
+  0%,5.8% { opacity:0; scale:.1; }
+  7.5% { opacity:1; scale:.55; }
+  10% { opacity:.75; scale:1; }
+  15%,100% { opacity:0; scale:1.25; }
+}
+#collection-detail-screen .detail-evolution-layout { --motion-duration:10s; }
 #collection-detail-screen .detail-evolution-layout.is-two-up .detail-evolution-slot { position:relative; }
-#collection-detail-screen .detail-evolution-slot .detail-character,
-#collection-detail-screen .detail-egg { transform-origin:center bottom; }
-#collection-detail-screen .detail-evolution-label { z-index:2; }
+#collection-detail-screen .detail-evolution-label { z-index:3; }
+#collection-detail-screen .detail-egg { transform-origin:center 94%; }
 #collection-detail-screen .detail-slot-robot::after,
-#collection-detail-screen .detail-slot-super::before { content:""; position:absolute; pointer-events:none; opacity:0; }
+#collection-detail-screen .detail-slot-super::before,
+#collection-detail-screen .detail-slot-super::after { content:""; position:absolute; pointer-events:none; opacity:0; }
 #collection-detail-screen .detail-slot-robot::after {
-  z-index:1; left:0; bottom:5%; width:100%; height:20%;
-  background:radial-gradient(ellipse at center,rgb(236,222,190) 0%,rgba(205,180,140,.8) 40%,rgba(205,180,140,0) 74%);
+  z-index:2; left:50%; bottom:9%; width:75%; height:18%; transform:translateX(-100%) scale(.25);
+  background:radial-gradient(ellipse at center,rgba(193,171,127,.88) 0%,rgba(195,172,135,.58) 38%,transparent 78%);
 }
-#collection-detail-screen .detail-slot-super::before {
-  z-index:-1; left:-15%; bottom:-2%; width:130%; height:112%;
-  background:radial-gradient(ellipse at 50% 55%,#fff 0%,rgba(255,255,240,.8) 36%,rgba(255,250,215,0) 70%);
+/* The pillar of light of the super robot list, at the size of the detail artwork. */
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::before,
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::after {
+  z-index:2; left:50%; bottom:11%; height:170%; border-radius:0 0 18px 18px; transform-origin:50% 100%;
 }
-#collection-detail-screen .is-animated .detail-slot-vehicle .detail-character:not(.is-grayscale) { animation:mq-detail-vehicle-turn 8s ease-in-out infinite; }
-#collection-detail-screen .is-animated.has-robot .detail-slot-robot .detail-character { animation:mq-detail-robot-turn 8s ease-in-out infinite; }
-#collection-detail-screen .is-animated.has-robot .detail-slot-robot::after { animation:mq-detail-robot-dust 8s linear infinite; }
-#collection-detail-screen .is-animated .detail-slot-super .detail-character { animation:mq-detail-super-turn 8s ease-in-out infinite; }
-#collection-detail-screen .is-animated .detail-slot-super::before { animation:mq-detail-super-glow 8s ease-in-out infinite; }
-#collection-detail-screen .is-animated .detail-egg { animation:mq-detail-companion-turn 8s ease-in-out infinite; }
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::before {
+  width:66%; margin-left:-33%;
+  background:linear-gradient(to top,rgba(74,215,255,.08),rgba(139,235,255,.78) 22%,rgba(236,252,255,.92) 74%,rgba(255,255,255,.16));
+  box-shadow:0 0 36px 18px rgba(58,202,255,.6),0 0 78px 36px rgba(48,157,255,.3); filter:blur(10px);
+}
+#collection-detail-screen .detail-evolution-layout:not(.shows-beast) .detail-slot-super::after {
+  width:18%; margin-left:-9%;
+  background:linear-gradient(to top,rgba(255,238,157,.08),#fff7c7 22%,#fff 54%,rgba(181,244,255,.9) 90%,rgba(255,255,255,.2));
+  box-shadow:0 0 18px 8px rgba(255,255,255,.98),0 0 45px 20px rgba(94,225,255,.72); filter:blur(1.5px);
+}
+/* Six wedges pointing at the beast; shrinking the wheel makes them rush in. */
+#collection-detail-screen .shows-beast .detail-slot-super::before,
+.collection-scene-item-beast::before {
+  content:""; position:absolute; z-index:2; pointer-events:none; opacity:0; aspect-ratio:1; border-radius:50%;
+  background:repeating-conic-gradient(from 24deg,transparent 0deg,rgba(80,205,255,.95) 2.5deg,#fff 5deg 7deg,rgba(255,214,90,.95) 9.5deg,transparent 12deg 60deg);
+  -webkit-mask-image:radial-gradient(circle,transparent 16%,#000 28%,#000 56%,transparent 70%);
+  mask-image:radial-gradient(circle,transparent 16%,#000 28%,#000 56%,transparent 70%);
+}
+#collection-detail-screen .shows-beast .detail-slot-super::after,
+.collection-scene-item-beast::after {
+  content:""; position:absolute; z-index:2; pointer-events:none; opacity:0; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,rgba(255,244,190,.88) 18%,rgba(255,214,90,.5) 34%,rgba(96,212,255,.4) 48%,rgba(190,240,255,.85) 58%,rgba(96,212,255,0) 68%);
+}
+#collection-detail-screen .shows-beast .detail-slot-super::before { left:-65%; top:-54%; width:230%; }
+#collection-detail-screen .shows-beast .detail-slot-super::after { left:-45%; top:-40%; width:190%; }
+.collection-scene-item-beast::before { left:-35%; top:-30%; width:170%; }
+.collection-scene-item-beast::after { left:-15%; top:-10%; width:130%; }
+
+#collection-detail-screen .is-animated .detail-slot-vehicle .detail-character:not(.is-grayscale) { animation:mq-detail-vehicle-sway var(--motion-duration) linear .5s infinite; }
+#collection-detail-screen .is-animated.has-robot .detail-slot-robot .detail-character { animation:mq-detail-robot-jump var(--motion-duration) linear 1.7s infinite; }
+#collection-detail-screen .is-animated.has-robot .detail-slot-robot::after { animation:mq-detail-robot-dust var(--motion-duration) linear 1.7s infinite; }
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super .detail-character { animation:mq-super-summon-charge var(--motion-duration) linear 3.2s infinite; }
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super::before,
+#collection-detail-screen .is-animated:not(.shows-beast) .detail-slot-super::after { animation:mq-super-summon-beam var(--motion-duration) linear 3.2s infinite; }
+#collection-detail-screen .detail-character.is-beast-mode { --beast-filter:drop-shadow(6px 17px 12px rgba(0,5,19,.72)); }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super .detail-character { animation:mq-beast-power var(--motion-duration) ease-out 3.2s infinite; }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super::before { animation:mq-beast-rays var(--motion-duration) ease-in 3.2s infinite; }
+#collection-detail-screen .is-animated.shows-beast .detail-slot-super::after { animation:mq-beast-flash var(--motion-duration) ease-out 3.2s infinite; }
+#collection-detail-screen .is-animated .detail-egg { animation:mq-egg-wobble var(--motion-duration) ease-in-out 5s infinite; }
+#collection-detail-screen .is-animated .detail-egg.is-buddy { animation-name:mq-buddy-hop; }
+
+/* The two lists: every slot takes its own turn within the same 10s. */
+.collection-scene-item-beast { --motion-delay:.6s; --beast-filter:brightness(1); }
+.collection-scene-item-beast:nth-child(2) { --motion-delay:3.1s; }
+.collection-scene-item-beast:nth-child(3) { --motion-delay:5.6s; }
+.collection-scene-item-beast:nth-child(4) { --motion-delay:8.1s; }
+.collection-scene-item-beast .collection-scene-art { animation:mq-beast-power 10s ease-out var(--motion-delay) infinite; transform-origin:center 82%; }
+.collection-scene-item-beast::before { animation:mq-beast-rays 10s ease-in var(--motion-delay) infinite; }
+.collection-scene-item-beast::after { animation:mq-beast-flash 10s ease-out var(--motion-delay) infinite; }
+.collection-scene-item-buddy .collection-scene-art { animation:mq-buddy-hop 10s ease-in-out var(--motion-delay,.6s) infinite; }
+.collection-scene-item-buddy:nth-child(2) { --motion-delay:5.1s; }
+.collection-scene-item-buddy:nth-child(3) { --motion-delay:2.4s; }
+.collection-scene-item-buddy:nth-child(4) { --motion-delay:7.7s; }
+.collection-scene-item-buddy:nth-child(5) { --motion-delay:4.2s; }
+.collection-scene-item-buddy:nth-child(6) { --motion-delay:9.4s; }
+.collection-scene-item-buddy:nth-child(7) { --motion-delay:1.5s; }
+.collection-scene-item-buddy:nth-child(8) { --motion-delay:6.8s; }
+.collection-scene-item-buddy:nth-child(9) { --motion-delay:3.3s; }
+.collection-scene-item-buddy:nth-child(10) { --motion-delay:8.5s; }
 @media (prefers-reduced-motion:reduce) {
   #collection-detail-screen .detail-evolution-layout .detail-character,
   #collection-detail-screen .detail-evolution-layout .detail-egg,
   #collection-detail-screen .detail-evolution-layout .detail-evolution-slot::before,
-  #collection-detail-screen .detail-evolution-layout .detail-evolution-slot::after { animation:none !important; }
+  #collection-detail-screen .detail-evolution-layout .detail-evolution-slot::after,
+  .collection-scene-item-beast::before,
+  .collection-scene-item-beast::after { animation:none !important; }
 }
