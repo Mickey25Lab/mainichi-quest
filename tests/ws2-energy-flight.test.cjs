@@ -86,6 +86,49 @@ test("MQ-2: the time charge schedules one sound and one gain per impact at all f
   }
 });
 
+test("MQ-140: only the large forms move, and a broken medal never stops the charge", async () => {
+  const source = fs.readFileSync("dist/scripts/charge.js", "utf8");
+  async function lastFrame(options) {
+    const noop = () => {}, drawn = [];
+    const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,drawImage:(...a)=>drawn.push(a.slice(1))},
+      {get:(obj,key)=>obj[key] ?? noop});
+    function gradient() { return {addColorStop:noop}; }
+    const element = () => ({
+      clientWidth:1024, clientHeight:665, style:{}, dataset:{}, isConnected:true,
+      append:noop, remove:noop, getContext:()=>ctx,
+      get firstElementChild(){return element();}, get lastElementChild(){return element();}
+    });
+    const window = {addEventListener:noop,removeEventListener:noop};
+    let frame;
+    require("node:vm").runInNewContext(source,{
+      window, document:{createElement:element, getElementById:element},
+      Image:class { async decode(){ if(this.src==="broken") throw Error("missing"); } }, performance:{now:()=>0},
+      setTimeout, clearTimeout, matchMedia:()=>({matches:true}),
+      requestAnimationFrame:fn=>{frame=fn;}
+    });
+    const done=window.MQCharge({kind:"quest",amount:10,label:"10",art:"art",holder:element(),
+      clock:{querySelector:()=>({})},paint:noop,stageScaleFor:()=>1,...options});
+    await new Promise(resolve=>setImmediate(resolve));
+    drawn.length=0;
+    frame(0); frame(1600);
+    await done;
+    return drawn;
+  }
+  const near = (actual, expected) => actual.forEach((n,i)=>assert.ok(Math.abs(n-expected[i])<1e-6,actual+" / "+expected));
+  const small=(await lastFrame({artHeight:.43}))[0];
+  near(small,[582-285.95/2,348-285.95/2,285.95,285.95]);
+  const large={size:.74,foot:.932}, side=665*.74;
+  near((await lastFrame({large}))[0],[582-side/2,618-side*.932,side,side]);
+  const withMedal=await lastFrame({large,medalPath:"medal"});
+  assert.ok(withMedal[0][2]>side,"the medal is drawn first, wider than the robot");
+  near(withMedal[1],[582-side/2,618-side*.932,side,side]);
+  near((await lastFrame({large,medalPath:"broken"}))[0],[582-side/2,618-side*.932,side,side]);
+  const scene=app.slice(app.indexOf("async function showChargeScene("),app.indexOf("async function animateSelectedVehicleCharge("));
+  assert.match(scene,/const large = egg \? null : isFused\(progress\)/);
+  assert.match(scene,/form === 5 \? \{ size:\.74 \* equippedSuperRobotEyeScale/);
+  assert.match(scene,/medalPath: progress\.masterMedal && !egg && !isFused\(progress\)/);
+});
+
 test("MQ-42 pink flight overlaps blue and uses independent faster timing", () => {
   const n = name => Number(app.match(new RegExp("const " + name + " = (\\d+);"))[1]);
   assert.ok(n("pinkFlightDelayMs") < n("rewardSparkleDelayMs") + n("progressGainAnimationDurationMs"));

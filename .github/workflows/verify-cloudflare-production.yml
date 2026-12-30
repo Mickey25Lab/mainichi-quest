@@ -18,7 +18,7 @@ permissions:
 jobs:
   test-verifier:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -28,14 +28,21 @@ jobs:
 
   verify-production:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # 版数生成のテストと構文確認。以前は別のジョブだったが、使用時間を減らすためここで行う。
+      - name: Test Cloudflare release metadata generation
+        run: node --test .github/scripts/prepare-cloudflare-release.test.mjs
+      - name: Check app.js syntax
+        run: node --check dist/app.js
       - name: Verify release metadata matches main
+        # 上のテストが失敗しても、本番の確認は必ず行う。
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/verify-cloudflare-production.mjs

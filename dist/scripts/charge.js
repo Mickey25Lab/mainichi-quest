@@ -6,6 +6,8 @@ window.MQCharge = async function playCharge({
   art,
   logoPath,
   artHeight,
+  large,
+  medalPath,
   holder,
   clock,
   paint,
@@ -38,6 +40,36 @@ window.MQCharge = async function playCharge({
   } finally {
     clearTimeout(timeout);
   }
+  // MQ-140: a large form stands on a lower floor; the smaller forms keep their place.
+  const side = 665 * (large ? large.size : artHeight),
+    centerY = large ? 440 : 348,
+    floorY = large ? 612 : 438,
+    textY = large ? 150 : 197,
+    spread = large ? 1.35 : 1,
+    artTop = large ? 618 - side * large.foot : centerY - side * (artHeight === .435 ? .62 : .5);
+  // The medal is decoration: a missing or slow file must not stop the charge.
+  async function loadMedalLayer() {
+    const image = new Image();
+    image.src = medalPath;
+    let slow;
+    try {
+      const ready = await Promise.race([image.decode().then(() => true), new Promise(resolve => slow = setTimeout(resolve, 1500))]);
+      if (!ready) return null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(slow);
+    }
+    const layer = document.createElement('canvas'),
+      b = layer.getContext('2d');
+    layer.width = layer.height = 780;
+    b.filter = 'brightness(1.35) saturate(1.2)';
+    b.shadowColor = 'rgba(67,224,255,.9)';
+    b.shadowBlur = 9;
+    b.drawImage(image, 30, 30, 720, 720);
+    return layer;
+  }
+  const medal = medalPath ? await loadMedalLayer() : null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const count = clock.querySelector('.time-energy-count');
   clock.hidden = m !== 1;
@@ -129,7 +161,7 @@ window.MQCharge = async function playCharge({
   function draw() {
     let c = C[m],
       x = m === 1 ? 674 : 582,
-      y = 348,
+      y = centerY,
       end = D[m] - hold - .45,
       finish = E((t - end + .12) / .23),
       k = 0,
@@ -165,9 +197,14 @@ window.MQCharge = async function playCharge({
         py = (800 + rnd(i + 90) * 665 - t * (15 + 30 * b)) % 665;
       if (m && i % 4 === 0) haze(px, py, 4 + b * 27, 4 + b * 27, c, .16 * b);else star(px, py, 1 + 4 * b, .33 + .29 * sin(t * 4 + i));
     }
-    haze(x, 438, 210, 40, c, .5);
+    haze(x, floorY, 210 * spread, 40, c, .5);
     g.globalCompositeOperation = 'source-over';
-    haze(x, 439, 145, 23, '#100811', .92);
+    haze(x, floorY + 1, 145 * spread, 23, '#100811', .92);
+    if (medal) {
+      g.globalAlpha = .63;
+      g.drawImage(medal, x - 312, 400 - 312, 624, 624);
+      g.globalAlpha = 1;
+    }
     g.globalCompositeOperation = 'lighter';
     let z = L((t - .16) / 1.9) * 5,
       f = z % 1;
@@ -214,8 +251,8 @@ window.MQCharge = async function playCharge({
         g.rotate(j ? .96 : -.44);
         let p = L((t - j * .065) / .59),
           zoom = 1 + 7 * pow(1 - p, 3.4),
-          R = (j ? 225 : 300) * shrink * zoom,
-          H = 99 * shrink * zoom;
+          R = (j ? 225 : 300) * spread * shrink * zoom,
+          H = 99 * spread * shrink * zoom;
         for (let i = 0; i < 120; i++) {
           let a = i * T / 120,
             b = a + T / 119;
@@ -234,11 +271,11 @@ window.MQCharge = async function playCharge({
       hit = E(t / 2.95) * (1 - finish);
     }
     g.globalCompositeOperation = 'source-over';
-    let w = 665 * artHeight;
+    let w = side;
     let glow = m === 2 ? E((t - 1.65) / 1.37) * (1 - .72 * E((t - 3.02) / .46)) : 0;
     if (glow) {
       g.globalCompositeOperation = 'lighter';
-      haze(x, y, 216, 166, '#ffe691', glow * .92);
+      haze(x, y, 216 * spread, 166 * spread, '#ffe691', glow * .92);
       haze(x, y + 22, 270, 5, '#fff3ae', glow * .76);
       g.globalCompositeOperation = 'source-over';
     }
@@ -247,7 +284,7 @@ window.MQCharge = async function playCharge({
     if (glow) g.filter = 'brightness(' + (1 + .65 * glow) + ') saturate(' + (1 + .22 * glow) + ')';
     g.shadowColor = glow ? '#fff5af' : c;
     g.shadowBlur = 9 + hit * 12 + glow * 47;
-    g.drawImage(car, x - w / 2, y - w * (artHeight === .435 ? .62 : .5), w, w);
+    g.drawImage(car, x - w / 2, artTop, w, w);
     g.restore();
     if (m === 1 && k) {
       const age = Math.max(0, t - impact(k - 1)),
@@ -255,13 +292,13 @@ window.MQCharge = async function playCharge({
       const floor = .45 * L((speed - 5) / 25);
       g.save();
       g.globalAlpha = (floor + (.65 - floor) * Math.exp(-age / .067)) * (1 - E((age - .055) / .14));
-      g.drawImage(pink, x - w / 2, y - w * (artHeight === .435 ? .62 : .5), w, w);
+      g.drawImage(pink, x - w / 2, artTop, w, w);
       g.restore();
     }
     if (m === 2) {
       g.save();
       g.globalAlpha = .64 * E((t - 2.28) / .74) * (1 - E((t - 3.05) / .44));
-      g.drawImage(white, x - w / 2, y - w * (artHeight === .435 ? .62 : .5), w, w);
+      g.drawImage(white, x - w / 2, artTop, w, w);
       g.restore();
     }
     g.globalCompositeOperation = 'lighter';
@@ -302,14 +339,14 @@ window.MQCharge = async function playCharge({
         g.translate(X, Y);
         g.rotate(i + t * 3);
         g.fillStyle = ['#fffacf', '#ffda36', '#ff8054', '#fff', '#98edff'][i % 5];
-        g.globalAlpha = Math.abs(X - x) < 124 && Math.abs(Y - y) < 91 ? .13 : .9;
+        g.globalAlpha = Math.abs(X - x) < 124 * spread && Math.abs(Y - y) < (large ? 190 : 91) ? .13 : .9;
         g.fillRect(0, 0, 6 * cos(i + 6 * t), 12);
         g.restore();
       }
       g.globalCompositeOperation = "lighter";
     }
     if (finish) {
-      let Y = 197 + 18 * (1 - finish);
+      let Y = textY + 18 * (1 - finish);
       haze(x, Y - 25, 195, 62, c, .36 * finish);
       g.globalCompositeOperation = 'source-over';
       g.globalAlpha = finish;

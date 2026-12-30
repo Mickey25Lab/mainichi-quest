@@ -12,7 +12,7 @@ export const STATUS = { todo: "10000", doing: "3", review: "10002", done: "10001
 const ORDER = [STATUS.todo, STATUS.doing, STATUS.review, STATUS.done];
 const STAGES = ["作業中", "確認待ち", "本番反映済み"];
 // 導入前にマージしたPRには、さかのぼって書き込まない。
-const TRACK_MERGED_FROM = Date.parse("2026-12-29T07:30:00Z");
+const TRACK_MERGED_FROM = Date.parse("2026-12-30T00:00:00Z");
 const RELEASE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 // 「MQ-1 MQ-2」「MQ-31/35/36」の両方の書き方を読む。

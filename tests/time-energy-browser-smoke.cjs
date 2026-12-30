@@ -271,8 +271,8 @@ test("landscape egg pickup checkpoints before tap, returns to garage and opens d
     return [box(el),box(el.querySelector(".incubator-unlock-art")),box(el.querySelector("h2")),box(el.querySelector("button"))];
   });
   const firstFrame=await geometry();
-  assert.equal(await tutorial.locator("h2 ruby rt").textContent(),"つか");
-  assert.match(await tutorial.locator("h2").textContent(),/^インキュベーターを/);
+  assert.deepEqual(await tutorial.locator("h2 ruby rt").allTextContents(),["そだ","たまご"]);
+  assert.match(await tutorial.locator("h2").textContent(),/バディをセットしよう！$/);
   assert.match(await tutorial.locator("p").textContent(),/いつものクエストで/);
   assert.equal(await tutorial.locator("h2").evaluate(el=>getComputedStyle(el).color),"rgb(255, 226, 105)");
   assert.match(await tutorial.locator("p").textContent(),/エネルギーがたまるんだ/);

@@ -39,6 +39,7 @@ async function setup() {
         } else assert.equal(kind, "save");
         const save = method === "PUT" ? await saves.putSave(account.id, session, id, JSON.parse(JSON.stringify(body))) : await saves.getSave(account.id, id);
         if (method === "PUT" && d.loseResponse) { d.loseResponse = false; throw Object.assign(new Error("offline"), { code: "offline" }); }
+        if (method === "GET") d.tamper?.(save);
         return { save };
       }
     });
@@ -203,4 +204,71 @@ test("開発者ツールで記録を差し替えている間は、送らず受�
   a.calls.length = 0;
   assert.equal(await a.go(), "skipped");
   assert.equal(a.calls.length, 0);
+});
+
+// 家庭アカウントができる前からの記録。英単語テストと、のりものの希望も含む。
+function oldRecords(d) {
+  const { profileId } = d.store.createProfile("まえから", { initialModeIds: ["counting1"] });
+  d.store.setActiveProfile(profileId);
+  d.store.initializePointLedger(progress(0));
+  d.store.commitRewardProgressWithPoints(progress(6));
+  d.storage.setItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`, JSON.stringify({ version: 1, runs: [{ score: 9 }], words: {} }));
+  d.storage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId, date: "2026-12-01", selected: ["a"] }, { profileId: "other", date: "2026-12-01", selected: [] }]));
+  return profileId;
+}
+const kept = (d) => [d.storage.getItem(d.store.keys.profiles), d.storage.getItem("maique:vehicle-requests-v1")];
+
+test("前からの記録を、変えずにクラウドへ写し、新しい端末でも同じ記録から始まる", async () => {
+  const { first, device, cloud, user } = await setup();
+  const a = await first();
+  const profileId = oldRecords(a);
+  const before = kept(a);
+  const link = (id) => { a.links[user.id] = id; };
+
+  a.offline = true;
+  await assert.rejects(a.sync.adopt(user.id, profileId, link), { code: "offline" });
+  a.offline = false;
+  a.loseResponse = true; // 保存はできたが、返事だけが届かない
+  await assert.rejects(a.sync.adopt(user.id, profileId, link), { code: "offline" });
+  assert.deepEqual(a.links, {}, "確かめるまでは対応させない");
+  assert.deepEqual(kept(a), before);
+
+  await a.sync.adopt(user.id, profileId, link);
+  assert.deepEqual(a.links, { [user.id]: profileId });
+  assert.deepEqual(kept(a), before);
+  const save = await cloud();
+  assert.equal(save.version, 1);
+  assert.equal(JSON.stringify(save).includes("まえから"), false, "表示名は送らない");
+  assert.equal(save.profile.deviceRecords.vehicleRequests.length, 1);
+  assert.equal(JSON.parse(a.storage.getItem(`mq-family:adopt-backup-v1:${profileId}`)).profile.displayName, "まえから");
+  assert.equal(await a.go(), "current");
+  a.play(8);
+  assert.equal(await a.go(), "saved");
+
+  const b = await device();
+  await b.join();
+  assert.equal(b.points(), a.points());
+  assert.equal(JSON.parse(b.storage.getItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`)).runs[0].score, 9);
+});
+
+test("保存した内容が端末と違えば、引き継ぎ済みにしない", async () => {
+  const { first, user } = await setup();
+  const a = await first();
+  const profileId = oldRecords(a);
+  const before = kept(a);
+  a.tamper = (save) => { save.profile.pointLedger.total += 1; };
+  await assert.rejects(a.sync.adopt(user.id, profileId, () => assert.fail("対応させない")), { code: "adopt_mismatch" });
+  assert.deepEqual(kept(a), before);
+});
+
+test("別の子の記録になっているものは引き継げず、差し替え中も引き継がない", async () => {
+  const { first, cloud, user } = await setup();
+  const a = await first();
+  await a.join();
+  const saved = await cloud();
+  const profileId = oldRecords(a);
+  await assert.rejects(a.sync.adopt(user.id, profileId, () => assert.fail("対応させない")));
+  assert.deepEqual(await cloud(), saved);
+  a.store.setActiveQaState({ qaEnabled: true });
+  await assert.rejects(a.sync.adopt(user.id, profileId, () => assert.fail("対応させない")), { code: "paused" });
 });

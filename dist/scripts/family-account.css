@@ -25,6 +25,7 @@
 .family-card .family-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:9px; padding:10px 14px; border:2px solid #add9f5; border-radius:12px; background:#e8f5ff; font-size:19px; font-weight:800; overflow-wrap:anywhere; }
 .family-card .family-row small { display:block; font-size:14px; font-weight:600; color:#4b6b85; }
 .family-card .family-row button { flex:none; min-height:44px; padding:8px 16px; background:#fff; color:#167bd6; border:2px solid #add9f5; font-size:16px; }
+.family-card .family-row .family-done { flex:none; color:#1b7f3b; font-size:16px; }
 .family-card .family-row-wide button { width:150px; padding-inline:0; }
 .family-card .family-number { background:#fff7d6; border-color:#f2c230; }
 .family-card .family-number b { font-family:ui-monospace,monospace; letter-spacing:.06em; white-space:nowrap; }

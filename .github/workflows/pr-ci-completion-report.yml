@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   report:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Notify PR of aggregate CI state
         uses: actions/github-script@v7
@@ -99,6 +99,9 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       # 鍵の期限切れに気づけるよう、定期実行のときだけ失敗として知らせる。
       - name: Sync open PRs to Jira
         continue-on-error: ${{ github.event_name != 'schedule' }}
