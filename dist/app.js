@@ -1196,6 +1196,26 @@
     questStartTimer = window.setTimeout(endQuestStart, 10000);
     return true;
   }
+  // MQ-154：保存に失敗したことを知らせてよい、落ち着いた場面か。問題の途中、起動の絵の途中、QA・記録を差し替えている間、
+  // ほかのダイアログやミッション達成の流れの途中では出さない。
+  const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
+  function saveFailureNoticeAllowed() {
+    if (!gameInitialized || startupScreenActive() || questStartTimer !== null || dailyBonusFlow) return false;
+    const active = screens.filter((screenId) => $(screenId).classList.contains("active"));
+    if (active.length !== 1 || !saveFailureCalmScreens.includes(active[0])) return false;
+    if (!profileStore.getActiveProfileId() || Object.keys(profileStore.getActiveQaState()).length) return false;
+    if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden && node.id !== "save-failure-notice")) return false;
+    return !document.querySelector("dialog[open]");
+  }
+  const saveFailureNotice = window.MQSaveFailureNotice.createNotice({
+    overlay: $("save-failure-notice"),
+    storage: window.localStorage,
+    getRecords: () => [...profileStore.getStoredSaveFailureDiagnostics(), ...window.MQProfileStorage.getSaveFailureDiagnostics()],
+    canShow: saveFailureNoticeAllowed,
+    defer: (run) => window.setTimeout(run, 0),
+    doc: document
+  });
+  window.addEventListener("mique-startup-finished", () => saveFailureNotice.request());
   function showScreen(id) {
     endQuestStart();
     closeCharacterInfo();
@@ -1216,6 +1236,8 @@
     setDesiredBgmGroup(bgmConfig.screenGroups[id] || null);
     checkIdleBgmTimeout();
     recordVisualDiagnostic("show-screen", { screenId: id });
+    if (saveFailureCalmScreens.includes(id)) saveFailureNotice.request();
+    else saveFailureNotice.hide();
   }
   // MQ-130: the last acquisition picture covers the finished vehicle's play
   // screen until showScreen reveals whatever comes next.
