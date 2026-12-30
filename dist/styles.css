@@ -7094,12 +7094,10 @@ html.mq-viewport-landscape-pinned body {
 .top-image-button:active:not(:disabled) { transform:translateY(calc(-50% + 3px)); }
 #start-button { left:23.6px; width:388.5px; }
 #top-collection-button { left:433.1px; width:407.6px; }
-/* Right: for families, ending at the white panel's right edge. Left: for developers, starting at the plate's left edge. */
+/* Bottom right: for families, ending at the white panel's right edge. */
 .start-screen .top-footer-tools { left:auto; right:71.6px; bottom:14px; max-width:none; }
-.start-screen .top-developer-tools { left:77px; right:auto; }
 .start-screen .top-footer-tools .parent-settings-button { height:46px; min-height:46px; padding:4px 22px; font-size:21px; }
-.start-screen .top-footer-tools .top-reload-button,
-.start-screen .top-footer-tools .admin-settings-button { width:46px; height:46px; min-width:46px; line-height:43px; font-size:27px; }
+.start-screen .top-footer-tools .top-reload-button { width:46px; height:46px; min-width:46px; line-height:43px; font-size:27px; }
 .start-screen .top-footer-tools .start-version,
 .start-screen .top-footer-tools .start-version.is-preview {
   color:#fff;
@@ -7108,6 +7106,10 @@ html.mq-viewport-landscape-pinned body {
   overflow:visible;
   text-shadow:0 0 3px rgba(0,20,40,.95),0 0 6px rgba(0,20,40,.8),0 1px 2px rgba(0,20,40,.95);
 }
-/* Dark, translucent buttons disappear on the grass, so these two are solid. */
-.start-screen .top-footer-tools .top-reload-button,
-.start-screen .top-footer-tools .admin-settings-button { opacity:1; border-color:transparent; color:#123a61; background:rgba(255,255,255,.94); }
+/* A dark, translucent button disappears on the grass, so this one is solid. */
+.start-screen .top-footer-tools .top-reload-button { opacity:1; border-color:transparent; color:#123a61; background:rgba(255,255,255,.94); }
+/* Top right corner: for developers only, so small and translucent. */
+.start-screen .top-developer-tools { top:4px; right:4px; bottom:auto; gap:5px; }
+.start-screen .top-developer-tools .admin-settings-button { width:30px; height:30px; min-width:30px; line-height:28px; font-size:17px; }
+.start-screen .top-developer-tools .start-version,
+.start-screen .top-developer-tools .start-version.is-preview { font-size:12px; font-weight:400; opacity:.78; text-shadow:0 1px 2px rgba(0,0,0,.8); }

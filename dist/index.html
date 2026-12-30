@@ -15,7 +15,7 @@
   <title>マイクエ｜毎日クエスト</title>
   <!-- MQ-1: preload only fetches the stylesheet; it is applied below, so scripts are not blocked. -->
   <link rel="preload" as="style" href="./styles.css">
-  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v2.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/ui/top/top_key_visual_v3.webp" fetchpriority="high">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_start.webp">
   <link rel="preload" as="image" href="./assets/ui/top/top_button_collection.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,7 +69,7 @@
   <main class="app" id="app">
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
-        <img src="./assets/ui/top/top_key_visual_v2.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
+        <img src="./assets/ui/top/top_key_visual_v3.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
         <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden></div>
         <div class="top-action-row">
           <div class="top-player-plate" id="top-player-plate" hidden>
@@ -89,8 +89,8 @@
         </div>
         <!-- 開発者だけが使う。ユーザーに配る時は、この枠ごと外す。 -->
         <div class="top-footer-tools top-developer-tools" aria-label="開発者向け">
-          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
           <p class="start-version" id="app-commit" aria-label="コミット"></p>
+          <button class="admin-settings-button" id="admin-settings-button" type="button" aria-label="開発者ツール">⚙️</button>
         </div>
       </div>
     </section>
@@ -774,7 +774,7 @@
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     // MQ-1: wait only for the pictures of the top screen.
     const preloadPaths = [
-      "./assets/ui/top/top_key_visual_v2.webp",
+      "./assets/ui/top/top_key_visual_v3.webp",
       "./assets/ui/top/top_button_start.webp",
       "./assets/ui/top/player_plate_gold.webp"
     ];

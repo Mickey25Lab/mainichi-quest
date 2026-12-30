@@ -83,12 +83,12 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   const reloadBox = await page.locator("#top-reload-button").boundingBox();
   const settingsBox = await page.locator("#admin-settings-button").boundingBox();
   assert.ok(reloadBox && settingsBox);
-  // MQ-51：歯車は左下、再読み込みは右下で「おうちの人へ」のすぐ左。
+  // MQ-51：歯車は右上の端、再読み込みは右下で「おうちの人へ」のすぐ左。
   const parentBox = await page.locator("#parent-settings-button").boundingBox();
-  assert.ok(settingsBox.x + settingsBox.width < reloadBox.x);
+  assert.ok(settingsBox.y + settingsBox.height < reloadBox.y);
   const gap = parentBox.x - (reloadBox.x + reloadBox.width);
   assert.ok(gap > 0 && gap <= 16, `reload/parent gap=${gap}`);
-  assert.equal(reloadBox.y, settingsBox.y);
+  assert.ok(Math.abs(reloadBox.y - parentBox.y) < 1);
 
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
