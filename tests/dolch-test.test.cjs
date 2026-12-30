@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { startOf } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const app = fs.readFileSync(path.resolve(__dirname,"../dist/app.js"),"utf8");
@@ -10,7 +11,8 @@ const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.c
 
 test("reading and test are one mode per part, with no separate test entry",()=>{
   assert.match(app,/id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words"/);
-  assert.match(app,/\$\("mode-select-dolch-basic"\)\.addEventListener\("click", \(\) => startWordLessonMode\("dolch-basic"\)\)/, "must pass mode ID, not PointerEvent");
+  assert.equal(startOf("dolch-basic"),"word-lesson");
+  assert.match(app,/"word-lesson": \(mode\) => startWordLessonMode\(mode\.id\)/, "must pass mode ID, not PointerEvent");
   assert.doesNotMatch(app,/id:"dolch-[a-z0-9]+-test"/);
   assert.doesNotMatch(html,/data-mode="dolch-[a-z0-9]+-test"/);
   assert.match(html,/scripts\/dolch-test\.js/);
