@@ -6914,3 +6914,49 @@ html.mq-viewport-landscape-pinned body {
   color:#fff;font-size:28px;font-weight:900;white-space:nowrap;touch-action:manipulation;
 }
 #incubator-room .incubator-guide-button:focus-visible{outline:3px solid #91eaff;outline-offset:3px}
+
+/* MQ-58: weekly guide to the three touches of a category list. 1em = 10px on an 1180x820 iPad. */
+.collection-guide{
+  font-size:min(calc(84vw / 99.6),calc(88vh / 57));
+  box-sizing:border-box;width:99.6em;height:57em;max-width:none;max-height:none;margin:auto;padding:2.2em 3em;overflow:hidden;
+  border:.5em solid #c9d3df;border-radius:3em;background:linear-gradient(#22324d,#101a2d);
+  box-shadow:0 0 0 .3em #44546b,0 1.8em 5em rgba(0,0,0,.66),inset 0 0 0 .3em #0a1220;
+  color:#fff;font-family:"Noto Sans JP",sans-serif;font-weight:900;text-align:center;
+}
+.collection-guide::backdrop{background:rgba(4,16,44,.72)}
+.collection-guide :is(h2,h3,p){margin:0;font-weight:900}
+.collection-guide h2{font-size:3.8em;line-height:1.45;letter-spacing:.04em}
+.collection-guide h2 b{color:#ffd84a}
+.guide-cards{display:flex;gap:1.8em;margin-top:1.6em}
+.guide-cards section{flex:1 1 0;min-width:0;height:36.2em;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
+.guide-cards h3{font-size:2.6em;line-height:2.35;white-space:nowrap;color:#fff;background:linear-gradient(#2a86d2,#14539a)}
+.guide-cards .is-double h3{background:linear-gradient(#8a5be0,#5b2fb0)}
+.guide-cards .is-drag h3{background:linear-gradient(#35ab62,#157a3f)}
+.guide-cards p{font-size:2.7em;line-height:1.35;white-space:nowrap}
+.guide-art{position:relative;width:30em;height:20.4em;margin:auto}
+.guide-art>*{position:absolute}
+.guide-art svg{overflow:visible;fill:none}
+.guide-art .guide-hand{width:9em;fill:#fff;stroke:#12294d;stroke-width:5;stroke-linejoin:round}
+.guide-ring{box-sizing:border-box;width:5.4em;height:5.4em;border:.6em solid #ff7a1a;border-radius:50%}
+.is-tap .guide-main{width:17em;left:6.2em;top:.8em}
+.is-tap .guide-ring{left:18em;top:7.5em}
+.is-tap .guide-hand{left:17.8em;top:9.2em}
+.is-double .guide-main{width:12.8em;left:.6em;top:4.2em}
+.is-double .guide-after{width:13.6em;left:16.4em;top:1.2em}
+.guide-chevron{width:4em;left:13.2em;top:6.6em;stroke:#1f8fe8;stroke-width:8}
+.is-double .guide-ring{width:4.6em;height:4.6em;left:7.7em;top:8.5em}
+.is-double .guide-ring.is-outer{width:7.2em;height:7.2em;left:6.4em;top:7.2em;border-width:.5em}
+.is-double .guide-hand{left:7.4em;top:10em}
+.is-drag .guide-from{width:12.8em;left:.4em;top:5.2em;opacity:.3}
+.is-drag .guide-main{width:14em;left:8em;top:.2em;filter:drop-shadow(0 1.2em .6em rgba(0,0,0,.4))}
+.is-drag .guide-after{width:11.6em;left:18.4em;top:6.6em}
+.guide-path{inset:0;width:30em;height:19em}
+.guide-line{stroke:#ff7a1a;stroke-width:8;stroke-dasharray:14 9}
+.guide-head{fill:#ff7a1a}
+.is-drag .guide-hand{width:8em;left:13.6em;top:8.4em}
+.collection-guide button{
+  width:9.7em;height:2.2em;margin:.6em 0 0;padding:0;box-sizing:border-box;border:.1em solid #ffe3a3;border-radius:.65em;
+  background:linear-gradient(#ff8a2b,#d9400f);box-shadow:0 .16em #7c2106;color:#fff;
+  font:900 3.1em/1 "Noto Sans JP",sans-serif;touch-action:manipulation;
+}
+.collection-guide button:active{transform:translateY(.08em)}
