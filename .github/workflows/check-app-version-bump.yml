@@ -35,6 +35,9 @@ jobs:
       - name: Test version checker
         run: node --test .github/scripts/check-app-version-bump.test.mjs
 
+      - name: Test Jira status sync
+        run: node --test .github/scripts/sync-jira-status.test.mjs
+
       - name: Check documentation against the app
         run: node --test .github/scripts/check-docs.test.mjs
 
