@@ -5407,6 +5407,26 @@ html.mq-viewport-landscape-pinned body {
 .quit-confirm-actions { flex-wrap:wrap; }
 .quit-confirm-actions button { max-width:100%; }
 
+/* MQ-154: save-failure notice. Child text on top, a smaller note for the parent below a divider.
+   Sizes follow the 4:3 stage width (--save-failure-unit is 1% of it) so the card fits every viewport. */
+.save-failure-notice { --save-failure-unit:calc(var(--content-stage-width) / 100); z-index:60; padding:12px; }
+.save-failure-notice [hidden] { display:none; }
+.save-failure-notice .quit-confirm-card { width:min(780px,calc(100% - 24px)); max-height:100%; padding:calc(var(--save-failure-unit) * 2.6) calc(var(--save-failure-unit) * 3.2); overflow:auto; }
+.save-failure-notice .quit-confirm-card h2 { margin-bottom:calc(var(--save-failure-unit) * 1.4); font-size:clamp(17px,calc(var(--save-failure-unit) * 3.5),40px); line-height:1.3; }
+.save-failure-notice .quit-confirm-card p { margin-bottom:calc(var(--save-failure-unit) * 1.8); font-size:clamp(14px,calc(var(--save-failure-unit) * 2.6),30px); line-height:1.4; }
+.save-failure-notice .quit-confirm-card p strong { margin-top:calc(var(--save-failure-unit) * .8); }
+.save-failure-notice .quit-confirm-card .save-failure-notice-parent {
+  padding-top:calc(var(--save-failure-unit) * 1.4);
+  border-top:2px dashed #9ebddd;
+  color:#3d536e;
+  font-size:clamp(11px,calc(var(--save-failure-unit) * 1.7),20px);
+  font-weight:700;
+  line-height:1.6;
+  text-align:left;
+}
+.save-failure-notice .quit-confirm-actions button { min-height:clamp(40px,calc(var(--save-failure-unit) * 5.6),64px); font-size:clamp(16px,calc(var(--save-failure-unit) * 2.6),30px); }
+.save-failure-notice .quit-confirm-card .save-failure-notice-parent span { text-align:left; }
+
 /* Shared collection chrome geometry: 1400x1050 logical stage.
    One footer height and one right inset for iPad and phones alike. */
 .collection-screen .collection-categories,
