@@ -12,7 +12,7 @@
 
 `node .github/scripts/verify-cloudflare-delivery.mjs` requests Cloudflare production HTML, app JS/CSS, profile-independent JS, manifest and metadata and verifies `Cache-Control` directives. Run **Check Cloudflare production delivery** through GitHub Actions `workflow_dispatch` after merging this PR; PR CI only runs deterministic unit tests so it cannot confuse production and Preview.
 
-`Verify Cloudflare production release` (PR #224) separately compares production version/commit with GitHub main. A failed run is recorded in Actions. No email notification or third-party alert is configured.
+`Verify Cloudflare production release` (PR #224) separately compares production version/commit with GitHub main. After that comparison succeeds, the same run reads `GET /api/v1/health` on production (MQ-148) and fails when the family-account API does not answer or when the production database is behind the migrations the deployed code requires (see [`master/platform/家庭アカウント基盤.md`](master/platform/家庭アカウント基盤.md)). The request is read-only, unauthenticated and returns no family or child data. A failed run is recorded in Actions. No email notification or third-party alert is configured.
 
 ## iPad acceptance checklist (separate environments)
 
