@@ -104,6 +104,13 @@ module.exports = [
       assert.equal(await page.locator("#active-profile-name").innerText(),name);
       assert.equal(await page.locator("#top-level-value").textContent(),`Level ${level}`);
       assert.equal(await page.evaluate(()=>document.fonts.check('30px "Mique Level"',"0123456789")),true);
+      // 2けたでも1行のまま、プレートの内側の面に収まる。
+      const line=await box("#top-level-value"),digits=await box("#top-level-number"),face=await box("#top-player-plate"),wide=face.right-face.left;
+      assert.equal(await page.locator("#top-level-value").evaluate(el=>getComputedStyle(el).whiteSpace),"nowrap");
+      const word=await page.locator("#top-level-value").evaluate(el=>{const r=document.createRange();r.selectNodeContents(el.firstChild);return {rows:r.getClientRects().length,left:r.getBoundingClientRect().left};});
+      const digitRows=await page.locator("#top-level-number").evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;});
+      assert.deepEqual([word.rows,digitRows],[1,1],"level wraps");
+      assert.ok(digits.right<face.right-wide*.15&&digits.bottom-digits.top<40&&line.bottom-line.top<40,JSON.stringify({line,digits,face}));
       const label=await box("#active-profile-name"),button=await box("#profile-switch-button");
       assert.ok(label.left>=button.left&&label.right<=button.right,"name overflows the plate");
       await snap(`${person.toLowerCase()}-lv${level}`);

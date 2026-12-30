@@ -7082,6 +7082,7 @@ html.mq-viewport-landscape-pinned body {
   justify-content:center;
   gap:9px;
   color:#3a4250;
+  white-space:nowrap;
   font:800 24px/1 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
   pointer-events:none;
 }
