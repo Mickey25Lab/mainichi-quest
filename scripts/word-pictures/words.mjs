@@ -199,6 +199,16 @@ web:L=>{const{p,line,eye,C,svg}=L,c='#7d8ea6';const P=(r,i)=>{const a=(i*45+22.5
  for(const r of[34,64,94]){let d='';for(let i=0;i<=8;i++){const[x,y]=P(r,i%8);if(!i){d=`M${x.toFixed(1)} ${y.toFixed(1)}`;continue}const a=(i*45)*Math.PI/180;d+=` Q${(120+r*.72*Math.cos(a)).toFixed(1)} ${(108+r*.72*Math.sin(a)).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`}b+=line(d,c,5)}
  const k='#4a3f58';const half=['M150 168 L128 152 L112 164','M148 178 L122 174 L108 190','M150 188 L128 194 L120 214','M158 198 L144 212 L142 230'].map(d=>line(d,k,6)).join('');const legs=half+`<g transform="translate(352 0) scale(-1 1)">${half}</g>`;
  return svg(b+legs+p(C(176,176,34,32),k,{hi:C(164,156,10,5)})+`<circle cx="164" cy="174" r="11" fill="#fff"/><circle cx="188" cy="174" r="11" fill="#fff"/>`+eye(165,175,6.5)+eye(187,175,6.5)+line('M168 193 Q176 199 184 193','#fff',4));},
-wind:L=>{const{line,svg}=L,g=(d,c,w)=>line(d,c,w)+line(d,'#ffffff',w*.22).replace('/>',' opacity=".55" transform="translate(-1 -3)"/>');return svg(g('M20 92 H140 Q176 92 176 60 Q174 32 146 34 Q124 38 128 60','#5ab4f0',17)+g('M8 134 H184 Q226 134 226 98 Q222 70 196 74 Q178 80 182 98','#3b8fe0',17)+g('M34 176 H132 Q164 178 162 204 Q156 226 134 220 Q120 214 124 200','#7cc8f5',17)
- +leaf(L,70,66,.55,60)+leaf(L,196,196,.6,75,'#f29a3a')+leaf(L,60,226,.5,50,'#5fbf4c'));}
+wind:L=>{const{p,line,svg,dark}=L;
+ // 風は、つやのない水色の流れ。細く始まり、先が巻く。葉は全部緑（Kimi決定、2026-12-30）
+ const flow=(x0,y0,x1,y1,r,dir,w)=>{const c=[],turn=4.3,n=48;
+  for(let i=0;i<=n;i++){const t=i/n,u=t/.62;
+   if(u<1){const e=u*u*(3-2*u);c.push([x0+(x1-x0)*u,y0+(y1-y0)*e-dir*6*Math.sin(u*Math.PI)**2]);}
+   else{const v=(t-.62)/.38,a=v*turn,q=r*(1-.42*v);c.push([x1+Math.sin(a)*q,y1-dir*r+dir*Math.cos(a)*q]);}}
+  const side=k=>c.map(([x,y],i)=>{const a=c[Math.max(0,i-1)],b=c[Math.min(n,i+1)],d=Math.hypot(b[0]-a[0],b[1]-a[1]),t=i/n,h=w/2*Math.min(1,t/.55)*Math.min(1,(1-t)/.22);return[x-k*h*(b[1]-a[1])/d,y+k*h*(b[0]-a[0])/d];});
+  const o=[...side(1),...side(-1).reverse()],at=v=>v.map(q=>q.toFixed(1)).join(' '),mid=i=>{const a=o[i%o.length],b=o[(i+1)%o.length];return[(a[0]+b[0])/2,(a[1]+b[1])/2];};
+  return `<path d="M${at(mid(0))}${o.map((_,i)=>`Q${at(o[(i+1)%o.length])} ${at(mid(i+1))}`).join('')}Z" fill="#86cdf6" stroke="#86cdf6" stroke-width="2" stroke-linejoin="round"/>`;};
+ const green=(x,y,k,a,c='#4caf50')=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})">${line('M0 12 V-4',dark(c,.28),6)}${p('M0 0 Q-34 -20 -20 -48 Q-12 -64 0 -76 Q12 -64 20 -48 Q34 -20 0 0Z',c,{shade:'M0 0 V-76 Q40 -30 0 0Z'})}${line('M0 0 V-52',dark(c,.28),3.5)}</g>`;
+ return svg(flow(4,122,176,94,35,1,14)+flow(10,158,140,130,30,-1,14)+flow(44,226,196,206,21,1,12)
+ +green(58,84,.5,48)+green(112,56,.46,-18,'#5fbf4c')+green(150,86,.44,58,'#3f9f45')+green(196,140,.46,78,'#5fbf4c')+green(40,196,.46,62,'#3f9f45')+green(96,192,.42,20));}
 };
