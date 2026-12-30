@@ -68,66 +68,14 @@ jobs:
           path: ui-review/
           if-no-files-found: warn
           retention-days: 3
-      - name: Run point ledger unit tests
+      # tests/ の単体テストは、ファイル名を並べずにすべて実行する。
+      # テストを足したときに、ここへの書き足しを忘れて実行されないのを防ぐ。
+      - name: Run all unit tests
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test tests/point-ledger.test.cjs tests/point-diagnostics.test.cjs tests/level-system.test.cjs tests/dolch-basic-words.test.cjs tests/vehicle-request.test.cjs tests/incubator.test.cjs tests/fusion-lab.test.cjs
+        run: node --test tests/*.test.cjs
       - name: Run family account platform tests
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test tests/server/*.test.mjs tests/admin-browser.cjs
-      - name: Run garage and fusion UI regression tests
-        if: steps.changes.outputs.docs_only != 'true'
-        run: node --test tests/mq-79-15-69-67.test.cjs tests/beast-fusion.test.cjs
-      - name: Run specification regression tests
-        if: steps.changes.outputs.docs_only != 'true'
-        run: |
-          node --test \
-            tests/bgm-loss-diagnostics.test.cjs \
-            tests/daily-final-mission.test.cjs \
-            tests/dolch-part3.test.cjs \
-            tests/dolch-test-behavior.test.cjs \
-            tests/energy-stage-requirements.test.cjs \
-            tests/english-talk.test.cjs \
-            tests/english-voice.test.cjs \
-            tests/garage-entry-movie.test.cjs \
-            tests/phonics-youtube-poc.test.cjs \
-            tests/reward-collection-card-navigation.test.cjs \
-            tests/vehicle-rarity-draw.test.cjs \
-            tests/word-lesson.test.cjs \
-            tests/wrong-answer-review.test.cjs
-      - name: Test critical-PR classifier
-        if: steps.changes.outputs.docs_only != 'true'
-        run: node --test .github/scripts/classify-critical-pr.test.mjs
-      - name: Classify critical application changes
-        id: critical
-        if: steps.changes.outputs.docs_only != 'true'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node .github/scripts/classify-critical-pr.mjs "$BASE_SHA" "$HEAD_SHA"
-      - name: Run extra regression tests for critical changes
-        if: steps.changes.outputs.docs_only != 'true' && steps.critical.outputs.critical == 'true'
-        run: |
-          node --test \
-            tests/profile-storage.test.cjs \
-            tests/time-energy-storage.test.cjs \
-            tests/time-energy-earning.test.cjs \
-            tests/time-energy-integrated-flow.test.cjs \
-            tests/ws2-energy-flight.test.cjs \
-            tests/ws2-daily-bonus-flow.test.cjs \
-            tests/round-transaction.test.cjs \
-            tests/acquisition-commit-flow.test.cjs \
-            tests/collection-earned-layouts.test.cjs \
-            tests/collection-manual-order.test.cjs \
-            tests/level-system.test.cjs \
-            tests/bgm-controller.test.cjs \
-            tests/idle-bgm-timeout.test.cjs \
-            tests/two-digit-multiplication-guides.test.cjs \
-            tests/dolch-basic-words.test.cjs \
-            tests/dolch-test.test.cjs \
-            tests/dolch-test-behavior.test.cjs
-      - name: Run PWA origin transfer safety tests
-        if: steps.changes.outputs.docs_only != 'true'
-        run: node --test tests/profile-transfer.test.cjs tests/ipad-pwa-orientation-recovery.test.cjs tests/startup-staged-loading.test.cjs
-      - name: Run two browser smoke suites
+      - name: Run browser smoke suites
         if: steps.changes.outputs.docs_only != 'true'
         run: node --test tests/bgm-browser-smoke.cjs tests/profile-browser-smoke.cjs tests/time-energy-browser-smoke.cjs tests/family-account-browser.cjs
