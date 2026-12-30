@@ -1459,6 +1459,101 @@ module.exports = [
     }
   }},
   // MQ-118: one red exit and one navy return arrow at fixed points on every collection screen.
+  // MQ-142：コレクション上部のプレートとアバター、押すと開くプレイヤー詳細。
+  {id:"collection-player", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.locator("#collection-player-plate").count()){
+      await snap("before-player","unavailable");
+      return;
+    }
+    const seed=(points,girl,name)=>page.evaluate(([points,girl,name])=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+      store.setTopCollectionLastUsedJst(null);
+      const key=store.keys.profiles,registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId());
+      Object.assign(profile,{displayName:name,levelAcknowledged:window.MiqueLevelSystem.levelAt(points),
+        pointLedger:{schemaVersion:1,total:points,initialPoints:points,observedProgress:[],nextSequence:1,recentEvents:[]}});
+      localStorage.setItem(key,JSON.stringify(registry));
+      window.MQPlayerAvatar.rememberGenders(localStorage,{[profile.profileId]:girl?"girl":"boy"});
+    },[points,girl,name]);
+    const open=async()=>{
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+      await page.locator("#collection-player-avatar:not([hidden])").waitFor({timeout:15000});
+    };
+    const plate=page.locator("#collection-player-plate"),sheet=page.locator("#player-detail");
+    const text=ids=>page.evaluate(ids=>ids.map(id=>document.getElementById(id).textContent),ids);
+    // プレート、アバターと見出し、右上のボタンが重ならず、組が中央にあることを、1400×1050の座標で確かめる。
+    const checkHeader=async()=>{
+      const at=await page.evaluate(()=>{
+        const stage=document.getElementById("collection-stage").getBoundingClientRect(),k=1400/stage.width;
+        const box=element=>{const r=element.getBoundingClientRect();return {left:(r.left-stage.left)*k,right:(r.right-stage.left)*k,top:(r.top-stage.top)*k};};
+        const avatar=box(document.getElementById("collection-player-avatar")),sides=window.MQCollectionPlayer.visibleSides(document.getElementById("collection-player-avatar"));
+        const title=document.getElementById("collection-header-title"),slot=box(document.querySelector(".collection-player-rank")),rank=box(document.getElementById("collection-player-rank"));
+        return {plate:box(document.getElementById("collection-player-plate")).right,left:avatar.left+(avatar.right-avatar.left)*sides.left,right:box(title).right,ruby:box(title.querySelector("rt")).top,
+          button:Math.min(...["fusion-lab-button","incubator-room-button","collection-item-button","collection-exit"].map(id=>document.getElementById(id)).filter(e=>e.offsetWidth).map(e=>box(e).left)),rankInside:rank.left>=slot.left-1&&rank.right<=slot.right+1};
+      });
+      assert.ok(at.left-at.plate>=10&&at.button-at.right>=10&&Math.abs((at.left+at.right)/2-700)<=1&&at.ruby>=0&&at.rankInside,JSON.stringify(at));
+    };
+    const avatarsReady=()=>page.waitForFunction(()=>["player-detail-front","player-detail-back"].every(id=>{const image=document.getElementById(id);return !image.hidden&&image.complete&&image.naturalWidth;}));
+
+    await seed(20850,false,"じょうたろう");await open();
+    await checkHeader();await snap("header-lv15");
+    await plate.click();await avatarsReady();
+    assert.deepEqual(await text(["player-detail-level","player-detail-name","player-detail-points","player-detail-remaining","player-detail-next-level","player-detail-goal"]),["Level 15","じょうたろう","20,850","450","Level 16！","21,300"]);
+    // 目標の数字は、ゲージの右端の下に置く。
+    const goal=await page.evaluate(()=>{const range=document.createRange();range.selectNodeContents(document.getElementById("player-detail-goal"));const text=range.getBoundingClientRect(),gauge=document.getElementById("player-detail-gauge").getBoundingClientRect();return {right:(gauge.right-text.right)/gauge.width,below:text.top>=gauge.bottom-1,left:(text.left-gauge.left)/gauge.width};});
+    assert.ok(goal.below&&goal.right>=0&&goal.right<.03&&goal.left>.6,JSON.stringify(goal));
+    const fill=await page.locator("#player-detail-gauge").evaluate(e=>parseFloat(getComputedStyle(e,"::before").width)/(e.clientWidth-4));
+    assert.ok(Math.abs(fill-.775)<.01,String(fill));
+// 残り時間は触っても反応しない表示なので、重なりの順番で確かめる。
+    assert.ok(await page.evaluate(()=>{const z=s=>Number(getComputedStyle(document.querySelector(s)).zIndex),clock=document.querySelector(".collection-stage > .collection-time-panel:not(.collection-capsule-time)");return clock.offsetWidth>0&&z(".collection-stage > .collection-time-panel:not(.collection-capsule-time)")>z("#player-detail");}),"残り時間が隠れている");
+    await snap("detail-lv15");
+    // 背後のカードと×は押せない。もどるを押しても、背後の画面は変わらない。
+    const covered=await page.evaluate(()=>[...document.querySelectorAll("#collection-grid .collection-card,#collection-exit")].every(e=>{const r=e.getBoundingClientRect();return !e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}));
+    assert.equal(covered,true);
+    await page.locator("#player-detail-back-button").click();
+    await sheet.waitFor({state:"hidden"});
+    assert.equal(await page.locator("#collection-exit-confirm").isVisible(),false);
+    assert.ok(await page.locator("#collection-grid").isVisible());
+    // 上部のアバターを押しても開く。足元の下の余白は、カードの邪魔をしない。
+    await page.locator("#collection-player-avatar").click();
+    await sheet.waitFor();
+    await page.locator("#player-detail-back-button").click();
+    await sheet.waitFor({state:"hidden"});
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll("#collection-grid .collection-card")].slice(0,5).every(e=>{const r=e.getBoundingClientRect();return [.1,.3,.5,.7,.9].every(x=>e.contains(document.elementFromPoint(r.left+r.width*x,r.top+3)));})),"アバターがカードにかぶっている");
+    // 一覧とカプセルの乗り物選びでは、専用の見出しだけにする。
+    await page.locator('.collection-screen-nav:not(.collection-categories-detail) [data-category="vehicle"]').click();
+    assert.equal(await plate.isVisible(),false);
+    await page.locator("#collection-back").click();
+    await page.locator("#collection-item-button").click();
+    await page.locator("#collection-item-use").click();
+    await page.locator("#collection-item-select-start").click();
+    assert.equal(await page.locator("#collection-header-title").textContent(),"どののりものにチャージする？");
+    assert.equal(await plate.isVisible(),false);
+    await page.locator("#collection-back").click();
+    await page.locator("#collection-item-back").click();
+    // 時間切れでは、詳細を閉じて、いつもの終わり方をする。
+    // 進めるのは閲覧の60秒だけ。5分をこえると、操作がない時にトップへ戻る処理も動いてしまう。
+    await plate.click();
+    await page.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+61000;});
+    await sheet.waitFor({state:"hidden"});
+    await page.locator("#mode-select-screen.active").waitFor({timeout:15000});
+
+    await seed(85300,false,"じょうたろう");await open();
+    await checkHeader();await snap("header-lv48");
+    await seed(89300,true,"ながいなまえのたしかめようのとてもながいおなまえ");await open();
+    await checkHeader();await snap("header-long-name");
+    await plate.click();await avatarsReady();
+    assert.equal(await page.locator("#player-detail-next").isVisible(),false);
+    assert.match(await page.locator("#player-detail-front").getAttribute("src"),/Sumire-Lv50-front/);
+    await snap("detail-lv50");
+  }},
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);

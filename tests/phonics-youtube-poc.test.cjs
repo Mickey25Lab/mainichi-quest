@@ -262,7 +262,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /function startPhonicsIntroCountdown\(\)[\s\S]*countdownValue = 3[\s\S]*setTimeout\(advance, 1000\)/);
   assert.match(app, /function finishPhonicsIntroCountdown\(\)[\s\S]*showScreen\("phonics-youtube-screen"\)[\s\S]*beginPhonicsYoutubePlayback\(\)/);
   assert.match(html, /id="collection-header-title"/);
-  assert.match(html, /id="collection-header-title">ロボット<ruby>秘密基地<rt>ひみつきち<\/rt><\/ruby><\/h2>/);
+  assert.match(html, /id="collection-header-title"><ruby>秘密基地<rt>ひみつきち<\/rt><\/ruby><\/h2>/);
   assert.match(css, /#collection-medal-count-block \{ display:none !important; \}/);
   assert.match(css, /\.collection-header h2 rt \{[\s\S]*font-size:\.38em/);
   assert.match(app, /const fanfareSoundPaths = \["\.\/assets\/audio\/correct-grand-fanfare\.wav"/);
@@ -271,7 +271,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.doesNotMatch(app, /function playCorrectSound\(\)/);
   assert.match(app, /function judge\(answer\)[\s\S]*playSimpleCorrectSound\(\)/);
   assert.match(app, /function showReward\([\s\S]*showRewardOverCollection\(\)[\s\S]*playFanfareSound\(\)/);
-  assert.match(app, /function renderCollectionBaseTitle\(\)[\s\S]*getActiveProfile\(\)[\s\S]*displayName[\s\S]*秘密基地[\s\S]*ひみつきち[\s\S]*のロボット/);
+  assert.match(app, /function renderCollectionBaseTitle\(\)[\s\S]*getActiveProfile\(\)[\s\S]*displayName[\s\S]*秘密基地[\s\S]*ひみつきち[\s\S]*createTextNode\(`\$\{playerName\}の`\), ruby/);
   assert.match(app, /if \(selectionMode\) \$\("collection-header-title"\)\.innerHTML = "どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？";[\s\S]*else renderCollectionBaseTitle\(\)/);
   assert.match(html, /id="phonics-grow-confirm"[\s\S]*id="phonics-grow-amount"[\s\S]*♥ \+5/);
   assert.match(html, /id="phonics-reward-intro"[\s\S]*よくがんばったね！[\s\S]*どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？[\s\S]*サーチライトを[\s\S]*スタート/);

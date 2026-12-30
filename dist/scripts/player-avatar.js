@@ -37,15 +37,17 @@
     // 性別を登録する前からある、すみれさんの記録のための決まり。記録の引き継ぎが終わったら外す。
     return /^(すみれ|スミレ|sumire)(さん|ちゃん)?$/i.test(profile.displayName.trim()) ? "Sumire" : "Minato";
   }
-  function frontPath(person, level) {
+  function avatarPath(side, person, level) {
     if (!isPerson(person) || !Number.isInteger(level) || level < 1 || level > 50) return null;
-    return `./assets/avatar/front/${person}/${person}-Lv${String(level).padStart(2, "0")}-front.webp`;
+    return `./assets/avatar/${side}/${person}/${person}-Lv${String(level).padStart(2, "0")}-${side}.webp`;
   }
+  const frontPath = (person, level) => avatarPath("front", person, level);
+  const backPath = (person, level) => avatarPath("back", person, level);
   // 前の子の絵を残さないよう、先に隠してから読み込む。読めなければ、隠したまま操作を続けられる。
-  function createView(image, blinker = null, createImage = () => new Image()) {
+  function createView(image, blinker = null, createImage = () => new Image(), pathOf = frontPath) {
     let current = null;
     return function show(person, level) {
-      const path = frontPath(person, level);
+      const path = pathOf(person, level);
       if (path === current) return;
       current = path;
       blinker?.stop();
@@ -59,10 +61,10 @@
         image.hidden = false;
         blinker?.start(loader, person, level);
       };
-      // 次にトップを表示した時に、もう一度読み込めるようにする。
+      // 次に表示した時に、もう一度読み込めるようにする。
       loader.onerror = () => { if (current === path) current = null; };
       loader.src = path;
     };
   }
-  return Object.freeze({ GENDERS_KEY, people, rememberGenders, personOf, frontPath, createView });
+  return Object.freeze({ GENDERS_KEY, people, rememberGenders, personOf, frontPath, backPath, createView });
 });
