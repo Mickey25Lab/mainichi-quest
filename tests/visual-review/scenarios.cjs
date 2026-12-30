@@ -118,15 +118,36 @@ module.exports = [
     // まばたき：目のまわりだけを重ねて描き、終わったら元の絵に戻す。
     for(const [name,person,level] of [["Minato","Minato",19],["すみれ","Sumire",48]]){
       await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());await shown(person,level);
-      const painted=()=>{const c=document.getElementById("top-player-avatar-blink");if(c.hidden||c.width!==512)return false;const d=c.getContext("2d").getImageData(0,0,512,724).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;};
+      const painted=()=>{const c=document.getElementById("top-player-avatar-blink");if(c.hidden||c.width!==512)return false;const d=c.getContext("2d").getImageData(180,310,140,50).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;};
       await page.waitForFunction(painted,null,{polling:20,timeout:12000});await snap(`blink-lv${level}`);
-      await page.waitForFunction(()=>{const c=document.getElementById("top-player-avatar-blink"),d=c.getContext("2d").getImageData(0,0,512,724).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true;},null,{polling:20,timeout:3000});
+      await page.waitForFunction(()=>{const c=document.getElementById("top-player-avatar-blink"),d=c.getContext("2d").getImageData(180,310,140,50).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true;},null,{polling:20,timeout:3000});
     }
     // 間を置かずに切り替えても、最後に選んだ子とレベルになる。
     for(const level of [1,8,19,50])for(const [name,person] of [["Minato","Minato"],["すみれ","Sumire"]]){
       await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());
       if(person==="Sumire"){await shown(person,level);await snap(`refresh-lv${level}`);}
     }
+    // レベルアップの吹き出し：80%から出し、残りポイントを正しく書く。
+    const notice=page.locator("#level-up-notice"),lines=()=>notice.locator("span").allTextContents();
+    const setPoints=(name,total)=>page.evaluate(([name,total])=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage),data=JSON.parse(localStorage.getItem(store.keys.profiles)),profile=data.profiles.find(p=>p.profileId===store.getActiveProfileId());
+      profile.displayName=name;profile.levelAcknowledged=window.MiqueLevelSystem.levelAt(total);profile.pointLedger={schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]};
+      localStorage.setItem(store.keys.profiles,JSON.stringify(data));window.MQRefreshTopPlayer();
+    },[name,total]);
+    for(const [total,left] of [[13300,null],[14899,null],[14900,"400"],[15120,"180"],[15299,"1"],[15300,null],[89300,null]]){
+      await setPoints("Minato",total);assert.equal(await notice.isVisible(),left!==null,String(total));
+      if(left)assert.deepEqual(await lines(),[`あと${left}ポイントで`,"レベルアップ！"]);
+    }
+    const fits=async label=>{
+      const bubble=await box("#level-up-notice"),first=await box(".level-up-notice-points"),avatarBox=await box("#top-player-avatar");
+      assert.ok(first.left>=bubble.left+24&&first.right<=bubble.right-24&&first.bottom-first.top<60,`${label} ${JSON.stringify({bubble,first})}`);
+      assert.ok(Math.abs((bubble.left+bubble.right)-(avatarBox.left+avatarBox.right))<2,label);
+      assert.notEqual(await notice.evaluate(el=>el.style.getPropertyValue("--head-top")),"",`${label} head`);
+    };
+    for(const [name,person,total,level] of [["Minato","Minato",15120,12],["すみれ","Sumire",15120,12],["Minato","Minato",83180,46],["すみれ","Sumire",83299,46],["すみれ","Sumire",79300-20,44]]){
+      await setPoints(name,total);await shown(person,level);await fits(`${person} ${level}`);await snap(`near-${person.toLowerCase()}-lv${level}`);
+    }
+    for(const points of [1234,12345]){await page.evaluate(points=>window.MQLevelUpNotice.render(document.getElementById("level-up-notice"),points),points);await fits(String(points));await snap(`near-digits-${points}`);}
     // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に小さい開発者用を置く。
     const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),parent=await box("#parent-settings-button"),reload=await box("#top-reload-button"),version=await box("#app-version"),gear=await box("#admin-settings-button"),sha=await box("#app-commit"),a=await box("#top-player-avatar");
     assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);
@@ -136,7 +157,7 @@ module.exports = [
     assert.ok(gear.top<8&&1448-gear.right<8&&gear.bottom-gear.top<40&&sha.right<=gear.left,JSON.stringify({gear,sha}));
     // 名前だけを押せる。レベルとアバターは押しても何も起きない。
     const picker=page.locator("#profile-manager-overlay");
-    for(const selector of ["#top-level-value",".top-player-avatar"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
+    for(const selector of ["#top-level-value",".top-player-avatar","#level-up-notice"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
     await page.getByRole("button",{name:"プレイヤーを切り替える"}).click();await picker.waitFor();await snap("switch-player");
     // 絵が読めない時は、名前とレベルだけで遊べる。
     await page.route("**/assets/avatar/**",route=>route.abort());

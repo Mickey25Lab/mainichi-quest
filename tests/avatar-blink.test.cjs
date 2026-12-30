@@ -33,7 +33,7 @@ test("人物が変わる時は前の動きを止め、見えない間は描か�
   blinker.start({},"Minato",6);time.run(20000);assert.deepEqual(seen,[]);
   visible=true;time.run(3000);assert.ok(seen.length>0);
   blinker.start({},"Sumire",8);const pending=time.size;assert.equal(pending,1);
-  blinker.stop();assert.equal(time.size,0);assert.equal(canvas.hidden,true);
+  canvas.width=512;blinker.stop();assert.equal(time.size,0);assert.equal(canvas.hidden,true);assert.equal(canvas.width,0);
 });
 
 test("描けない時は、まばたきだけを止める",()=>{

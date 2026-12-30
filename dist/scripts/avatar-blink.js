@@ -95,6 +95,7 @@
       && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     function stop() {
       timers.forEach(cancel); timers = [];
+      canvas.width = 0; // まばたきの途中で止めても、前のまぶたを残さない
       canvas.hidden = true;
     }
     function start(image, person, level) {

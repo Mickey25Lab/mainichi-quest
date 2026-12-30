@@ -9137,13 +9137,16 @@
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
   const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
+  $("top-player-avatar").addEventListener("load", (event) => window.MQLevelUpNotice.place($("level-up-notice"), event.target));
   // 名前・レベル・アバターは、いつも同じ選択中のプレイヤーから決める。
   function refreshTopLevel() {
     const profile = profileStore.getActiveProfile();
-    const level = levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
+    const points = profileStore.getPointLedger()?.total || 0;
+    const level = levelSystem.levelAt(points);
     $("top-level-value").hidden = !profile;
     $("top-level-number").textContent = profile ? String(level) : "";
     showTopAvatar(profile ? window.MQPlayerAvatar.personOf(profile, window.localStorage) : null, level);
+    window.MQLevelUpNotice.render($("level-up-notice"), profile ? levelSystem.remainingWhenNear(points) : null);
   }
   function prepareLevelCelebration() {
     refreshTopLevel();
@@ -9225,9 +9228,10 @@
     const width = name.offsetWidth;
     if (available > 0 && width > available) name.style.fontSize = `${parseFloat(getComputedStyle(name).fontSize) * available / width}px`;
   }
-  document.fonts?.ready.then(fitActiveProfileName);
-  document.fonts?.addEventListener?.("loadingdone", fitActiveProfileName);
-  window.addEventListener("resize", fitActiveProfileName);
+  const fitTopTexts = () => { fitActiveProfileName(); window.MQLevelUpNotice.fit($("level-up-notice")); };
+  document.fonts?.ready.then(fitTopTexts);
+  document.fonts?.addEventListener?.("loadingdone", fitTopTexts);
+  window.addEventListener("resize", fitTopTexts);
   function renderProfileList() {
     const list = $("profile-list");
     const activeId = profileStore.getActiveProfileId();

@@ -91,3 +91,9 @@ test("capsule selection reuses garage cards and phonics-style confirmation",()=>
   assert.match(app,/if \(capsuleSelecting\) \{ if \(capsuleEligibleIndexes\(\)\.includes\(vehicleIndex\)\) useCapsuleOnVehicle\(vehicleIndex\); \}/);
   assert.match(css,/\.collection-card\.is-capsule-disabled/);
 });
+
+test("次のレベルまで80%以上の時だけ、残りのポイントを返す",()=>{
+  // Lv12は13,300、Lv13は15,300（Kimiの指示書の判定例）。
+  for(const [points,left] of [[13300,null],[14300,null],[14899,null],[14900,400],[15120,180],[15299,1],[15300,null],[0,null],[79,null],[80,20],[89299,1],[89300,null],[200000,null]])assert.equal(levels.remainingWhenNear(points),left,String(points));
+  for(let level=1;level<50;level++){const from=levels.requiredPoints(level),to=levels.requiredPoints(level+1),at=Math.ceil(from+(to-from)*.8);assert.equal(levels.remainingWhenNear(at),to-at);assert.equal(levels.remainingWhenNear(at-1),null);}
+});

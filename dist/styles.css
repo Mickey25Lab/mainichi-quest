@@ -7035,6 +7035,35 @@ html.mq-viewport-landscape-pinned body {
   border-radius:50%;
   background:radial-gradient(closest-side,rgba(18,30,20,.55),rgba(18,30,20,0));
 }
+/* Speech bubble above the avatar while the next level is near. The tail touches the top of the head (--head-top, set by level-up-notice.js). */
+.level-up-notice {
+  position:absolute;
+  left:50%;
+  top:calc(var(--head-top,15%) - 129px);
+  margin-left:-171.25px;
+  width:342.5px;
+  height:135px;
+  pointer-events:none;
+}
+.level-up-notice[hidden] { display:none; }
+.level-up-notice svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke-linejoin:round; filter:drop-shadow(0 5px 2px rgba(9,19,61,.5)); }
+.level-up-notice p {
+  position:absolute;
+  left:27px;
+  right:27px;
+  top:9.8px;
+  height:92.7px;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  color:#10194c;
+  font:900 28px/1.18 "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;
+}
+.level-up-notice span { white-space:nowrap; margin-right:-.3em; font-size:32.3px; }
+.level-up-notice .level-up-notice-points { margin-right:0; font-size:28px; }
+.level-up-notice b { margin:0 .08em; color:#dc3d12; font-size:1.6em; line-height:.9; font-weight:900; }
 .top-action-row {
   position:absolute;
   left:64.8px;

@@ -74,7 +74,21 @@
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
         <img src="./assets/ui/top/top_key_visual_v4.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
-        <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden><canvas id="top-player-avatar-blink" hidden></canvas></div>
+        <div class="top-player-avatar"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden><canvas id="top-player-avatar-blink" aria-hidden="true" hidden></canvas>
+          <div class="level-up-notice" id="level-up-notice" hidden>
+            <svg viewBox="0 0 342.5 135" aria-hidden="true">
+              <defs>
+                <linearGradient id="level-up-notice-fill" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".8" stop-color="#fff6dc"/></linearGradient>
+                <linearGradient id="level-up-notice-gold" x2="0" y2="1"><stop offset="0" stop-color="#ffe699"/><stop offset=".35" stop-color="#f5b52d"/></linearGradient>
+                <path id="level-up-notice-shape" d="M56 9.8H286.5A46.3 46.3 0 0 1 286.5 102.5H188.5L171.25 122.5L154 102.5H56A46.3 46.3 0 0 1 56 9.8Z"/>
+              </defs>
+              <use href="#level-up-notice-shape" stroke="#101b50" stroke-width="19.6"/>
+              <use href="#level-up-notice-shape" stroke="url(#level-up-notice-gold)" stroke-width="8.4"/>
+              <use href="#level-up-notice-shape" fill="url(#level-up-notice-fill)"/>
+            </svg>
+            <p><span class="level-up-notice-points">あと<b></b>ポイントで</span><span>レベルアップ！</span></p>
+          </div>
+        </div>
         <div class="top-action-row">
           <div class="top-player-plate" id="top-player-plate" hidden>
             <img src="./assets/ui/top/player_plate_iron.webp" width="842" height="468" decoding="async" alt="">
@@ -770,6 +784,7 @@
   <script src="./scripts/level-system.js"></script>
   <script src="./scripts/player-avatar.js"></script>
   <script src="./scripts/avatar-blink.js"></script>
+  <script src="./scripts/level-up-notice.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">
