@@ -84,6 +84,27 @@
     });
   }
 
+  // この版が知らない項目は、読まず、変えず、そのまま保存し直す（MQ-151）。
+  // 新しい版が増やした項目を、端末に残っている古い版が保存し直して消してしまうのを防ぐ。
+  // 知っている項目の確かめ方は変えない。JSON で表せない値と、危険な名前の項目は写さない。
+  const UNSAFE_FIELD_NAMES = new Set(["__proto__", "constructor", "prototype"]);
+  function copyUnknownValue(value) {
+    try {
+      const text = JSON.stringify(value);
+      if (text === undefined) return undefined;
+      return JSON.parse(text, (key, item) => (UNSAFE_FIELD_NAMES.has(key) ? undefined : item));
+    } catch (_) { return undefined; }
+  }
+  function keepUnknownFields(saved, known) {
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return known;
+    for (const key of Object.keys(saved)) {
+      if (UNSAFE_FIELD_NAMES.has(key) || Object.prototype.hasOwnProperty.call(known, key)) continue;
+      const copy = copyUnknownValue(saved[key]);
+      if (copy !== undefined) known[key] = copy;
+    }
+    return known;
+  }
+
   function normalizeTimeEnergy(value) {
     const raw = value && typeof value === "object" ? value : {};
     const balance = Number.isSafeInteger(raw.balance) && raw.balance >= 0 ? raw.balance : 0;
@@ -223,7 +244,10 @@
     profile.dailyTargetCounts = value.dailyTargetCounts && typeof value.dailyTargetCounts === "object" ? clone(value.dailyTargetCounts) : {};
     profile.freePlayEnabled = value.freePlayEnabled === true;
     profile.freePlayEnergyMode = value.freePlayEnergyMode === "almost-zero" ? "almost-zero" : "normal";
-    return profile;
+    keepUnknownFields(value.collection, profile.collection);
+    keepUnknownFields(value.progress, profile.progress);
+    keepUnknownFields(value.bestRecords, profile.bestRecords);
+    return keepUnknownFields(value, profile);
   }
 
   function createProfileStorage(storage, options = {}) {
@@ -234,11 +258,11 @@
     function readRegistry() {
       const parsed = parseJson(storage.getItem(keys.profiles), {});
       const profiles = Array.isArray(parsed.profiles) ? parsed.profiles.map(normalizeProfile).filter(Boolean) : [];
-      return { schemaVersion: SCHEMA_VERSION, profiles };
+      return keepUnknownFields(parsed, { schemaVersion: SCHEMA_VERSION, profiles });
     }
 
     function writeRegistry(registry) {
-      storage.setItem(keys.profiles, JSON.stringify({ schemaVersion: SCHEMA_VERSION, profiles: registry.profiles }));
+      storage.setItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
     }
 
     function listProfiles() {
