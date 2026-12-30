@@ -18,7 +18,8 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running", se
   class Level {
     constructor(value) { this.value = value; this.changes = []; }
     setValueAtTime(value, time) { this.changes.push(["set", value, time]); this.value = value; }
-    linearRampToValueAtTime(value, time) { this.changes.push(["ramp", value, time]); }
+    // The stand-in's clock stands still, so a fade is taken as finished at once: the level reads as its target.
+    linearRampToValueAtTime(value, time) { this.changes.push(["ramp", value, time]); this.value = value; }
     exponentialRampToValueAtTime(value, time) { this.changes.push(["exponential", value, time]); }
     setTargetAtTime(value, time, constant) { this.changes.push(["target", value, time, constant]); }
     cancelScheduledValues(time) { this.changes.push(["cancel", time]); }
@@ -71,18 +72,19 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running", se
 // What showScreen does besides choosing the music belongs to other tests.
 const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer", "closeFusionLabVisit", "setRewardScreenInputLock", "cancelCollectionDrag", "clearRewardCurtain",
   "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
-  "recordBgmDiagnostic", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError"];
+  "recordBgmDiagnostic", "setAdminActionStatus", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError"];
 
 // options: resume, loads, initialState, seconds (see makeSound), store (saved text), entries (more names whose real code runs),
-//          started: false to leave the app before the point where startup lets the music load.
+//          started: false to leave the app before the point where startup lets the music load,
+//          diagnostics: true to run the real BGM-loss log as well (otherwise it is left out).
 // The body receives the page (see loadPageLifecycle) plus what is needed to follow the music.
-function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [], started = true } = {}, body) {
+function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [], started = true, diagnostics = false } = {}, body) {
   const resolved = () => Promise.resolve();
   return loadPageLifecycle({
     entries:["showScreen", "preloadAfterStartup", "suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "stopBackgroundMusic",
-      "setBackgroundMusicDucked", "loadBgmEnabledPreference", "allowAudioInSilentMode", "playFanfareSound", ...entries],
-    stop:besideTheMusic,
-    startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference"],
+      "setBackgroundMusicDucked", "loadBgmEnabledPreference", "allowAudioInSilentMode", "playFanfareSound", ...(diagnostics ? ["setupBgmDiagnostics", "toggleBgmDiagnostics"] : []), ...entries],
+    stop:besideTheMusic.filter((name) => !(diagnostics && name === "recordBgmDiagnostic")),
+    startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference", ...(diagnostics ? ["toggleBgmDiagnostics"] : [])],
     store,
     globals:(device) => {
       const made = makeSound({ resume, loads, initialState, seconds });
