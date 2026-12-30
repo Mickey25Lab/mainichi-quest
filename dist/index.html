@@ -114,7 +114,21 @@
     </section>
 
     <div class="level-up-overlay" id="level-up-overlay" role="dialog" aria-modal="true" aria-labelledby="level-up-heading" hidden>
-      <div class="level-up-card"><div class="level-up-rays" aria-hidden="true"></div><p class="level-up-kicker" id="level-up-heading">LEVEL UP!</p><div class="level-up-numbers"><span id="level-up-from">レベル1</span><span class="level-up-arrow">➜</span><strong id="level-up-to">レベル2</strong></div><div class="level-up-titles"><span id="level-up-old-title"></span><span class="level-up-title-arrow">▼</span><strong id="level-up-new-title"></strong></div><p class="level-up-points"><b id="level-up-points-value">0</b><small>ポイント</small></p><p id="level-up-capsule-award" class="level-up-capsule-award" hidden></p><button id="level-up-close" type="button">ぼうけんをつづける！</button></div>
+      <div class="level-up-rays" aria-hidden="true"></div>
+      <div class="level-up-confetti" id="level-up-confetti" aria-hidden="true"></div>
+      <div class="level-up-stage">
+        <p class="level-up-heading" id="level-up-heading">LEVEL UP!</p>
+        <div class="level-up-podium" aria-hidden="true"></div>
+        <div class="level-up-old-avatar"><img id="level-up-old-avatar" width="512" height="724" decoding="sync" alt="" hidden></div>
+        <p class="level-up-old-label"><span id="level-up-from">Level 1</span><span id="level-up-old-title"></span></p>
+        <svg class="level-up-arrow" viewBox="0 0 190 150" aria-hidden="true"><path d="M5 50H105V8L185 75L105 142V100H5Z"/></svg>
+        <div class="level-up-new-avatar"><img id="level-up-new-avatar" width="512" height="724" decoding="sync" alt="" hidden><canvas id="level-up-new-blink" aria-hidden="true" hidden></canvas></div>
+        <div class="level-up-flash" aria-hidden="true"></div>
+        <p class="level-up-number"><span>Level</span> <strong id="level-up-to">2</strong></p>
+        <p class="level-up-new-title" id="level-up-new-title"></p>
+        <p id="level-up-capsule-award" class="level-up-capsule-award" hidden></p>
+        <button id="level-up-close" type="button">ぼうけんをつづける！</button>
+      </div>
     </div>
     <section class="screen mode-select-screen" id="mode-select-screen" aria-label="学習モードを選ぶ">
       <div class="mode-select-stage">
@@ -813,6 +827,7 @@
   <script src="./scripts/avatar-blink.js"></script>
   <script src="./scripts/level-up-notice.js"></script>
   <script src="./scripts/collection-player.js"></script>
+  <script src="./scripts/level-up-celebration.js"></script>
   <script src="./scripts/save-failure-notice.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
