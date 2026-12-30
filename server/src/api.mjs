@@ -63,6 +63,10 @@ async function route(request, store, now) {
     if (kind === "save" && !item) {
       if (method === "GET") return json(200, { save: await store.saves.getSave(accountId, userId) });
       if (method === "PUT") return json(200, { save: await store.saves.putSave(accountId, sessionId, userId, await readJson(request, MAX_SAVE_BYTES)) });
+      if (method === "DELETE") {
+        await store.saves.deleteSave(accountId, sessionId, userId);
+        return json(200, { ok: true });
+      }
     }
     if (kind === "saves" && method === "GET") {
       if (!item) return json(200, await store.saves.listSaves(accountId, userId));
