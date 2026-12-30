@@ -211,3 +211,11 @@ test("the app shares its audio context, and the player loads before the lessons"
   const at = (file) => html.indexOf(`<script src="./scripts/${file}"></script>`);
   assert.ok(at("english-voice.js") > 0 && at("english-voice.js") < at("phonics-words.js"));
 });
+
+test("the start sound file itself is quiet, because iPad ignores the volume of an audio element", () => {
+  const file = fs.readFileSync(path.join(root, "dist/assets/audio/warizan-start-powerup.wav"));
+  const start = file.indexOf("data") + 8;
+  let peak = 0;
+  for (let i = start; i + 1 < file.length; i += 2) peak = Math.max(peak, Math.abs(file.readInt16LE(i)) / 32768);
+  assert.ok(peak > .1 && peak < .25, "peak is " + peak);
+});
