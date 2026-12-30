@@ -23,9 +23,7 @@ test("Part 3 has precisely the 20 approved, unique nouns and a scalable illustra
  assert.match(words,/getPart3Vocabulary: \(\) => part3Vocabulary.map/);
  expected.forEach(word=>{
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
-  // PLANT reuses the unedited 36x36 Twemoji; every other word is drawn at 256x256.
-  const size=word==="PLANT"?36:256;
-  assert.ok(svg.includes(`viewBox="0 0 ${size} ${size}"`),word);
+  assert.ok(svg.includes('viewBox="0 0 256 256"'),word);
   assert.match(svg,/<svg\b/,word);
  });
  assert.match(testCss,/#dolch-test-screen\[data-part="part3"\] \.dt-card img\{[^}]*object-fit:contain/);
