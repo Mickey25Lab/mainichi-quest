@@ -10,6 +10,15 @@
   if (!ALLOWED.has(location.origin)) return;
   const $ = (tag, text) => { const el = document.createElement(tag); if (text) el.textContent = text; return el; };
   const isStoreKey = (key) => key.startsWith(PREFIX);
+  // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま伝える。取り消しと照合の邪魔をしないよう、記録はメモリにだけ残し、保存領域には何も書かない。
+  const setItem = (operation, key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch (error) {
+      try { window.MQProfileStorage?.recordSaveFailure?.({ operation, target: "transfer", key, value, error }); } catch (_) {}
+      throw error;
+    }
+  };
   const parseProfiles = (raw) => {
     const data = JSON.parse(raw);
     if (!data || data.schemaVersion !== 1 || !Array.isArray(data.profiles) || data.profiles.length === 0) throw Error("プロフィールが見つからないか形式が違います。");
@@ -80,7 +89,7 @@
         if(typed!=="移行"){status.textContent="キャンセルしました。";return;}
         const written=[];
         try {
-          for(const [key,value] of Object.entries(entries)){localStorage.setItem(key,value);written.push(key);}
+          for(const [key,value] of Object.entries(entries)){setItem("importProfiles",key,value);written.push(key);}
           for(const [key,value] of Object.entries(entries)) {
             if(localStorage.getItem(key)!==value)throw Error("保存後の一致確認に失敗: "+key);
           }

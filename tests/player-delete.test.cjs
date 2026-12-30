@@ -371,3 +371,28 @@ test("消している間の2回目の依頼は受け付けない。通信中に�
   assert.deepEqual(await first, { status: "device_failed", cloud: true });
   assert.equal(JSON.stringify(d.storage.dump()), before);
 });
+
+test("端末の書き込みの失敗は、名前やIDを書かずに、メモリにだけ記録する (MQ-154)", async () => {
+  const d = device();
+  const records = [];
+  const deleter = createPlayerDelete({ storage: d.storage, api: d.api, recorder: { recordSaveFailure: (detail) => records.push(detail) } });
+  const before = d.storage.dump();
+  d.storage.failOn.add("mq-family:sync-v1");
+  assert.deepEqual(await deleter.remove({ profileId: d.sora.profileId, typedName: "そら" }), { status: "device_failed", cloud: true });
+  d.storage.failOn.clear();
+  assert.deepEqual(d.storage.dump(), before); // 記録のために、端末へ何も書かない
+  assert.deepEqual(records.map((item) => [item.operation, item.target, item.storage]), [["deletePlayer", "playerDelete", undefined]]);
+  // 本物の記録の部品でも、名前・ID・保存キーは残らない。
+  const real = require("../dist/scripts/profile-storage.js");
+  const count = real.getSaveFailureDiagnostics().length;
+  const warn = console.warn; console.warn = () => {};
+  try {
+    const e = device();
+    e.storage.failOn.add("mq-family:sync-v1");
+    assert.equal((await createPlayerDelete({ storage: e.storage, api: e.api, recorder: real }).remove({ profileId: e.sora.profileId, typedName: "そら" })).status, "device_failed");
+    const added = real.getSaveFailureDiagnostics().slice(count);
+    assert.deepEqual(added.map((item) => [item.operation, item.target]), [["deletePlayer", "playerDelete"]]);
+    for (const word of ["そら", e.sora.profileId, e.soraUser, "mq-family:"]) assert.ok(!JSON.stringify(added).includes(word), word);
+    assert.equal(e.storage.getItem(real.saveFailureStorageKey), "[]"); // 控えのキーには足さない
+  } finally { console.warn = warn; }
+});

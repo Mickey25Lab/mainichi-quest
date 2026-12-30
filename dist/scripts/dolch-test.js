@@ -120,11 +120,14 @@ function beep(ok){
 }
 function readHistory(id,part){try{const v=JSON.parse(localStorage.getItem(historyKey(id,part)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
 function historyKey(id,part){return "mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part3"?".part3":part==="part2"?".part2":"");}
+// MQ-154：保存の失敗を記録する。記録の部品がなくても、記録で失敗しても、テストはそのまま続く。
+function noteSaveFailure(key,value,error){try{let storage=null;try{storage=localStorage;}catch(_){}window.MQProfileStorage?.recordSaveFailure?.({operation:"dolchPersist",target:"dolchHistory",key,value,error,storage});}catch(_){}}
 function persist(){
  const s=state,h=readHistory(s.profileId,s.part),run={at:new Date().toISOString(),english:s.score.spelling,meaning:s.score.meaning,seconds:elapsedSeconds(),mistakes:s.mistakes,...(s.day?{lesson:true,day:s.day}:{}),...(s.testFirst?{testFirst:true}:{})};
  if(!s.record)return run;
  h.runs.push(run);for(const word of s.words){const k=word.word,v=h.words[k]||{sessions:0,spellingWrong:0,meaningWrong:0,spellingFirstTry:0,meaningFirstTry:0};v.sessions++;v.spellingWrong+=s.mistakes[k].spelling;v.meaningWrong+=s.mistakes[k].meaning;if(!s.mistakes[k].spelling)v.spellingFirstTry++;if(!s.mistakes[k].meaning)v.meaningFirstTry++;h.words[k]=v;}
- try{localStorage.setItem(historyKey(s.profileId,s.part),JSON.stringify(h));}catch(e){console.warn("Could not save Dolch test results",e);}
+ let key,value;
+ try{key=historyKey(s.profileId,s.part);value=JSON.stringify(h);localStorage.setItem(key,value);}catch(e){console.warn("Could not save Dolch test results",e);noteSaveFailure(key,value,e);}
  return run;
 }
 function finish(){

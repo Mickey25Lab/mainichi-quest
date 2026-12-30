@@ -34,7 +34,7 @@
   const without = (object, drop) => Object.fromEntries(Object.entries(object).filter(([key]) => !drop(key)));
   const sameName = (typed, displayName) => typeof typed === "string" && typed.trim() !== "" && typed.trim() === String(displayName).trim();
 
-  function createPlayerDelete({ storage, api }) {
+  function createPlayerDelete({ storage, api, recorder = typeof globalThis !== "undefined" ? globalThis.MQProfileStorage : null }) {
     if (!storage) throw new Error("storage is required");
     const allKeys = () => Array.from({ length: storage.length }, (_, index) => storage.key(index));
 
@@ -137,7 +137,16 @@
     // まとめて書き換える。1つでも失敗したら、書き換えた分をすべて元に戻す。
     function apply(changes) {
       const before = new Map([...changes.keys()].map((key) => [key, storage.getItem(key)]));
-      const put = (key, value) => { if (value === null) storage.removeItem(key); else storage.setItem(key, value); };
+      // MQ-154：書き込みに失敗したら記録し、同じ失敗をそのまま伝える。元に戻す処理の邪魔をしないよう、記録はメモリにだけ残す。
+      const put = (key, value, operation = "deletePlayer") => {
+        if (value === null) { storage.removeItem(key); return; }
+        try {
+          storage.setItem(key, value);
+        } catch (error) {
+          try { recorder?.recordSaveFailure?.({ operation, target: "playerDelete", key, value, error }); } catch (_) {}
+          throw error;
+        }
+      };
       const touched = [];
       try {
         for (const [key, value] of changes) { touched.push(key); put(key, value); }
@@ -146,7 +155,7 @@
         let restored = true;
         for (const key of touched.reverse()) {
           if (storage.getItem(key) === before.get(key)) continue; // 書き換わっていないキーには触れない
-          try { put(key, before.get(key)); if (storage.getItem(key) !== before.get(key)) restored = false; } catch { restored = false; }
+          try { put(key, before.get(key), "deletePlayerRollback"); if (storage.getItem(key) !== before.get(key)) restored = false; } catch { restored = false; }
         }
         throw Object.assign(new Error("device delete failed"), { code: restored ? "device_failed" : "device_broken", cause });
       }
