@@ -3,90 +3,22 @@ const assert = require("node:assert/strict");
 const { loadModeSelect, shownModes } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 
+const { loadWordPage } = require("./word-page-helper.cjs");
+
+// Layout rules the word script carries as text (checked as text at the end of this file).
 const source = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/phonics-words.js"), "utf8");
-// Without an audio context the shared player falls back to device speech, which these tests observe.
-const voiceSource = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/english-voice.js"), "utf8");
 
-function harness() {
-  const elements = new Map();
-  const pendingTimers = new Map();
-  let timerId = 0;
-  const spoken = [];
-  const fontLoads = [];
-  const fontResolvers = [];
-  class Element {
-    constructor() {
-      this.hidden = false;
-      this.disabled = false;
-      this.textContent = "";
-      this.innerHTML = "";
-      this.children = [];
-      this.handlers = {};
-      this.classList = { toggle() {}, add() {} };
-    }
-    append(...children) { this.children.push(...children); }
-    replaceChildren(...children) { this.children = [...children]; }
-    addEventListener(name, callback) { this.handlers[name] = callback; }
-    setAttribute(name, value) { this[name] = value; }
-    click() { this.handlers.click?.(); }
-    decode() { return Promise.resolve(); }
-  }
-  const document = {
-    fonts: {
-      load(spec, text) {
-        fontLoads.push({ spec, text });
-        return new Promise(resolve => fontResolvers.push(resolve));
-      },
-      get ready() { return Promise.resolve(); }
-    },
-    head: { append() {} },
-    createElement() { return new Element(); },
-    getElementById(id) {
-      if (!elements.has(id)) elements.set(id, new Element());
-      return elements.get(id);
-    }
-  };
-  const synthesizer = {
-    speak(utterance) { spoken.push(utterance); },
-    cancel() {},
-    getVoices() { return []; }
-  };
-  const window = {
-    speechSynthesis: synthesizer,
-    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
-    setTimeout(callback, delay) {
-      const id = ++timerId;
-      pendingTimers.set(id, { callback, delay });
-      return id;
-    },
-    clearTimeout(id) { pendingTimers.delete(id); }
-  };
-  vm.runInNewContext(voiceSource, { window });
-  vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, "window.__fontTestLetter = wordLetter;})();"), { document, window, SpeechSynthesisUtterance: window.SpeechSynthesisUtterance });
-  return {
-    get: id => document.getElementById(id),
-    start: args => window.MQPhonicsWords.start(args),
-    spoken,
-    fontLetter: window.__fontTestLetter,
-    fontLoads,
-    releaseFonts() { fontResolvers.splice(0).forEach(resolve => resolve([])); },
-    runPause() {
-      const [id, timer] = [...pendingTimers][0] || [];
-      assert.ok(timer, "next utterance has a scheduled pause");
-      assert.equal(timer.delay, 800);
-      pendingTimers.delete(id);
-      timer.callback();
-    }
-  };
+// MQ-155: the real word scripts run on the stand-in page of tests/word-page-helper.cjs.
+// The five-word mode, started the way the app starts it.
+function fiveWords() {
+  const page = loadWordPage();
+  page.words.start({ onComplete() {}, onQuit() {} });
+  return page;
 }
 
 test("Part 1 uses 12 distinct nouns, never MEN", () => {
-  const begin = source.indexOf("const basicVocabulary = [");
-  const end = source.indexOf("];", begin);
-  assert.ok(begin >= 0 && end > begin, "basic word list exists");
-  const words = [...source.slice(begin, end).matchAll(/\{word:"([A-Z]+)"/g)].map(m => m[1]);
+  const words = loadWordPage().vocabulary("part1").map((entry) => entry.word);
   assert.equal(words.length, 12);
   assert.equal(new Set(words).size, 12);
   assert.ok(words.includes("MAN"));
@@ -95,29 +27,32 @@ test("Part 1 uses 12 distinct nouns, never MEN", () => {
 });
 
 test("existing five-word mode still begins with per-letter next button", () => {
-  const h = harness();
-  h.start({ onComplete() {}, onQuit() {} });
-  assert.equal(h.get("phonics-words-progress-count").textContent, "1 / 5");
-  assert.equal(h.get("phonics-words-action").textContent, "つぎへ");
+  const page = fiveWords();
+  assert.equal(page.get("phonics-words-progress-count").textContent, "1 / 5");
+  assert.equal(page.get("phonics-words-action").textContent, "つぎへ");
 });
 
 test("the five-word mode uses fixed pitch 1.2 and has no selector", () => {
-  const intro = harness();
-  intro.start({ onComplete() {}, onQuit() {} });
-  const letters = intro.get("phonics-words-letters").children.length;
-  for (let i=0; i<letters; ++i) intro.get("phonics-words-action").click();
-  assert.equal(intro.spoken.length, 1, "the word starts inside the tap");
-  assert.equal(intro.spoken[0].pitch, 1.2);
-  assert.doesNotMatch(source, /phonics-words-pitch-control|pitchOptions|changePitch/);
+  const page = fiveWords();
+  const letters = page.get("phonics-words-letters").children.length;
+  for (let i=0; i<letters; ++i) page.get("phonics-words-action").click();
+  assert.equal(page.spoken.length, 1, "the word starts inside the tap");
+  assert.equal(page.spoken[0].pitch, 1.2);
+  // Nothing on the page lets the child change the pitch.
+  assert.equal(page.has("phonics-words-pitch-control"), false);
 });
 
 test("all 52 alphabet letters use Andika except uppercase Q and lowercase t/y in Jost", () => {
-  const h = harness();
+  const page = loadWordPage();
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  // The letters as the scripts put them on the page, one element per letter.
+  const line = page.document.createElement("div");
+  page.words.appendSpelledWord(line, letters, "phonics-words-glyph");
+  assert.equal(line.children.map((glyph) => glyph.textContent).join(""), letters);
   const exceptions = new Set(["Q", "t", "y"]);
   let jost = 0, andika = 0;
-  for (const letter of letters) {
-    const actual = h.fontLetter(letter, "phonics-words-glyph");
+  for (const actual of line.children) {
+    const letter = actual.textContent;
     if (exceptions.has(letter)) {
       assert.match(actual.className, /is-jost$/, letter);
       jost++;
@@ -128,23 +63,26 @@ test("all 52 alphabet letters use Andika except uppercase Q and lowercase t/y in
   }
   assert.equal(jost, 3);
   assert.equal(andika, 49);
-  assert.match(source, /family=Andika:wght@700&family=Jost:wght@700/);
+  // Both fonts are asked for by the one stylesheet the script adds to the page.
+  const stylesheets = page.document.head.children.filter((node) => node.tagName === "LINK").map((link) => link.href);
+  assert.equal(stylesheets.length, 1);
+  assert.match(stylesheets[0], /family=Andika:wght@700&family=Jost:wght@700/);
   assert.match(source, /\.phonics-words-letter\.is-jost,\.phonics-words-glyph\.is-jost\{font-family:"Jost"/);
 });
 
 test("five-word mode letters use the shared font mapping", () => {
-  const intro = harness();
-  intro.start({ onComplete() {}, onQuit() {} });
-  const introLetters = intro.get("phonics-words-letters").children;
+  const introLetters = fiveWords().get("phonics-words-letters").children;
+  assert.ok(introLetters.length > 0);
   assert.ok(introLetters.every(x => x.className.startsWith("phonics-words-letter")));
 });
 
 test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustration", () => {
-  const topLine = source.split("\n").find(line => line.includes('{word:"TOP"'));
-  assert.ok(topLine, "TOP remains in shared vocabulary data for Part 3");
-  assert.match(topLine, /label:"いちばん上"/);
-  assert.ok(topLine.includes('meaning:"いちばん<ruby>上<rt>うえ</rt></ruby>"'));
-  assert.doesNotMatch(topLine, /こま/);
+  const page = loadWordPage();
+  const top = page.vocabulary("part3").find((entry) => entry.word === "TOP");
+  assert.ok(top, "TOP remains in shared vocabulary data for Part 3");
+  assert.equal(top.label, "いちばん上");
+  assert.equal(top.meaning, "いちばん<ruby>上<rt>うえ</rt></ruby>");
+  assert.doesNotMatch(JSON.stringify(top), /こま/);
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/top.svg"), "utf8");
   assert.match(svg, /<svg[\s>]/);
   assert.match(svg, /<title[^>]*>山のてっぺん<\/title>/);

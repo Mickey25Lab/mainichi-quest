@@ -2,91 +2,184 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadBgm } = require("./bgm-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "dist/app.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 
-test("screen groups select the intended BGM through one controller", () => {
-  const mappings = [
-    ['"start-screen": "heroic"'],
-    ['"mode-select-screen": "heroic"'],
-    ['"result-screen": "heroic"'],
-    ['"play-screen": "game"'],
-    ['"collection-screen": "collection"'],
-    ['"collection-detail-screen": "collection"']
-  ];
-  mappings.flat().forEach((mapping) => assert.match(app, new RegExp(mapping.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))));
-  const showScreen = app.slice(app.indexOf("function showScreen"), app.indexOf("function showRewardOverPlay"));
-  assert.match(showScreen, /setDesiredBgmGroup\(bgmConfig\.screenGroups\[id\]/);
-  assert.doesNotMatch(showScreen, /\.play\(|\.pause\(/);
+// MQ-155: the real music code from app.js runs with a stand-in sound output
+// (tests/bgm-helper.cjs). The tests change screens, tap and send the browser's
+// events, and watch which file loops and what happens to its volume.
+const preferenceKey = "warizan-robot:bgm-enabled-v1";
+// A question is on the play screen (the game music only plays during one).
+const inQuestion = (page) => Object.assign(page.get("state"), { phase:"initial", current:{} });
+
+test("screen groups select the intended BGM through one controller", async () => {
+  const expected = { "start-screen":"heroic_loop.mp3", "mode-select-screen":"heroic_loop.mp3", "result-screen":"heroic_loop.mp3", "play-screen":"bgm_pynchon.mp3",
+    "collection-screen":"collection_sci_fi_loop.mp3", "collection-detail-screen":"collection_sci_fi_loop.mp3" };
+  await loadBgm({}, async (page) => {
+    inQuestion(page);
+    for (const [screenId, file] of Object.entries(expected)) {
+      await page.show(screenId);
+      page.run(500);
+      await page.settle();
+      assert.deepEqual(page.playing(), [file], screenId);
+    }
+    // Everything went through the one sound output: no <audio> element was made or played.
+    assert.equal(page.sound.contexts.length, 1);
+    assert.deepEqual(page.sound.audioElements, []);
+  });
 });
 
-test("same-group transitions keep the active source and track changes crossfade it", () => {
-  const starter = app.slice(app.indexOf("function startDecodedBackgroundMusic"), app.indexOf("function updateBgmToggleButton"));
-  const transition = app.slice(app.indexOf("function transitionBackgroundMusic"), app.indexOf("function setBackgroundMusicDucked"));
-  const selector = app.slice(app.indexOf("function setDesiredBgmGroup"), app.indexOf("function syncBackgroundMusicForActiveScreen"));
-  assert.match(starter, /state\.bgmSource && state\.bgmGroup === group\) return/);
-  assert.match(app, /transitionDurationSeconds: 0\.5/);
-  assert.match(starter, /setValueAtTime\(0\.0001/);
-  assert.match(starter, /linearRampToValueAtTime\(backgroundMusicVolume\(group\)/);
-  assert.match(transition, /linearRampToValueAtTime\(0\.0001/);
-  assert.match(transition, /bgmConfig\.transitionDurationSeconds \* 1000/);
-  assert.match(selector, /state\.bgmGroup !== normalized\) \{ transitionBackgroundMusic\(normalized\); return; \}/);
-  assert.doesNotMatch(selector, /stopBackgroundMusic/);
-  assert.match(app, /source\.loop = true/);
+test("same-group transitions keep the active source and track changes crossfade it", async () => {
+  await loadBgm({}, async (page) => {
+    // The first track fades in from silence over half a second and loops.
+    const first = page.sources()[0];
+    assert.equal(first.loop, true);
+    assert.deepEqual(page.gain().gain.changes.filter((change) => change[0] !== "cancel").slice(-2), [["set", 0.0001, page.in(0)], ["ramp", page.volume("heroic"), page.in(0.5)]]);
+    // Screens of the same group: the same source goes on, untouched.
+    const fades = page.fades().length;
+    await page.show("mode-select-screen");
+    await page.show("result-screen");
+    await page.show("start-screen");
+    page.run(2000);
+    await page.settle();
+    assert.deepEqual(page.sources(), [first]);
+    assert.equal(first.stopped, false);
+    assert.equal(page.fades().length, fades, "no fade within one group");
+    assert.deepEqual(page.waiting(), []);
+    // Another group: the old track fades out over half a second and only then gives way to the new one.
+    await page.show("collection-screen");
+    assert.deepEqual(page.lastFade(), ["ramp", 0.0001, page.in(0.5)]);
+    assert.equal(first.stopped, false, "not stopped at once");
+    assert.deepEqual(page.waiting(), [500]);
+    page.run(500);
+    await page.settle();
+    assert.equal(first.stopped, true);
+    assert.deepEqual(page.playing(), [page.file("collection")]);
+    assert.equal(page.sources()[1].loop, true);
+    assert.deepEqual(page.lastFade(), ["ramp", page.volume("collection"), page.in(0.5)]);
+  });
 });
 
-test("one saved preference drives the collection speaker button", () => {
-  assert.match(app, /storageKey: "warizan-robot:bgm-enabled-v1"/);
-  assert.equal((html.match(/data-bgm-toggle/g) || []).length, 1);
-  assert.match(app, /querySelectorAll\("\[data-bgm-toggle\]"\)/);
-  assert.match(app, /localStorage\.setItem\(bgmConfig\.storageKey/);
+test("one saved preference drives the collection speaker button", async () => {
+  await loadBgm({}, async (page) => {
+    const buttons = page.document.querySelectorAll("[data-bgm-toggle]");
+    assert.equal(buttons.length, 1);
+    const [button] = buttons;
+    assert.equal(page.storage.has(preferenceKey), false);
+    button.click();
+    assert.equal(page.storage.get(preferenceKey), "false");
+    assert.deepEqual([button.textContent, button.getAttribute("aria-pressed"), button.getAttribute("aria-label")], ["🔇", "false", "BGMをオンにする"]);
+    assert.deepEqual(page.playing(), []);
+    // Off stays off: screens and gestures do not bring the music back.
+    await page.show("collection-screen");
+    page.fire("pointerdown");
+    page.run(1000);
+    await page.settle();
+    assert.deepEqual(page.playing(), []);
+    button.click();
+    await page.settle();
+    assert.equal(page.storage.get(preferenceKey), "true");
+    assert.deepEqual([button.textContent, button.getAttribute("aria-pressed"), button.getAttribute("aria-label")], ["🔊", "true", "BGMをオフにする"]);
+    assert.deepEqual(page.playing(), [page.file("collection")]);
+  });
+  // The saved choice is read when the app starts.
+  await loadBgm({ store:{ [preferenceKey]:"false" } }, async (page) => {
+    assert.equal(page.get("state").bgmEnabled, false);
+    assert.deepEqual(page.playing(), []);
+    assert.deepEqual(page.sound.fetched, [], "the music file is not even fetched");
+  });
+  await loadBgm({ store:{ [preferenceKey]:"true" } }, async (page) => {
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+  });
 });
 
-test("startup audio unlock retries on user gestures instead of reusing a blocked resume", () => {
-  const resume = app.slice(app.indexOf("function resumeAudioContext"), app.indexOf("function suspendAudioForBackground"));
-  const context = app.slice(app.indexOf("function audioContext"), app.indexOf("function loadBgmEnabledPreference"));
-  assert.doesNotMatch(resume, /if \(audioResumePromise\) return/);
-  assert.doesNotMatch(context, /resumeAudioContext\(\)/);
-  assert.match(app, /window\.addEventListener\("pointerdown", \(\) => primeBackgroundMusicFromGesture\(\), \{ capture: true, passive: true \}\)/);
-  assert.match(app, /window\.addEventListener\("touchstart", \(\) => primeBackgroundMusicFromGesture\(\), \{ capture: true, passive: true \}\)/);
-  assert.doesNotMatch(app, /primeBackgroundMusicFromGesture\(\).*once: true/);
+test("startup audio unlock retries on user gestures instead of reusing a blocked resume", async () => {
+  await loadBgm({ resume:"blocked", initialState:"suspended" }, async (page) => {
+    // Making the sound output does not itself ask the browser to resume: only a gesture does.
+    assert.equal(page.output().resumeCalls, 0);
+    // The browser has not answered yet; every further touch asks again (the listeners are not one-shot).
+    for (const [index, type] of ["pointerdown", "touchstart", "pointerdown", "touchstart"].entries()) {
+      page.fire(type);
+      assert.equal(page.output().resumeCalls, index + 1, type);
+    }
+    // They see the touch before anything on the page can swallow it, and never delay scrolling.
+    for (const type of ["pointerdown", "touchstart"]) {
+      const unlocking = page.listeners.window.get(type);
+      assert.equal(unlocking.length, 1, type);
+      assert.deepEqual({ capture:unlocking[0].options.capture, passive:unlocking[0].options.passive, once:Boolean(unlocking[0].options.once) }, { capture:true, passive:true, once:false }, type);
+    }
+  });
 });
 
-test("background handoff cancels pending screen BGM transitions before fading", () => {
-  const cancel = app.slice(app.indexOf("function cancelBgmTransitionForLifecycle"), app.indexOf("function disconnectBackgroundMusicSource"));
-  assert.match(cancel, /state\.bgmRequestId \+= 1/);
-  assert.match(cancel, /invalidateBgmFadeTransition\(\)/);
-  const invalidate = app.slice(app.indexOf("function invalidateBgmFadeTransition"), app.indexOf("function cancelBgmTransitionForLifecycle"));
-  assert.match(invalidate, /state\.bgmTransitionId \+= 1/);
-  assert.match(invalidate, /clearBgmFadeTimer\(\)/);
-
-  const suspend = app.slice(app.indexOf("function suspendAudioForBackground"), app.indexOf("function resumeAudioAfterVisible"));
-  assert.match(suspend, /cancelBgmTransitionForLifecycle\(\)/);
-  assert.match(suspend, /cancelBgmGainAutomation\(ctx, state\.bgmGain\)/);
+test("background handoff cancels pending screen BGM transitions before fading", async () => {
+  await loadBgm({ loads:"manual" }, async (page) => {
+    await page.deliver();
+    await page.show("collection-screen");
+    assert.deepEqual(page.waiting(), [500], "the old track is fading out for the screen change");
+    page.fire("blur");
+    // The screen-change timer is gone; the handoff fade starts from the volume held at that moment.
+    assert.deepEqual(page.waiting(), [40]);
+    // (Whatever was scheduled for the volume is cancelled first.)
+    const held = page.gain().gain.value;
+    assert.deepEqual(page.gain().gain.changes.slice(-4), [["cancel", page.in(0)], ["set", held, page.in(0)], ["set", held, page.in(0)], ["ramp", 0.0001, page.in(0.024)]]);
+    page.run(1000);
+    await page.deliver();
+    // Neither a late stop of the old track nor a late start of the new one happened in the background.
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    assert.equal(page.sources().length, 1);
+  });
 });
 
-test("screen transition timer cannot stop or restart BGM during background handoff", () => {
-  const transition = app.slice(app.indexOf("function transitionBackgroundMusic"), app.indexOf("function setBackgroundMusicDucked"));
-  assert.match(transition, /isBgmTransitionObsolete\(transitionId\)/);
-  const guard = app.slice(app.indexOf("function isBgmTransitionObsolete"), app.indexOf("function isBgmStartRequestObsolete"));
-  assert.match(guard, /transitionId !== state\.bgmTransitionId \|\| document\.hidden \|\| audioMutedForBackground/);
+test("screen transition timer cannot stop or restart BGM during background handoff", async () => {
+  // The handoff began just before the screen change: its fade-out timer fires during the handoff and does nothing.
+  await loadBgm({}, async (page) => {
+    page.fire("blur");
+    await page.show("collection-screen");
+    page.run(20);
+    assert.equal(page.output().suspendCalls, 0, "the output is still running when the timer is armed");
+    page.run(480);
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    assert.equal(page.sources().length, 1);
+  });
+  // The page was hidden without any handoff event: the timer does nothing either.
+  await loadBgm({}, async (page) => {
+    await page.show("collection-screen");
+    page.document.hidden = true;
+    page.run(500);
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    assert.equal(page.sources().length, 1);
+  });
 });
 
-test("foreground resume re-syncs BGM for the active screen", () => {
-  const resume = app.slice(app.indexOf("function resumeAudioAfterVisible"), app.indexOf("function audioContext"));
-  const restore = app.slice(app.indexOf("function restoreForegroundBackgroundMusic"), app.indexOf("function resumeAudioAfterVisible"));
-  assert.match(resume, /restoreForegroundBackgroundMusic/);
-  assert.match(restore, /syncBackgroundMusicForActiveScreen\(\)/);
+test("foreground resume re-syncs BGM for the active screen", async () => {
+  await loadBgm({}, async (page) => {
+    page.hide();
+    page.run(100);
+    // While away, the screen on display became the collection.
+    page.document.getElementById("start-screen").classList.remove("active");
+    page.document.getElementById("collection-screen").classList.add("active");
+    await page.unhide();
+    page.run(500);
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("collection")]);
+  });
 });
 
-test("pagehide fades and suspends audio instead of abruptly stopping the BGM source", () => {
-  const lifecycle = app.slice(app.indexOf('window.addEventListener("pageshow"'), app.indexOf('window.addEventListener("pointerdown"'));
-  assert.match(lifecycle, /window\.addEventListener\("pagehide", \((?:event)?\) => \{/);
-  assert.match(lifecycle, /suspendAudioForBackground\("pagehide", \{ requireHidden: false, fadeMs: 24, suspendDelayMs: 40 \}\)/);
-  assert.doesNotMatch(lifecycle, /pagehide[^\n]*stopBackgroundMusic/);
+test("pagehide fades and suspends audio instead of abruptly stopping the BGM source", async () => {
+  await loadBgm({}, async (page) => {
+    assert.equal(page.fire("pagehide", { persisted:false }), 1, "pagehide is listened to");
+    assert.deepEqual(page.lastFade(), ["ramp", 0.0001, page.in(0.024)]);
+    assert.deepEqual(page.waiting(), [40]);
+    page.run(40);
+    assert.equal(page.output().suspendCalls, 1);
+    const [source] = page.sound.sources;
+    assert.deepEqual({ stopped:source.stopped, disconnected:Boolean(source.disconnected) }, { stopped:false, disconnected:false });
+  });
 });
 
 test("top screen has no BGM toggle and developer credit remains removed", () => {
@@ -95,15 +188,27 @@ test("top screen has no BGM toggle and developer credit remains removed", () => 
   assert.doesNotMatch(css, /(^|\n)button\s*\{/);
 });
 
-test("audio balance preserves quieter BGM and reward fanfare", () => {
-  const music = app.slice(app.indexOf("const bgmConfig"), app.indexOf("const state"));
-  assert.match(music, /normalVolume: 0\.15/);
-  assert.match(music, /heroic_loop\.mp3", normalVolume: 0\.063/);
-  assert.match(music, /collection_sci_fi_loop\.mp3", normalVolume: 0\.045/);
-  const fanfare = app.slice(app.indexOf("function playFanfareSound"), app.indexOf("function playSimpleCorrectSound"));
-  assert.match(fanfare, /gain\.gain\.value = 0\.20/);
-  assert.match(fanfare, /tone\(660, 0, \.15, "sine", \.18\)/);
-  assert.match(fanfare, /tone\(880, \.16, \.3, "sine", \.18\)/);
+test("audio balance preserves quieter BGM and reward fanfare", async () => {
+  await loadBgm({}, async (page) => {
+    inQuestion(page);
+    const level = async (screenId) => { await page.show(screenId); page.run(500); await page.settle(); return page.lastFade()[1]; };
+    assert.equal(await level("play-screen"), 0.15);
+    assert.equal(await level("start-screen"), 0.063);
+    assert.equal(await level("collection-screen"), 0.045);
+    // Before the recorded fanfares have loaded, two short tones stand in for them.
+    const voices = () => page.sound.oscillators.map((oscillator) => [oscillator.frequency.value, oscillator.connectedTo[0].gain.changes[0][1]]);
+    page.get("playFanfareSound")();
+    assert.deepEqual(voices(), [[660, 0.18], [880, 0.18]]);
+    await page.settle();
+    // Once loaded, one recording plays at a fifth of full level.
+    const sourcesBefore = page.sound.sources.length;
+    page.get("playFanfareSound")();
+    assert.equal(voices().length, 2, "no stand-in tones any more");
+    const fanfare = page.sound.sources.at(-1);
+    assert.equal(page.sound.sources.length, sourcesBefore + 1);
+    assert.equal(fanfare.started, true);
+    assert.equal(fanfare.connectedTo[0].gain.value, 0.20);
+  });
 });
 
 test("all configured BGM assets exist", () => {
@@ -116,42 +221,38 @@ test("all configured BGM assets exist", () => {
 
 // Model WebKit activation: touchstart/pointerdown can be too early; release
 // must retry synchronously even when a previous resume is still pending.
-test("MQ-127: trusted touch release and click retry audio unlock; synthetic events do not", () => {
-  const vm = require("node:vm");
-  const from = app.indexOf('  window.addEventListener("pointerdown", () => primeBackgroundMusicFromGesture()');
-  const to = app.indexOf('  window.addEventListener("keydown", () => primeBackgroundMusicFromGesture()', from);
-  assert.ok(from >= 0 && to > from);
-  const listeners = new Map();
-  let attempts = 0;
-  vm.runInNewContext(app.slice(from, to), {
-    window: { addEventListener(type, callback, options) { listeners.set(type, { callback, options }); } },
-    primeBackgroundMusicFromGesture() { attempts++; }
+test("MQ-127: trusted touch release and click retry audio unlock; synthetic events do not", async () => {
+  await loadBgm({ resume:"blocked", initialState:"suspended" }, async (page) => {
+    const attempts = () => page.output().resumeCalls;
+    for (const type of ["pointerup", "touchend", "click"]) {
+      const [listener] = page.listeners.window.get(type) || [];
+      assert.ok(listener, type);
+      assert.equal(listener.options.capture, true);
+      assert.equal(listener.options.passive, true);
+      const before = attempts();
+      page.fire(type, { isTrusted:false, pointerType:"touch" });
+      assert.equal(attempts(), before, type + ": a synthetic event is ignored");
+      page.fire(type, { isTrusted:true, pointerType:"touch" });
+      assert.equal(attempts(), before + 1, type);
+    }
+    const before = attempts();
+    page.fire("pointerup", { isTrusted:true, pointerType:"mouse" });
+    assert.equal(attempts(), before);
   });
-  for (const type of ["pointerup", "touchend", "click"]) {
-    const listener = listeners.get(type);
-    assert.ok(listener, type);
-    assert.equal(listener.options.capture, true);
-    assert.equal(listener.options.passive, true);
-    const before = attempts;
-    listener.callback({ isTrusted: false, pointerType: "touch" });
-    assert.equal(attempts, before);
-    listener.callback({ isTrusted: true, pointerType: "touch" });
-    assert.equal(attempts, before + 1);
-  }
-  const before = attempts;
-  listeners.get("pointerup").callback({ isTrusted: true, pointerType: "mouse" });
-  assert.equal(attempts, before);
 });
 
-test("MQ-91: the page is declared as media playback so silent mode does not mute Web Audio", () => {
-  const vm = require("node:vm");
-  const source = app.slice(app.indexOf("  function allowAudioInSilentMode"), app.indexOf("  function audioContext() {"));
-  const run = (navigator) => vm.runInNewContext(`${source}\nallowAudioInSilentMode();`, { navigator });
-  const session = { type: "auto" };
-  run({ audioSession: session });
-  assert.equal(session.type, "playback");
-  assert.doesNotThrow(() => run({}));
-  assert.doesNotThrow(() => run({ audioSession: { get type() { return "auto"; }, set type(_) { throw new Error("unsupported"); } } }));
+test("MQ-91: the page is declared as media playback so silent mode does not mute Web Audio", async () => {
+  await loadBgm({ started:false }, async (page) => {
+    const declare = page.get("allowAudioInSilentMode");
+    const session = { type:"auto" };
+    page.context.navigator.audioSession = session;
+    declare();
+    assert.equal(session.type, "playback");
+    delete page.context.navigator.audioSession;
+    assert.doesNotThrow(declare);
+    page.context.navigator.audioSession = { get type() { return "auto"; }, set type(_) { throw new Error("unsupported"); } };
+    assert.doesNotThrow(declare);
+  });
 });
 
 test("MQ-128: the top BGM stays small and its original recording is kept", () => {
@@ -160,34 +261,45 @@ test("MQ-128: the top BGM stays small and its original recording is kept", () =>
   assert.equal(fs.existsSync(path.join(root, "dist/assets/audio/heroic_loop.wav")), false);
 });
 
-test("MQ-128: known loop points are used, with detection as the fallback", () => {
-  const vm = require("node:vm");
-  const source = app.slice(app.indexOf("  function bgmLoopBounds"), app.indexOf("  function detectBgmLoopBounds"));
-  const bounds = (duration, group) => vm.runInNewContext(`${source}\nbgmLoopBounds({ duration: ${duration} }, "${group}");`, {
-    bgmTrack: (name) => name === "heroic" ? { loop: { startSeconds: 0.5, durationSeconds: 60 } } : {},
-    detectBgmLoopBounds: () => "detected"
+test("MQ-128: known loop points are used, with detection as the fallback", async () => {
+  const loopOf = (seconds, screenId) => loadBgm({ seconds }, async (page) => {
+    inQuestion(page);
+    await page.show(screenId);
+    page.run(500);
+    await page.settle();
+    const source = page.sources().at(-1);
+    const known = page.get("bgmConfig").tracks[screenId === "start-screen" ? "heroic" : "game"].loop;
+    return { start:source.loopStart, end:source.loopEnd, startedAt:source.offset, known:known ? { start:known.startSeconds, end:known.startSeconds + known.durationSeconds } : null };
   });
-  assert.deepEqual({ ...bounds(61, "heroic") }, { start: 0.5, end: 60.5 });
-  assert.equal(bounds(50, "heroic"), "detected");
-  assert.equal(bounds(61, "game"), "detected");
+  // The top music has known loop points; a file long enough to hold them loops exactly there.
+  const top = await loopOf(120, "start-screen");
+  assert.ok(top.known && top.known.start > 0 && top.known.end < 120);
+  assert.deepEqual({ start:top.start, end:top.end, startedAt:top.startedAt }, { ...top.known, startedAt:top.known.start });
+  // A file too short for them, and a track without known points, loop over the sound that is detected.
+  assert.deepEqual(await loopOf(50, "start-screen"), { start:0, end:50, startedAt:0, known:top.known });
+  assert.deepEqual(await loopOf(120, "play-screen"), { start:0, end:120, startedAt:0, known:null });
 });
 
 test("MQ-128: a failed BGM load is retried, while a pending or loaded one is shared", async () => {
-  const vm = require("node:vm");
-  const source = app.slice(app.indexOf("  function ensureBackgroundMusic"), app.indexOf("  function ensureBgmGain"));
-  let requests = 0, online = false;
-  const ensure = vm.runInNewContext(`${source}\nensureBackgroundMusic;`, {
-    state: { bgmBuffers: {}, bgmBufferPromises: {} },
-    console: { error() {} },
-    bgmTrack: () => ({ filePath: "bgm" }),
-    audioContext: () => ({}),
-    decodeAudio: async () => "buffer",
-    fetch: async () => { requests += 1; if (!online) throw new Error("offline"); return { ok: true, arrayBuffer: async () => null }; }
+  await loadBgm({ loads:"fail" }, async (page) => {
+    // Offline at startup: one request was made and it failed.
+    assert.deepEqual(page.sound.fetched.length, 1);
+    assert.deepEqual(page.playing(), []);
+    // While a request is pending, more taps share it.
+    page.sound.loads = "manual";
+    page.fire("pointerdown");
+    page.fire("pointerdown");
+    assert.equal(page.sound.fetched.length, 2, "the failed request is forgotten; the pending one is shared");
+    await page.deliver();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    // The loaded file is kept: coming back to this music later fetches nothing.
+    await page.show("collection-screen");
+    page.run(500);
+    await page.deliver();
+    await page.show("start-screen");
+    page.run(500);
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    assert.deepEqual(page.sound.fetched.map((url) => path.basename(url)), [page.file("heroic"), page.file("heroic"), page.file("collection")]);
   });
-  assert.deepEqual(await Promise.all([ensure("heroic"), ensure("heroic")]), [null, null]);
-  assert.equal(requests, 1);
-  online = true;
-  assert.equal(await ensure("heroic"), "buffer");
-  assert.equal(await ensure("heroic"), "buffer");
-  assert.equal(requests, 2);
 });
