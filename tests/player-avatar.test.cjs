@@ -31,7 +31,7 @@ test("性別の登録がない記録だけ、すみれの名前で決める",()=
 
 test("すばやく切り替えても、読み込みに失敗しても、別の子の姿を残さない",()=>{
   const loaders=[],image={hidden:true,src:"",removeAttribute(){this.src="";}};
-  const show=avatar.createView(image,()=>{const loader={};loaders.push(loader);return loader;});
+  const show=avatar.createView(image,null,()=>{const loader={};loaders.push(loader);return loader;});
   show("Minato",6);loaders[0].onload();
   assert.equal(image.hidden,false);assert.match(image.src,/Minato-Lv06-front/);
   show("Sumire",8);assert.equal(image.hidden,true);assert.equal(image.src,"");

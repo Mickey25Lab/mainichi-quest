@@ -7023,7 +7023,8 @@ html.mq-viewport-landscape-pinned body {
   pointer-events:none;
 }
 .top-player-avatar img { position:relative; display:block; width:100%; height:100%; }
-.top-player-avatar img[hidden] { display:none; }
+.top-player-avatar canvas { position:absolute; inset:0; width:100%; height:100%; }
+.top-player-avatar img[hidden],.top-player-avatar canvas[hidden] { display:none; }
 .top-player-avatar:has(img:not([hidden]))::before {
   content:"";
   position:absolute;

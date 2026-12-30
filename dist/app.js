@@ -9136,7 +9136,7 @@
   const levelSystem = window.MiqueLevelSystem;
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
-  const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"));
+  const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
   // 名前・レベル・アバターは、いつも同じ選択中のプレイヤーから決める。
   function refreshTopLevel() {
     const profile = profileStore.getActiveProfile();

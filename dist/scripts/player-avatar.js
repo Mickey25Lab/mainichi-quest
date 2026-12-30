@@ -35,12 +35,13 @@
     return `./assets/avatar/front/${person}/${person}-Lv${String(level).padStart(2, "0")}-front.webp`;
   }
   // 前の子の絵を残さないよう、先に隠してから読み込む。読めなければ、隠したまま操作を続けられる。
-  function createView(image, createImage = () => new Image()) {
+  function createView(image, blinker = null, createImage = () => new Image()) {
     let current = null;
     return function show(person, level) {
       const path = frontPath(person, level);
       if (path === current) return;
       current = path;
+      blinker?.stop();
       image.hidden = true;
       image.removeAttribute("src");
       if (!path) return;
@@ -49,6 +50,7 @@
         if (current !== path) return;
         image.src = path;
         image.hidden = false;
+        blinker?.start(loader, person, level);
       };
       // 次にトップを表示した時に、もう一度読み込めるようにする。
       loader.onerror = () => { if (current === path) current = null; };

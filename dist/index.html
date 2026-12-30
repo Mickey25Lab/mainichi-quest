@@ -74,7 +74,7 @@
     <section class="screen start-screen active" id="start-screen" aria-labelledby="start-title">
       <div class="start-layer">
         <img src="./assets/ui/top/top_key_visual_v4.webp" width="1448" height="1086" fetchpriority="high" decoding="async" alt="マイクエ まいにちクエスト ロボットワールド" id="start-title">
-        <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden></div>
+        <div class="top-player-avatar" aria-hidden="true"><img id="top-player-avatar" width="512" height="724" decoding="async" alt="" hidden><canvas id="top-player-avatar-blink" hidden></canvas></div>
         <div class="top-action-row">
           <div class="top-player-plate" id="top-player-plate" hidden>
             <img src="./assets/ui/top/player_plate_iron.webp" width="842" height="468" decoding="async" alt="">
@@ -769,6 +769,7 @@
   </script>
   <script src="./scripts/level-system.js"></script>
   <script src="./scripts/player-avatar.js"></script>
+  <script src="./scripts/avatar-blink.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">

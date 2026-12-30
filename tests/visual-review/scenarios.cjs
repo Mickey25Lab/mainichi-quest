@@ -115,6 +115,13 @@ module.exports = [
       assert.ok(label.left>=button.left&&label.right<=button.right,"name overflows the plate");
       await snap(`${person.toLowerCase()}-lv${level}`);
     }
+    // まばたき：目のまわりだけを重ねて描き、終わったら元の絵に戻す。
+    for(const [name,person,level] of [["Minato","Minato",19],["すみれ","Sumire",48]]){
+      await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());await shown(person,level);
+      const painted=()=>{const c=document.getElementById("top-player-avatar-blink");if(c.hidden||c.width!==512)return false;const d=c.getContext("2d").getImageData(0,0,512,724).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false;};
+      await page.waitForFunction(painted,null,{polling:20,timeout:12000});await snap(`blink-lv${level}`);
+      await page.waitForFunction(()=>{const c=document.getElementById("top-player-avatar-blink"),d=c.getContext("2d").getImageData(0,0,512,724).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true;},null,{polling:20,timeout:3000});
+    }
     // 間を置かずに切り替えても、最後に選んだ子とレベルになる。
     for(const level of [1,8,19,50])for(const [name,person] of [["Minato","Minato"],["すみれ","Sumire"]]){
       await seed(name,level);await page.evaluate(()=>window.MQRefreshTopPlayer());
