@@ -3998,7 +3998,9 @@
     if (!acceptQuestStart(mode)) return;
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
-    primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); preloadFanfareSounds(); beginRound(mode);
+    primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); resumeAudioContext(); preloadFanfareSounds();
+    if (mode === "numbercards") window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
+    beginRound(mode);
   }
   // How a tap on a mode-select button starts each kind of mode. Every launcher
   // checks today's mission and accepts only the first tap by itself.
@@ -4164,12 +4166,12 @@
       card.disabled = correct || state.transitioning || number === model.wrongNumber;
     });
   }
+  // Only the first question of a round explains the rule aloud (MQ-163). iPad may
+  // refuse its own speech this long after the tap, so a recorded voice plays instead.
+  const numberCardVoice = "guide/number-cards";
   function speakNumberCardInstruction() {
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance("1から じゅんばんに おしてね！");
-    utterance.lang = "ja-JP"; utterance.rate = .88;
-    window.speechSynthesis.speak(utterance);
+    if (state.initialIndex !== 0) return;
+    window.MQEnglishVoice.speak("", { clip:numberCardVoice, japanese:"1から じゅんばんに おしてね！" });
   }
   function chooseNumberCard(number) {
     const model = state.numberCards;
@@ -6268,7 +6270,7 @@
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
     setCollectionPresentationMode("browse");
-    window.speechSynthesis?.cancel();
+    window.MQEnglishVoice.stop();
     prepareInitialVehicle();
     $("answer-confirm").hidden = true; $("quit-confirm").hidden = true;
     if (!keepTimeUp) $("time-up").hidden = true;
@@ -6291,7 +6293,7 @@
     state.preparedNextQuestionVisual = null;
     state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
-    window.speechSynthesis?.cancel();
+    window.MQEnglishVoice.stop();
     prepareInitialVehicle();
     $("answer-confirm").hidden = true; $("quit-confirm").hidden = true;
     if (!keepTimeUp) $("time-up").hidden = true;
