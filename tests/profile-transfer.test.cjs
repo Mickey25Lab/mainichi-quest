@@ -66,6 +66,14 @@ test("round-trip: all saved keys, profile IDs and progress retained; source unch
   await dest.page.reload();
   assert.equal(await dest.page.evaluate(key=>localStorage.getItem(key),KEY),original[KEY]);
 });
+test("developer-mode note stays on the device: it is not exported (MQ-161)",async t=>{
+  const note={"mq-developer:access-v1":JSON.stringify({schemaVersion:1,developer:true,accountId:"acc_"+"1".repeat(32),pinHash:"a".repeat(64)})};
+  const src=await pageAt(ORIGINS[1],{...original,...note});t.after(()=>src.context.close());
+  const {payload}=await exportData(src.page);
+  assert.deepEqual(payload.entries,original);
+  assert.equal(JSON.stringify(payload).includes("developer"),false);
+  assert.equal(await src.page.evaluate(()=>localStorage.getItem("mq-developer:access-v1")),note["mq-developer:access-v1"]);
+});
 test("existing destination profile cannot be overwritten",async t=>{
   const src=await pageAt(ORIGINS[0],original);t.after(()=>src.context.close());
   const {payload}=await exportData(src.page);

@@ -27,7 +27,19 @@ async function health(request, db) {
   return json(200, { ok: schema.applied === schema.required, schema });
 }
 
-async function route(request, store, now) {
+// 開発者モード（MQ-161）。開発者の家庭かどうかは、サーバーの環境変数だけで決める。
+//   DEVELOPER_ACCOUNT_IDS … 開発者の家庭のアカウントID（acc_…）。複数あるときはカンマか空白で区切る。
+//   DEVELOPER_PIN_SHA256  … 開発者ツールのPINの SHA-256（16進64文字）。"mq-developer-pin-v1:" + PIN を計算したもの。
+// 未設定や形の違う値は「だれも開発者ではない」「PINなし」として扱う。一覧そのものは返さない。
+const DEVELOPER_ID = /^acc_[0-9a-f]{32}$/;
+function developerFields(env, accountId) {
+  const ids = typeof env.DEVELOPER_ACCOUNT_IDS === "string" ? env.DEVELOPER_ACCOUNT_IDS.split(/[\s,]+/) : [];
+  if (!ids.some((id) => DEVELOPER_ID.test(id) && id === accountId)) return {};
+  const hash = typeof env.DEVELOPER_PIN_SHA256 === "string" ? env.DEVELOPER_PIN_SHA256.trim().toLowerCase() : "";
+  return { developer: true, ...(/^[0-9a-f]{64}$/.test(hash) ? { developerPinHash: hash } : {}) };
+}
+
+async function route(request, store, now, env) {
   const url = new URL(request.url);
   const { method } = request;
   if (method !== "GET") requireSameOrigin(request, url);
@@ -43,7 +55,7 @@ async function route(request, store, now) {
   if (url.pathname === "/api/v1/account" && method === "GET") {
     const account = await store.family.getAccount(accountId, sessionId);
     const renewed = await store.family.renewSession(session);
-    return json(200, { account }, renewed ? sessionCookie(token, Math.floor((renewed - now()) / 1000)) : {});
+    return json(200, { account: { ...account, ...developerFields(env, accountId) } }, renewed ? sessionCookie(token, Math.floor((renewed - now()) / 1000)) : {});
   }
   if (url.pathname === "/api/v1/users" && method === "POST") {
     return json(201, { user: await store.family.addUser(accountId, sessionId, await readJson(request)) });
@@ -92,5 +104,5 @@ async function route(request, store, now) {
 export const handleApi = (request, env, options = {}) => respond(async () => {
   if (!env?.DB) throw new ServiceError(503, "not_configured");
   if (new URL(request.url).pathname === "/api/v1/health") return health(request, env.DB);
-  return route(request, createStore(env.DB, options), options.now ?? Date.now);
+  return route(request, createStore(env.DB, options), options.now ?? Date.now, env);
 });

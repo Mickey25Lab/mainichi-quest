@@ -3,6 +3,7 @@
 
   const $ = (id) => document.getElementById(id);
   const appVersion = "0.3.52";
+  // Previewとローカルで使う、テスト用のPIN。本番では使わない（本番のPINはサーバーが開発者にだけ渡す。MQ-161）。
   const adminPin = "3710";
   // Separate parent and admin PIN settings intentionally. They happen to share
   // the same digits today, but can diverge later without changing either flow.
@@ -9272,7 +9273,10 @@
     $("profile-manager-overlay").hidden = false;
     document.querySelector('#profile-list [aria-current="true"]')?.focus();
   }
+  const developerAccess = window.MQDeveloperAccess; // 開発者ツールを出してよい端末か（scripts/developer-access.js）
   function openAdminPin() {
+    if (!developerAccess.allowed()) return; // 本番では、開発者の家庭アカウントの端末でだけ開く（MQ-161）
+    if (developerAccess.isProduction && !developerAccess.pinHash()) { openAdminPanel(); return; } // 本番でPINが未設定なら、PINを聞かない
     $("admin-pin-input").value = "";
     setProfileError($("admin-pin-error"), "");
     $("admin-pin-overlay").hidden = false;
@@ -9557,7 +9561,14 @@
     const input = $("admin-pin-input");
     const pin = input.value;
     if (!/^\d{4}$/.test(pin)) return;
-    if (pin !== adminPin) {
+    // 本番では、サーバーから受け取ったハッシュと照合する。Previewとローカルは、テスト用のPINと比べる。
+    if (developerAccess.isProduction) developerAccess.checkPin(pin).then(finishAdminPin, () => finishAdminPin(false));
+    else finishAdminPin(pin === adminPin);
+  }
+  function finishAdminPin(matched) {
+    const input = $("admin-pin-input");
+    if ($("admin-pin-overlay").hidden) return; // 照合を待つ間に閉じていたら、何もしない
+    if (!matched) {
       setProfileError($("admin-pin-error"), "PINがちがいます。");
       input.value = "";
       document.querySelector("[data-admin-pin-digit]")?.focus();
@@ -9584,6 +9595,7 @@
     status.hidden = !message;
   }
   function openAdminPanel() {
+    if (!developerAccess.allowed()) return;
     updateAdminQaToggle();
     updateAdminViewportDiagnosticsToggle();
     setAdminActionStatus("");
