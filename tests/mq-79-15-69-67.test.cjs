@@ -5,7 +5,7 @@ test("MQ-67: one live count used for visual, accessible and dialog display",()=>
   const body=app.match(/function updateCapsuleHeader\(\) \{([\s\S]*?)\n  \}/)[1];
   for(const count of [0,1,9,10,99]){
     const els=new Map();const $=id=>{if(!els.has(id))els.set(id,{setAttribute(k,v){this[k]=v}});return els.get(id)};
-    Function("$","refreshIncubatorButton","availableEnergyCapsuleCount","capsuleEligibleIndexes",body)($,()=>{},()=>count,()=>[0]);
+    Function("$","refreshIncubatorButton","availableEnergyCapsuleCount","capsuleEligibleIndexes","collectionPlayer",body)($,()=>{},()=>count,()=>[0],{refresh(){}});
     assert.equal($("collection-item-count").textContent,String(count));
     assert.equal($("collection-item-count")["data-empty"],String(count===0));
     assert.equal($("collection-item-button")["aria-label"],"アイテム（"+count+"個）");

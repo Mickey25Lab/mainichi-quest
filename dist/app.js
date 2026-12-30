@@ -1221,6 +1221,7 @@
     endQuestStart();
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
+    collectionPlayer.close();
     if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
@@ -2217,6 +2218,8 @@
       );
       return paths.filter(Boolean);
     });
+    preloadDecodedImage("./assets/ui/collection/player/player-detail-frame.webp", "low").catch(() => null);
+    artwork.push("./assets/ui/collection/player/player-plate.webp");
     return Promise.all(artwork.map((path) => preloadDecodedImage(path).catch(() => null)));
   }
   // Some browsers never settle document.fonts.ready while a picture of the page is stalled, so
@@ -6328,8 +6331,19 @@
     const rt = document.createElement("rt");
     rt.textContent = "ひみつきち";
     ruby.append(rt);
-    title.replaceChildren(document.createTextNode(`${playerName}のロボット`), ruby);
+    title.replaceChildren(document.createTextNode(`${playerName}の`), ruby);
+    collectionPlayer.setHeader(true);
   }
+  // MQ-142: the garage header and the player sheet always describe the active player.
+  const collectionPlayer = window.MQCollectionPlayer.create({
+    stage: $("collection-stage"),
+    getPlayer() {
+      const profile = profileStore.getActiveProfile();
+      return profile && { name:profile.displayName || "プレイヤー", person:window.MQPlayerAvatar.personOf(profile, window.localStorage), points:profileStore.getPointLedger()?.total || 0 };
+    },
+    canOpen: () => state.collectionMode === "browse" && state.collectionCategory === "summary" && !state.collectionClosing && !capsuleSelecting
+      && activeScreenId() === "collection-screen" && Date.now() < state.collectionDeadline && $("collection-exit-confirm").hidden
+  });
   function setCollectionPresentationMode(mode = "browse") {
     state.collectionMode = mode;
     closeIncubatorRoom();
@@ -6342,6 +6356,7 @@
     if (!selectionMode) $("collection-screen").classList.remove("is-quest-reward-select");
     if (selectionMode) $("collection-header-title").innerHTML = "どののりものが<ruby>育<rt>そだ</rt></ruby>つかな？";
     else renderCollectionBaseTitle();
+    if (selectionMode) collectionPlayer.setHeader(false);
     if (!selectionMode) {
       $("phonics-grow-confirm").hidden = true;
       $("phonics-reward-intro").hidden = true;
@@ -7275,6 +7290,7 @@
   });
 
   function updateCapsuleHeader() {
+    collectionPlayer.refresh(); // Charging adds points, so the level can change here too.
     refreshIncubatorButton();
     const count = availableEnergyCapsuleCount();
     $("collection-item-count").textContent = String(count);
@@ -7453,6 +7469,7 @@
     $("collection-item-dialog").hidden = true;
     $("collection-screen").classList.add("is-capsule-select");
     $("collection-header-title").textContent = "どののりものにチャージする？";
+    collectionPlayer.setHeader(false);
     setCollectionCategory("summary");
     renderCollectionGrid({ showSessionMarkers: false });
     $("collection-capsule-time").hidden = true;
@@ -7492,6 +7509,7 @@
     if (seconds === 0) collectionTimeUp();
   }
   function collectionTimeUp() {
+    collectionPlayer.close();
     closeIncubatorRoom();
     $("collection-exit-confirm").hidden = true;
     closeCharacterInfo();

@@ -2,14 +2,15 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const avatar=require("../dist/scripts/player-avatar.js");
 const memory=(data={})=>({getItem:k=>data[k]??null,setItem:(k,v)=>{data[k]=String(v);}});
 
-test("2人×50レベルの前面の絵が、すべてある",()=>{
-  for(const person of avatar.people)for(let level=1;level<=50;level+=1){
-    const file=path.join("dist",avatar.frontPath(person,level));
+test("2人×50レベルの前面と背面の絵が、すべてある",()=>{
+  for(const pathOf of [avatar.frontPath,avatar.backPath])for(const person of avatar.people)for(let level=1;level<=50;level+=1){
+    const file=path.join("dist",pathOf(person,level));
     const head=fs.readFileSync(file).subarray(0,12).toString("latin1");
     assert.match(head,/^RIFF[^]{4}WEBP$/,file);
   }
   for(const level of [0,51,1.5,undefined])assert.equal(avatar.frontPath("Minato",level),null);
   assert.equal(avatar.frontPath("Papa",1),null);
+  assert.equal(avatar.backPath("Sumire",7),"./assets/avatar/back/Sumire/Sumire-Lv07-back.webp");
 });
 
 test("女の子はすみれ、男の子・回答しない・未登録はミナト",()=>{
