@@ -7,34 +7,52 @@
   // Separate parent and admin PIN settings intentionally. They happen to share
   // the same digits today, but can diverge later without changing either flow.
   const parentPin = "3710";
+  // One entry per learning mode: the single place that decides the mode's
+  // order, names, mode-select button and how a tap starts it.
+  //   button        … the button's id is "mode-select-" + button
+  //   look          … the button's CSS class is "mode-select-" + look
+  //   start         … key of modeLaunchers (how a tap starts the mode)
+  //   phonicsLesson … video lesson id, only for start:"phonics-video"
   const parentModeDefinitions = Object.freeze([
-    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"" }),
-    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"" }),
-    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"" }),
-    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1" }),
-    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2" }),
-    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1" }),
-    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2" }),
-    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1" }),
-    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた" }),
-    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）" }),
-    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2" }),
-    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）" }),
-    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）" }),
-    Object.freeze({ id:"normal", label:"わり算計算", detail:"" }),
-    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"" }),
-    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F" }),
-    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K" }),
-    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P" }),
-    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U" }),
-    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z" }),
-    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z" }),
-    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words" }),
-    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words" }),
-    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words" }),
-    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1" })
+    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game" }),
+    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game" }),
+    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game" }),
+    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game" }),
+    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game" }),
+    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game" }),
+    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game" }),
+    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game" }),
+    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game" }),
+    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game" }),
+    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" }),
+    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2" }),
+    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3" }),
+    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4" }),
+    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" }),
+    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review" }),
+    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words" }),
+    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson" }),
+    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson" }),
+    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson" }),
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk" })
   ]);
+  // The mode-select buttons are made from the table above, before anything
+  // else looks them up. The markup (including whitespace) is kept identical to
+  // the buttons that used to be written by hand in index.html.
+  function modeSelectButtonsMarkup(definitions) {
+    const spans = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>';
+    return "\n" + definitions.map((mode) => {
+      const lesson = mode.phonicsLesson ? ` data-phonics-lesson="${mode.phonicsLesson}"` : "";
+      const open = `<button class="mode-select-choice mode-select-${mode.look}" id="mode-select-${mode.button}" type="button" data-mode="${mode.id}"${lesson}>`;
+      return `          ${open}\n            ${spans}\n          </button>\n`;
+    }).join("") + "        ";
+  }
+  $("mode-select-list").innerHTML = modeSelectButtonsMarkup(parentModeDefinitions);
   const parentEnergyLevels = Object.freeze([
     Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
     Object.freeze({ id:"small", label:"小" }),
@@ -3945,16 +3963,15 @@
     beginDailyMissionAttempt(mode);
     primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); preloadFanfareSounds(); beginRound(mode);
   }
-  function startApp() { startGameFromGesture("normal"); }
-  function startLongDivisionApp() { startGameFromGesture("longdivision"); }
-  function startNumberCardApp() { startGameFromGesture("numbercards"); }
-  function startMultiplicationApp() { startGameFromGesture("multiplication"); }
-  function startThreeDigitGuidedMultiplicationApp() { startGameFromGesture("multiplication3x2"); }
-  function startTwoDigitMultiplicationApp() { startGameFromGesture("multiplication2x2"); }
-  function startTwoDigitMultiplicationUnguidedApp() { startGameFromGesture("multiplication2x2-unguided"); }
-  function startTwoDigitMultiplicationZeroApp() { startGameFromGesture("multiplication2x2-zero"); }
-  function startCounting1App() { startGameFromGesture("counting1"); }
-  function startCounting2App() { startGameFromGesture("counting2"); }
+  // How a tap on a mode-select button starts each kind of mode. Every launcher
+  // checks today's mission and accepts only the first tap by itself.
+  const modeLaunchers = Object.freeze({
+    "game": (mode) => startGameFromGesture(mode.id),
+    "phonics-video": (mode) => showPhonicsIntro(mode.phonicsLesson, mode.id),
+    "phonics-words": () => startPhonicsWordMode(),
+    "word-lesson": (mode) => startWordLessonMode(mode.id),
+    "english-talk": () => startEnglishTalkMode()
+  });
   function formatAnswer(answer) { return answer.usedRemainder ? `${answer.quotient}…${answer.remainder}` : String(answer.quotient); }
   function setKeypadDisabled(disabled) { $("keypad").setAttribute("aria-busy", disabled ? "true" : "false"); }
   function updateAssistButton() {
@@ -9767,7 +9784,9 @@
     scheduleViewportOrientationRecovery("visualViewport.resize");
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
-  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen")); $("mode-select-number-cards").addEventListener("click", startNumberCardApp); $("mode-select-counting-1").addEventListener("click", startCounting1App); $("mode-select-counting-2").addEventListener("click", startCounting2App); $("mode-select-addition1").addEventListener("click", () => startGameFromGesture("addition1")); ["addition2","subtraction1","subtraction2"].forEach(mode => $("mode-select-"+mode).addEventListener("click", () => startGameFromGesture(mode))); $("mode-select-subtraction").addEventListener("click", () => startGameFromGesture("subtraction")); $("mode-select-multiplication").addEventListener("click", startMultiplicationApp); $("mode-select-multiplication-3x2").addEventListener("click", startThreeDigitGuidedMultiplicationApp); $("mode-select-multiplication-2x2").addEventListener("click", startTwoDigitMultiplicationApp); $("mode-select-multiplication-2x2-unguided").addEventListener("click", startTwoDigitMultiplicationUnguidedApp); $("mode-select-multiplication-2x2-zero").addEventListener("click", startTwoDigitMultiplicationZeroApp); $("mode-select-normal").addEventListener("click", startApp); $("mode-select-long-division").addEventListener("click", startLongDivisionApp); $("mode-select-phonics-words").addEventListener("click", () => startPhonicsWordMode("phonics-words")); $("mode-select-dolch-basic").addEventListener("click", () => startWordLessonMode("dolch-basic")); $("mode-select-dolch-part2").addEventListener("click", () => startWordLessonMode("dolch-part2")); $("mode-select-dolch-part3").addEventListener("click", () => startWordLessonMode("dolch-part3")); $("mode-select-english-talk-part1").addEventListener("click", startEnglishTalkMode); document.querySelectorAll("[data-phonics-lesson]").forEach((button) => button.addEventListener("click", () => showPhonicsIntro(button.dataset.phonicsLesson, button.dataset.mode))); $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
+  $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen"));
+  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => modeLaunchers[mode.start](mode)));
+  $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
   $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
   $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();

@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { loadModeSelect, startOf } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -31,12 +32,13 @@ test("guided 3x2 uses five unique questions and the guided 2x2 digit restriction
 test("guided 3x2 is wired into the shared worksheet and parent mode settings", () => {
   assert.match(app, /state\.mode === "multiplication3x2" \? makeThreeDigitGuidedMultiplicationQuestions\(\)/);
   assert.match(app, /modeId === "multiplication3x2"/);
-  assert.match(app, /startThreeDigitGuidedMultiplicationApp/);
-  assert.match(html, /id="mode-select-multiplication-3x2"/);
+  assert.equal(startOf("multiplication3x2"), "game");
+  const buttons = loadModeSelect().markup;
+  assert.match(buttons, /id="mode-select-multiplication-3x2"/);
   assert.match(css, /\.multiplication-2x2-panel\.is-three-digit/);
   assert.match(css, /grid-template-columns:repeat\(5, var\(--multiplication-2x2-column\)\)/);
   assert.match(css, /\.multiplication-2x2-operation-guide\[data-stage="tens"\]::before/);
   assert.match(css, /\.multiplication-2x2-panel\.is-three-digit \.multiplication-2x2-operator \{ grid-column:2; \}/);
-  assert.ok(html.indexOf('id="mode-select-multiplication-2x2-zero"') < html.indexOf('id="mode-select-multiplication-3x2"'));
+  assert.ok(buttons.indexOf('id="mode-select-multiplication-2x2-zero"') < buttons.indexOf('id="mode-select-multiplication-3x2"'));
   assert.ok(app.indexOf('id:"multiplication2x2-zero"') < app.indexOf('id:"multiplication3x2"'));
 });
