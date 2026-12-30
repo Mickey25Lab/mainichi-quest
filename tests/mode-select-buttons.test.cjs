@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { loadModeSelect } = require("./mode-select-helper.cjs");
+const { loadModeSelect, loadModeKinds } = require("./mode-select-helper.cjs");
 
 // MQ-147: the mode-select buttons are generated from parentModeDefinitions.
 // This pins the generated markup to the buttons that were hand-written in
@@ -90,4 +90,55 @@ test("every mode starts through a launcher named in the table", () => {
     "phonics-part-1":"phonics-video:part-1", "phonics-part-2":"phonics-video:part-2", "phonics-part-3":"phonics-video:part-3", "phonics-part-4":"phonics-video:part-4", "phonics-part-5":"phonics-video:part-5", "phonics-review":"phonics-video:review",
     "phonics-words":"phonics-words", "dolch-basic":"word-lesson", "dolch-part2":"word-lesson", "dolch-part3":"word-lesson", "english-talk-part1":"english-talk"
   });
+});
+
+// MQ-152: code asks the table which kind a mode is instead of listing mode ids.
+// These are the id lists exactly as they were written in app.js before MQ-152.
+const frozenKinds = {
+  column:["multiplication", "subtraction", "addition1", "addition2", "subtraction1", "subtraction2"],
+  column2x2:["multiplication3x2", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero"],
+  counting:["counting1", "counting2"],
+  horizontal:["addition1", "addition2", "subtraction1", "subtraction2"]
+};
+const frozenWordLessonParts = { "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" };
+
+test("the kind lookups give the same mode ids as the lists they replaced", () => {
+  const { definitions } = loadModeSelect();
+  const kinds = loadModeKinds(definitions.map((mode) => mode.id));
+  for (const [kind, ids] of Object.entries(frozenKinds)) {
+    assert.deepEqual(kinds.filter((mode) => mode[kind]).map((mode) => mode.id).sort(), [...ids].sort(), kind);
+  }
+  assert.deepEqual(Object.fromEntries(kinds.filter((mode) => mode.wordLessonPart).map((mode) => [mode.id, mode.wordLessonPart])), frozenWordLessonParts);
+});
+
+test("every game mode has a play kind, and only game modes have one", () => {
+  const { definitions } = loadModeSelect();
+  const playKinds = ["numbercards", "counting", "column", "column2x2", "division", "longdivision"];
+  for (const mode of definitions) {
+    if (mode.start === "game") assert.ok(playKinds.includes(mode.play), `${mode.id}: play "${mode.play}"`);
+    else assert.equal(mode.play, undefined, `${mode.id}: only game modes have play`);
+    assert.equal(Boolean(mode.horizontal), frozenKinds.horizontal.includes(mode.id), `${mode.id}: horizontal`);
+    if (mode.horizontal) assert.equal(mode.play, "column", `${mode.id}: horizontal is only for column modes`);
+    assert.equal(mode.start === "word-lesson", Boolean(mode.wordLessonPart), `${mode.id}: wordLessonPart`);
+  }
+  assert.deepEqual(Object.fromEntries(definitions.filter((mode) => mode.play).map((mode) => [mode.id, mode.play])), {
+    numbercards:"numbercards", counting1:"counting", counting2:"counting", addition1:"column", addition2:"column", subtraction1:"column", subtraction2:"column", subtraction:"column",
+    multiplication:"column", multiplication2x2:"column2x2", "multiplication2x2-unguided":"column2x2", "multiplication2x2-zero":"column2x2", multiplication3x2:"column2x2", normal:"division", longdivision:"longdivision"
+  });
+});
+
+test("an id that is not a mode matches no kind", () => {
+  // Ids that exist only in saved data or on Object.prototype must not match.
+  for (const mode of loadModeKinds(["", "phonics", "dolch-basic-test", "constructor", "toString", "__proto__"])) {
+    assert.deepEqual(mode, { id:mode.id, play:null, column:false, column2x2:false, counting:false, horizontal:false, wordLessonPart:null });
+  }
+});
+
+test("app.js no longer lists the mode ids of a kind by hand", () => {
+  const code = app.replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /mode === "counting1" \|\| (state\.)?mode === "counting2"/);
+  assert.doesNotMatch(code, /mode === "addition1" \|\| (state\.)?mode === "addition2"/);
+  assert.doesNotMatch(code, /mode === "multiplication2x2" \|\| (state\.)?mode === "multiplication2x2-unguided" \|\|/);
+  assert.doesNotMatch(code, /\]\.includes\((state\.)?mode\)/);
+  assert.doesNotMatch(code, /wordLessonParts/);
 });
