@@ -187,6 +187,28 @@ test("daily usage markers are isolated by profile and can be cleared independent
   assert.equal(store.getOpeningMovieLastPlayedJst(), "2026-10-13");
 });
 
+test("the weekly collection guide date is kept per profile and defaults to null in older records", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const b = store.createProfile("B");
+  const a = store.createProfile("A");
+  store.setRewardProgress([1]);
+  const registry = JSON.parse(storage.getItem(keys.profiles));
+  for (const profile of registry.profiles) delete profile.progress.collectionGuideLastShownJst;
+  storage.setItem(keys.profiles, JSON.stringify(registry));
+  const next = makeStore(storage);
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+  assert.deepEqual(next.getRewardProgress(), [1]);
+  next.setCollectionGuideLastShownJst("2026-12-30");
+  next.setActiveProfile(b.profileId);
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+  next.setActiveProfile(a.profileId);
+  assert.equal(makeStore(storage).getCollectionGuideLastShownJst(), "2026-12-30");
+  assert.deepEqual(next.getRewardProgress(), [1]);
+  next.resetActiveProfileData();
+  assert.equal(next.getCollectionGuideLastShownJst(), null);
+});
+
 test("admin reset clears only the active profile child data", () => {
   const storage = new MemoryStorage();
   const store = makeStore(storage);

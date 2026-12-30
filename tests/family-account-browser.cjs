@@ -343,6 +343,63 @@ test("前からの記録を選んで引き継ぎ、失敗してもやり直せ�
   assert.deepEqual(page.errors, []);
 });
 
+// プレイヤー機能ができる前からの端末。古い形式の記録は、最初のプレイヤーへ引き継いだ後も、復旧用に残してある。
+const LEGACY_COLLECTION_KEY = "warizan-robot:vehicle-collection-v1";
+const legacyCollection = JSON.stringify(Array.from({ length: 20 }, (_, i) => (i < 4 ? 3 : 0)));
+async function openManagerOnDeviceWithRecords(page) {
+  await page.goto(`${baseUrl}/?family=1`);
+  await ready(page);
+  assert.equal(await page.locator("#family-overlay").isVisible(), false);
+  await openManager(page);
+}
+
+test("引き継ぎ済みの古い形式の記録が残る端末でも、家庭アカウントへ引き継げる (MQ-144)", async (t) => {
+  const page = await openDevice(t, "");
+  await page.locator("#profile-setup-overlay").waitFor();
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [LEGACY_COLLECTION_KEY, legacyCollection]);
+  await page.reload();
+  await page.locator("#profile-setup-overlay").waitFor();
+  await ready(page);
+  await page.fill("#profile-setup-name", "むかしから");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  const before = await storage(page);
+  assert.equal(before[LEGACY_COLLECTION_KEY], legacyCollection, "古い形式の記録は、引き継いだ後も残っている");
+  assert.equal(JSON.parse(before["warizan-robot:profile-migration-v1"]).migrationCompleted, true);
+  const profile = async () => players(await storage(page)).map(({ updatedAt, progress: { recentVehicles, ...progress }, ...rest }) => ({ ...rest, progress }))[0];
+  const old = await profile();
+
+  await openManagerOnDeviceWithRecords(page);
+  await enterInvite(page, (await newFamily()).invite);
+  await title(page, "復旧コードをメモしてください");
+  await press(page, "次へ");
+  await title(page, "この端末の記録を引き継ぐ");
+  await page.locator(".family-row", { hasText: "むかしから" }).getByRole("button", { name: "引き継ぐ" }).waitFor();
+  assert.deepEqual(await profile(), old, "画面を出すだけでは、記録を変えない");
+  assert.equal((await storage(page))[LEGACY_COLLECTION_KEY], legacyCollection, "古い形式の記録を消さない");
+  assert.deepEqual(page.errors, []);
+});
+
+test("まだ引き継いでいない古い形式の記録がある端末では、登録を進めない (MQ-144)", async (t) => {
+  const page = await openDevice(t, "");
+  await page.locator("#profile-setup-overlay").waitFor();
+  await ready(page);
+  await page.fill("#profile-setup-name", "あたらしい");
+  await page.click("#profile-setup-form button[type=submit]");
+  await page.locator("#start-screen.active").waitFor();
+  // このプレイヤーには入っていない、別の古い記録。
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [LEGACY_COLLECTION_KEY, legacyCollection]);
+  // 起動のたびに変わる項目（更新時刻と、最近出た車種）を除いて比べる。
+  const kept = async () => players(await storage(page)).map(({ updatedAt, progress: { recentVehicles, ...progress }, ...rest }) => ({ ...rest, progress }));
+  const before = await kept();
+
+  await openManagerOnDeviceWithRecords(page);
+  await title(page, "この端末には学習の記録があります");
+  assert.equal((await storage(page))[LEGACY_COLLECTION_KEY], legacyCollection);
+  assert.deepEqual(await kept(), before);
+  assert.deepEqual(page.errors, []);
+});
+
 test("別の家庭の記録がある端末では、混ざらないように止める", async (t) => {
   const [a, b] = [await newFamily(), await newFamily()];
   const page = await openDevice(t);
