@@ -91,7 +91,7 @@
         </div>
         <div class="top-action-row">
           <div class="top-player-plate" id="top-player-plate" hidden>
-            <img src="./assets/ui/top/player_plate_iron.webp" width="842" height="468" decoding="async" alt="">
+            <img src="./assets/ui/top/player_plate_blue.webp" width="842" height="468" decoding="async" alt="">
             <button class="profile-switch-button" id="profile-switch-button" type="button"><strong id="active-profile-name"></strong></button>
             <span class="top-level-value" id="top-level-value" lang="en" hidden>Level <b id="top-level-number"></b></span>
           </div>
@@ -533,6 +533,18 @@
         </nav>
     </section>
 
+    <!-- MQ-154：保存に失敗したことを、落ち着いた場面で知らせる。出し方は scripts/save-failure-notice.js。 -->
+    <div class="answer-confirm quit-confirm save-failure-notice" id="save-failure-notice" role="dialog" aria-modal="true" aria-labelledby="save-failure-notice-title" aria-describedby="save-failure-notice-child save-failure-notice-parent" hidden>
+      <div class="answer-confirm-card quit-confirm-card">
+        <h2 id="save-failure-notice-title">ごめんね、きろくを<br>ほぞん できなかったよ。</h2>
+        <p id="save-failure-notice-child"><span data-save-failure-cause="quota">タブレットの なかが いっぱい みたい。</span><span data-save-failure-cause="other" hidden>きろくが のこせなかったみたい。</span><strong>つぎに マイクエを する まえに、<br>おうちの ひとに この がめんを みせてね。</strong></p>
+        <p class="save-failure-notice-parent" id="save-failure-notice-parent"><span data-save-failure-cause="quota">保護者の方へ：端末の空き容量が足りず、学習の記録を保存できませんでした。写真や使っていないアプリを整理して、空きを増やしてください。</span><span data-save-failure-cause="other" hidden>保護者の方へ：この端末の設定により、学習の記録を保存できませんでした。プライベートブラウズを使っている場合は解除し、ホーム画面のアイコンから開き直してください。</span></p>
+        <div class="answer-confirm-actions quit-confirm-actions">
+          <button class="quit-confirm-continue" id="save-failure-notice-close" type="button">わかった</button>
+        </div>
+      </div>
+    </div>
+
     <div class="time-up" id="time-up" hidden>じかんだよ！<br><span>またつぎにみよう！</span></div>
   </main>
   <div class="profile-overlay" id="profile-setup-overlay" role="dialog" aria-modal="true" aria-labelledby="profile-setup-title" hidden>
@@ -715,7 +727,7 @@
     const preloadPaths = [
       "./assets/ui/top/top_key_visual_v4.webp",
       "./assets/ui/top/top_button_start.webp",
-      "./assets/ui/top/player_plate_iron.webp"
+      "./assets/ui/top/player_plate_blue.webp"
     ];
     const assetTimeoutMs = 8000;
     let finished = false;
@@ -785,6 +797,7 @@
   <script src="./scripts/player-avatar.js"></script>
   <script src="./scripts/avatar-blink.js"></script>
   <script src="./scripts/level-up-notice.js"></script>
+  <script src="./scripts/save-failure-notice.js"></script>
   <script src="./scripts/english-voice.js"></script>
   <script src="./scripts/phonics-words.js"></script>
   <link rel="stylesheet" href="./scripts/dolch-test.css">

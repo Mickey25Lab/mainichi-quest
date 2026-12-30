@@ -5,6 +5,8 @@
   "use strict";
   const folder = "./assets/audio/";
   const loadTimeoutMs = 2500, deviceTimeoutMs = 8000;
+  // 収録の音量（-17dBにそろえてある）を何倍で鳴らすか（約9dB）と、音割れを防ぐ上限（MQ-156）。
+  const boost = 2.8, ceiling = .95;
   const buffers = new Map(); // 音声の場所 → AudioBuffer、または読み込み中のPromise
   let getContext = () => null;
   let serial = 0, source = null, timer = 0;
@@ -15,6 +17,24 @@
   function connect(audioContextProvider) { getContext = audioContextProvider; }
   function usableContext() {
     try { return getContext() || null; } catch (_) { return null; }
+  }
+  // 読み込んだ音声を大きくする。上限を超える瞬間だけ、その前後ごとなめらかに下げるので、音は割れない。
+  function amplify(buffer) {
+    const attack = 1 / (.003 * buffer.sampleRate), release = 1 / (.03 * buffer.sampleRate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const data = buffer.getChannelData(channel), gains = new Float32Array(data.length);
+      let gain = 1;
+      for (let i = 0; i < data.length; i++) {
+        gain = Math.min(gain + (1 - gain) * release, ceiling / Math.max(ceiling, Math.abs(data[i]) * boost));
+        gains[i] = gain;
+      }
+      gain = 1;
+      for (let i = data.length - 1; i >= 0; i--) {
+        gain = Math.min(gain + (1 - gain) * attack, gains[i]);
+        data[i] *= boost * gain;
+      }
+    }
+    return buffer;
   }
   function load(key) {
     const known = buffers.get(key);
@@ -27,6 +47,7 @@
         return response.arrayBuffer();
       })
       .then((data) => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)))
+      .then(amplify)
       .then((buffer) => { buffers.set(key, buffer); return buffer; })
       .catch((error) => {
         buffers.delete(key); // 次に使うときに読み込み直す。

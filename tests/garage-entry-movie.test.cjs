@@ -28,7 +28,8 @@ test("movie failure releases overlay and browsing timer starts after fade",()=>{
 test("approved video is deployed byte-for-byte",()=>{
   const a=fs.readFileSync(path.join(__dirname,"../asset-source/movies/garage/garage_entry.mp4"));
   const b=fs.readFileSync(path.join(__dirname,"../dist/assets/movies/garage/garage_entry.mp4"));
-  assert.equal(a.length,524818);
+  // 映像は承認済みのまま（再圧縮なし）。音だけ15dB下げた版（Kimi決定、2026-12-30、MQ-156）。
+  assert.equal(a.length,532272);
   assert.deepEqual(a,b);
 });
 

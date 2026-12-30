@@ -98,7 +98,8 @@ test("top screen has no BGM toggle and developer credit remains removed", () => 
 test("audio balance preserves quieter BGM and reward fanfare", () => {
   const music = app.slice(app.indexOf("const bgmConfig"), app.indexOf("const state"));
   assert.match(music, /normalVolume: 0\.15/);
-  assert.equal((music.match(/normalVolume: 0\.08/g) || []).length, 2);
+  assert.match(music, /heroic_loop\.mp3", normalVolume: 0\.063/);
+  assert.match(music, /collection_sci_fi_loop\.mp3", normalVolume: 0\.045/);
   const fanfare = app.slice(app.indexOf("function playFanfareSound"), app.indexOf("function playSimpleCorrectSound"));
   assert.match(fanfare, /gain\.gain\.value = 0\.20/);
   assert.match(fanfare, /tone\(660, 0, \.15, "sine", \.18\)/);

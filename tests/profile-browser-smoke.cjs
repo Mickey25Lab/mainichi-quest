@@ -207,6 +207,108 @@ test("new profile, profile separation, persistence, and game smoke", async (t) =
   assert.deepEqual(errors, []);
 });
 
+// MQ-154：遊んでいる間に保存が失敗したら、問題の途中では知らせず、モード選択に戻ったときに1日1回だけ知らせる。
+test("a save that fails during play is announced once, after the child leaves the round", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await createInitialProfile(page, "すみれ");
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  const notice = page.locator("#save-failure-notice");
+  const leaveRound = async () => {
+    await page.locator("#quit-button").click();
+    await page.locator("#quit-confirm-cancel").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+  };
+  const startRound = async () => {
+    await page.locator("#mode-select-normal").click();
+    await page.locator("#play-screen.active").waitFor();
+  };
+  // 遊んでいる間、プロフィールの保存だけが「保存領域がいっぱい」で失敗する。
+  const failOneSave = () => page.evaluate(() => {
+    const originalSet = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "warizan-robot:profiles-v1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      return originalSet.call(this, key, value);
+    };
+    let name = null;
+    try { window.MQProfileStorage.createProfileStorage(localStorage).setBestTime(1234); } catch (error) { name = error.name; }
+    Storage.prototype.setItem = originalSet;
+    return name;
+  });
+
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  assert.equal(await notice.isVisible(), false, "失敗がなければ出ない");
+  await startRound();
+  assert.equal(await failOneSave(), "QuotaExceededError");
+  assert.deepEqual(await page.evaluate(() => window.MQProfileStorage.getSaveFailureDiagnostics().map((entry) => [entry.operation, entry.target, entry.errorName])), [["setBestTime", "profiles", "QuotaExceededError"]]);
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "問題の途中では出ない");
+  assert.match(await page.locator("#problem-card").textContent(), /÷/);
+
+  await leaveRound();
+  await notice.waitFor({ state: "visible" });
+  assert.equal(await notice.getAttribute("role"), "dialog");
+  assert.equal(await page.evaluate(() => document.getElementById(document.getElementById("save-failure-notice").getAttribute("aria-labelledby")).innerText.replace(/\s+/g, " ")), "ごめんね、きろくを ほぞん できなかったよ。");
+  const text = (await notice.innerText()).replace(/\s+/g, " ");
+  for (const line of [
+    "ごめんね、きろくを ほぞん できなかったよ。",
+    "タブレットの なかが いっぱい みたい。",
+    "つぎに マイクエを する まえに、 おうちの ひとに この がめんを みせてね。",
+    "保護者の方へ：端末の空き容量が足りず、学習の記録を保存できませんでした。写真や使っていないアプリを整理して、空きを増やしてください。"
+  ]) assert.ok(text.includes(line), `「${line}」が見える：${text}`);
+  assert.ok(!text.includes("のこせなかったみたい") && !text.includes("プライベートブラウズ"), "別の原因の文は見えない");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "save-failure-notice-close");
+  // カードが画面からはみ出さず、中の文が切れない。
+  const fit = await page.evaluate(() => {
+    const card = document.querySelector("#save-failure-notice .answer-confirm-card"), box = card.getBoundingClientRect();
+    return { inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, clipped: card.scrollHeight > card.clientHeight || card.scrollWidth > card.clientWidth };
+  });
+  assert.deepEqual(fit, { inside: true, clipped: false });
+  // 出ている間、うしろのモードは押せない。
+  assert.equal(await page.evaluate(() => { const box = document.getElementById("mode-select-normal").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest("#save-failure-notice")); }), true);
+
+  const savedBefore = await page.evaluate(() => localStorage.getItem("warizan-robot:profiles-v1"));
+  await page.getByRole("button", { name: "わかった" }).click();
+  await notice.waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#mode-select-screen.active").count(), 1, "閉じると、元のモード選択のまま");
+  assert.equal(await page.evaluate(() => localStorage.getItem("warizan-robot:profiles-v1")), savedBefore, "閉じても、保存済みの記録は変わらない");
+
+  // 同じ日には、また失敗しても、戻っても、開き直しても出ない。遊びは止まらない。
+  await startRound();
+  assert.equal(await failOneSave(), "QuotaExceededError");
+  await leaveRound();
+  await page.locator("#mode-select-back").click();
+  await page.locator("#start-screen.active").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "同じ日には、もう出ない");
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  await page.locator("#start-screen.active").waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await notice.isVisible(), false, "開き直しても、同じ日には出ない");
+
+  // 次の日に開くと、前の日に知らせた後の失敗（端末に残った控え）を、起動の絵が終わったトップ画面で知らせる。Escape でも閉じる。
+  const shownKey = await page.evaluate(() => window.MQSaveFailureNotice.shownKey);
+  await page.evaluate((key) => {
+    const shown = JSON.parse(localStorage.getItem(key));
+    const day = 24 * 60 * 60 * 1000;
+    localStorage.setItem(key, JSON.stringify({ date: new Date(shown.at - day + 9 * 60 * 60 * 1000).toISOString().slice(0, 10), at: shown.at - day }));
+  }, shownKey);
+  await page.addInitScript(() => window.addEventListener("mique-startup-finished", () => { window.noticeOpenAtStartupEnd = !document.getElementById("save-failure-notice").hidden; }));
+  await page.reload();
+  await notice.waitFor({ state: "visible", timeout: 30000 });
+  assert.equal(await page.locator("#startup-loader").isHidden(), true, "起動の絵が終わってから出る");
+  assert.equal(await page.evaluate(() => window.noticeOpenAtStartupEnd), false, "起動の絵が終わる前には出ていない");
+  assert.equal(await page.locator("#start-screen.active").count(), 1);
+  await page.keyboard.press("Escape");
+  await notice.waitFor({ state: "hidden" });
+  assert.deepEqual(errors, []);
+});
+
 test("unfinished acquisition is not persisted and QA preset does not add history", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());

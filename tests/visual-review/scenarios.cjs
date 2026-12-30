@@ -84,6 +84,31 @@ module.exports = [
     await press("そら");
     await snap("choose-child");
   }},
+  {id:"save-failure-notice", async run({page,url,snap}) {
+    // MQ-154：保存に失敗したことを知らせる画面。失敗の記録を1件足して、モード選択に入ったときに出るのを撮る。
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
+    const notice=page.locator("#save-failure-notice");
+    if(!await notice.count()){await snap("not-available");return;} // 変更前の版
+    // 2つの文を撮る。両方の失敗があると「いっぱい」の文になるので、そうでないほうを先に撮る。
+    for(const [cause,name,message] of [["other","SecurityError","The operation is insecure."],["quota","QuotaExceededError","The quota has been exceeded."]]){
+      await page.evaluate(([name,message])=>{
+        localStorage.removeItem(window.MQSaveFailureNotice.shownKey); // 1日1回の決まりを、撮影の間だけ外す。
+        window.MQProfileStorage.recordSaveFailure({operation:"dolchPersist",target:"dolchHistory",key:"k",value:"v",error:new DOMException(message,name),storage:localStorage});
+      },[name,message]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
+      await notice.waitFor();
+      assert.equal(await page.locator("#start-screen.active").count(),1);
+      assert.equal(await notice.locator(`[data-save-failure-cause="${cause}"]`).first().isVisible(),true);
+      const fit=await page.evaluate(()=>{const card=document.querySelector("#save-failure-notice .answer-confirm-card"),box=card.getBoundingClientRect();return box.left>=0&&box.top>=0&&box.right<=innerWidth&&box.bottom<=innerHeight&&card.scrollHeight<=card.clientHeight&&card.scrollWidth<=card.clientWidth;});
+      assert.equal(fit,true,"notice does not fit");
+      await snap(cause);
+      await page.locator("#save-failure-notice-close").click();
+      await notice.waitFor({state:"hidden"});
+    }
+  }},
   {id:"top-screen", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);

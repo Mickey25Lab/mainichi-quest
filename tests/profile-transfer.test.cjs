@@ -133,11 +133,16 @@ test("write failure is recorded in memory only; rollback and messages are unchan
     localStorage.setItem(key,JSON.stringify(window.MQProfileStorage.getSaveFailureDiagnostics()));
     return key;
   });
+  // 「保存できなかった」と知らせた日のキー（MQ-154）も、書き出しには入らない。
+  const {shownKey}=require("../dist/scripts/save-failure-notice.js");
+  await dst.page.evaluate(key=>localStorage.setItem(key,JSON.stringify({date:"2026-12-30",at:1})),shownKey);
+  assert.equal(shownKey,"mq-001:save-failure-notice-shown-v1");
   const downloadPromise=dst.page.waitForEvent("download");
   await dst.page.getByRole("button",{name:"① データを書き出す"}).click();
   const exported=JSON.parse(fs.readFileSync(await (await downloadPromise).path(),"utf8"));
   assert.deepEqual(exported.entries,original);
   assert.ok(!JSON.stringify(exported).includes(diagnosticsKey));
+  assert.ok(!JSON.stringify(exported).includes(shownKey));
 });
 
 

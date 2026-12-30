@@ -9,13 +9,13 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const source = read("dist/scripts/english-voice.js");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function harness({ ok = true, state = "running", resumes = true, hangs = false } = {}) {
+function harness({ ok = true, state = "running", resumes = true, hangs = false, samples = null } = {}) {
   const played = [], spoken = [], fetched = [], timers = new Map();
   let timerId = 0;
   const ctx = {
     state, destination: {},
     resume() { if (resumes) { ctx.state = "running"; return Promise.resolve(); } return new Promise(() => {}); },
-    decodeAudioData(data, resolve) { resolve({ duration: 1, name: data }); },
+    decodeAudioData(data, resolve) { resolve({ duration: 1, name: data, sampleRate: 24000, numberOfChannels: samples ? 1 : 0, getChannelData: () => samples }); },
     createBufferSource() {
       return { connect() {}, start() { played.push(this); }, stop() { this.stopped = true; } };
     }
@@ -91,6 +91,21 @@ test("a prepared word plays its recording at once and never uses device speech",
   assert.equal(h.spoken.length, 0);
   h.voice.speak("CAT");
   assert.equal(h.fetched.length, 1, "the recording is reused");
+});
+
+test("recordings play much louder than they were recorded, without clipping, in both languages", async () => {
+  for (const japanese of [undefined, "猫"]) {
+    const wave = (i) => Math.sin(i / 10) * (i < 12000 ? .1 : .6); // 静かな所と、大きくすると割れる所
+    const samples = Float32Array.from({ length: 24000 }, (_, i) => wave(i)), h = harness({ samples });
+    h.voice.speak("CAT", { japanese });
+    await flush();
+    const peak = (from, to) => samples.slice(from, to).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    assert.equal(h.played[0].buffer.getChannelData(0), samples);
+    assert.ok(Math.abs(peak(0, 10000) - .28) < .01, "the quiet part is about 9dB louder");
+    assert.ok(peak(12000, 24000) > .9 && peak(12000, 24000) <= .951, "the loud part stays below clipping");
+    h.voice.speak("CAT", { japanese });
+    assert.ok(Math.abs(peak(0, 10000) - .28) < .01, "a replay is not boosted twice");
+  }
 });
 
 test("the Japanese meaning has its own recording and a Japanese device voice as fallback", async () => {
@@ -195,4 +210,21 @@ test("the app shares its audio context, and the player loads before the lessons"
   const html = read("dist/index.html");
   const at = (file) => html.indexOf(`<script src="./scripts/${file}"></script>`);
   assert.ok(at("english-voice.js") > 0 && at("english-voice.js") < at("phonics-words.js"));
+});
+
+test("the start sound file itself is quiet, because iPad ignores the volume of an audio element", () => {
+  const file = fs.readFileSync(path.join(root, "dist/assets/audio/warizan-start-powerup.wav"));
+  const start = file.indexOf("data") + 8;
+  let peak = 0;
+  for (let i = start; i + 1 < file.length; i += 2) peak = Math.max(peak, Math.abs(file.readInt16LE(i)) / 32768);
+  assert.ok(peak > .02 && peak < .05, "peak is " + peak);
+});
+
+test("only the voice plays at full level; every other sound goes through the shared quieter output", () => {
+  const files = ["app.js", ...fs.readdirSync(path.join(root, "dist/scripts")).filter(f => f.endsWith(".js")).map(f => "scripts/" + f)];
+  const direct = files.filter(f => /\.connect\((ctx|ac|context)\.destination\)/.test(read("dist/" + f)));
+  // app.js は共通の出口そのもの、dolch-test.js は自分の音声出力を持ち、音量を直接下げている。
+  assert.deepEqual(direct.sort(), ["app.js", "scripts/dolch-test.js", "scripts/english-voice.js"]);
+  assert.equal(read("dist/app.js").match(/\.connect\(ctx\.destination\)/g).length, 1);
+  assert.match(read("dist/app.js"), /backgroundSoundLevel = 0\.32;/);
 });

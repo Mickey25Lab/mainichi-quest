@@ -40,6 +40,10 @@ export HF_HUB_DISABLE_XET=1
 5. `review/english-voice/index.html` をKimiに聞いてもらう。気になる音は、そのMP3を消して4から作り直す。
 6. `node --test tests/english-voice.test.cjs` を通し、PRにする。
 
+## 音量
+
+配置するMP3は、`select.py` が全部を同じ音量（-17dB）にそろえる。アプリでは `english-voice.js` が読み込み時に約9dB上げる（MQ-156）。声全体の大きさを変えるときは、MP3を作り直さず `english-voice.js` の `boost` を変える。
+
 ## 同じ人の声かのチェック
 
 同じ見本から作っても、たまに別の人のような声になる。男の子の「I'm great!」が声Aに近い低い声になり、Kimiが気づいた（2026-12-28）。
