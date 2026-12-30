@@ -101,3 +101,21 @@ test("the page is never larger than the screen while styles.css is on its way", 
   assert.deepEqual(top.slice(0, 2), [1194, 834]);
   assert.notEqual(top[2], "fixed", "the startup-only rule no longer applies");
 });
+
+test("an old or cut-off styles.css is fetched once more, and startup never loops", async (t) => {
+  const full = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+  assert.match(full, /:root \{ --mq-styles-complete:1; \}\s*$/, "the mark must stay the last rule");
+  for (const always of [false, true]) {
+    const page = await openRegistered(t), asked = [];
+    await page.route("**/styles.css*", (route) => {
+      const again = route.request().url().includes("retry=");
+      asked.push(again);
+      return again && !always ? route.continue() : route.fulfill({ contentType:"text/css", body:full.slice(0, full.length / 2) });
+    });
+    await page.goto(baseUrl);
+    await page.locator("#startup-loader").waitFor({ state:"hidden", timeout:30000 });
+    assert.equal(asked.filter(Boolean).length, 1, "exactly one more try");
+    const mark = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--mq-styles-complete").trim());
+    assert.equal(mark, always ? "" : "1");
+  }
+});
