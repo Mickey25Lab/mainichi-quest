@@ -45,10 +45,10 @@ bus:({p,line,C,R,svg,dark,light})=>{const b='#f4b32c',g='#a9defa';
  const wheel=x=>p(C(x,192,25),'#3b3f4f')+p(C(x,192,11),'#d5dbe6');
  return svg(
  p('M12 66 Q12 42 36 42 H198 Q220 42 224 64 L230 122 V180 Q230 192 218 192 H24 Q12 192 12 180Z',b,{shade:'M8 166 H236 V200 H8Z',hi:R(34,50,160,6,3),inside:`<rect x="0" y="126" width="240" height="14" fill="#e4572e"/>`})
- +win(24,36)+win(68,36)+win(112,36)
- +p('M158 66 H192 V188 H158Z','#e9f6ff',{inside:`<rect x="158" y="66" width="34" height="122" fill="${g}"/><path d="M160 150 L190 76 V104 L170 152Z" fill="#fff" opacity=".6"/>`})+line('M175 68 V186','#6b7f99',4)
+ +win(22,36)+win(64,36)+win(152,38)
+ +p('M108 66 H144 V188 H108Z','#e9f6ff',{inside:`<rect x="108" y="66" width="36" height="122" fill="${g}"/><path d="M111 150 L141 76 V104 L121 152Z" fill="#fff" opacity=".6"/>`})+line('M126 68 V186','#6b7f99',4)
  +p('M200 66 H208 Q213 66 214 72 L219 112 H200Z',g)
- +p(C(221,152,8,9),'#fff3b8')+wheel(58)+wheel(127))},
+ +p(C(222,146,7,9),'#fff3b8')+wheel(60)+wheel(186))},
 sand:({p,limb,line,C,svg,dark})=>{const s='#efc777',r='#e4504a';
  const dots=[[58,186],[84,164],[100,196],[122,150],[140,184],[164,168],[186,196],[74,208],[128,212],[162,206],[108,172],[206,212],[40,208]];
  return svg(
