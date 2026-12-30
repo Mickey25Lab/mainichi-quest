@@ -42,8 +42,20 @@
     const history = window.MQDolchTest.readHistory(lesson.profileId, lesson.part);
     history.lesson = { rounds:0, ...history.lesson };
     change(history.lesson);
-    try { localStorage.setItem(window.MQDolchTest.historyKey(lesson.profileId, lesson.part), JSON.stringify(history)); }
-    catch (error) { console.warn("Could not save word lesson progress", error); }
+    let key, value;
+    try {
+      key = window.MQDolchTest.historyKey(lesson.profileId, lesson.part);
+      value = JSON.stringify(history);
+      localStorage.setItem(key, value);
+    } catch (error) {
+      console.warn("Could not save word lesson progress", error);
+      // MQ-154：保存の失敗を記録する。記録の部品がなくても、記録で失敗しても、学習はそのまま続く。
+      try {
+        let storage = null;
+        try { storage = localStorage; } catch (_) {}
+        window.MQProfileStorage?.recordSaveFailure?.({ operation: "updateLesson", target: "wordLesson", key, value, error, storage });
+      } catch (_) {}
+    }
   }
 
   let lesson = null, round = null, timer = 0, wakeLock = null;
