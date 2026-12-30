@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { loadModeSelect } = require("./mode-select-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -159,7 +160,7 @@ test("mode selection and parent settings share the same definitions, with no dup
   assert.match(app, /const modeById = new Map\(parentModeDefinitions\.map\(mode => \[mode\.id, mode\]\)\)/);
   assert.match(app, /detail\.textContent = definition\.detail/);
   assert.match(app, /title\.textContent = definition\.label/);
-  const choiceNames = [...html.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
+  const choiceNames = [...loadModeSelect().markup.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
   const definitions = app.slice(app.indexOf("const parentModeDefinitions ="), app.indexOf("]);", app.indexOf("const parentModeDefinitions =")));
   const modeCount = [...definitions.matchAll(/Object\.freeze\(\{ id:/g)].length;
   assert.equal(choiceNames.length, modeCount, "every child mode title should be sourced from parentModeDefinitions");

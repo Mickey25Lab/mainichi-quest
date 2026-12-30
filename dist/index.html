@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="mq-startup-unstyled">
 <head>
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark">
@@ -27,6 +27,9 @@
     /* Same as styles.css. Without it every screen is laid out until styles.css arrives, and lazy images load at once. */
     .screen { display:none; }
     .screen.active { display:block; }
+    /* MQ-1: until styles.css arrives, the top picture would be laid out at its own size (1400x1050), wider and taller
+       than the screen. iPad then shrinks the whole page to fit and keeps it small. Keep the app inside the screen. */
+    html.mq-startup-unstyled #app { position:fixed; inset:0; overflow:hidden; }
     #startup-loader { position:fixed; inset:0; z-index:2147483000; background:#000; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(20px,5vh,55px); overflow:hidden; touch-action:none; }
     #startup-loader[hidden] { display:none!important; }
     #startup-loader-car-zone { height:min(47vh,380px); width:100%; display:grid; place-items:center; overflow:visible; position:relative; z-index:2; }
@@ -43,7 +46,7 @@
         css.rel = "stylesheet";
         css.href = "./styles.css";
         let completed = false;
-        const finish = () => { if (completed) return; completed = true; resolve(); };
+        const finish = () => { if (completed) return; completed = true; document.documentElement.classList.remove("mq-startup-unstyled"); resolve(); };
         css.addEventListener("load", finish, {once:true});
         css.addEventListener("error", finish, {once:true});
         setTimeout(finish, 8000);
@@ -112,86 +115,7 @@
         <div class="mode-select-energy-guide" aria-hidden="true">
           <span>エネルギーの<br>たまりやすさ</span>
         </div>
-        <div class="mode-select-list" id="mode-select-list">
-          <button class="mode-select-choice mode-select-number-cards" id="mode-select-number-cards" type="button" data-mode="numbercards">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-counting-1" id="mode-select-counting-1" type="button" data-mode="counting1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-counting-2" id="mode-select-counting-2" type="button" data-mode="counting2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-addition1" type="button" data-mode="addition1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-addition2" type="button" data-mode="addition2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction1" type="button" data-mode="subtraction1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction2" type="button" data-mode="subtraction2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-subtraction" type="button" data-mode="subtraction">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication" id="mode-select-multiplication" type="button" data-mode="multiplication">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2" type="button" data-mode="multiplication2x2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2-unguided" type="button" data-mode="multiplication2x2-unguided">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-2x2-zero" type="button" data-mode="multiplication2x2-zero">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-multiplication-2x2" id="mode-select-multiplication-3x2" type="button" data-mode="multiplication3x2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-normal" id="mode-select-normal" type="button" data-mode="normal">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-long-division" id="mode-select-long-division" type="button" data-mode="longdivision">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-1" type="button" data-mode="phonics-part-1" data-phonics-lesson="part-1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-2" type="button" data-mode="phonics-part-2" data-phonics-lesson="part-2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-3" type="button" data-mode="phonics-part-3" data-phonics-lesson="part-3">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-4" type="button" data-mode="phonics-part-4" data-phonics-lesson="part-4">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-part-5" type="button" data-mode="phonics-part-5" data-phonics-lesson="part-5">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-review" type="button" data-mode="phonics-review" data-phonics-lesson="review">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-phonics-words" type="button" data-mode="phonics-words">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-basic" type="button" data-mode="dolch-basic">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part2" type="button" data-mode="dolch-part2">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part3" type="button" data-mode="dolch-part3">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-          <button class="mode-select-choice mode-select-phonics" id="mode-select-english-talk-part1" type="button" data-mode="english-talk-part1">
-            <span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>
-          </button>
-        </div>
+        <div class="mode-select-list" id="mode-select-list"></div>
       </div>
     </section>
 
