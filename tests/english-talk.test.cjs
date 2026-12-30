@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { shownModes, missionTargets, loadModeRuntime } = require("./mode-select-helper.cjs");
+const { plain } = require("./app-runtime-helper.cjs");
 const root = path.resolve(__dirname, "../dist"), read = file => fs.readFileSync(path.join(root, file), "utf8");
 const app = read("app.js"), art = read("scripts/english-talk-art.js"), source = read("scripts/english-talk.js");
 
@@ -245,11 +247,29 @@ test("every sound and picture is shipped, prepared in advance, and none is unuse
 });
 
 test("the mode is off for existing children, never writes save data, and leads to the vehicle selection", () => {
-  assert.match(app, /id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1"/);
-  assert.match(app, /const newModeUnconfigured = .*modeId === "english-talk-part1"\)/);
+  // MQ-155: checked on the running quest list and quest counting.
+  const on = { dailyTargetCounts:{ "english-talk-part1":1 } };
+  const shown = shownModes(on)["english-talk-part1"];
+  assert.deepEqual([shown.title, shown.detail, shown.hidden], ["えいごで おはなし", "あいさつ Part 1", false]);
+  // A child whose saved settings never mention the mode does not get it.
+  for (const existing of [{}, { dailyTargetCounts:{ normal:2 }, enabledModes:{ counting1:true } }]) {
+    assert.equal(missionTargets(existing).parent["english-talk-part1"], 0);
+    assert.equal(missionTargets(existing).child["english-talk-part1"], 0);
+    assert.equal(shownModes(existing)["english-talk-part1"].hidden, true);
+  }
+  assert.equal(missionTargets({ enabledModes:{ "english-talk-part1":true } }).child["english-talk-part1"], 1, "turning it on offers it once a day");
   assert.doesNotMatch(source, /localStorage|ProfileStorage/);
-  const start = app.split("function startEnglishTalkMode() {")[1].split("function completePhonicsYoutubeAndLeave")[0];
-  assert.match(start, /completeDailyMissionRound\(modeId\);\s+openPhonicsRewardSelection\(\);/);
+  // Finishing the talk counts the round for this mode, then opens the vehicle selection.
+  const talk = { start:(options) => { talk.options = options; return Promise.resolve(); }, begin() {}, quit() {} };
+  loadModeRuntime({ real:["startEnglishTalkMode"], spies:["openPhonicsRewardSelection"], settings:on, globals:() => ({ windowProperties:{ MQEnglishTalk:talk } }) }, (runtime) => {
+    talk.options = null;
+    runtime.tap("english-talk-part1");
+    assert.equal(typeof talk.options?.onComplete, "function", "the tap starts the talk");
+    assert.deepEqual(plain(runtime.get("activeMissionAttempt")), { mode:"english-talk-part1", date:"2026-01-15", profileId:"profile-1" });
+    runtime.events.length = 0;
+    talk.options.onComplete();
+    assert.deepEqual(runtime.events, [["save-mission", { "english-talk-part1":1 }], ["openPhonicsRewardSelection"]], "counted first, then the selection");
+  });
   const friends = app.split("function englishTalkFriends() {")[1].split("\n  }")[0];
   assert.doesNotMatch(friends, /vehicleProgress\([^)]*\)\.\w+\s*=[^=]|state\./);
 });

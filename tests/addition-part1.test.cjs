@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { questionSourceOf, missionTargets } = require("./mode-select-helper.cjs");
 const app = fs.readFileSync(require("node:path").join(__dirname,"../dist/app.js"),"utf8");
 const extract = name => app.slice(app.indexOf("  function "+name+"("),app.indexOf("\n  function ",app.indexOf("  function "+name+"(")+1));
 test("addition part 1: ten unique positive pairs with sum at most ten", () => {
@@ -13,8 +14,15 @@ test("addition part 1: ten unique positive pairs with sum at most ten", () => {
   }
 });
 test("addition mode uses existing calculation input and defaults off",()=>{
-  assert.match(app,/modeId === "addition1" \|\| modeId === "addition2"/);
-  assert.ok(app.includes("makeBasicArithmeticQuestions(state.mode)"));
+  // MQ-155: both parts are off for a child whose saved settings never mention
+  // them, and a round takes its questions from the basic-arithmetic maker for
+  // the mode being played.
+  for (const existing of [{}, { dailyTargetCounts:{ normal:2 }, enabledModes:{ counting1:true } }]) {
+    const targets = missionTargets(existing);
+    for (const id of ["addition1", "addition2"]) { assert.equal(targets.parent[id], 0, id); assert.equal(targets.child[id], 0, id); }
+  }
+  assert.equal(missionTargets({ enabledModes:{ addition1:true } }).child.addition1, 1);
+  for (const id of ["addition1", "addition2", "subtraction1", "subtraction2"]) assert.deepEqual(questionSourceOf(id), ["makeBasicArithmeticQuestions", id]);
   assert.ok(app.includes('(question.kind === "addition" || question.kind === "basic-subtraction") ? Array.from({length: answerSlots}, (_, i) => i)'));
 });
 
