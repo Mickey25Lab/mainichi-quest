@@ -21,7 +21,7 @@ GitHub Pages は**正式な本番配信先ではありません**。`PR-C` で�
 
 ## バージョン管理
 
-Cloudflare本番は `0.3.x` の数値バージョンと配信コミットSHAを表示します。基準タグ `mq-prod-v0.3.61` からのmain first-parentコミット数でバージョンを算出します。GitHub Pages時代のリリースタグを新規発行する必要はありません。仕組み・例外は `docs/cloudflare-release-identification.md` を参照してください。
+Cloudflare本番は `0.4.x`（以前は `0.3.x`）の数値バージョンと配信コミットSHAを表示します。基準タグ `mq-prod-v0.3.61` からのmain first-parentコミット数でバージョンを算出し、`.github/release-series/0.4.md` を加えたコミットを `0.4.0` とします。GitHub Pages時代のリリースタグを新規発行する必要はありません。仕組み・例外は `docs/cloudflare-release-identification.md` を参照してください。
 
 ## 移行の経緯
 
