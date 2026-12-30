@@ -93,7 +93,10 @@ function makeProfileStore({ profileId = "profile-1", settings = {}, mission = nu
 //         spyResult(name) is what the recorder returns
 // The body receives the running app plus: store, spies, clock, definitions, button(id), tap(id),
 // and events: what was saved and which spies were called, in the order it happened.
-function loadModeRuntime({ real = [], spies = [], spyResult = () => undefined, settings = {}, mission = null, today = "2026-01-15", profileId = "profile-1", globals = {} } = {}, body) {
+// extendStore(store, { events, clock }) … add what the test needs to the stand-in profile store
+// startup … more names; the work app.js does at startup with each of them also runs
+// globals … an object, or a function of { clock, store, events } returning one
+function loadModeRuntime({ real = [], spies = [], spyResult = () => undefined, settings = {}, mission = null, today = "2026-01-15", profileId = "profile-1", globals = {}, extendStore = null, startup:moreStartup = [] } = {}, body) {
   spies.forEach(statementDeclaring);
   const take = [...new Set([...modeCore, ...real])].filter((name) => !spies.includes(name) && !(name in globals));
   // The work app.js does at startup for the modes: fill the list, wire the
@@ -102,17 +105,19 @@ function loadModeRuntime({ real = [], spies = [], spyResult = () => undefined, s
   const startup = [
     ...startupStatementsUsing("modeSelectButtonsMarkup", "parentModeDefinitions"),
     ...startupStatementsUsing("modeLaunchers"),
-    ...startupStatementsUsing("setAllParentTargetsToZero")
+    ...startupStatementsUsing("setAllParentTargetsToZero"),
+    ...moreStartup.flatMap((name) => { const found = startupStatementsUsing(name); assert.ok(found.length, `app.js does nothing with "${name}" at startup`); return found; })
   ];
   const make = () => {
     const clock = { today };
     const events = [];
     const store = makeProfileStore({ profileId, settings, mission, events });
+    if (extendStore) extendStore(store, { events, clock });
     const recorders = Object.fromEntries(spies.map((name) => [name, spy(spyResult(name), (args) => events.push([name, ...plain(args)]))]));
     return {
       profileStore:store, japanDateKey:() => clock.today, qaDailyBonusScenario:() => false, qaProgressModeEnabled:() => false,
       questBonusClaimedDate:() => null, levelSystem:{ levelAt:() => 1 },
-      ...recorders, ...(typeof globals === "function" ? globals() : globals),
+      ...recorders, ...(typeof globals === "function" ? globals({ clock, store, events }) : globals),
       __test:{ clock, store, recorders, events }
     };
   };
