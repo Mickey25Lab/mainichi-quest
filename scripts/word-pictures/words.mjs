@@ -129,21 +129,24 @@ map:L=>{const{p,line,C,svg}=L;return svg(p('M14 52 L84 26 V200 L14 226Z','#a9dba
  +`<path d="M14 150 L50 136 Q84 124 84 162 V200 L14 226Z" fill="#7cc4ee"/><path d="M84 162 Q96 184 118 176 Q140 170 146 222 L84 200Z" fill="#8bcdf3"/>`+line('M30 84 L84 70 L120 108 L156 118 L212 74','#fff',10)+line('M196 178 L176 158 M176 178 L196 158','#e4504a',8)+line('M124 134 L142 146','#e4504a',5)+line('M154 152 L166 160','#e4504a',5)
  +p('M112 118 Q78 80 78 58 Q80 24 112 22 Q144 24 146 58 Q146 80 112 118Z','#e4504a')+`<circle cx="112" cy="57" r="13" fill="#fff"/>`);},
 mask:L=>{const{p,line,svg}=L,k='#f0f6fb';return svg(line('M46 92 Q2 82 8 124 Q14 164 58 164','#9db7cc',9)+line('M194 92 Q238 82 232 124 Q226 164 182 164','#9db7cc',9)+p('M42 78 Q82 74 120 54 Q158 74 198 78 V142 Q188 186 120 204 Q52 186 42 142Z','#cfe5f5',{shade:'M42 150 Q120 210 200 120 V210 H42Z',inside:line('M42 106 Q120 92 198 106 M42 130 Q120 124 198 130 M46 154 Q120 158 194 154','#8fb4d0',5)})+line('M92 74 Q120 62 148 74','#fff',7)+`<path d="M42 78 Q82 74 120 54 Q158 74 198 78 V142 Q188 186 120 204 Q52 186 42 142Z" fill="none" stroke="#8fb4d0" stroke-width="5"/>`);},
-mat:L=>{const{p,line,R,svg}=L,k='#d8574f',c='#f8dc9a',b='#3f86c8';
- // 平らなマット（170×120）を、斜めに置いた向きに変形する
- const fringe=[...Array(9)].map((_,i)=>line(`M0 ${6+i*13.5} h-15 M170 ${6+i*13.5} h15`,'#d9b26a',6)).join('');
- const at=(y,body)=>`<g transform="matrix(.94 -.42 .4 .72 14 ${y})">${body}</g>`;
- return svg(at(117,p(R(0,0,170,120,4),'#9c3530',{flat:true}))+at(111,fringe+p(R(0,0,170,120,4),k,{inside:`<rect x="13" y="13" width="144" height="94" fill="${c}"/><rect x="21" y="21" width="128" height="78" fill="${b}"/><path d="M85 26 L128 60 L85 94 L42 60Z" fill="${c}"/><path d="M85 40 L110 60 L85 80 L60 60Z" fill="${k}"/><path d="M19 19 H40 L19 40Z M151 19 H130 L151 40Z M19 101 H40 L19 80Z M151 101 H130 L151 80Z" fill="${c}"/>`})));},
+mat:L=>{const{p,C,R,svg}=L,k='#d8574f',c='#f8dc9a',b='#3f86c8';
+ // 玄関マット。手前に、ぬいだくつをそろえて置く（Kimiの指摘、2026-12-30）。平らな絵を、斜めに置いた向きに変形する
+ const at=(x,y,body)=>`<g transform="matrix(.94 -.36 .42 .72 ${x} ${y})">${body}</g>`;
+ const sole='M4 22 Q4 0 21 0 Q38 0 38 22 Q36 40 38 56 Q38 78 21 78 Q4 78 4 56 Q6 40 4 22Z';
+ const shoe=x=>at(x[0],x[1]+9,p(sole,'#aebccf',{flat:true}))+at(x[0],x[1]+4,p(sole,'#dfe6ef',{flat:true}))+at(x[0],x[1],p(sole,b,{inside:`<path d="M0 0 H42 V13 Q21 20 0 13Z" fill="#dceaff"/>`})+p(C(21,55,13,19),'#2b3550')+p(C(21,59,9,13),'#f8dc9a')+p(R(2,23,38,11,4),'#f2b233'));
+ return svg(at(4,95,p(R(0,0,178,112,9),'#9c3530',{flat:true}))+at(4,88,p(R(0,0,178,112,9),k,{inside:`<rect x="12" y="12" width="154" height="88" rx="5" fill="none" stroke="${c}" stroke-width="7"/><path d="M34 34 H144 M34 56 H144 M34 78 H144" stroke="#b23f3a" stroke-width="7" stroke-linecap="round"/>`}))
+ +`<g transform="translate(-31 -34) scale(1.17)">${shoe([132,170])+shoe([171,155])}</g>`);},
 milk:L=>{const{p,line,eye,C,R,svg}=L;return svg(p('M34 86 L58 44 H142 L166 86Z','#7cc0f2')+p(R(54,20,92,28,5),'#4a9be4')+p('M34 86 H166 V216 Q166 226 156 226 H44 Q34 226 34 216Z','#f4f8fd',{shade:'M146 80 H170 V230 H146Z',inside:`<path d="M30 180 Q66 164 100 182 Q134 200 170 178 V230 H30Z" fill="#4a9be4"/>`})+`<path d="M34 86 H166 V216 Q166 226 156 226 H44 Q34 226 34 216Z" fill="none" stroke="#8fb0cf" stroke-width="5" stroke-linejoin="round"/>`
  +p(C(62,120,14,9),'#3b3640')+p(C(138,120,14,9),'#3b3640')+p('M72 118 Q72 100 100 100 Q128 100 128 118 L124 156 H76Z','#ffffff',{inside:`<path d="M104 96 H132 V134 Q108 138 104 96Z" fill="#3b3640"/>`})+eye(88,126,5)+`<circle cx="112" cy="126" r="5" fill="#fff"/><circle cx="112" cy="126" r="3" fill="#2b2030"/>`+p(C(100,154,29,16),'#f7aab0')+`<circle cx="90" cy="153" r="4" fill="#b95a68"/><circle cx="110" cy="153" r="4" fill="#b95a68"/>`
  +p('M150 134 H226 L218 218 Q217 228 206 228 H170 Q159 228 158 218Z','#d6edf9',{inside:`<path d="M146 156 H230 V222 H146Z" fill="#fff"/><path d="M200 156 H230 V222 H190Z" fill="#dfe8f2"/>`})+`<path d="M150 134 L158 218 Q159 228 170 228 H206 Q217 228 218 218 L226 134Z" fill="none" stroke="#9cc5dc" stroke-width="5" stroke-linejoin="round"/>`);},
 mud:L=>{const{p,C,R,svg}=L,k='#8c6a4a',r='#e4504a';
- // 盛り上がった形にすると別の物に見えるため、平らな水たまりと長ぐつにする（Kimiの指摘、2026-12-30）
- const boot=(x,y)=>`<g transform="translate(${x} ${y}) scale(.92)">`+p('M0 0 H52 V78 Q56 92 78 96 Q96 100 96 122 V132 H0Z',r,{hi:R(9,22,8,64,4),shade:'M34 0 H52 V80 Q58 100 100 106 V140 H60 Q36 110 34 0Z',inside:`<path d="M-4 104 Q12 92 24 106 Q38 118 52 104 Q70 92 100 112 V140 H-4Z" fill="${k}"/><circle cx="26" cy="84" r="5" fill="${k}"/><circle cx="40" cy="66" r="4" fill="${k}"/>`})+p(R(-4,-8,60,20,8),'#f2b233')+`</g>`;
- const puddle='M6 186 Q2 160 44 158 Q70 142 116 148 Q168 138 194 156 Q238 160 234 188 Q236 214 190 214 Q158 230 112 222 Q60 230 44 212 Q8 212 6 186Z';
- return svg(p(puddle,'#725236',{flat:true})+boot(24,72)+boot(124,74)+p('M6 184 Q24 172 44 182 Q70 192 96 180 Q120 172 146 186 Q172 198 200 186 Q220 178 235 186 Q236 214 190 214 Q158 230 112 222 Q60 230 44 212 Q8 212 6 186Z',k)
- +`<path d="M44 198 Q72 206 104 202 M136 208 Q164 210 184 202" fill="none" stroke="#d6e2ea" stroke-width="5" stroke-linecap="round" opacity=".75"/>`
- +[[14,138,8],[6,116,5],[112,112,5],[108,136,7],[226,138,8],[234,114,5],[214,112,5]].map(([x,y,q])=>p(C(x,y,q),k)).join(''));},
+ // 盛り上がった形にすると別の物に見えるため、平らな水たまりにする。長ぐつは短くし、上に素足を見せる（Kimiの指摘、2026-12-30）
+ const boot=(x,y)=>`<g transform="translate(${x} ${y}) scale(1 1.08)">`+p('M9 -56 H41 Q45 -30 40 16 H12 Q5 -30 9 -56Z',SK,{shade:'M30 -60 H50 V20 H28 Q36 -30 30 -60Z'})
+ +p('M0 0 H50 V44 Q54 56 72 60 Q94 66 94 88 V100 H0Z',r,{shade:'M34 0 H50 V46 Q58 62 100 70 V108 H56 Q36 90 34 0Z',inside:`<path d="M-4 86 H100 V104 H-4Z" fill="#8f2f35"/><circle cx="24" cy="62" r="4.5" fill="${k}"/><circle cx="66" cy="76" r="4" fill="${k}"/><circle cx="38" cy="74" r="3.5" fill="${k}"/>`})+p(R(-4,-7,58,15,7),'#f2b233')+`</g>`;
+ return svg(p('M6 188 Q2 164 44 162 Q70 146 116 152 Q168 142 194 160 Q238 164 234 190 Q236 216 190 216 Q158 232 112 224 Q60 232 44 214 Q8 214 6 188Z','#725236',{flat:true})+boot(26,84)+boot(124,88)
+ +p('M6 188 Q14 180 30 188 Q60 198 96 190 Q120 186 146 196 Q180 202 210 192 Q226 184 235 190 Q236 216 190 216 Q158 232 112 224 Q60 232 44 214 Q8 214 6 188Z',k)
+ +`<path d="M44 204 Q72 211 104 207 M136 212 Q164 214 184 206" fill="none" stroke="#d6e2ea" stroke-width="5" stroke-linecap="round" opacity=".75"/>`
+ +[[12,146,7],[6,126,4.5],[108,128,5],[226,146,7],[232,124,4.5]].map(([x,y,q])=>p(C(x,y,q),k)).join(''));},
 mug:L=>{const{p,limb,C,R,svg}=L,k='#3f9fd0';return svg(steam(L,[74,104,134],56)+limb('M168 104 Q226 98 222 142 Q218 182 164 182',k,20)+p('M32 78 H176 V204 Q176 228 152 228 H56 Q32 228 32 204Z',k,{shade:'M140 70 H180 V232 H110 Q152 200 140 70Z',hi:R(46,104,10,84,5)})+p(C(104,78,72,19),'#7cc4e6')+`<ellipse cx="104" cy="80" rx="58" ry="12" fill="#6b3f26"/>`
  +p('M104 192 Q72 170 76 148 Q84 134 104 148 Q124 134 132 148 Q136 170 104 192Z','#ffffff'));},
 nest:L=>{const{p,line,C,svg}=L,b='#a8743f';const egg=(x,r)=>`<ellipse cx="${x}" cy="104" rx="29" ry="39" fill="#fcf5db" stroke="#596168" stroke-width="3.5" transform="rotate(${r} ${x} 104)"/><ellipse cx="${x-9}" cy="86" rx="6" ry="10" fill="#fff" transform="rotate(${r} ${x} 104)"/>`;
@@ -152,8 +155,11 @@ nest:L=>{const{p,line,C,svg}=L,b='#a8743f';const egg=(x,r)=>`<ellipse cx="${x}" 
  +line('M20 150 L2 138 M34 190 L14 204 M220 150 L238 140 M206 192 L228 202','#8a5a2e',7));},
 nut:L=>{const{p,line,C,svg}=L;return svg(`<g transform="rotate(-24 90 100)">${p('M90 12 Q132 14 130 62 Q122 88 134 114 Q144 170 90 174 Q36 170 46 114 Q58 88 50 62 Q48 14 90 12Z','#dcab68',{shade:'M104 8 H140 V178 H92 Q118 140 104 8Z',inside:line('M72 30 Q64 90 66 160 M90 20 V170 M108 30 Q116 90 114 160','#b98442',4)+line('M52 50 H128 M50 126 H132 M48 146 H132 M60 72 H120','#b98442',4)})}</g>`
  +`<g transform="rotate(28 168 168)">${p('M168 98 Q216 150 200 192 Q190 220 168 220 Q146 220 136 192 Q120 150 168 98Z','#a8622f',{hi:'M154 132 Q138 160 148 190 Q136 160 154 132Z',inside:line('M168 118 V210 M184 142 Q190 176 182 204 M152 142 Q146 176 154 204','#7d431c',4)})}</g>`+p('M44 226 Q14 214 28 184 Q46 160 70 178 Q72 186 62 190 Q52 192 54 200 Q62 206 72 200 Q84 196 88 206 Q84 230 44 226Z','#f2d79c'));},
-pan:L=>{const{p,limb,line,C,svg}=L;return svg(limb('M160 82 L222 20','#4b3a3a',22)+line('M212 30 L219 23','#cfd8e4',7)+p(C(100,136,92,88),'#6a7488',{shade:'M20 190 Q110 230 190 130 V230 H20Z'})+p(C(100,134,74,70),'#343b4a')
- +line('M46 126 Q52 92 86 82','#8d99ad',8)+line('M102 79 Q108 78 114 80','#8d99ad',8));},
+pan:L=>{const{p,limb,line,C,R,svg}=L;
+ // 横から見た形（Kimiの指摘、2026-12-30）
+ return svg(limb('M160 122 Q186 116 226 92','#4b3a3a',19)+line('M216 95 L224 90','#cfd8e4',6)+p(R(144,112,28,18,5),'#8d99ad')
+ +p('M4 114 Q14 158 38 160 H126 Q150 158 160 114Z','#4a5468',{shade:'M120 100 H170 V180 H104 Q126 150 120 100Z',hi:'M18 132 Q26 150 38 154 Q32 144 31 134Z'})
+ +p(C(82,112,80,17),'#8d99ad')+p(C(82,113,71,12),'#343b4a'));},
 pen:L=>{const{p,R,svg}=L,k='#2f6fd0';return svg(`<g transform="rotate(42 120 120)">${p('M104 196 H136 L124 234 Q120 240 116 234Z','#c3ccd8')+p(R(98,84,44,116,6),k,{hi:R(106,92,7,92,3)})+p('M98 16 Q98 -2 120 -2 Q142 -2 142 16 V90 H98Z',L.dark(k,.18),{hi:R(106,10,7,70,3)})+p(R(96,82,48,12,3),'#f5c542')+p(R(138,8,12,64,5),'#f5c542')}</g>`+L.line('M22 226 Q52 208 78 224 Q104 238 132 220',k,7));},
 picnic:L=>{const{p,line,C,R,svg}=L;
  // かごだけだと basket に見えるため、これだけは芝生と木々の景色にする（Kimi決定、2026-12-30）
