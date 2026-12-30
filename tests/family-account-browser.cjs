@@ -8,13 +8,14 @@ const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "../dist");
 const TYPES = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".webp":"image/webp", ".svg":"image/svg+xml" };
-let server, baseUrl, browser, operator, family, saves, apiDown = false, apiCalls = 0;
+let server, baseUrl, browser, operator, family, saves, serverDb, apiDown = false, apiCalls = 0;
 
 test.before(async () => {
   const { createTestDb } = await import("./server/d1.mjs");
   const { createStore } = await import("../server/src/store.mjs");
   const { onRequest } = await import("../functions/api/[[path]].js");
   const DB = createTestDb();
+  serverDb = DB;
   ({ family, saves } = createStore(DB));
   operator = createStore(DB).forOperator("test");
   server = http.createServer(async (request, response) => {
@@ -537,5 +538,201 @@ test("新しい端末に移ると続きから始まり、古い端末では遊�
   await ready(first);
   assert.equal(await points(first), earned);
   assert.equal(await first.locator("#family-overlay").isVisible(), false);
+  assert.deepEqual([...first.errors, ...second.errors], []);
+});
+
+// MQ-160：プレイヤーを消す。名前を入力して確かめ、クラウド→端末の順に消し、勝手に戻らない。
+const unlockDeveloperTools = async (page) => {
+  await page.locator("#admin-settings-button").click();
+  await page.locator("#admin-pin-overlay").waitFor({ state: "visible" });
+  for (const digit of "3710") await page.locator(`[data-admin-pin-digit="${digit}"]`).click();
+  await page.locator("#admin-panel-overlay").waitFor({ state: "visible" });
+};
+const openDelete = async (page) => {
+  await unlockDeveloperTools(page);
+  await page.locator("#player-delete-open").click();
+  await page.locator("#player-delete-overlay").waitFor({ state: "visible" });
+};
+const cloudRows = (DB, userId) => Object.fromEntries(["saves", "held_saves", "save_links", "user_devices"]
+  .map((table) => [table, DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(userId).n]));
+
+test("プレイヤーを消すと、端末とクラウドの両方から消え、きょうだいの記録は変わらず、勝手に戻らない (MQ-160)", async (t) => {
+  const home = await newFamily();
+  const page = await openDevice(t);
+  if (process.env.SHOTS) await page.setViewportSize({ width: 1194, height: 834 });
+  await join(page, home.invite);
+  await press(page, "＋ もう1人登録する");
+  await addChild(page, "うみ");
+  await title(page, "登録できました");
+  await play(page);
+  await earn(page, 3);
+  const earned = await points(page);
+  await boot(page);
+  await waitCloud(home, earned);
+  const [sora, umi] = (await family.getAccount(home.id)).users;
+  const links = JSON.parse((await storage(page))["mq-family:links-v1"]).links;
+  // 2人とも、プロフィールの外にも記録がある。うみも1回保存しておく。
+  await page.evaluate(([soraId, umiId]) => {
+    for (const [id, n] of [[soraId, 1], [umiId, 2]]) localStorage.setItem(window.MQDolchTest.historyKey(id, "part1"), JSON.stringify({ version: 1, runs: [{ n }], words: {} }));
+    localStorage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId: soraId, date: "2027-01-01" }, { profileId: umiId, date: "2027-01-02" }]));
+  }, [links[sora.id], links[umi.id]]);
+  // うみで1回開いておく（初めて開いたときにアプリが書く初期値を、消す前に済ませる）。そのあと、そらに戻す。
+  for (const userId of [umi.id, sora.id]) {
+    await page.evaluate((id) => window.MQProfileStorage.createProfileStorage(localStorage).setActiveProfile(id), links[userId]);
+    await boot(page);
+    await ready(page);
+  }
+  await openManager(page);
+  await title(page, "おうちのアカウント");
+  await page.locator(".family-row", { hasText: "うみ" }).locator("small", { hasText: "最後の保存：今日" }).waitFor();
+  await press(page, "もどる");
+  await page.locator("#family-overlay").waitFor({ state: "hidden" });
+  const DB = serverDb;
+  assert.ok(cloudRows(DB, sora.id).saves >= 1);
+  assert.deepEqual([cloudRows(DB, sora.id).save_links, cloudRows(DB, sora.id).user_devices], [1, 1]);
+  const umiRows = () => DB.sqlite.prepare("SELECT * FROM saves WHERE user_id = ? ORDER BY version").all(umi.id).map((row) => JSON.stringify(row));
+  const umiCloud = umiRows();
+  assert.ok(umiCloud.length >= 1);
+  const before = await storage(page);
+  const others = (data) => JSON.stringify(Object.entries(data).filter(([key]) => !key.startsWith("mq-family:") && !key.startsWith("warizan-robot:") && key !== "maique:vehicle-requests-v1"
+    && !key.includes(encodeURIComponent(links[sora.id]))).sort());
+  const umiProfile = (data) => JSON.stringify(players(data).find((item) => item.profileId === links[umi.id])).replace(/"updatedAt":"[^"]*"|"recentVehicles":\[[^\]]*\]/g, "");
+
+  await openDelete(page);
+  const confirm = page.locator("#player-delete-confirm");
+  const shotDialog = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `mq160-${name}.png`) }); };
+  assert.match(await page.locator("#player-delete-lead").textContent(), /「そら」の記録を、すべて消します/);
+  assert.match(await page.locator("#player-delete-list").textContent(), /クラウド（おうちのアカウント）に保存した記録/);
+  assert.equal(await confirm.isDisabled(), true);
+  await shotDialog("1-empty");
+  await page.locator("#player-delete-name").fill("うみ");
+  assert.equal(await confirm.isDisabled(), true);
+  await shotDialog("2-wrong-name");
+  await page.locator("#player-delete-name").fill("そら");
+  assert.equal(await confirm.isDisabled(), false);
+  await shotDialog("3-matching-name");
+
+  // 通信できないときは、端末の記録も消さず、理由を表示する。
+  apiDown = true;
+  t.after(() => { apiDown = false; });
+  await confirm.click();
+  await page.locator("#player-delete-error", { hasText: "通信できなかったので、何も消していません" }).waitFor();
+  await shotDialog("4-offline");
+  assert.deepEqual(await storage(page), before);
+  assert.equal(cloudRows(DB, sora.id).save_links, 1);
+  apiDown = false;
+
+  await Promise.all([page.waitForEvent("load"), confirm.click()]);
+  await page.locator("#start-screen.active").waitFor();
+  await ready(page);
+  // クラウド：そらの控えは1行も残らない。子どもの登録と、うみの控えはそのまま。
+  assert.deepEqual(cloudRows(DB, sora.id), { saves: 0, held_saves: 0, save_links: 0, user_devices: 0 });
+  assert.equal(await saves.getSave(home.id, sora.id), null);
+  assert.deepEqual(umiRows().slice(0, umiCloud.length), umiCloud); // うみの版は1つも消えない（遊び続ければ、後ろに増える）
+  assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS n FROM save_links WHERE user_id = ?").get(umi.id).n, 1);
+  assert.deepEqual((await family.getAccount(home.id)).users.map((user) => user.nickname), ["そら", "うみ"]);
+  // 端末：そらの分はどこにも残らず、うみの分は変わらない。
+  let after = await storage(page);
+  assert.ok(!JSON.stringify(after).includes(links[sora.id]));
+  assert.ok(!JSON.stringify(after).includes(sora.id));
+  assert.deepEqual(players(after).map((item) => item.displayName), ["うみ"]);
+  assert.equal(umiProfile(after), umiProfile(before));
+  assert.equal(others(after), others(before));
+  assert.deepEqual(JSON.parse(after["maique:vehicle-requests-v1"]), [{ profileId: links[umi.id], date: "2027-01-02" }]);
+  assert.deepEqual(JSON.parse(after["mq-family:links-v1"]).links, { [umi.id]: links[umi.id] });
+  assert.equal(await page.locator("#active-profile-name").textContent(), "うみ");
+
+  // 時間がたっても、開き直しても、「おうちのアカウント」を開いて戻っても、そらは勝手に戻らない。
+  await page.waitForTimeout(1500);
+  await boot(page);
+  await ready(page);
+  await openManager(page);
+  await title(page, "おうちのアカウント");
+  await page.locator(".family-row", { hasText: "そら" }).locator("small", { hasText: "この端末では使っていません" }).waitFor();
+  await press(page, "もどる");
+  await page.locator("#family-overlay").waitFor({ state: "hidden" });
+  await page.waitForTimeout(500);
+  after = await storage(page);
+  assert.deepEqual(players(after).map((item) => item.displayName), ["うみ"]);
+  assert.equal(await saves.getSave(home.id, sora.id), null);
+
+  // 保護者が選び直したときだけ、同じ子が最初から始まる（前の記録は戻らない）。
+  await openManager(page);
+  await press(page, "この端末で遊ぶお子さまを選ぶ");
+  await title(page, "この端末で遊ぶお子さま");
+  await Promise.all([page.waitForEvent("load"), press(page, "この端末で遊ぶ")]);
+  await page.locator("#start-screen.active").waitFor();
+  after = await storage(page);
+  const again = players(after).find((item) => item.displayName === "そら");
+  assert.ok(again);
+  assert.notEqual(again.profileId, links[sora.id]);
+  assert.equal(again.pointLedger?.total ?? 0, 0);
+  assert.equal((await saves.getSave(home.id, sora.id)).points, 0);
+  assert.equal(umiProfile(after), umiProfile(before));
+  assert.deepEqual(page.errors, []);
+});
+
+test("別の端末に移った子は、古い端末では端末の記録だけを消せる。クラウドと新しい端末の記録は残る (MQ-160)", async (t) => {
+  const home = await newFamily();
+  const first = await openDevice(t);
+  if (process.env.SHOTS) await first.setViewportSize({ width: 1194, height: 834 });
+  await join(first, home.invite);
+  await press(first, "＋ もう1人登録する");
+  await addChild(first, "うみ");
+  await title(first, "登録できました");
+  await play(first);
+  await earn(first, 3);
+  const earned = await points(first);
+  await boot(first);
+  await waitCloud(home, earned);
+  const [sora] = (await family.getAccount(home.id)).users;
+  await openManager(first);
+  await press(first, "コードを出す");
+  const code = await first.locator("#family-device-code").textContent();
+  const second = await openDevice(t);
+  await title(second, "マイクエへ ようこそ");
+  await press(second, "ほかのコードを使う（復旧・買い替え）");
+  await second.fill("#family-code", code);
+  await press(second, "次へ");
+  await title(second, "この端末で遊ぶお子さま");
+  await press(second, "そら");
+  await Promise.all([second.waitForEvent("load"), press(second, "この端末で遊ぶ")]);
+  await second.locator("#start-screen.active").waitFor();
+
+  // 古い端末：そらは遊べなくなっているが、記録は残っている。
+  await boot(first);
+  await title(first, "そらさんは、この端末では遊べません");
+  await Promise.all([first.waitForEvent("load"), press(first, "うみさんで遊ぶ")]);
+  await first.locator("#start-screen.active").waitFor();
+  await ready(first);
+  const before = await storage(first);
+  assert.equal(players(before).length, 2);
+  const soraLocal = players(before).find((item) => item.displayName === "そら").profileId;
+  const cloudBefore = JSON.stringify(serverDb.sqlite.prepare("SELECT * FROM saves WHERE user_id = ?").all(sora.id));
+
+  await openDelete(first);
+  await first.locator("#player-delete-select").selectOption(soraLocal);
+  await first.locator("#player-delete-name").fill("そら");
+  const confirm = first.locator("#player-delete-confirm");
+  await confirm.click();
+  // 1回目は何も消さず、消せる範囲を説明して、選び直してもらう。
+  await first.locator("#player-delete-lead", { hasText: "いま別の端末で遊んでいます" }).waitFor();
+  assert.equal(await confirm.textContent(), "この端末の記録だけ消す");
+  if (process.env.SHOTS) await first.screenshot({ path: path.join(process.env.SHOTS, "mq160-5-device-only.png") });
+  assert.deepEqual(await storage(first), before);
+  assert.equal(JSON.stringify(serverDb.sqlite.prepare("SELECT * FROM saves WHERE user_id = ?").all(sora.id)), cloudBefore);
+  await Promise.all([first.waitForEvent("load"), confirm.click()]);
+  await first.locator("#start-screen.active").waitFor();
+  const after = await storage(first);
+  assert.deepEqual(players(after).map((item) => item.displayName), ["うみ"]);
+  assert.ok(!JSON.stringify(after).includes(soraLocal));
+  // クラウドと、新しい端末の記録はそのまま。新しい端末は遊び続けられる。
+  assert.equal(JSON.stringify(serverDb.sqlite.prepare("SELECT * FROM saves WHERE user_id = ?").all(sora.id)), cloudBefore);
+  assert.equal(await points(second), earned);
+  await boot(second);
+  await ready(second);
+  await second.waitForTimeout(1000);
+  assert.equal(await second.locator("#family-overlay").isVisible(), false);
+  assert.equal(await points(second), earned);
   assert.deepEqual([...first.errors, ...second.errors], []);
 });

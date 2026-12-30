@@ -272,6 +272,16 @@ html.mq-viewport-landscape-pinned body {
 .profile-card .admin-confirm-actions button { width:100%; }
 .profile-card #admin-reset-confirm { background:#c92f38; }
 .profile-card #admin-reset-cancel { background:#60768a; }
+/* MQ-160：プレイヤーを消す前の確認 */
+.player-delete-card { max-height:calc(100dvh - 48px); overflow:auto; box-sizing:border-box; }
+.player-delete-card p { white-space:pre-line; margin-bottom:12px; }
+.player-delete-card ul { margin:0 0 12px; padding-left:1.4em; text-align:left; font-size:16px; line-height:1.6; }
+.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font:700 20px/1.2 inherit; }
+.player-delete-card #player-delete-warning { color:#b42318; }
+.player-delete-card .admin-confirm-actions { margin-top:16px; }
+.profile-card #player-delete-confirm { background:#c92f38; }
+.profile-card #player-delete-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
+.profile-card #player-delete-cancel { background:#60768a; }
 
 
 /* Parent learning settings */

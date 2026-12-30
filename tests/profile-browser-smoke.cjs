@@ -709,3 +709,95 @@ test("one PIN opens hatched buddy arithmetic directly", async (t) => {
   await page.locator("#play-screen.active .play-egg.is-buddy").waitFor({ state:"visible", timeout:15000 });
   assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress.filter(item => item.hatched).length), 20);
 });
+
+// MQ-160：家庭アカウントを使っていない端末で、プレイヤーを消す。
+test("player delete needs the typed name, removes only that player, and leaves the other player untouched", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  const apiRequests = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/")) apiRequests.push(request.url()); });
+  await createInitialProfile(page, "A");
+  const seeded = await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    const a = store.getActiveProfile();
+    store.setBestTime(4321);
+    const b = store.createProfile("B さん");
+    store.setBestTime(9876);
+    store.setActiveProfile(a.profileId);
+    for (const [id, n] of [[a.profileId, 1], [b.profileId, 2]]) {
+      localStorage.setItem(window.MQDolchTest.historyKey(id, "part1"), JSON.stringify({ version: 1, runs: [{ n }], words: {} }));
+      localStorage.setItem(window.MQDolchTest.historyKey(id, "part2"), JSON.stringify({ version: 1, runs: [{ n }], words: {} }));
+    }
+    localStorage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId: a.profileId, date: "2027-01-01" }, { profileId: b.profileId, date: "2027-01-02" }]));
+    return { a: a.profileId, b: b.profileId };
+  });
+  await page.reload();
+  const dump = () => page.evaluate(() => ({ ...localStorage }));
+  const rawProfile = (data, id) => JSON.stringify(JSON.parse(data["warizan-robot:profiles-v1"]).profiles.find((profile) => profile.profileId === id));
+  const before = await dump();
+
+  await unlockAdmin(page);
+  // 開発者ツールの中にだけ入口がある。
+  await page.locator("#player-delete-open").click();
+  const overlay = page.locator("#player-delete-overlay");
+  await overlay.waitFor({ state: "visible" });
+  const confirm = page.locator("#player-delete-confirm");
+  assert.deepEqual(await page.locator("#player-delete-select option").allTextContents(), ["A", "B さん"]);
+  assert.equal(await page.locator("#player-delete-select").inputValue(), seeded.a);
+  assert.match(await page.locator("#player-delete-lead").textContent(), /「A」の記録を、すべて消します/);
+  assert.match(await page.locator("#player-delete-warning").textContent(), /もとに戻せません/);
+  assert.ok(!(await page.locator("#player-delete-list").textContent()).includes("クラウド")); // 対応していない子には、クラウドの話を出さない
+  assert.equal(await confirm.isDisabled(), true);
+  // 名前が合うまで、ボタンは押せない。Enter でも消えない。
+  for (const wrong of ["B さん", "a", "AA", " "]) {
+    await page.locator("#player-delete-name").fill(wrong);
+    assert.equal(await confirm.isDisabled(), true, wrong);
+    await page.locator("#player-delete-name").press("Enter");
+  }
+  assert.deepEqual(await dump(), before);
+  // やめる・外側を押すと、何も消さずに閉じる。開き直すと、入力は空に戻る。
+  await page.locator("#player-delete-name").fill("A");
+  assert.equal(await confirm.isDisabled(), false);
+  await page.locator("#player-delete-cancel").click();
+  await overlay.waitFor({ state: "hidden" });
+  await page.locator("#player-delete-open").click();
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  assert.equal(await confirm.isDisabled(), true);
+  // 別のプレイヤーを選ぶと、入力は消え、その子の名前が必要になる。
+  await page.locator("#player-delete-name").fill("A");
+  await page.locator("#player-delete-select").selectOption(seeded.b);
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  assert.equal(await confirm.isDisabled(), true);
+  await page.locator("#player-delete-name").fill("A");
+  assert.equal(await confirm.isDisabled(), true);
+  await page.locator("#player-delete-name").fill(" B さん ");
+  assert.equal(await confirm.isDisabled(), false);
+  assert.deepEqual(await dump(), before);
+
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await page.locator("#start-screen.active").waitFor();
+  const after = await dump();
+  assert.ok(!JSON.stringify(after).includes(seeded.b));
+  assert.equal(rawProfile(after, seeded.a).replace(/"updatedAt":"[^"]*"|"recentVehicles":\[[^\]]*\]/g, ""), rawProfile(before, seeded.a).replace(/"updatedAt":"[^"]*"|"recentVehicles":\[[^\]]*\]/g, ""));
+  const dolchA = (data) => Object.entries(data).filter(([key]) => key.startsWith("mq.dolch-test.v1."));
+  assert.deepEqual(dolchA(after), dolchA(before).filter(([key]) => key.includes(encodeURIComponent(seeded.a))));
+  assert.equal(dolchA(after).length, 2);
+  assert.deepEqual(JSON.parse(after["maique:vehicle-requests-v1"]), [{ profileId: seeded.a, date: "2027-01-01" }]);
+  assert.equal(await page.locator("#active-profile-name").textContent(), "A");
+
+  // 最後の1人を消すと、最初の「プレイヤーをつくろう」に戻る。
+  await unlockAdmin(page);
+  await page.locator("#player-delete-open").click();
+  assert.equal(await page.locator("#player-delete-select-row").isVisible(), false);
+  await page.locator("#player-delete-name").fill("A");
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await page.locator("#profile-setup-overlay").waitFor({ state: "visible" });
+  assert.match(await page.locator("#profile-setup-message").textContent(), /なまえをいれてね/);
+  assert.deepEqual(Object.keys(await dump()).filter((key) => key.startsWith("warizan-robot:") || key.startsWith("mq.dolch") || key.startsWith("maique:")), ["maique:vehicle-requests-v1"]);
+  assert.equal((await dump())["maique:vehicle-requests-v1"], "[]");
+  assert.deepEqual(apiRequests, []); // 家庭アカウントと対応していない子では、通信しない
+  assert.deepEqual(errors, []);
+});

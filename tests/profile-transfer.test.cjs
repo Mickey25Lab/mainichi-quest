@@ -103,48 +103,23 @@ test("write failure rolls back only values created by import",async t=>{
 });
 
 
-test("last profile deletion works on either origin with backup and leaves destination importable",async t=>{
+// MQ-160：プレイヤーを消す機能は、名前を入力して確かめる専用の画面（player-delete.js）に移した。
+// 消す動きは tests/player-delete.test.cjs と tests/family-account-browser.cjs で確かめる。
+test("the transfer dialog no longer offers profile deletion and never removes saved data on open or export",async t=>{
   for(const origin of ORIGINS){
     const prior={...original,"warizan-robot:bgm-enabled-v1":"false"};
     const dst=await pageAt(origin,prior);t.after(()=>dst.context.close());
-    await dst.page.locator("#mq-transfer-open").click();
     await dst.page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>"ミナト";});
-    const downloaded=dst.page.waitForEvent("download");
-    await dst.page.getByRole("button",{name:"選択したプロフィールを削除"}).click();
-    const file=await downloaded;
-    assert.match(file.suggestedFilename(),/^maique-before-profile-delete-/);
-    assert.deepEqual(JSON.parse(fs.readFileSync(await file.path(),"utf8")).entries,prior);
-    assert.equal(await dst.page.evaluate(()=>localStorage.length),0);
-    assert.match(await dst.page.locator('#mq-transfer-dialog [role="status"]').textContent(),/削除が完了/);
+    await dst.page.locator("#mq-transfer-open").click();
+    assert.equal(await dst.page.locator("#mq-transfer-delete-profile").count(),0);
+    assert.equal(await dst.page.getByRole("button",{name:/削除/}).count(),0);
+    assert.deepEqual(await dst.page.locator("#mq-transfer-dialog button").allTextContents(),["① データを書き出す","② ファイルを読み込む","閉じる"]);
+    await exportDataFromOpenDialog(dst.page);
+    assert.deepEqual(await dst.page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)]))),prior);
   }
 });
-test("deleting one profile preserves other profiles, active ID and unrelated data",async t=>{
-  const papa={...profile,profileId:"papa-id",displayName:"Papa"};
-  const minato={...profile,profileId:"minato-id",displayName:"Minato"};
-  const prior={[KEY]:JSON.stringify({schemaVersion:1,profiles:[papa,minato]}),[ACTIVE]:"papa-id",
-    "warizan-robot:profile-qa-state-v1":JSON.stringify({"papa-id":{qaEnabled:true},"minato-id":{qaEnabled:false}}),
-    "warizan-robot:bgm-enabled-v1":"false"};
-  const dst=await pageAt(ORIGINS[1],prior);t.after(()=>dst.context.close());
-  await dst.page.locator("#mq-transfer-open").click();
-  await dst.page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>"Papa";});
-  const downloaded=dst.page.waitForEvent("download");
-  await dst.page.getByRole("button",{name:"選択したプロフィールを削除"}).click();
-  await downloaded;
-  const saved=await dst.page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)])));
-  assert.deepEqual(JSON.parse(saved[KEY]).profiles,[minato]);
-  assert.equal(saved[ACTIVE],"minato-id");
-  assert.deepEqual(JSON.parse(saved["warizan-robot:profile-qa-state-v1"]),{"minato-id":{qaEnabled:false}});
-  assert.equal(saved["warizan-robot:bgm-enabled-v1"],"false");
-});
-test("profile deletion refusal and cancellation leave existing data unchanged",async t=>{
-  const dst=await pageAt(ORIGINS[1],original);t.after(()=>dst.context.close());
-  await dst.page.locator("#mq-transfer-open").click();
-  await dst.page.evaluate(()=>{window.confirm=()=>true;window.prompt=()=>"wrong-name";});
-  const downloaded=dst.page.waitForEvent("download");
-  await dst.page.getByRole("button",{name:"選択したプロフィールを削除"}).click();
-  await downloaded;
-  assert.deepEqual(await dst.page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)]))),original);
-  await dst.page.evaluate(()=>{window.confirm=()=>false;});
-  await dst.page.getByRole("button",{name:"選択したプロフィールを削除"}).click();
-  assert.deepEqual(await dst.page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)]))),original);
-});
+async function exportDataFromOpenDialog(page) {
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"① データを書き出す"}).click();
+  await downloadPromise;
+}
