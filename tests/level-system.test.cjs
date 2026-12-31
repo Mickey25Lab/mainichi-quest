@@ -251,6 +251,7 @@ test("capsule selection reuses garage cards and phonics-style confirmation",asyn
     assert.equal(state.collectionDeadline-clock.now,left,"残り時間は、えらぶ前の続きから");
     assert.equal(store.getEnergyCapsuleCount(),1);
   });
+  // Kept as text: CSS. Nothing applies it outside a browser.
   assert.match(fs.readFileSync("dist/styles.css","utf8"),/\.collection-card\.is-capsule-disabled/);
 });
 

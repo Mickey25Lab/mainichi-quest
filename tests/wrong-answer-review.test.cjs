@@ -5,6 +5,7 @@ const path = require("node:path");
 const { runApp, plain } = require("./app-runtime-helper.cjs");
 const { loadPlayPanel, columnQuestion, twoDigitQuestion, questionMaker, sweepingRandom, standardLayout } = require("./play-panel-helper.cjs");
 
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(__dirname, "../dist/styles.css"), "utf8");
 
 // MQ-155 (step 3): the review of a wrong answer is checked by playing it.

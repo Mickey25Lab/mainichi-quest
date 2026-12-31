@@ -1,15 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { loadModeSelect, loadModeKinds, tapStarts, questionSourceOf } = require("./mode-select-helper.cjs");
-const { runStartupUntil } = require("./app-runtime-helper.cjs");
+const { runStartupUntil, createPage, plain } = require("./app-runtime-helper.cjs");
+const { loadPlayPanel, columnQuestion, twoDigitQuestion } = require("./play-panel-helper.cjs");
 
 // MQ-147: the mode-select buttons are generated from parentModeDefinitions.
 // This pins the generated markup to the buttons that were hand-written in
 // index.html before the change.
-const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
 
 // The opening tags exactly as they were hand-written in index.html before MQ-147.
 const frozenButtonTags = [
@@ -62,9 +59,10 @@ test("the generated buttons are identical to the hand-written ones they replaced
 });
 
 test("index.html no longer hand-writes the buttons and app.js fills the list before any other use", () => {
-  // The page as shipped: an empty list and no hand-written button (fixed HTML, nothing to run).
-  assert.match(html, /<div class="mode-select-list" id="mode-select-list"><\/div>/);
-  assert.doesNotMatch(html, /mode-select-choice/);
+  // The page as shipped, before app.js runs: an empty list and no button of a mode anywhere.
+  const shipped = createPage().document;
+  assert.equal(shipped.getElementById("mode-select-list").innerHTML, "");
+  assert.equal(shipped.querySelectorAll(".mode-select-choice").length, 0);
   // MQ-155: run app.js from its first statement on the shipped page until the list is filled.
   const filled = runStartupUntil((app) => app.document.getElementById("mode-select-list").children.length > 0);
   // Filling the list is the very first thing app.js does with the page, so
@@ -164,11 +162,37 @@ test("a round of each game mode takes its questions from that mode's maker", () 
   });
 });
 
-test("app.js no longer lists the mode ids of a kind by hand", () => {
-  const code = app.replace(/^\s*\/\/.*$/gm, "");
-  assert.doesNotMatch(code, /mode === "counting1" \|\| (state\.)?mode === "counting2"/);
-  assert.doesNotMatch(code, /mode === "addition1" \|\| (state\.)?mode === "addition2"/);
-  assert.doesNotMatch(code, /mode === "multiplication2x2" \|\| (state\.)?mode === "multiplication2x2-unguided" \|\|/);
-  assert.doesNotMatch(code, /\]\.includes\((state\.)?mode\)/);
-  assert.doesNotMatch(code, /wordLessonParts/);
+// MQ-152: adding a mode is adding a row to the table. A new row of each kind is put into the
+// running app; it must be played exactly like the mode it was copied from. Code that still
+// listed the known ids of a kind would treat the new one differently.
+test("a mode added to the table is played like the others of its kind", async () => {
+  // hint … tap ヒント first; answers … the keys tapped, one after the other
+  const play = (model, added, { questions, hint, answers }) => loadPlayPanel({
+    real:["setupCounting", "renderCounting", "updateAssistButton", "inputCountingAnswer", "useAssist"], startup:["inputCountingAnswer", "useAssist"]
+  }, async (panel) => {
+    if (added) { panel.context.__added = added; panel.get(`modeDefinitionById.set(__added, { ...modeDefinitionById.get(${JSON.stringify(model)}), id:__added })`); }
+    const seen = [], { document } = panel;
+    // The whole play screen, and what the round has noted so far.
+    const look = () => seen.push([document.getElementById("play-screen").innerHTML, panel.state("current")]);
+    const tap = (digit) => document.getElementById("counting-keypad-grid").hidden ? panel.press(digit) : document.querySelectorAll(".counting-key").find((key) => key.dataset.countingNumber === digit).click();
+    await panel.start(added || model, questions); look();
+    if (hint) { document.getElementById("assist-button").click(); look(); }
+    for (const digit of answers) { tap(digit); look(); panel.elapse(800); look(); }
+    panel.elapse(10000); look();
+    return plain({ seen, spies:Object.fromEntries(Object.entries(panel.spies).map(([name, spy]) => [name, spy.calls.length])) });
+  });
+  const counting = (value) => ({ kind:"counting", id:`counting-10-${value}`, value, quotient:value, remainder:0 });
+  const cases = [
+    ["addition1", [columnQuestion("addition", 3, 4, 7), columnQuestion("addition", 2, 4, 6)], "7", "8"],
+    ["multiplication", [columnQuestion("multiplication", 12, 3, 36), columnQuestion("multiplication", 11, 3, 33)], "63", "64"],
+    ["multiplication2x2", [twoDigitQuestion(24, 13), twoDigitQuestion(31, 12)], "2742213", "28"],
+    ["counting2", [counting(3), counting(4)], "3", "5"]
+  ];
+  for (const [model, questions, right, wrong] of cases) {
+    for (const round of [{ answers:right }, { answers:wrong }, { hint:true, answers:"" }]) {
+      const known = await play(model, null, { questions, ...round });
+      assert.notDeepEqual(known.seen.at(-1), known.seen[0], `${model}: the round went on`);
+      assert.deepEqual(await play(model, "brand-new-mode", { questions, ...round }), known, `${model} ${JSON.stringify(round)}`);
+    }
+  }
 });

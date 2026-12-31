@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { loadPageLifecycle } = require("./page-lifecycle-helper.cjs");
 
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.resolve(__dirname, "../dist/styles.css"), "utf8");
 
 // MQ-155: the real reload code from app.js runs on the stand-in page; the

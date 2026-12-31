@@ -1,6 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs");
 const read=p=>fs.readFileSync(require.resolve("../"+p),"utf8");
 const {runApp}=require("./app-runtime-helper.cjs");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css=read("dist/styles.css");
 test("MQ-67: one live count used for visual, accessible and dialog display",()=>{
   for(const [count,friends] of [[0,[0]],[1,[0]],[9,[0]],[10,[0]],[99,[0]],[3,[]]]){

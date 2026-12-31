@@ -5,7 +5,6 @@ const path = require("node:path");
 const { loadBgm } = require("./bgm-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 
 // MQ-155: the real music code from app.js runs with a stand-in sound output
@@ -182,9 +181,21 @@ test("pagehide fades and suspends audio instead of abruptly stopping the BGM sou
   });
 });
 
-test("top screen has no BGM toggle and developer credit remains removed", () => {
-  assert.doesNotMatch(html, /id="top-bgm-toggle-button"/);
-  assert.doesNotMatch(html, /開発者: Papa, Chuppy and Minato/);
+test("top screen has no BGM toggle and developer credit remains removed", async () => {
+  // MQ-155: app.js wires its BGM switch at startup. The one on the play screen works; nothing
+  // that can be tapped on the top screen does the same.
+  await loadBgm({}, async (page) => {
+    const on = () => page.get("state").bgmEnabled, top = page.document.getElementById("start-screen");
+    page.document.getElementById("bgm-toggle-button").click();
+    assert.equal(on(), false);
+    page.document.getElementById("bgm-toggle-button").click();
+    assert.equal(on(), true);
+    const buttons = top.querySelectorAll("button");
+    assert.ok(buttons.length > 3);
+    for (const button of buttons) { button.click(); assert.equal(on(), true, button.id); }
+    assert.equal(/開発者|Chuppy|Minato/.test(top.textContent), false, "no credit line");
+  });
+  // Kept as text: a CSS rule for every button would restyle the whole app.
   assert.doesNotMatch(css, /(^|\n)button\s*\{/);
 });
 
