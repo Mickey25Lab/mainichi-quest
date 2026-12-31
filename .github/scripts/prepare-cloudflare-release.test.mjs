@@ -22,7 +22,7 @@ test("semantic numeric versions follow main only; previews never advance the ver
     run("git", ["checkout", "-b", "main"], clone);
     mkdirSync(join(clone, "dist/scripts"), { recursive: true });
     writeFileSync(join(clone, "test.txt"), "one");
-    const page = "<title>マイクエ｜毎日クエスト</title><p>本文</p>";
+    const page = "<title>マイクエ｜毎日クエスト</title><body><p>本文</p></body>";
     writeFileSync(join(clone, "dist/index.html"), page);
     writeFileSync(join(clone, "dist/app.js"), "");
     run("git", ["add", "."], clone);
@@ -52,7 +52,7 @@ test("semantic numeric versions follow main only; previews never advance the ver
     assert.equal(preview.environment, "preview");
     assert.equal(preview.commit, previewSha);
     assert.equal(preview.releaseCommit, first);
-    assert.equal(shown(), "<title>合体&lt;$&amp;&gt;｜マイクエ</title><p>本文</p>");
+    assert.match(shown(), /^<title>合体&lt;\$&amp;&gt;｜マイクエ<\/title><body><p>本文<\/p><script>[^]*"テスト"[^]*<\/script>\n<\/body>$/);
     run("git", ["checkout", "--", "dist/index.html"], clone);
     run("git", ["checkout", "main"], clone);
     writeFileSync(join(clone, "test.txt"), "third");

@@ -155,6 +155,11 @@ export function createConfig({ globals, windowGlobalsPlugin }) {
       languageOptions: { sourceType: "module", ecmaVersion: "latest", globals: globals.node },
     },
     {
+      // Preview の画面に入れるスクリプト。ブラウザで動く。
+      files: ["scripts/preview/*.js"],
+      languageOptions: { sourceType: "script", ecmaVersion: "latest", globals: globals.browser },
+    },
+    {
       // テスト。Node.js で動き、ブラウザの中で実行する関数（page.evaluate など）も書く。
       files: ["tests/**/*.cjs"],
       languageOptions: { sourceType: "commonjs", ecmaVersion: "latest", globals: { ...globals.node, ...globals.browser } },

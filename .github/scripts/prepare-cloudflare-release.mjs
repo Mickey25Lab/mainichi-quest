@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { previewTabName, writePreviewTabName } from "./preview-tab-name.mjs";
+import { preparePreviewPage } from "./preview-page.mjs";
 import { versionAppFiles } from "./version-app-files.mjs";
 
 // The last release of the former GitHub Pages version series.
@@ -44,8 +44,7 @@ console.log("Cloudflare release metadata:", JSON.stringify(meta));
 console.log("Versioned app file references:", versionAppFiles("dist"));
 if (environment === "preview") {
   try {
-    const name = previewTabName(git("log", "--no-merges", "--format=%B%x00", `${main}..${commit}`).split("\0").filter((message) => message.trim()));
-    if (name) writePreviewTabName("dist", name);
-    console.log("Preview tab name:", name);
-  } catch (error) { console.log("Preview tab name was not set:", error.message); } // A name must never stop the deployment.
+    const messages = git("log", "--no-merges", "--format=%B%x00", `${main}..${commit}`).split("\0").filter((message) => message.trim());
+    console.log("Preview page:", preparePreviewPage("dist", messages));
+  } catch (error) { console.log("Preview page was left as it is:", error.message); } // This must never stop the deployment.
 }
