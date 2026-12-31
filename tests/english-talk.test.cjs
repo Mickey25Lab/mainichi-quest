@@ -133,7 +133,7 @@ test("the boy's mouth moves while the child speaks, and rests before and after s
   const turn = [[0, true], [1000, false], [1500, true], [3300, false], [3800, true]];
   assert.deepEqual(times(practice, 4000), turn, "practice");
   h.until("talk/n-answer"); h.until("talk/your-turn");
-  assert.deepEqual(times(talk, 4000), [[0, false], [500, true], [3800, false], [4000, true]], "answering");
+  assert.deepEqual(times(talk, 4000), [[0, false], [500, true], [3500, false], [4000, true]], "answering");
   assert.deepEqual(times(talk, 4000), turn.slice(0, 4), "imitating the right answer");
   // 口が動く前に止めたら、止まっている間に動き出さない。
   h.until("talk/your-turn"); h.run(100);
