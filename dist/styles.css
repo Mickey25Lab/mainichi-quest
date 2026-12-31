@@ -6945,11 +6945,11 @@ html.mq-viewport-landscape-pinned body {
 }
 /* A dark, translucent button disappears on the grass, so this one is solid. */
 .start-screen .top-footer-tools .top-reload-button { opacity:1; border-color:transparent; color:#123a61; background:rgba(255,255,255,.94); }
-/* Top right corner: for developers only, so small and translucent. */
+/* Top right corner: for developers only. A small gear; the SHA is large and solid so that it is easy to read (MQ-202). */
 .start-screen .top-developer-tools { top:4px; right:4px; bottom:auto; gap:5px; }
 .start-screen .top-developer-tools .admin-settings-button { width:30px; height:30px; min-width:30px; line-height:28px; font-size:17px; }
 .start-screen .top-developer-tools .start-version,
-.start-screen .top-developer-tools .start-version.is-preview { font-size:12px; font-weight:400; opacity:.78; text-shadow:0 1px 2px rgba(0,0,0,.8); }
+.start-screen .top-developer-tools .start-version.is-preview { font-size:24px; }
 
 /* MQ-142: the player in the garage header, on the 1400x1050 canvas. Shown only with the player's own title;
    vehicle choices and category lists keep their own headers. scripts/collection-player.js places the avatar and title. */

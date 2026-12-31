@@ -222,13 +222,15 @@ module.exports = [
       }
       return missing;
     }),[]);
-    // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に小さい開発者用を置く。
+    // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に開発者用を置く。
     const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),parent=await box("#parent-settings-button"),reload=await box("#top-reload-button"),version=await box("#app-version"),gear=await box("#admin-settings-button"),sha=await box("#app-commit"),a=await box("#top-player-avatar");
     assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);
     assert.ok(Math.abs((p.top+p.bottom)/2-913.5)<2&&Math.abs((p.left+p.right)/2-242)<2&&Math.abs((a.left+a.right)/2-242)<2);
     assert.ok(Math.abs(parent.right-w.right)<2&&parent.left>reload.right&&reload.left>version.right,"footer order");
     assert.ok(parent.top-w.bottom>=20&&parent.bottom<=1086,JSON.stringify({w,parent}));
     assert.ok(gear.top<8&&1448-gear.right<8&&gear.bottom-gear.top<40&&sha.right<=gear.left,JSON.stringify({gear,sha}));
+    // SHAは、離れても読めるように大きく、半透明にしない（MQ-202）。
+    assert.deepEqual(await page.locator("#app-commit").evaluate(el=>{const s=getComputedStyle(el);return [s.fontSize,s.opacity];}),["24px","1"]);
     // 名前だけを押せる。レベルとアバターは押しても何も起きない。
     const picker=page.locator("#profile-manager-overlay");
     for(const selector of ["#top-level-value",".top-player-avatar","#level-up-notice"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
