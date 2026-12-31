@@ -97,6 +97,8 @@ const switchPlayer = async (page, id) => {
 };
 const name = (page) => page.locator("#active-profile-name").textContent();
 
+// ほとんどが演出を待つ時間なので、互いに独立した6件を同時に進める（保存は1件ごとに別）。
+test.describe("2つの画面", { concurrency:3 }, () => {
 test("別の画面でプレイヤーを切り替えても、遊んでいる子の記録になり、切り替えた子には何も入らない", { timeout:180000 }, async (t) => {
   // 眠っていたタブ：切り替えを知らされないまま、プレイの続きをする。
   const { here, there, sora, umi } = await openTwo(t, { asleep:true });
@@ -261,4 +263,5 @@ test("画面が1つなら、プレイ・ボーナス・コレクション・設�
   assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile().freePlayEnabled), true);
   await page.waitForTimeout(500);
   assert.deepEqual([page.loads, page.errors], [0, []]);
+});
 });
