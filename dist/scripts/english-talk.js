@@ -407,9 +407,9 @@
     <img id="english-talk-background" class="phonics-words-background" alt="">
     <div id="english-talk-body"></div>
     <div id="english-talk-cue" hidden><u id="english-talk-cue-fill"></u>${speaking}<span id="english-talk-cue-label"></span></div>
-    <div id="english-talk-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100" hidden><b id="english-talk-track-fill"></b></div>
-    <button id="english-talk-back" type="button" aria-label="まえに もどる" hidden>${backArrow}</button>
-    <button id="english-talk-skip" type="button" aria-label="つぎへ すすむ（確認用）" hidden>${backArrow}</button>
+    <div id="english-talk-track" class="lesson-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100" hidden><b id="english-talk-track-fill"></b></div>
+    <button id="english-talk-back" class="lesson-back" type="button" aria-label="まえに もどる" hidden>${backArrow}</button>
+    <button id="english-talk-skip" class="lesson-skip" type="button" aria-label="つぎへ すすむ（確認用）" hidden>${backArrow}</button>
     <button id="english-talk-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>
     <button id="english-talk-action" class="phonics-youtube-end" type="button" hidden></button>
   </div>`;

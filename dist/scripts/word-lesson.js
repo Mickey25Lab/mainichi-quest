@@ -334,11 +334,11 @@
       <div id="word-lesson-main">
         <div id="word-lesson-word" class="phonics-words-word-pair"></div>
         <div class="word-lesson-sense"><div id="word-lesson-picture"></div><div id="word-lesson-meaning"></div></div>
-        <div id="word-lesson-guide" class="word-lesson-guide"><div id="word-lesson-cue" class="word-lesson-cue">${speakingFace}<span>まねしてね</span></div><div id="word-lesson-dots" aria-hidden="true"></div></div>
+        <div id="word-lesson-guide" class="word-lesson-guide"><div id="word-lesson-cue" class="word-lesson-cue">${speakingFace}<span>まねしてね</span></div><div id="word-lesson-dots" class="lesson-dots" aria-hidden="true"></div></div>
       </div>
       <div id="word-lesson-ready" hidden><p>つぎは テスト！</p></div>
     </div>
-    <div id="word-lesson-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100"><b id="word-lesson-track-fill"></b></div>
+    <div id="word-lesson-track" class="lesson-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100"><b id="word-lesson-track-fill"></b></div>
     <header class="topbar"><div class="progress-badge"><span id="word-lesson-count">1 / 12</span></div></header>
     <div id="word-lesson-jumps" hidden><button id="word-lesson-jump-first" type="button">テストから始める</button><button id="word-lesson-jump" type="button">4回目から始める</button></div>
     <button id="word-lesson-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>

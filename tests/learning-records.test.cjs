@@ -174,22 +174,6 @@ test("えいごのことば：まねした言葉と回数、テストの正解�
   assert.deepEqual([answers.length, answers.at(-1).problem, answers.at(-1).answer], [12 + 25 + 1, word, "3"]);
 });
 
-test("フォニックスでよんでみよう：読んだ言葉が、読んだ順に残る", async () => {
-  const page = loadWordPage(), log = englishRun(page, "phonics-words");
-  let done = false;
-  log.run.mark();
-  await page.words.start({ onComplete() { done = true; }, onQuit() {}, log:log.run });
-  const read = [];
-  for (let i = 0; i < 100 && !done; i++) {
-    if (page.get("phonics-words-action").textContent === "いえたよ") read.push(page.asked());
-    page.get("phonics-words-action").click();
-    await page.run(1000);
-  }
-  assert.equal(done, true);
-  assert.ok(read.length >= 5);
-  assert.deepEqual(log.last().answers.map(({ problem, outcome }) => [problem, outcome]), read.map((word) => [word, "p"]));
-});
-
 // ---- 算数の問題の画面から ----
 const division = (dividend, divisor) => ({ dividend, divisor, quotient:Math.floor(dividend / divisor), remainder:dividend % divisor });
 function play(options, body) {

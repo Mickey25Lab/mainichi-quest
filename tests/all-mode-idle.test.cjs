@@ -6,7 +6,7 @@ const { loadFlowRuntime } = require("./quest-flow-helper.cjs");
 // clock is moved by hand; the once-a-second check and the child's touches are
 // the ones app.js itself registers at startup.
 const minute = 60 * 1000;
-const lessonQuits = ["MQWordLesson", "MQPhonicsWords", "MQEnglishTalk"];
+const lessonQuits = ["MQWordLesson", "MQPhonicsLesson", "MQEnglishTalk"];
 const cleanup = ["closeLessonQuitConfirmation", "stopAndDestroyPhonicsYoutube", "clearPhonicsIntroTimer", "clearPhonicsCountdown", "endToStart", "silenceBackgroundMusicForIdle"];
 const idle = (body) => loadFlowRuntime({
   startup:["checkAllModeIdleTimeout", "recordModeInput"],
@@ -106,7 +106,7 @@ test("mode timeout cancels lesson playback and routes to TOP with BGM silent", (
     assert.deepEqual(runtime.eventNames().filter((name) => name.endsWith(".quit")), []);
   });
   // Each lesson screen quits its own lesson before the app goes to TOP.
-  for (const [screenId, lesson] of [["word-lesson-screen", "MQWordLesson"], ["dolch-test-screen", "MQWordLesson"], ["phonics-words-screen", "MQPhonicsWords"], ["english-talk-screen", "MQEnglishTalk"]]) {
+  for (const [screenId, lesson] of [["word-lesson-screen", "MQWordLesson"], ["dolch-test-screen", "MQWordLesson"], ["phonics-words-screen", "MQPhonicsLesson"], ["english-talk-screen", "MQEnglishTalk"]]) {
     timeOutOn(screenId, (runtime) => {
       const names = runtime.eventNames();
       assert.deepEqual(names.filter((name) => name.endsWith(".quit")), [lesson + ".quit"], screenId);

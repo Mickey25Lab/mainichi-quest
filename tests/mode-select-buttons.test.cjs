@@ -400,7 +400,7 @@ test("an English mode added to the table starts, is recorded and is counted unde
   const run = (mode, finish) => {
     const lesson = { begin() {}, quit() {}, start:(options) => { lesson.options = options; return Promise.resolve(); } };
     const begun = [];
-    const lessons = { MQPhonicsWords:lesson, MQWordLesson:lesson, MQEnglishTalk:lesson, MQLearningRecords:{ begin:(_, profileId, id) => { begun.push(id); return { mark() {}, finish() { begun.push("finished"); }, quit() { begun.push("quit"); } }; } } };
+    const lessons = { MQPhonicsLesson:lesson, MQWordLesson:lesson, MQEnglishTalk:lesson, MQLearningRecords:{ begin:(_, profileId, id) => { begun.push(id); return { mark() {}, finish() { begun.push("finished"); }, quit() { begun.push("quit"); } }; } } };
     return loadModeRuntime({ real:["startPhonicsWordMode", "startWordLessonMode", "startEnglishTalkMode", "studyLog", "beginStudyLog", "finishStudyLog", "quitStudyLog"], spies:["openPhonicsRewardSelection"],
       settings:{ dailyTargetCounts:{ [mode]:1 } }, globals:() => { begun.length = 0; lesson.options = null; return { localStorage:{}, windowProperties:lessons }; } }, (runtime) => {
       runtime.tap(mode);

@@ -6,16 +6,6 @@
 /* 白い枠・ゲージ・×は「えいごのことば」と同じ位置と大きさ。 */
 .et-card{position:absolute;z-index:7;left:42px;top:98px;box-sizing:border-box;width:1316px;height:916px;border:5px solid #fff;border-radius:42px;background:#fbfdff;box-shadow:0 14px 40px #04102e66;overflow:hidden}
 .et-card *{box-sizing:border-box}
-#english-talk-track{position:absolute;z-index:7;top:33px;left:50%;box-sizing:border-box;width:280px;height:34px;padding:5px;transform:translateX(-50%);border-radius:17px;background:#0c2350b3;box-shadow:0 0 0 3px #ffffffb0;overflow:hidden}
-#english-talk-track b{display:block;width:0;min-width:24px;height:100%;border-radius:12px;background:linear-gradient(#b8f8ff,#24c8ff 45%,#087de0);box-shadow:inset 0 3px 5px #ffffff80;transition:width .7s ease-out}
-#english-talk-back{position:absolute;z-index:8;left:74px;bottom:62px;width:84px;height:84px;padding:0;display:grid;place-items:center;border:2px solid #b9d0e4;border-radius:14px;background:linear-gradient(#fff,#e3edf7);box-shadow:0 5px 0 #7f9db9}
-#english-talk-screen #english-talk-back{color:#1b4a72}
-#english-talk-back svg{width:50px;height:50px}
-#english-talk-back:active{transform:translateY(4px)}
-/* 確認用。Previewだけに出す。 */
-#english-talk-skip{position:absolute;z-index:8;right:74px;bottom:62px;width:84px;height:84px;padding:0;display:grid;place-items:center;border:2px dashed #7f9db9;border-radius:14px;background:#fff}
-#english-talk-screen #english-talk-skip{color:#1b4a72}
-#english-talk-skip svg{width:50px;height:50px;transform:scaleX(-1)}
 #english-talk-screen #english-talk-action{z-index:8;bottom:62px;width:420px;height:88px;color:#fff}
 #english-talk-screen #english-talk-action.is-low{bottom:56px}
 
