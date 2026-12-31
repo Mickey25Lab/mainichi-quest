@@ -1,8 +1,65 @@
 const test=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");const levels=require("../dist/scripts/level-system.js");const {createProfileStorage}=require("../dist/scripts/profile-storage.js");
+const {loadRewardFlow}=require("./reward-flow-helper.cjs");
+const {loadGarage,metVehicle,friendVehicle,medalVehicle}=require("./garage-helper.cjs");
 function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
 test("thresholds, profiles and exact display units",()=>{assert.deepEqual(levels.thresholds,[0,100,400,900,1600,2900,4200,5800,7500,9300]);assert.equal(levels.requiredPoints(11),11300);assert.equal(levels.requiredPoints(50),89300);assert.equal(levels.levelAt(2772),5);assert.equal(levels.levelAt(1528),4);assert.equal(levels.levelAt(99),1);assert.equal(levels.levelAt(100),2);assert.equal(levels.formatPoints(2772),"2772");assert.equal(levels.formatPoints(12700),"1万2700");assert.equal(levels.formatPoints(10000),"1万");assert.equal(levels.titles.length,50);assert.match(levels.titleHtml(5),/旅人<rt>たびびと<\/rt>/);});
 test("level acknowledgment persists per profile and is cleared on reset",()=>{const p=createProfileStorage(storage());p.createProfile("A");assert.equal(p.getLevelAcknowledged(),null);p.setLevelAcknowledged(5);assert.equal(p.getLevelAcknowledged(),5);p.createProfile("B");assert.equal(p.getLevelAcknowledged(),null);p.setLevelAcknowledged(4);let first=p.listProfiles().find(x=>x.displayName==="A");p.setActiveProfile(first.profileId);assert.equal(p.getLevelAcknowledged(),5);p.resetActiveProfileData();assert.equal(p.getLevelAcknowledged(),null);});
-test("startup celebration uses existing fanfare and waits until next launch",()=>{const app=fs.readFileSync("dist/app.js","utf8"),html=fs.readFileSync("dist/index.html","utf8");assert.match(app,/mique-startup-finished/);assert.match(app,/playFanfareSound\(\)/);assert.match(app,/getLevelAcknowledged/);assert.match(app,/setLevelAcknowledged/);assert.match(html,/id="level-up-overlay"/);assert.match(html,/id="top-level-value"/);});
+
+// MQ-155（第7歩）：トップ画面のお祝いは、本物の app.js を動かして、画面・音・保存を見る。
+// 起動（initializeGameForActiveProfile）から始める。絵の動きは level-up-celebration.test.cjs が確かめる。
+// acknowledged … お祝いが済んでいるレベル。sound … 音の状態（"suspended" は、指でさわるまで鳴らせない iPad）
+function home({acknowledged,sound="running",storage=null},body){
+  const context={state:sound,resume:()=>new Promise(()=>{})};
+  return loadRewardFlow({saved:{0:medalVehicle(),1:friendVehicle(4)},storage,entries:["initializeGameForActiveProfile","openPendingLevelCelebration","closeLevelCelebration","gameInitialized"],
+    startup:["openPendingLevelCelebration","closeLevelCelebration"],spies:["levelUpCelebration","audioContext","seedPreviewQaProgressPreset","schedulePlayStageSize"],spyResult:name=>name==="audioContext"?context:undefined,
+    globals:({window})=>{const overlay=()=>window.document.getElementById("level-up-overlay");return {levelUpCelebration:{prepare(){},open:()=>{overlay().hidden=false;},close:()=>{overlay().hidden=true;}}};}},async flow=>{
+    const {el,store,spies}=flow,level=levels.levelAt(store.getPointLedger().total);
+    if(acknowledged)store.setLevelAcknowledged(acknowledged(level));
+    el("startup-loader").hidden=false;
+    flow.get("showScreen")("start-screen");
+    flow.get("initializeGameForActiveProfile")();
+    const finishLoading=async()=>{el("startup-loader").hidden=true;flow.fire("mique-startup-finished");await flow.settle();};
+    return body({...flow,level,finishLoading,shown:()=>!el("level-up-overlay").hidden,fanfares:()=>spies.playFanfareSound.calls.length});
+  });
+}
+test("startup celebration uses existing fanfare and waits until next launch",async()=>{
+  let texts;
+  await home({acknowledged:level=>level-2},async({el,store,level,shown,fanfares,finishLoading,settle,storedTexts})=>{
+    assert.ok(level>2);
+    assert.equal(el("top-level-value").hidden,false);
+    assert.equal(el("top-level-number").textContent,String(level));
+    // 読み込みの間は、出さず、鳴らさない。
+    await settle();
+    assert.deepEqual([shown(),fanfares()],[false,0]);
+    await finishLoading();
+    assert.deepEqual([shown(),fanfares()],[true,1]);
+    assert.equal(store.getLevelAcknowledged(),level-2,"見終わるまで、済みにしない");
+    assert.deepEqual([el("level-up-capsule-award").hidden,el("level-up-capsule-award").textContent,store.getEnergyCapsuleCount()],[false,"エネルギーカプセル +2 ゲット！",2]);
+    el("level-up-close").click();
+    assert.deepEqual([shown(),fanfares(),store.getLevelAcknowledged()],[false,1,level]);
+    texts=storedTexts();
+  });
+  // 次の起動では、同じお祝いを出さない。カプセルも増やさない。
+  await home({storage:texts},async({store,shown,fanfares,finishLoading})=>{
+    await finishLoading();
+    assert.deepEqual([shown(),fanfares(),store.getEnergyCapsuleCount()],[false,0,2]);
+  });
+  // 見ている途中でアプリを閉じたら、次の起動でもう一度出す。
+  await home({acknowledged:level=>level-1},async({finishLoading,storedTexts})=>{await finishLoading();texts=storedTexts();});
+  await home({storage:texts},async({store,shown,finishLoading})=>{await finishLoading();assert.deepEqual([shown(),store.getEnergyCapsuleCount()],[true,1]);});
+  // 初めて入れた時のポイントは出発点で、レベルアップではない。
+  await home({acknowledged:null},async({store,level,shown,fanfares,finishLoading})=>{
+    await finishLoading();
+    assert.deepEqual([shown(),fanfares(),store.getLevelAcknowledged(),store.getEnergyCapsuleCount()],[false,0,level,0]);
+  });
+  // さわるまで音を鳴らせない時は、とじるボタンの指で鳴らす。
+  await home({acknowledged:level=>level-1,sound:"suspended"},async({el,shown,fanfares,finishLoading})=>{
+    await finishLoading();
+    assert.deepEqual([shown(),fanfares()],[true,0]);
+    el("level-up-close").click();
+    assert.deepEqual([shown(),fanfares()],[false,1]);
+  });
+});
 
 test("all 50 titles use ruby for every kanji and never display reading parentheses",()=>{
   for(let level=1;level<=50;level++){
@@ -17,8 +74,32 @@ test("all 50 titles use ruby for every kanji and never display reading parenthes
 });
 
 test("only level 6 starts at 2900 points; all other thresholds stay fixed",()=>{assert.equal(levels.requiredPoints(5),1600);assert.equal(levels.requiredPoints(6),2900);assert.equal(levels.requiredPoints(7),4200);assert.equal(levels.levelAt(2899),5);assert.equal(levels.levelAt(2900),6);});
-test("returning to TOP prepares and opens level-up after initial loader",()=>{const app=fs.readFileSync("dist/app.js","utf8");assert.match(app,/if \(id === "start-screen" && gameInitialized\) \{\s*prepareLevelCelebration\(\)/);assert.match(app,/startup-loader"\)\?\.hidden\) openPendingLevelCelebration\(\)/);});
-
+test("returning to TOP prepares and opens level-up after initial loader",async()=>{
+  await home({acknowledged:level=>level},async({el,get,store,state,level,shown,fanfares,finishLoading,settle})=>{
+    const visit=async screen=>{get("showScreen")(screen);await settle();};
+    await visit("start-screen");
+    await finishLoading();
+    await visit("mode-select-screen");
+    // 遊んでいる間に、次のレベルへ届いた。
+    const progress=JSON.parse(JSON.stringify(state.rewardProgress));
+    for(let index=2;levels.levelAt(store.getPointLedger().total)===level;index++){progress[index]=medalVehicle();store.commitRewardProgressWithPoints(progress);}
+    const reached=levels.levelAt(store.getPointLedger().total);
+    await visit("mode-select-screen");
+    assert.deepEqual([shown(),fanfares()],[false,0],"トップ画面へもどるまで出さない");
+    // 読み込みの覆いがまだある時は、覆いがとれてから出す。
+    el("startup-loader").hidden=false;
+    await visit("start-screen");
+    assert.equal(shown(),false);
+    await finishLoading();
+    assert.deepEqual([shown(),fanfares()],[true,1]);
+    el("level-up-close").click();
+    assert.equal(store.getLevelAcknowledged(),reached);
+    // 覆いがなければ、アプリを開き直さなくても、もどった時に出す。
+    store.setLevelAcknowledged(level);
+    await visit("mode-select-screen");await visit("start-screen");
+    assert.deepEqual([shown(),fanfares(),el("top-level-number").textContent],[true,2,String(reached)]);
+  });
+});
 
 test("capsules: one per new level, no duplicates, separate profiles, and reset",()=>{
   const store=createProfileStorage(storage());
@@ -53,14 +134,42 @@ test("capsules: pending levels count and no inventory underflow",()=>{
   assert.equal(store.consumeEnergyCapsule(),false);
   assert.equal(store.getEnergyCapsuleCount(),0);
 });
-test("capsule UI is connected without introducing image dependencies",()=>{
-  const app=fs.readFileSync("dist/app.js","utf8"),html=fs.readFileSync("dist/index.html","utf8");
-  assert.match(app,/function startCapsuleSelection/);
-  assert.match(app,/capsuleChoiceDeadline = Date.now\(\) \+ 30000/);
-  assert.match(app,/profileStore\.awardEnergyCapsulesThroughLevel\(current\)/);
-  assert.match(app,/consumeEnergyCapsule: capsuleSpendPending/);
-  assert.match(html,/id="collection-item-button"/);
-  assert.match(html,/好きなのりものにエネルギーを20チャージ！/);
+// カプセルを2個持って、秘密基地に入る。1台目と3台目は仲よし、2台目はまだ、4台目は未発見。
+const saved={0:friendVehicle(2,3),1:metVehicle(2),2:friendVehicle(3,45)};
+const capsules=count=>({store})=>{if(count){store.setLevelAcknowledged(1);store.awardEnergyCapsulesThroughLevel(1+count);}};
+const withCapsules=(body,count=2)=>loadGarage({saved,before:capsules(count)},garage=>{
+  const {el,store}=garage;
+  return body({...garage,
+    choosing:()=>el("collection-screen").classList.contains("is-capsule-select"),
+    energy:index=>store.getRewardProgress()[index].energy,
+    choose(){el("collection-item-button").click();el("collection-item-use").click();el("collection-item-select-start").click();}});
+});
+test("capsule UI is connected without introducing image dependencies",async()=>{
+  await withCapsules(async({el,store,choose,choosing,energy,pass,state,clock})=>{
+    assert.equal(el("collection-item-count").textContent,"2");
+    el("collection-item-button").click();
+    assert.deepEqual([el("collection-item-dialog").hidden,el("collection-item-panel").hidden,el("collection-item-target-panel").hidden],[false,false,true]);
+    assert.ok(el("collection-item-panel").textContent.includes("好きなのりものにエネルギーを20チャージ！"));
+    el("collection-item-back").click();
+    assert.equal(el("collection-item-dialog").hidden,true);
+    await pass(10000);
+    const left=state.collectionDeadline-clock.now;
+    choose();
+    // 30秒えらばなければ、仲よしのどれかに使う。その間、秘密基地の60秒は止まる。
+    assert.deepEqual([choosing(),el("collection-seconds").textContent],[true,"30"]);
+    await pass(29000);
+    assert.deepEqual([choosing(),el("collection-seconds").textContent,store.getEnergyCapsuleCount(),energy(0),energy(2)],[true,"1",2,3,45]);
+    await pass(1000);
+    assert.deepEqual([choosing(),store.getEnergyCapsuleCount()],[false,1]);
+    // 45に20をたすと50をこえて、次の段階へ進む。
+    assert.deepEqual([energy(0)===23,energy(2)!==45].filter(Boolean).length,1,"使ったのは1台だけ");
+    assert.ok(left<=50000&&left>49000);
+  });
+  await withCapsules(async({el,choosing})=>{
+    assert.deepEqual([el("collection-item-count").textContent,el("collection-item-use").disabled],["0",true]);
+    el("collection-item-button").click();el("collection-item-use").click();
+    assert.deepEqual([el("collection-item-target-panel").hidden,choosing()],[true,false],"1個もなければ、えらべない");
+  },0);
 });
 
 test("capsule spending is atomic with reward progress persistence",()=>{
@@ -79,17 +188,39 @@ test("capsule spending is atomic with reward progress persistence",()=>{
   assert.equal(store.getRewardProgress()[0].energy,20);
 });
 
-test("capsule selection reuses garage cards and phonics-style confirmation",()=>{
-  const app=fs.readFileSync("dist/app.js","utf8"),html=fs.readFileSync("dist/index.html","utf8"),css=fs.readFileSync("dist/styles.css","utf8");
-  assert.match(html,/id="collection-item-select-start"/);
-  assert.match(html,/class="answer-confirm-card quit-confirm-card collection-capsule-intro"/);
-  assert.match(html,/id="collection-capsule-time"/);
-  assert.doesNotMatch(html,/id="collection-item-targets"/);
-  assert.match(app,/function beginCapsuleVehicleChoice/);
-  assert.match(app,/setCollectionCategory\("summary"\)/);
-  assert.match(app,/capsuleDisabled = capsuleSelecting/);
-  assert.match(app,/if \(capsuleSelecting\) \{ if \(capsuleEligibleIndexes\(\)\.includes\(vehicleIndex\)\) useCapsuleOnVehicle\(vehicleIndex\); \}/);
-  assert.match(css,/\.collection-card\.is-capsule-disabled/);
+test("capsule selection reuses garage cards and phonics-style confirmation",async()=>{
+  await withCapsules(async({el,document,store,tab,card,choose,choosing,energy,pass,state,clock,active})=>{
+    tab("vehicle");
+    await pass(5000);
+    const left=state.collectionDeadline-clock.now;
+    // 確かめの画面は、ほかの確かめと同じカード。やめると、アイテムへもどり、時計も続きから動く。
+    el("collection-item-button").click();el("collection-item-use").click();
+    const confirm=el("collection-item-target-panel");
+    assert.deepEqual([confirm.hidden,confirm.classList.contains("answer-confirm-card"),confirm.classList.contains("quit-confirm-card")],[false,true,true]);
+    await pass(20000);
+    el("collection-item-cancel").click();
+    assert.deepEqual([confirm.hidden,el("collection-item-panel").hidden,state.collectionDeadline-clock.now,store.getEnergyCapsuleCount()],[true,false,left,2]);
+    // えらぶ画面は、秘密基地のカードそのもの。仲よしの乗り物だけがえらべる。
+    choose();
+    assert.deepEqual([choosing(),active(),el("collection-grid").hidden,el("collection-category-scene").hidden],[true,["collection-screen"],false,true]);
+    assert.equal(document.getElementById("collection-item-targets")===null,true);
+    assert.equal(el("collection-header-title").textContent,"どののりものにチャージする？");
+    const cards=document.querySelectorAll("#collection-grid .collection-card");
+    assert.equal(cards.length,20);
+    assert.deepEqual(cards.filter(item=>!item.classList.contains("is-capsule-disabled")).map(item=>Number(item.dataset.vehicle)).sort(),[0,2]);
+    assert.deepEqual(cards.filter(item=>item.disabled).length,18);
+    for(const other of [1,3]){card(other).click();assert.deepEqual([choosing(),store.getEnergyCapsuleCount(),active()],[true,2,["collection-screen"]]);}
+    // 仲よしのカードをさわると、その乗り物に20。くわしい画面へは進まない。
+    card(0).click();
+    assert.deepEqual([choosing(),energy(0),energy(2),store.getEnergyCapsuleCount(),active()],[false,23,45,1,["collection-screen"]]);
+    assert.deepEqual([el("collection-item-toast").hidden,el("collection-item-count").textContent],[false,"1"]);
+    assert.equal(document.querySelectorAll("#collection-grid .is-capsule-disabled").length,0);
+    await pass(2000);
+    assert.equal(el("collection-item-toast").hidden,true);
+    assert.equal(state.collectionDeadline-clock.now,left,"残り時間は、えらぶ前の続きから");
+    assert.equal(store.getEnergyCapsuleCount(),1);
+  });
+  assert.match(fs.readFileSync("dist/styles.css","utf8"),/\.collection-card\.is-capsule-disabled/);
 });
 
 test("次のレベルまで80%以上の時だけ、残りのポイントを返す",()=>{
