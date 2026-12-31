@@ -178,7 +178,10 @@
       // scripts/encode-loop-bgm.sh.
       heroic: Object.freeze({
         filePath: "./assets/audio/heroic_loop.mp3", normalVolume: 0.063,
-        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 })
+        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 }),
+        // [seconds, level] from the first note (MQ-187): start at half so it does not startle,
+        // then lift the song's quiet first 3 seconds. Later loops play at the normal level.
+        opening: Object.freeze([[0.005, 0.5], [0.5, 1.4], [3, 1.4], [4, 1]])
       }),
       collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 })
     }),
@@ -9215,7 +9218,8 @@
     const gain = ensureBgmGain();
     cancelBgmGainAutomation(ctx, gain);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group), ctx.currentTime + bgmConfig.transitionDurationSeconds);
+    const opening = bgmTrack(group).opening || [[bgmConfig.transitionDurationSeconds, 1]];
+    for (const [seconds, level] of opening) gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group) * level, ctx.currentTime + seconds);
     const source = ctx.createBufferSource();
     const bounds = bgmLoopBounds(buffer, group);
     source.buffer = buffer;
