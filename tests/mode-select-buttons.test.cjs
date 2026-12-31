@@ -43,7 +43,7 @@ const frozenButtonTags = [
   '<button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part3" type="button" data-mode="dolch-part3">',
   '<button class="mode-select-choice mode-select-phonics" id="mode-select-english-talk-part1" type="button" data-mode="english-talk-part1">'
 ];
-const frozenInner = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>';
+const frozenInner = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span>';
 
 test("the table makes one button per mode, with unique ids", () => {
   const { definitions, buttons } = loadModeSelect();
@@ -315,7 +315,7 @@ test("a mode added to the table is played like the others of its kind", async ()
 
 // A whole day with one mode, from the tap on its button to the bonus: a right answer, a wrong one, a hint, the review, the result.
 // Everything between the page and the saved texts is the app's own code (tests/reward-flow-helper.cjs).
-const playDay = (mode) => loadRewardFlow({
+const playDay = (mode, { onSaved, ...old } = {}) => loadRewardFlow({
   saved:Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, friendVehicle(4, 3)])), // Far from the next picture, so that no movie comes in between.
   entries:["modeSelectButtonsMarkup", "modeLaunchers", "windowStaysOpen", "renderModeSelectMission", "useAssist", "chooseNumberCard", "inputCountingAnswer", "openParentSettings", "changeParentTarget"],
   spies:["primeBackgroundMusicFromGesture", "playStartSound", "audioContext", "resumeAudioContext", "playNumberCardCorrectSound",
@@ -325,14 +325,15 @@ const playDay = (mode) => loadRewardFlow({
 }, async (flow) => {
   const seen = {}, { state, store } = flow, profileId = store.getActiveProfileId();
   const ids = flow.get("parentModeDefinitions").map((row) => row.id);
-  // The parent turns everything off, then this mode on, to once a day, with the energy level 大.
-  const settings = { enabledModes:{}, energyMultipliers:{ [mode]:"large" }, dailyTargetCounts:Object.fromEntries(ids.flatMap((id) => [[id, 0], [`${id}-test`, 0]])) };
+  // The parent turns everything off, then this mode on, to once a day.
+  const settings = { enabledModes:{}, energyMultipliers:{}, dailyTargetCounts:Object.fromEntries(ids.flatMap((id) => [[id, 0], [`${id}-test`, 0]])), ...old };
   store.setProfileLearningSettings(profileId, settings);
   flow.get("openParentSettings")();
   const row = () => flow.el("parent-mode-settings").children.find((line) => line.dataset.mode === mode);
   row().querySelector(".parent-target-control").lastElementChild.click();
   seen.parent = row().innerHTML;
   store.setProfileLearningSettings(profileId, plain(flow.get("parentSettingsDrafts").get(profileId)));
+  onSaved?.(plain(store.getProfileLearningSettings(profileId)));
   flow.get("renderModeSelectMission")();
   const button = flow.document.querySelector(`.mode-select-choice[data-mode="${mode}"]`);
   seen.before = [button.innerHTML, flow.document.querySelectorAll(".mode-select-choice").filter((other) => !other.hidden).length];
@@ -366,6 +367,18 @@ const playDay = (mode) => loadRewardFlow({
   await flow.pass(1000);
   seen.after = [button.innerHTML, button.classList.contains("is-complete"), flow.el("quest-bonus-continue").hidden];
   return plain(seen);
+});
+
+test("energy levels saved before MQ-39 are kept but change nothing", async () => {
+  for (const mode of ["normal", "numbercards"]) {
+    const plainDay = await playDay(mode);
+    for (const level of ["almost-zero", "small", "large"]) {
+      const kept = {};
+      const day = await playDay(mode, { energyMultipliers:{ [mode]:level }, freePlayEnabled:true, freePlayEnergyMode:"almost-zero", onSaved:(settings) => Object.assign(kept, settings) });
+      assert.deepEqual(day.saved, plainDay.saved, `${mode}, ${level}: the same energy as without a level`);
+      assert.deepEqual([kept.energyMultipliers, kept.freePlayEnergyMode, kept.dailyTargetCounts[mode]], [{ [mode]:level }, "almost-zero", 1], `${mode}, ${level}: still in the save after the parent changes the target`);
+    }
+  }
 });
 
 test("a mode added to the table works from its button to the day's bonus", async () => {
