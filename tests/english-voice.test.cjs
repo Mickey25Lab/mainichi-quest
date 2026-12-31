@@ -250,9 +250,9 @@ test("only the voice plays at full level; every other sound goes through the sha
   // 端末につなぐのは app.js だけ。共通の出口 mqMaster と、停止の合図に使う無音の2か所（MQ-92）。
   assert.deepEqual(direct, ["app.js"]);
   assert.deepEqual(read("dist/app.js").match(/\S+\.connect\(ctx\.destination\)/g), ["marker.connect(silence).connect(ctx.destination)", "ctx.mqMaster.connect(ctx.destination)"]);
-  // 声だけが、音量を下げる mqOutput を通らずに出口へ向かう。
+  // 声と、ファイルそのものを下げてあるガレージの扉の音（MQ-196）だけが、音量を下げる mqOutput を通らずに出口へ向かう。
   const loud = files.filter(f => /\.connect\((ctx|ac|context)\.mqMaster/.test(read("dist/" + f)));
-  assert.deepEqual(loud.sort(), ["app.js", "scripts/english-voice.js"]);
+  assert.deepEqual(loud.sort(), ["app.js", "scripts/english-voice.js", "scripts/garage-entry-sound.js"]);
   assert.match(read("dist/app.js"), /ctx\.mqOutput\.connect\(ctx\.mqMaster\)/);
   // 音声出力を別に作ると、アプリを離れても止まらない。
   const makers = files.filter(f => /webkitAudioContext/.test(read("dist/" + f)));

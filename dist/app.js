@@ -6913,6 +6913,8 @@
   // starts to appear there, while the movie and its sound play to the end.
   const garageEntryRevealAtSeconds = 1.7;
   const garageEntryFadeMs = 900;
+  const loadGarageEntrySound = () => window.MQGarageEntrySound.load(audioContext);
+  window.addEventListener("mique-startup-finished", loadGarageEntrySound);
   async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
@@ -6940,6 +6942,8 @@
     events.forEach(type => window.addEventListener(type, block, {capture:true,passive:false}));
     let ready = null;
     let revealed = false;
+    let stopSound = () => {};
+    void loadGarageEntrySound();
     garageEntryBgmBlocked = true;
     if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
@@ -6974,6 +6978,7 @@
           const reveal = () => {
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
+            if (video.muted) stopSound = window.MQGarageEntrySound.play(audioContext(), video.currentTime);
             video.style.visibility="visible";
             layer.style.background = "#000"; // Beside the 4:3 movie in a wide or tall window.
             layer.style.opacity = "1";
@@ -7007,7 +7012,7 @@
             if (frameId !== null) video.cancelVideoFrameCallback?.(frameId);
             if (rafId !== null) window.cancelAnimationFrame(rafId);
             if (lightRafId !== null) window.cancelAnimationFrame(lightRafId);
-            if (!(success && revealed)) video.pause();
+            if (!(success && revealed)) { video.pause(); stopSound(); }
             resolve();
           };
           const onVisibility = () => { if (document.hidden) finish(); };
@@ -7019,7 +7024,7 @@
             finish(true);
           }, {once:true});
           video.addEventListener("error", () => finish(), {once:true});
-          video.muted = document.hidden || audioMutedForBackground;
+          video.muted = document.hidden || audioMutedForBackground || window.MQGarageEntrySound.ready(audioContext());
           if (document.hidden) finish();
           else video.play().catch(() => { if (!done) { video.muted = true; video.play().catch(() => finish()); } });
         });
@@ -7051,6 +7056,7 @@
       } finally {
         garageEntryBgmBlocked = false;
         video.pause();
+        stopSound();
         layer.remove();
         events.forEach(type => window.removeEventListener(type, block, true));
       }
