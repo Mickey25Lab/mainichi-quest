@@ -2191,11 +2191,11 @@ module.exports = [
     await scene.locator("#env").waitFor({timeout:45000});await page.waitForTimeout(2400);await snap("invitation");
     assert.equal((await lab())?.invited,undefined,"not invited until the professor has explained");
     await press(scene.locator("#env"));await tapCard();await snap("professor");
-    for(let step=1;step<7;step++){
+    for(let step=1;step<6;step++){
       await press(say);
       if(step===2)await page.waitForFunction(()=>!document.querySelector("#fusion-lab-scene").shadowRoot.querySelector("#say.end"),null,{timeout:20000});
-      await page.waitForTimeout(step===5?2300:900);
-      if([1,3,6].includes(step))await snap("talk-"+step);
+      await page.waitForTimeout(step===4?2600:900);
+      if([1,3,4,5].includes(step))await snap("talk-"+step);
     }
     await press(say);await okInside();await page.waitForTimeout(400);await snap("lab-0");
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
@@ -2211,14 +2211,14 @@ module.exports = [
     await scene.locator("#sub").waitFor({timeout:45000});await page.waitForTimeout(2300);await snap("light-flying");
     await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-4");
     assert.equal((await lab()).lights,4);
-    assert.match(await scene.locator("#st1").innerText(),/3日/);
+    assert.match(await scene.locator("#st1").innerText(),/1日/);
     await press(scene.locator("#go"));await garage();
 
     // 3. 右上のマークから入ると、短い連打とワープを通る。ガレージの時計は進み続け、×と戻るも出続ける。
     await page.locator("#fusion-lab-button").waitFor();
     const before=Number(await page.locator("#collection-seconds").textContent());
     await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-4");
-    assert.match(await say.innerText(),/はんぶん/);
+    assert.match(await say.innerText(),/あしたは/);
     // 時計は研究所の上に見えていて、言葉の箱と重ならない。
     const clock=await page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)").boundingBox(),box=await say.boundingBox();
     assert.ok(clock.y>=box.y+box.height,JSON.stringify({clock,box}));
@@ -2238,17 +2238,26 @@ module.exports = [
     // 4. 1日休むと、光は消えている。
     await seed({lights:4,day:-2});await top();
     await press(page.locator("#top-collection-button"));await garage();
-    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-lost");
+    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-lost");
     assert.match(await say.innerText(),/とうめいに/);
+    await press(say);await okInside();await snap("lab-lost-rule");
+    assert.match(await say.innerText(),/つづけて/);
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
     // 5. 研究所にいる間に時間が来たら、そのまま終わりの案内が出る。
     await page.locator("#time-up").waitFor({timeout:70000});await snap("time-up");
     await page.locator("#mode-select-screen.active").waitFor({timeout:20000});
     assert.equal(await scene.count(),0);
 
-    // 6. 完成した日の言葉は3行に収まる。
-    await seed({lights:7,day:-1});await top();
-    await press(page.locator("#top-collection-button"));await garage();
+    // 6. 5日目は、残りの3色がまとめて光って完成する。完成した日の言葉は3行に収まる。
+    await seed({lights:4,day:-1});await top();
+    await press(page.locator("#start-button"));await press(page.locator("#quest-bonus-continue"));
+    await page.locator("#collection-screen.is-quest-reward-select").waitFor();
+    await press(page.locator('#collection-grid .collection-card[data-vehicle="0"]'));
+    await press(page.locator("#phonics-grow-accept"));
+    await scene.locator("#sub").waitFor({timeout:45000});await page.waitForTimeout(1500);await snap("last-lights-flying");
+    await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-7");
+    assert.equal((await lab()).lights,7);
+    await press(scene.locator("#go"));await garage();
     await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-7");
     assert.equal(await say.evaluate(e=>Math.round(e.firstChild.offsetHeight/parseFloat(getComputedStyle(e).lineHeight))),3);
     await press(scene.locator("#ok"));await garage();

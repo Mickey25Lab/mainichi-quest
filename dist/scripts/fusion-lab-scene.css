@@ -523,6 +523,59 @@ h1 {
   display: block;
   position: relative !important;
 }
+/* Nobody has chosen yet: the same dark shape on both sides, so no vehicle looks decided. */
+.rb img {
+  filter: brightness(0);
+}
+#rr img {
+  transform: scaleX(-1);
+}
+.rb b {
+  inset: 0 0 12%;
+  display: grid;
+  place-items: center;
+  font-size: 4.6em;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe45a;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.14em #1c1147;
+}
+#pick {
+  left: 0;
+  right: 0;
+  top: 11%;
+  margin: 0;
+  z-index: 4;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 2.1em;
+  font-weight: 900;
+  line-height: 1.6;
+  color: #fff;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.2em #1c1147;
+  animation: rb 0.7s;
+}
+#pick b,
+#pick ruby,
+#pick rt {
+  position: static;
+}
+#pick b {
+  color: #ffe45a;
+  font-size: 1.25em;
+  margin-right: 0.15em;
+}
+/* The outline is sized for the reading itself, and the reading sits clear of its letter. */
+#pick rt {
+  font-size: 0.42em;
+  -webkit-text-stroke: 0.24em #1c1147;
+  transform: translateY(-0.4em);
+}
+#pick ruby {
+  margin: 0 0.1em 0 0.08em;
+}
 .bots .rb {
   opacity: 1;
   animation: rb 0.7s;
