@@ -165,7 +165,7 @@ test("1日（日本の日付）に1回まで。次の日は、新しい失敗が
 });
 
 test("子どもの進み具合にかかわる保存だけを知らせる", (t) => {
-  assert.deepEqual([...triggerTargets], ["profiles", "activeProfileId", "dolchHistory", "wordLesson", "vehicleRequest"]);
+  assert.deepEqual([...triggerTargets], ["profiles", "activeProfileId", "dolchHistory", "wordLesson", "learningRecords", "vehicleRequest"]);
   const page = openApp(t);
   page.finishStartup();
   for (const target of ["qaState", "migration", "transfer", "familyAccount", "familySync", "avatar", "other"]) page.fail(target);

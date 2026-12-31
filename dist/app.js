@@ -1339,6 +1339,17 @@
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === "collection-screen" || screenId === "reward-screen"));
     setDesiredBgmGroup("collection");
   }
+  // MQ-109: what the child did in the English mode that is open now. Kept next
+  // to the arithmetic answers; see scripts/learning-records.js.
+  let studyLog = null;
+  function beginStudyLog(modeId) {
+    quitStudyLog();
+    if (qaProgressModeEnabled()) return;
+    try { studyLog = window.MQLearningRecords.begin(window.localStorage, profileStore.getActiveProfileId(), modeId); }
+    catch (error) { console.error("Learning was not recorded", error); }
+  }
+  function finishStudyLog(result) { studyLog?.finish(result); studyLog = null; }
+  function quitStudyLog() { studyLog?.quit(); studyLog = null; }
   const phonicsYoutube = {
     player: null, apiPromise: null, checkpointPollId: 0,
     started: false, ready: false, autoStartPending: false,
@@ -1368,7 +1379,22 @@
       ? `${frame.id} を再生しています。`
       : `${frame.id} をもう一度再生しています。`;
   }
+  // MQ-109: what was watched. Each letter once its repeat is over; the full
+  // A-Z video, which is never interrupted, as far as it was played.
+  function notePhonicsWatched(ended = false) {
+    if (!studyLog || !phonicsYoutube.started) return;
+    const { uninterrupted, frames } = activePhonicsYoutubeLesson;
+    let problem = currentPhonicsYoutubeFrame()?.id;
+    if (uninterrupted) {
+      const time = Number(phonicsYoutube.player?.getCurrentTime?.()) || 0;
+      const last = ended ? frames.at(-1) : frames.filter((frame) => frame.end <= time).at(-1);
+      problem = last && `${frames[0].letter}~${last.letter}`;
+    }
+    if (problem) studyLog.note({ problem, outcome:"p" });
+    studyLog.mark();
+  }
   function finishPhonicsYoutubeSequence() {
+    if (activePhonicsYoutubeLesson.uninterrupted || phonicsYoutube.pass === "second") notePhonicsWatched(true);
     stopPhonicsYoutubePolling();
     phonicsYoutube.started = false;
     phonicsYoutube.pass = "complete";
@@ -1401,9 +1427,10 @@
         return;
       }
       if (phonicsYoutube.pass === "second" && currentTime >= frame.end) {
+        notePhonicsWatched();
         phonicsYoutube.frameIndex += 1;
-        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         phonicsYoutube.pass = "first";
+        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
       }
     }, 50);
@@ -1412,6 +1439,7 @@
     const stateCode = event.data;
     if (stateCode === youtubePlayerState("PLAYING")) {
       if (phonicsYoutube.started) {
+        studyLog?.resume("video");
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
         runPhonicsYoutubeCheckpointPoll();
       }
@@ -1419,6 +1447,7 @@
     }
     if (stateCode === youtubePlayerState("PAUSED")) {
       stopPhonicsYoutubePolling();
+      studyLog?.pause("video");
       if (phonicsYoutube.started) setPhonicsYoutubeStatus("一時停止中です。プレーヤーの再生ボタンで続けられます。");
       return;
     }
@@ -1508,6 +1537,10 @@
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.add("is-pending");
     setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
+    // Only the time the video really plays is counted.
+    if (!studyLog) beginStudyLog(phonicsYoutube.activeModeId);
+    studyLog?.mark();
+    if (phonicsYoutube.player.getPlayerState?.() !== youtubePlayerState("PLAYING")) studyLog?.pause("video");
     phonicsYoutube.player.seekTo?.(activePhonicsYoutubeLesson.frames[0].start, true);
     phonicsYoutube.player.playVideo();
   }
@@ -1684,6 +1717,8 @@
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
     closePhonicsYoutubeConfirm();
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    quitStudyLog();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1712,6 +1747,7 @@
     if (lessonQuit) return;
     lessonQuit = lesson;
     lesson.pause?.();
+    studyLog?.pause("confirm");
     $("lesson-quit-confirm").hidden = false;
     $("lesson-quit-continue").focus();
   }
@@ -1720,6 +1756,7 @@
     lessonQuit = null;
     $("lesson-quit-confirm").hidden = true;
     lesson?.resume?.();
+    studyLog?.resume("confirm");
   }
   function confirmLessonQuit() {
     const lesson = lessonQuit;
@@ -1758,6 +1795,7 @@
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const wordBackground = $("phonics-words-background");
@@ -1774,15 +1812,19 @@
         await readingFontsReady;
         if (wordsRequestId !== visualRequestId || !wordBackground.isConnected || !window.MQPhonicsWords) return;
         showScreen("phonics-words-screen");
+        studyLog?.mark();
         schedulePlayStageSize("phonics-words");
       });
     const readingFontsReady = window.MQPhonicsWords.start({
+      log: studyLog,
       onComplete: () => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1799,9 +1841,12 @@
       if (!acceptQuestStart(modeId)) return;
       beginDailyMissionAttempt(modeId);
     }
+    if (sample) quitStudyLog();
+    else beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQWordLesson.start({
+      log:studyLog,
       part:wordLessonPartOf(modeId),
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
@@ -1811,13 +1856,15 @@
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
-      onComplete:() => {
+      onComplete:(result) => {
+        finishStudyLog(result);
         if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQWordLesson),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
@@ -1847,20 +1894,24 @@
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQEnglishTalk.start({
+      log:studyLog,
       friends:englishTalkFriends(),
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
       onComplete:() => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQEnglishTalk),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1878,6 +1929,8 @@
       });
   }
   function completePhonicsYoutubeAndLeave() {
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    finishStudyLog();
     if (phonicsYoutube.activeModeId) completeDailyMissionRound(phonicsYoutube.activeModeId);
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;
@@ -3804,7 +3857,7 @@
     state.preparedNextQuestionVisual = null;
     setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : isHorizontalArithmeticMode(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : isColumn2x2Mode(state.mode) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
-    state.finalElapsedMs = 0; state.confirmingAnswer = false;
+    state.finalElapsedMs = 0; state.confirmingAnswer = false; state.roundStartedAt = Math.floor(Date.now() / 1000);
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
     // A display-only baseline for the result screen. It never feeds back into
     // reward decisions or persisted progress.
@@ -4159,6 +4212,7 @@
       return;
     }
     state.transitioning = true;
+    recordMathAnswer("x", String(value));
     state.current.resultType = "self_wrong";
     state.current.hadWrong = true;
     setQuestionCardState("wrong");
@@ -4259,6 +4313,7 @@
     if (!model || state.transitioning || number < model.nextNumber) return;
     noteQuestionActivity();
     if (number !== model.nextNumber) {
+      recordMathAnswer("x", String(number), model.nextNumber);
       state.current.hadWrong = true;
       playWrongSound();
       model.wrongNumber = number;
@@ -4281,6 +4336,7 @@
     if (state.transitioning || !state.current) return;
     state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
+    recordMathAnswer("o");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
     let reward = null, progression = null;
     state.current.resultType = assistedCorrect ? "hint_correct" : "self_correct";
@@ -4561,6 +4617,7 @@
     }
     row.feedback = "wrong";
     row.wrongIndexes = wrongIndexes;
+    recordMathAnswer("x", row.cells.join(""), rowIndex + 1);
     if (state.current) {
       state.current.stepCorrectionUsed = true;
       state.current.progressPenalty = true;
@@ -4584,6 +4641,7 @@
     const row = model.rows[step.rowIndex];
     if (model.specialZero && step.rowIndex === 0 && step.cellIndex === row.value.length - 1 && String(number) !== "0") {
       row.wrongIndexes.add(step.cellIndex);
+      recordMathAnswer("x", String(number), 0);
       if (state.current) { state.current.stepCorrectionUsed = true; state.current.progressPenalty = true; }
       renderTwoDigitMultiplication();
       playWrongSound();
@@ -4833,6 +4891,7 @@
     if (!state.confirmingQuit) return;
     state.confirmingQuit = false;
     $("quit-confirm").hidden = true;
+    recordMathQuit();
     endToModeSelect();
   }
   function formatRevealedAnswer(question) {
@@ -4870,6 +4929,7 @@
     const question = state.current, isReview = question.isReview || state.phase === "retry";
     state.confirmingAnswer = false; $("answer-confirm").hidden = true;
     question.answerRevealed = true; question.resultType = "answer_revealed"; state.transitioning = true;
+    recordMathAnswer("a");
     state.quotientInput = String(question.quotient); state.remainderInput = String(question.remainder);
     setQuestionCardState();
     $("answer-card").className = "answer-card";
@@ -5731,6 +5791,57 @@
       holder.replaceChildren(digits);
     }
   }
+  // MQ-109: keeps every answer as given, so that weak points can be sorted out
+  // later at any level of detail. Saved at once: unlike rewards, an answer
+  // stays true even if the round is quit. Never stops the child from playing.
+  // outcome … "o" correct, "x" wrong, "a" the answer was shown.
+  // step … the part of the question, when a mistake is caught on the way.
+  const mathOperators = { addition:"+", subtraction:"-", "basic-subtraction":"-", multiplication:"*", multiplication2x2:"*" };
+  function mathProblemText(question) {
+    if (question.kind === "numbercards") return `1~${question.range}`;
+    if (question.kind === "counting") return String(question.value);
+    if (mathOperators[question.kind]) return `${question.multiplicand}${mathOperators[question.kind]}${question.multiplier}`;
+    return `${question.dividend}/${question.divisor}`;
+  }
+  function mathAnswerText(answer) {
+    // The boxes, not answer.quotient: judge gets a made-up total when a row is wrong.
+    if (isColumn2x2Mode(state.mode) && state.multiplication2x2) {
+      const { rows, specialZero } = state.multiplication2x2;
+      return (specialZero ? [rows[0]] : rows).map((row) => row.cells.join("")).join("/");
+    }
+    return `${answer.quotient}${answer.usedRemainder ? `r${answer.remainder}` : ""}`;
+  }
+  function recordMathAnswer(outcome, answer = "", step = null) {
+    const question = state.current;
+    if (!question || qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.add(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, problem:mathProblemText(question), step, answer, outcome,
+        seconds:(performance.now() - question.timeBonusStartedAt) / 1000,
+        hint:question.hintUsed, corrected:question.stepCorrectionUsed, review:state.phase === "retry"
+      });
+    } catch (error) { console.error("Math answer was not recorded", error); }
+  }
+  // The round as a whole: how many of its questions were right at the first try
+  // without help, and how long it took. A round that is quit gets no result.
+  function recordMathRound() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.finish(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, total:state.questions.length,
+        correct:state.questions.filter((question) => question.resultType === "self_correct" && !question.hadWrong).length,
+        seconds:state.initialElapsedMs / 1000, totalSeconds:state.finalElapsedMs / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
+  function recordMathQuit() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.quit(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, seconds:getElapsedTime() / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
   function judge(answer) {
     if (state.transitioning) return;
     state.transitioning = true;
@@ -5740,6 +5851,7 @@
     const hintInputTypeMatches = !state.current.hintUsed || Boolean(answer.usedRemainder) === (state.current.remainder !== 0);
     const correct = answer.quotient === state.current.quotient && answer.remainder === state.current.remainder && hintInputTypeMatches;
     const assistedCorrect = correct && state.phase === "initial" && (state.current.hintUsed || state.current.stepCorrectionUsed);
+    recordMathAnswer(correct ? "o" : "x", mathAnswerText(answer));
     let reward = null, progression = null;
     if (correct) {
       setQuestionCardState("correct");
@@ -6141,6 +6253,7 @@
       if (state.initialIndex < state.questions.length) {
         displayQuestion(state.questions[state.initialIndex]); return;
       }
+      state.initialElapsedMs = getElapsedTime(); // Before the review questions.
       if (state.mode === "numbercards" || isCountingMode(state.mode)) { finishRound(); return; }
       if (state.missed.length === 0) { finishRound(); return; }
       state.phase = "retry"; state.queue = [...state.missed]; state.retrySetPosition = 1; state.retrySetTotal = state.queue.length;
@@ -6187,6 +6300,7 @@
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
+    if (sameChild) recordMathRound();
     const previousBest = getBestTime();
     if (!sameChild) {
       // Not this player's time.
@@ -9979,6 +10093,7 @@
     phonicsYoutube.activeModeId = null;
     clearPhonicsIntroTimer();
     clearPhonicsCountdown();
+    if (activeScreenId() === "play-screen") recordMathQuit();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     endToStart();
@@ -10238,6 +10353,8 @@
   });
   document.addEventListener("visibilitychange", () => {
     recordViewportDiagnostic("visibilitychange", { hidden: document.hidden });
+    if (document.hidden) studyLog?.pause("hidden");
+    else studyLog?.resume("hidden");
     if (document.hidden) {
       suspendAudioForBackground("visibilitychange:hidden");
       pausePhonicsYoutubeForLifecycle();
