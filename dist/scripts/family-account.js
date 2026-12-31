@@ -28,7 +28,7 @@
   const CLOSED_ACCOUNT = ["account_suspended", "unauthenticated"];
   let account = null;
   let signedOut = false;
-  let blocking = null; // 「遊べません」の画面を出している子。
+  let blocking = null; // 「遊べません」の画面を出している子と、その理由。
   let needsReload = false; // 名前や人数が変わったら、閉じるときにアプリを読み直す。
 
   function h(tag, props = {}, ...children) {
@@ -65,6 +65,7 @@
       // コードの入力（POST session）への返事は、入れたコードの家庭のことなので数えない。
       if (CLOSED_ACCOUNT.includes(data.error) && !(method === "POST" && path === "session")) {
         linkedUserIds().forEach((userId) => sync.setClosed(userId, true));
+        refreshBlock();
       }
       throw Object.assign(new Error(data.error), { code: data.error });
     }
@@ -191,7 +192,7 @@
     // MQ-197：止められた子と、登録がなくなった子は遊べない。再開された子は、また遊べるようにする。
     const active = new Set(account.users.filter((user) => user.status === "active").map((user) => user.id));
     linkedUserIds().forEach((userId) => sync.setClosed(userId, !active.has(userId)));
-    if (blocking && !isBlocked(blocking)) close();
+    refreshBlock();
     rememberGenders();
   }
   const canPlayHere = (user) => user.status === "active" && user.device === "here";
@@ -481,7 +482,13 @@
       error,
       others.length ? null : button("sub", "コードを入れて、この端末で遊ぶ", () => otherCode())
     ]);
-    blocking = userId;
+    blocking = { userId, closed };
+  }
+  // 遊べるようになったら画面を閉じ、理由が変わったら文を出し直す。
+  function refreshBlock() {
+    if (!blocking) return;
+    if (!isBlocked(blocking.userId)) close();
+    else if (isClosed(blocking.userId) !== blocking.closed) blockPlay();
   }
 
   function manage() {
