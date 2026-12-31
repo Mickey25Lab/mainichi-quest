@@ -162,7 +162,9 @@
   }
 
   const sync = window.MQFamilySync.createFamilySync({
-    storage: window.localStorage, createStore: window.MQProfileStorage.createProfileStorage, readLinks, api
+    storage: window.localStorage, createStore: window.MQProfileStorage.createProfileStorage, readLinks, api,
+    // MQ-168：クラウドの記録が新しい版のものなら、受け取らずに、アプリを新しくする。
+    onNewerSave: () => window.MQSaveVersionGuard?.update()
   });
   const linkedUserIds = () => Object.keys(readLinks()).filter((userId) => linkedProfile(userId));
 

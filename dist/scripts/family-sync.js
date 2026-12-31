@@ -58,9 +58,21 @@
     return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) };
   }
 
-  function createFamilySync({ storage, createStore, readLinks, api, now = Date.now }) {
+  function createFamilySync({ storage, createStore, readLinks, api: request, now = Date.now, onNewerSave = () => {} }) {
     const store = createStore(storage);
     let running = null;
+
+    // MQ-168：クラウドの記録が、この版より新しい版のアプリで書かれていたら、受け取らず、上書きもしない。
+    // 新しい版は、保存の形を変えたときから deviceRecords.schemaVersion に番号を入れて送る（番号がなければ今の形）。
+    async function api(method, path, body) {
+      const result = await request(method, path, body);
+      const version = result?.save?.profile?.deviceRecords?.schemaVersion;
+      if (Number.isSafeInteger(version) && version > store.schemaVersion) {
+        onNewerSave();
+        throw Object.assign(new Error("cloud save was written by a newer app"), { code: "newer_save" });
+      }
+      return result;
+    }
 
     function readState() {
       const state = parse(storage.getItem(storageKey.familySync));
@@ -85,7 +97,9 @@
       const learningRecords = parse(from.getItem(storageKey.learningRecords(profileId)));
       const requests = parse(from.getItem(storageKey.vehicleRequests));
       const vehicleRequests = Array.isArray(requests) ? requests.filter((row) => row?.profileId === profileId) : [];
-      return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(learningRecords) ? { learningRecords } : {}) } };
+      // 今の形（1）では番号を送らない。送る内容を変えず、前から控えてある内容を「変わった」とみなさないため。
+      const version = store.schemaVersion > 1 ? { schemaVersion: store.schemaVersion } : {};
+      return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(learningRecords) ? { learningRecords } : {}), ...version } };
     }
 
     function restore(profile, to, toStore, displayName) {
