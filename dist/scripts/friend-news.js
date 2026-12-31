@@ -77,11 +77,20 @@
       view.hide();
     }
     const markSeen = (people) => setUserState(current, { seen: [...new Set([...userState(current).seen, ...people.map((item) => item.key)])] });
-    // 矢印は、続きがあるときだけ。×を押したら、続きの人の分も見たことにする。
-    const render = () => view.show(shown.page, { onNext: queue.length ? showNext : null, onClose: () => { markSeen(queue.flatMap((page) => page.people)); stop(); } });
+    // shown.pages は、もう見せたページ。queue は、まだ見せていないページ。
+    // 矢印は、前や続きのページがあるときだけ。×を押したら、続きの人の分も見たことにする。
+    const render = () => view.show(shown.pages[shown.index], {
+      onPrevious: shown.index > 0 ? () => { shown.index -= 1; render(); } : null,
+      onNext: queue.length || shown.index < shown.pages.length - 1 ? showNext : null,
+      onClose: () => { markSeen(queue.flatMap((page) => page.people)); stop(); }
+    });
     function showNext() {
-      shown = { page: queue.shift(), day: japanDay(now()) };
-      markSeen(shown.page.people);
+      shown ??= { pages: [], index: -1, day: japanDay(now()) };
+      shown.index += 1;
+      if (shown.index === shown.pages.length) {
+        shown.pages.push(queue.shift());
+        markSeen(shown.pages[shown.index].people);
+      }
       render();
     }
 
@@ -116,15 +125,16 @@
         for (let scale = 0.95; name.scrollWidth > name.clientWidth && scale > 0.4; scale -= 0.05) name.style.fontSize = `${size * scale}px`;
       }
     }
-    function show({ day, people }, { onNext = null, onClose }) {
-      const still = Boolean(band); // 続きに替えるときは、出てくる動きを付けない。
+    function show({ day, people }, { onPrevious = null, onNext = null, onClose }) {
+      const still = Boolean(band); // ページを替えるときは、出てくる動きを付けない。
       hide();
       band = document.createElement("div");
       band.className = "friend-news";
       band.classList.toggle("is-still", still);
       add(band, "span", "friend-news-cover"); // 絵の中の文字の、帯からはみ出す所を隠す。
       const box = add(band, "div", "friend-news-box");
-      box.classList.toggle("is-many", people.length > 1);
+      box.classList.toggle("is-many", people.length > 1 || Boolean(onPrevious || onNext)); // 矢印があるときは、1人でも小さい顔で並べ、矢印の場所を空ける。
+      band.classList.toggle("is-both", Boolean(onPrevious && onNext));
       box.setAttribute("role", "status");
       const list = add(box, "span", "friend-news-people");
       for (const { nickname, person } of people) {
@@ -144,6 +154,7 @@
         element.setAttribute("aria-label", label);
         element.addEventListener("click", onClick);
       };
+      if (onPrevious) button("friend-news-previous", "まえの おともだち", onPrevious);
       if (onNext) button("friend-news-next", "つぎの おともだち", onNext);
       button("friend-news-close", "おしらせを とじる", onClose);
       document.querySelector("#start-screen .start-layer .top-player-avatar").before(band);
@@ -170,8 +181,8 @@
       if (started && !top) { root.clearInterval(timer); view.hide(); } // 本物と同じく、トップ画面を離れたら消す。
       if (started || !top || !root.document.getElementById("startup-loader").hidden) return;
       started = true;
-      const next = () => view.show(pages.shift(), { onNext: pages.length ? next : null, onClose: view.hide });
-      next();
+      const show = (index) => view.show(pages[index], { onPrevious: index ? () => show(index - 1) : null, onNext: index < pages.length - 1 ? () => show(index + 1) : null, onClose: view.hide });
+      show(0);
     }, 500);
   }
 

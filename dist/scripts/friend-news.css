@@ -39,20 +39,24 @@
 .friend-news-box:not(.is-many) .friend-news-name::after { content:" が"; color:#10194c; font-size:29px; white-space:pre; }
 .friend-news-box:not(.is-many) .friend-news-message { grid-column:2; }
 /* 2〜4人：顔と名前を並べ、いちばん下に文。4人のとき（3人でも入りきらないとき）は、下に伸びて3行になる。 */
-.is-many { flex-direction:column; gap:4px; padding-block:9px; }
-.is-many .friend-news-people { flex-wrap:wrap; justify-content:center; gap:4px 30px; max-width:100%; }
+.is-many { flex-direction:column; gap:4px; padding:9px 38px; }
+.is-many .friend-news-people { flex-wrap:wrap; justify-content:center; gap:4px 24px; max-width:100%; }
 .is-many .friend-news-people:has(:nth-child(4)) { display:grid; grid-template-columns:auto auto; }
-.is-many .friend-news-person { gap:10px; max-width:312px; font-size:39px; }
+.is-many .friend-news-person { gap:10px; max-width:302px; font-size:37px; }
 .is-many .friend-news-face { width:64px; height:64px; border-width:3px; }
 .is-many .friend-news-message { font-size:33px; }
-/* 続きがあるとき：合体研究所の博士のせりふと同じ、下向きの矢印。帯のどこを押してもよい。 */
+/* 前や続きがあるとき：文の左に上向き、右に下向きの矢印（合体研究所の博士のせりふと同じ形）。
+   矢印が1つなら帯のどこを押してもよい。両方あるときは、左半分が前、右半分が続き。 */
 .friend-news button { position:absolute; margin:0; padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; }
-.friend-news .friend-news-next { inset:0; border-radius:46px; }
-.friend-news-next::after { content:""; position:absolute; right:34px; bottom:20px; border:solid transparent; border-width:24px 17px 0; border-top-color:#ff7a00; animation:friend-news-next .5s infinite alternate; }
-@keyframes friend-news-next { to { transform:translateY(7px); } }
-/* ×は右上の角に。名前と重ならないように、角に半分かける。色はアプリのほかの×と同じ赤。押せる範囲は見た目より広い。 */
-.friend-news .friend-news-close { right:-34px; top:-34px; width:84px; height:84px; }
-.friend-news-close::before { content:""; position:absolute; inset:14px; box-sizing:border-box; border:5px solid #fff; border-radius:50%; background:#e23b32; box-shadow:0 3px 8px rgba(9,19,61,.5); }
-.friend-news-close::after { content:""; position:absolute; inset:29px; background:linear-gradient(45deg,transparent 41%,#fff 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,#fff 41% 59%,transparent 59%); }
+.friend-news :is(.friend-news-previous,.friend-news-next) { inset:0; border-radius:46px; }
+.friend-news.is-both .friend-news-previous { right:50%; }
+.friend-news.is-both .friend-news-next { left:50%; }
+:is(.friend-news-previous,.friend-news-next)::after { content:""; position:absolute; bottom:22px; border:solid transparent; animation:friend-news-next .5s infinite alternate; }
+.friend-news-previous::after { left:42px; border-width:0 17px 24px; border-bottom-color:#ff7a00; }
+.friend-news-next::after { right:42px; border-width:24px 17px 0; border-top-color:#ff7a00; }
+@keyframes friend-news-next { to { transform:translateY(5px); } }
+/* ×は枠の中の右上に、薄いグレーで小さく。押さなくてよいものなので、目立たせない（Kimi決定）。押せる範囲は見た目より広い。 */
+.friend-news .friend-news-close { right:0; top:0; width:72px; height:68px; }
+.friend-news-close::after { content:""; position:absolute; right:22px; top:20px; width:22px; height:22px; background:linear-gradient(45deg,transparent 44%,#a7abb8 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#a7abb8 44% 56%,transparent 56%); }
 .friend-news.is-still { animation:none; }
-@media (prefers-reduced-motion:reduce) { .friend-news,.friend-news-next::after { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .friend-news,:is(.friend-news-previous,.friend-news-next)::after { animation:none; } }

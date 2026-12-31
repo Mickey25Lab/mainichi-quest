@@ -12,7 +12,7 @@ function setup({ days = {} } = {}) {
   const create = () => createFriendNews({
     storage: s.storage, now: () => s.time, questClearDay: (id) => s.days[id] ?? null, recorder: { recordSaveFailure: () => { s.failures += 1; } },
     api: async (method, path, body) => { s.calls.push([method, path, body?.day]); if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail }); return { news: s.news }; },
-    view: { show: (group, { onNext, onClose }) => { s.visible = group; s.next = onNext; s.close = onClose; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
+    view: { show: (group, { onPrevious, onNext, onClose }) => { s.visible = group; s.previous = onPrevious; s.next = onNext; s.close = onClose; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
   });
   let app = create();
   s.report = (...ids) => app.report(ids);
@@ -113,6 +113,25 @@ test("矢印は続きがあるときだけ。押さずに離れたら、見て�
   await s.run("a", 2);
   assert.equal(s.shown.at(-1), "today:5");
   assert.equal(s.next, null);
+});
+
+test("上向きの矢印で前のページに戻れる。最初は下だけ、真ん中は両方、最後は上だけ", async () => {
+  const s = setup();
+  s.news = Array.from({ length: 9 }, (_, index) => item(String(index + 1)));
+  await s.run("a", 3);
+  const now = () => [s.visible.people[0].nickname, Boolean(s.previous), Boolean(s.next)];
+  assert.deepEqual(now(), ["1", false, true]);
+  s.next(); assert.deepEqual(now(), ["5", true, true]);
+  assert.equal(s.state().a.seen.length, 8);
+  s.previous(); assert.deepEqual(now(), ["1", false, true]);
+  s.next(); s.next(); assert.deepEqual(now(), ["9", true, false]);
+  s.news.push(item("10")); // 前のページを見ている間に増えても、いちばん後ろに足す
+  s.previous();
+  await s.run("a", 60);
+  assert.deepEqual(now(), ["5", true, true]);
+  s.next(); s.next(); assert.deepEqual(now(), ["10", true, false]);
+  await s.run(null); await s.run("a", 100);
+  assert.equal(s.visible, null);
 });
 
 test("×を押したら消え、続きの人の分も、もう出ない。新しく終わった人は出る", async () => {
