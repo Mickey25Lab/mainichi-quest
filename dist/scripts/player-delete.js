@@ -1,5 +1,5 @@
 /* MQ-160：プレイヤーを、この端末とクラウドの両方から消す。消したら戻せない。
-   入口は、開発者ツールの「プレイヤーを消す」だけ。名前を入力して確かめた後にだけ消す。
+   入口は、開発者ツールの「プレイヤーを消す」だけ。名前を入力し、最後の確認でもう一度「本当に消す」を押した後にだけ消す。
    順番：先にクラウドの記録を消し、成功してから端末の記録を消す。通信できないときは、何も消さない。
    端末の記録は、消す子の分だけを消す。途中で失敗したら、消す前の状態に戻す。
    子どもの名前・IDを、記録（コンソール）にも通信にも残さない（通信で使うのは、URLに入る子どものIDだけ）。 */
@@ -290,9 +290,17 @@
       const confirm = h("button", { type: "submit", id: "player-delete-confirm", textContent: "消す", disabled: true });
       const cancel = h("button", { type: "button", id: "player-delete-cancel", textContent: "やめる" });
       const selectRow = h("div", { id: "player-delete-select-row" }, h("label", { htmlFor: "player-delete-select", textContent: "消すプレイヤー" }), select);
-      const card = h("form", { className: "profile-card admin-card player-delete-card", noValidate: true },
-        h("h2", { id: "player-delete-title", textContent: "プレイヤーを消す" }), selectRow, lead, list, warning, label, input, error,
+      const entry = h("div", { id: "player-delete-entry" }, h("h2", { id: "player-delete-title", textContent: "プレイヤーを消す" }), selectRow, lead, list, warning, label, input, error,
         h("div", { className: "admin-confirm-actions" }, confirm, cancel));
+      // 最後の確認。「消す」を続けて2回押しても消えないよう、同じ場所には「やめる」を置く。
+      const finalTitle = h("h2", { id: "player-delete-final-title" });
+      const finalLead = h("p", { id: "player-delete-final-lead" });
+      const finalCancel = h("button", { type: "button", id: "player-delete-final-cancel", textContent: "やめる" });
+      const finalConfirm = h("button", { type: "button", id: "player-delete-final-confirm" });
+      const final = h("div", { id: "player-delete-final", hidden: true }, finalTitle, finalLead,
+        h("p", { id: "player-delete-final-warning" }, h("strong", { textContent: "消すと、もとに戻せません。" })),
+        h("div", { className: "admin-confirm-actions" }, finalCancel, finalConfirm));
+      const card = h("form", { className: "profile-card admin-card player-delete-card", noValidate: true }, entry, final);
       const overlay = h("div", { className: "profile-overlay", id: "player-delete-overlay", hidden: true }, card);
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
@@ -303,8 +311,15 @@
       let deviceOnly = false; // クラウドを消せないと分かり、「この端末の記録だけ」を確かめている間だけ true
       let busy = false;
       const matches = () => Boolean(target) && sameName(input.value, target.displayName);
-      const refresh = () => { confirm.disabled = busy || !matches(); cancel.disabled = busy; select.disabled = busy; input.disabled = busy; };
+      const refresh = () => { confirm.disabled = busy || !matches(); cancel.disabled = busy; select.disabled = busy; input.disabled = busy;
+        finalConfirm.disabled = busy; finalCancel.disabled = busy; };
+      function showFinal(visible) {
+        final.hidden = !visible;
+        entry.hidden = visible;
+        overlay.setAttribute("aria-labelledby", visible ? "player-delete-final-title" : "player-delete-title");
+      }
       function render() {
+        showFinal(false);
         error.textContent = "";
         try { target = deleter.describe(select.value); } catch { target = null; error.textContent = TEXT.broken; }
         const name = target?.displayName ?? "";
@@ -342,14 +357,24 @@
       }
       open.addEventListener("click", show);
       cancel.addEventListener("click", close);
+      finalCancel.addEventListener("click", close);
       overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
       select.addEventListener("change", () => { deviceOnly = false; input.value = ""; render(); });
       input.addEventListener("input", () => { error.textContent = ""; refresh(); });
-      card.addEventListener("submit", async (event) => {
+      // 1回目の「消す」では、何も消さずに最後の確認を出す。
+      card.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (busy || !matches()) return;
+        if (busy || entry.hidden || !matches()) return;
+        finalTitle.textContent = `本当に「${target.displayName}」を消しますか？`;
+        finalLead.textContent = deviceOnly ? "この端末にある記録が、すべて消えます。" : "これまでの学習の記録と、集めたのりものが、\nすべて消えます。";
+        finalConfirm.textContent = "本当に消す";
+        showFinal(true);
+        finalCancel.focus();
+      });
+      finalConfirm.addEventListener("click", async () => {
+        if (busy || final.hidden || !matches()) return;
         busy = true;
-        error.textContent = "";
+        finalConfirm.textContent = "消しています…";
         refresh();
         let result;
         try {
@@ -358,7 +383,7 @@
           result = { status: "broken" };
         }
         if (result.status === "deleted") {
-          lead.textContent = "消しました。";
+          finalLead.textContent = "消しました。";
           root.location.reload();
           return;
         }

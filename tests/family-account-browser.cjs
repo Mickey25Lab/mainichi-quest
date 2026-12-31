@@ -668,14 +668,22 @@ test("プレイヤーを消すと、端末とクラウドの両方から消え�
   // 通信できないときは、端末の記録も消さず、理由を表示する。
   apiDown = true;
   t.after(() => { apiDown = false; });
+  const finalConfirm = page.locator("#player-delete-final-confirm");
   await confirm.click();
+  // 最後の確認。ここまでは、何も消していない。
+  assert.equal(await page.locator("#player-delete-final-title").textContent(), "本当に「そら」を消しますか？");
+  await shotDialog("6-final");
+  assert.deepEqual(await storage(page), before);
+  assert.equal(cloudRows(DB, sora.id).save_links, 1);
+  await finalConfirm.click();
   await page.locator("#player-delete-error", { hasText: "通信できなかったので、何も消していません" }).waitFor();
   await shotDialog("4-offline");
   assert.deepEqual(await storage(page), before);
   assert.equal(cloudRows(DB, sora.id).save_links, 1);
   apiDown = false;
 
-  await Promise.all([page.waitForEvent("load"), confirm.click()]);
+  await confirm.click();
+  await Promise.all([page.waitForEvent("load"), finalConfirm.click()]);
   await page.locator("#start-screen.active").waitFor();
   await ready(page);
   // クラウド：そらの控えは1行も残らない。子どもの登録と、うみの控えはそのまま。
@@ -767,14 +775,18 @@ test("別の端末に移った子は、古い端末では端末の記録だけ�
   await first.locator("#player-delete-select").selectOption(soraLocal);
   await first.locator("#player-delete-name").fill("そら");
   const confirm = first.locator("#player-delete-confirm");
+  const finalConfirm = first.locator("#player-delete-final-confirm");
   await confirm.click();
+  await finalConfirm.click();
   // 1回目は何も消さず、消せる範囲を説明して、選び直してもらう。
   await first.locator("#player-delete-lead", { hasText: "いま別の端末で遊んでいます" }).waitFor();
   assert.equal(await confirm.textContent(), "この端末の記録だけ消す");
   if (process.env.SHOTS) await first.screenshot({ path: path.join(process.env.SHOTS, "mq160-5-device-only.png") });
   assert.deepEqual(await storage(first), before);
   assert.equal(JSON.stringify(serverDb.sqlite.prepare("SELECT * FROM saves WHERE user_id = ?").all(sora.id)), cloudBefore);
-  await Promise.all([first.waitForEvent("load"), confirm.click()]);
+  await confirm.click();
+  assert.match(await first.locator("#player-delete-final-lead").textContent(), /この端末にある記録/);
+  await Promise.all([first.waitForEvent("load"), finalConfirm.click()]);
   await first.locator("#start-screen.active").waitFor();
   const after = await storage(first);
   assert.deepEqual(players(after).map((item) => item.displayName), ["うみ"]);
