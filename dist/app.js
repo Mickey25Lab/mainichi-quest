@@ -56,7 +56,7 @@
   // else looks them up. The markup (including whitespace) is kept identical to
   // the buttons that used to be written by hand in index.html.
   function modeSelectButtonsMarkup(definitions) {
-    const spans = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span><span class="mode-select-energy"></span>';
+    const spans = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span>';
     return "\n" + definitions.map((mode) => {
       const lesson = mode.phonicsLesson ? ` data-phonics-lesson="${mode.phonicsLesson}"` : "";
       const open = `<button class="mode-select-choice mode-select-${mode.look}" id="mode-select-${mode.button}" type="button" data-mode="${mode.id}"${lesson}>`;
@@ -82,12 +82,6 @@
   const wordLessonPartOf = (modeId) => modeDefinitionById.get(modeId)?.wordLessonPart;
   // The mode of the play screen before one has been chosen.
   const defaultGameModeId = "normal";
-  const parentEnergyLevels = Object.freeze([
-    Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
-    Object.freeze({ id:"small", label:"小" }),
-    Object.freeze({ id:"medium", label:"中" }),
-    Object.freeze({ id:"large", label:"大" })
-  ]);
   const screens = ["start-screen", "mode-select-screen", "phonics-intro-screen", "phonics-youtube-screen", "phonics-words-screen", "word-lesson-screen", "dolch-test-screen", "english-talk-screen", "play-screen", "transition-screen", "reward-screen", "result-screen", "collection-screen", "collection-detail-screen"];
   const fanfareSoundPaths = ["./assets/audio/correct-grand-fanfare.wav", "./assets/audio/correct-arcade-celebration.wav", "./assets/audio/correct-applause-cheer.wav"];
   const startSoundPath = "./assets/audio/warizan-start-powerup.wav";
@@ -1458,7 +1452,7 @@
   const phonicsYoutube = {
     player: null, apiPromise: null, checkpointPollId: 0,
     started: false, ready: false, autoStartPending: false,
-    frameIndex: 0, pass: "first", activeModeId: null, backgroundPath: null, rewardAlmostZero: false,
+    frameIndex: 0, pass: "first", activeModeId: null, backgroundPath: null,
     introMinimumElapsed: false, introTimerId: 0,
     countdownTimerId: 0, countdownValue: 0
   };
@@ -1748,10 +1742,6 @@
     phonicsYoutube.activeModeId = modeId;
     const introRequestId = ++visualRequestId;
     beginDailyMissionAttempt(modeId);
-    const missionAtStart = missionOverview();
-    phonicsYoutube.rewardAlmostZero = missionAtStart.allComplete
-      && missionAtStart.freePlayEnabled
-      && missionAtStart.freePlayEnergyMode === "almost-zero";
     phonicsYoutube.introMinimumElapsed = false;
     clearPhonicsIntroTimer();
     $("phonics-intro-kicker").textContent = activePhonicsYoutubeLesson.title.replace(/（.*$/, "");
@@ -3984,12 +3974,6 @@
       startTimer();
     });
   }
-  const childEnergyPresentation = Object.freeze({
-    "almost-zero": Object.freeze({ label:"ほんのちょっと", multiplier:.2, level:1 }),
-    small: Object.freeze({ label:"ちょっと", multiplier:.6, level:2 }),
-    medium: Object.freeze({ label:"ふつう", multiplier:1, level:3 }),
-    large: Object.freeze({ label:"いっぱい", multiplier:1.6, level:4 })
-  });
 
   function activeLearningSettings() {
     const profileId = profileStore.getActiveProfileId();
@@ -4027,18 +4011,14 @@
       const target = normalizedMissionTarget(settings, mode.id);
       const completed = qaDailyBonusScenario() ? target : Math.max(0, Number(mission.completedCounts?.[mode.id]) || 0);
       const remaining = Math.max(0, target - completed);
-      const energyId = childEnergyPresentation[settings.energyMultipliers?.[mode.id]]
-        ? settings.energyMultipliers[mode.id]
-        : "medium";
-      return { ...mode, target, completed, remaining, energyId };
+      return { ...mode, target, completed, remaining };
     }).filter((item) => item.target > 0);
     return {
       settings,
       mission,
       items,
       allComplete: items.length > 0 && items.every((item) => item.remaining === 0),
-      freePlayEnabled: settings.freePlayEnabled === true,
-      freePlayEnergyMode: settings.freePlayEnergyMode === "almost-zero" ? "almost-zero" : "normal"
+      freePlayEnabled: settings.freePlayEnabled === true
     };
   }
 
@@ -4074,11 +4054,6 @@
       remaining.innerHTML = completed
         ? '<strong class="mode-select-done-text">できた！</strong>'
         : `<span class="mode-select-remaining-prefix">あと</span><strong class="mode-select-remaining-number">${item.remaining}</strong><span class="mode-select-remaining-suffix">回</span>`;
-      const energy = button.querySelector(".mode-select-energy");
-      const presentation = childEnergyPresentation[freePlayActive && overview.freePlayEnergyMode === "almost-zero" ? "almost-zero" : item.energyId];
-      energy.className = `mode-select-energy energy-level-${presentation.level}`;
-      energy.innerHTML = `<i aria-hidden="true"></i><span>${presentation.label}</span>`;
-      energy.setAttribute("aria-label", `エネルギーのたまりやすさ ${presentation.label}`);
     });
     const banner = $("mode-select-mission-complete");
     banner.hidden = !overview.allComplete;
@@ -4157,19 +4132,6 @@
     profileStore.setDailyMission(mission);
     if (isFinal) lastDailyMissionCompletion = { date: attempt.date, profileId: attempt.profileId, mode };
     return isFinal;
-  }
-
-  function energyPresentationForMode(mode) {
-    const settings = activeLearningSettings();
-    const overview = missionOverview();
-    if (overview.allComplete && overview.freePlayEnabled && overview.freePlayEnergyMode === "almost-zero") return childEnergyPresentation["almost-zero"];
-    return childEnergyPresentation[settings.energyMultipliers?.[mode]] || childEnergyPresentation.medium;
-  }
-
-  function scaledEnergyGain(baseAmount, mode = state.mode) {
-    const amount = Number(baseAmount) || 0;
-    if (amount <= 0) return 0;
-    return Math.max(1, Math.round(amount * energyPresentationForMode(mode).multiplier));
   }
 
   function questBonusAvailable() {
@@ -5579,8 +5541,7 @@
       }
     } else if (!isBeastEnergyFull(progress)) {
       const assistedOrPenalized = question.hintUsed || question.hadWrong || question.progressPenalty;
-      const baseEnergyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
-      energyGain = scaledEnergyGain(baseEnergyGain, state.mode);
+      energyGain = assistedOrPenalized ? 1 : question.kind === "multiplication2x2" ? 5 : 3;
       if (roundTransaction) roundTransaction.incubatorEarned += energyGain;
       const timeBonus = getTimeBonusForCorrect(question);
       // Time-qualified answers earn pink time energy, never an extra blue +1.
@@ -6835,9 +6796,7 @@
   }
   function phonicsGrowthAmounts() {
     if (questBonusSelecting) return { friendship:5, energy:9 + (dailyMissionState().questRewardLevel || levelSystem.levelAt(profileStore.getPointLedger()?.total || 0)) };
-    return phonicsYoutube.rewardAlmostZero
-      ? { friendship:1, energy:5 }
-      : { friendship:5, energy:15 };
+    return { friendship:5, energy:15 };
   }
   function phonicsGrowthAmountLabel(vehicleIndex) {
     const progress = vehicleProgress(vehicleIndex);
@@ -9880,8 +9839,6 @@
       && settings.dailyTargetCounts?.[modeId] === undefined
       && settings.enabledModes?.[modeId] === undefined;
     const settingsKey = legacyPhonicsSetting ? "phonics" : modeId;
-    const storedEnergy = settings.energyMultipliers?.[settingsKey];
-    const energy = parentEnergyLevels.some((level) => level.id === storedEnergy) ? storedEnergy : "medium";
     const rawTarget = Number(settings.dailyTargetCounts?.[settingsKey]);
     const hasStoredTarget = Number.isInteger(rawTarget);
     // Newly introduced modes must not silently add a daily requirement to existing children.
@@ -9892,7 +9849,7 @@
     const target = hasStoredTarget
       ? Math.max(0, Math.min(9, rawTarget))
       : settings.enabledModes?.[settingsKey] === false || newModeUnconfigured ? 0 : 1;
-    return { enabled: target > 0, energy, target };
+    return { enabled: target > 0, target };
   }
 
   function cloneParentSettings(settings) {
@@ -9985,23 +9942,7 @@
       plus.addEventListener("click", () => changeParentTarget(mode.id, 1));
       target.append(minus, value, plus);
 
-      const energy = document.createElement("div");
-      energy.className = "parent-energy-options";
-      energy.setAttribute("aria-label", mode.label + "のエネルギー");
-      parentEnergyLevels.forEach((level) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = level.label;
-        button.dataset.energy = level.id;
-        button.disabled = !current.enabled;
-        const selected = current.energy === level.id;
-        button.classList.toggle("selected", selected);
-        button.setAttribute("aria-pressed", String(selected));
-        button.addEventListener("click", () => setParentEnergy(mode.id, level.id));
-        energy.append(button);
-      });
-
-      row.append(name, target, energy);
+      row.append(name, target);
       container.append(row);
     });
   }
@@ -10009,18 +9950,10 @@
   function renderParentFreePlaySettings() {
     const settings = parentDraftForProfile(parentSettingsProfileId);
     const enabled = settings?.freePlayEnabled === true;
-    const energyMode = settings?.freePlayEnergyMode === "almost-zero" ? "almost-zero" : "normal";
     const toggle = $("parent-free-play-toggle");
     toggle.setAttribute("aria-checked", String(enabled));
     toggle.querySelector("span").textContent = enabled ? "ON" : "選択";
     $("qa-scenarios").hidden = !enabled;
-    const options = $("parent-free-play-energy");
-    options.hidden = !enabled;
-    options.querySelectorAll("[data-free-play-energy]").forEach((button) => {
-      const selected = button.dataset.freePlayEnergy === energyMode;
-      button.classList.toggle("selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
   }
 
   function updateParentDraftModeSetting(modeId, updater) {
@@ -10030,15 +9963,9 @@
     const next = updater(current);
     for (const id of [modeId, mergedModeIds[modeId]].filter(Boolean)) {
       settings.enabledModes[id] = next.target > 0;
-      settings.energyMultipliers[id] = next.energy;
       settings.dailyTargetCounts[id] = next.target;
     }
     renderParentModeSettings();
-  }
-
-  function setParentEnergy(modeId, energy) {
-    if (!parentEnergyLevels.some((level) => level.id === energy)) return;
-    updateParentDraftModeSetting(modeId, (current) => ({ ...current, energy }));
   }
 
   function changeParentTarget(modeId, delta) {
@@ -10448,12 +10375,6 @@
     settings.freePlayEnabled = settings.freePlayEnabled === false;
     renderParentFreePlaySettings();
   });
-  document.querySelectorAll("[data-free-play-energy]").forEach((button) => button.addEventListener("click", () => {
-    const settings = parentDraftForProfile(parentSettingsProfileId);
-    if (!settings) return;
-    settings.freePlayEnergyMode = button.dataset.freePlayEnergy;
-    renderParentFreePlaySettings();
-  }));
   $("admin-viewport-diagnostics-toggle").addEventListener("click", toggleViewportDiagnostics);
   $("admin-bgm-diagnostics-toggle").addEventListener("click", toggleBgmDiagnostics);
   $("parent-reenable-collection").addEventListener("click", reenableTopCollectionForActiveProfile);
