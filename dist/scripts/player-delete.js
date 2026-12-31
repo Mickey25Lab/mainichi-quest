@@ -91,9 +91,9 @@
       for (const key of keysRemovedWithPlayer(profileId)) if (storage.getItem(key) !== null) changes.set(key, null);
 
       // みんなで1つの保存に入っている記録は、この子の分だけを抜く。
-      const requests = parse(storage.getItem(storageKey.vehicleRequests));
-      if (Array.isArray(requests) && requests.some((row) => row?.profileId === profileId)) {
-        changes.set(storageKey.vehicleRequests, JSON.stringify(requests.filter((row) => row?.profileId !== profileId)));
+      for (const key of [storageKey.vehicleRequests, storageKey.vehicleRequestPending]) {
+        const rows = parse(storage.getItem(key));
+        if (Array.isArray(rows) && rows.some((row) => row?.profileId === profileId)) changes.set(key, JSON.stringify(rows.filter((row) => row?.profileId !== profileId)));
       }
       const genders = parse(storage.getItem(storageKey.familyGenders));
       if (isObject(genders?.genders) && has(genders.genders, profileId)) {

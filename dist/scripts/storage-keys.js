@@ -30,7 +30,7 @@
       key: (profileId, part) => "mq.dolch-test.v1." + encodeURIComponent(profileId) + part },
     learningRecords: { owner: "child", onDelete: "remove", key: (profileId) => APP_PREFIX + "learning-records-v1:" + encodeURIComponent(profileId) }, // 学習の記録（1問ずつの答え）
     vehicleRequests: { owner: "child", onDelete: "custom", key: "maique:vehicle-requests-v1" }, // のりもののリクエスト（全員分の行）
-    vehicleRequestPending: { owner: "child", onDelete: "keep", key: "maique:vehicle-request-pending-v1" }, // リクエストの画面をまだ出していない子と日付（プロフィールIDと日付だけ）
+    vehicleRequestPending: { owner: "child", onDelete: "custom", key: "maique:vehicle-request-pending-v1" }, // リクエストの画面をまだ出していない子と日付（プロフィールIDと日付だけ）
 
     // --- おうちのアカウント ---
     familyLinks: { owner: "child", onDelete: "custom", key: "mq-family:links-v1" }, // クラウドの子どもと、端末のプレイヤーの対応
