@@ -119,10 +119,12 @@
       </div>
     </section>
 
-    <div class="level-up-overlay" id="level-up-overlay" role="dialog" aria-modal="true" aria-labelledby="level-up-heading" hidden>
+    <div class="level-up-overlay" id="level-up-overlay" role="dialog" aria-modal="true" aria-labelledby="level-up-heading" aria-describedby="level-up-reason" hidden>
+      <div class="level-up-frame">
       <div class="level-up-rays" aria-hidden="true"></div>
       <div class="level-up-confetti" id="level-up-confetti" aria-hidden="true"></div>
       <div class="level-up-stage">
+        <p class="level-up-heading level-up-reason" id="level-up-reason"></p>
         <p class="level-up-heading" id="level-up-heading">LEVEL UP!</p>
         <div class="level-up-podium" aria-hidden="true"></div>
         <div class="level-up-old-avatar"><img id="level-up-old-avatar" width="512" height="724" decoding="sync" alt="" hidden></div>
@@ -130,10 +132,12 @@
         <svg class="level-up-arrow" viewBox="0 0 190 150" aria-hidden="true"><path d="M5 50H105V8L185 75L105 142V100H5Z"/></svg>
         <div class="level-up-new-avatar"><img id="level-up-new-avatar" width="512" height="724" decoding="sync" alt="" hidden><canvas id="level-up-new-blink" aria-hidden="true" hidden></canvas></div>
         <div class="level-up-flash" aria-hidden="true"></div>
-        <p class="level-up-number"><span>Level</span> <strong id="level-up-to">2</strong></p>
+        <div class="level-up-sparks" id="level-up-sparks" aria-hidden="true"></div>
+        <p class="level-up-number"><img loading="lazy" src="./assets/ui/level-up/level-emblem.svg" width="440" height="360" decoding="async" alt=""><span>LEVEL</span> <strong id="level-up-to">2</strong></p>
         <p class="level-up-new-title" id="level-up-new-title"></p>
         <p id="level-up-capsule-award" class="level-up-capsule-award" hidden></p>
         <button id="level-up-close" type="button">ぼうけんをつづける！</button>
+      </div>
       </div>
     </div>
     <section class="screen mode-select-screen" id="mode-select-screen" aria-label="学習モードを選ぶ">
@@ -431,16 +435,17 @@
           <button class="collection-close-icon" id="collection-item-exit" type="button" aria-label="コレクションを見るのをやめる"><span aria-hidden="true"></span></button>
           <button class="collection-back-icon" id="collection-item-back" type="button" aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button>
           <div class="collection-item-panel" id="collection-item-panel">
-            <h3>アイテム</h3>
-            <img loading="lazy" class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt="">
-            <h4>エネルギーカプセル <span id="collection-item-owned"></span></h4>
-            <p>好きなのりものにエネルギーを20チャージ！</p>
+            <h3>エネルギーカプセル</h3>
+            <div class="collection-item-stock"><img loading="lazy" class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt=""><strong><span id="collection-item-owned"></span>こ</strong></div>
+            <p class="collection-item-effect">すきな のりものに エネルギーを <b data-capsule-amount>20</b> チャージ！</p>
+            <p class="collection-item-rule" id="collection-item-rule"></p>
             <p id="collection-item-status" aria-live="polite"></p>
             <button type="button" id="collection-item-use">つかう</button>
           </div>
           <div class="answer-confirm-card quit-confirm-card collection-capsule-intro" id="collection-item-target-panel" hidden>
             <h2>どののりものにチャージする？</h2>
-            <p>エネルギーを20チャージ！</p>
+            <p>エネルギーを <b data-capsule-amount>20</b> チャージ！</p>
+            <p class="collection-capsule-note">まんたんを こえた エネルギーは きえるよ。<br>のこりが すくなすぎる のりものに<br>つかうときは ちゅうい！</p>
             <div class="answer-confirm-actions quit-confirm-actions">
               <button type="button" class="quit-confirm-cancel" id="collection-item-cancel">やめる</button>
               <button type="button" class="quit-confirm-continue" id="collection-item-select-start">のりものを<br>えらぶ</button>
@@ -467,6 +472,7 @@
             </div>
           </div>
         </div>
+        <div class="collection-capsule-tray" id="collection-capsule-tray"><img src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt=""><span>エネルギーを <b data-capsule-amount>20</b> チャージ！</span></div>
         <p class="collection-item-toast" id="collection-item-toast" role="status" hidden></p>
         <div class="collection-grid" id="collection-grid"></div>
         <div class="collection-category-scene" id="collection-category-scene" hidden>
@@ -830,6 +836,7 @@
   })();
   </script>
   <script src="./scripts/level-system.js"></script>
+  <script src="./scripts/energy-capsule.js"></script>
   <script src="./scripts/player-avatar.js"></script>
   <script src="./scripts/avatar-blink.js"></script>
   <script src="./scripts/level-up-notice.js"></script>

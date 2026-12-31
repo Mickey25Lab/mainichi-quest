@@ -1,4 +1,7 @@
 // Each scenario runs in a fresh synthetic browser profile.
+// ムービーの画面の形。窓の中に収まる最大の4:3で、真ん中にあること。
+const movieShape=element=>{const r=element.getBoundingClientRect(),near=(a,b)=>Math.abs(a-b)<=1;
+  return {fills:near(r.width,innerWidth)||near(r.height,innerHeight),centred:near(r.left+r.right,innerWidth)&&near(r.top+r.bottom,innerHeight),ratio:Math.round(r.width/r.height*1000)/1000};};
 async function start(page, url) {
   await page.goto(url, {waitUntil:"domcontentloaded"});
   if (await page.locator("#profile-setup-overlay").isVisible()) {
@@ -11,6 +14,8 @@ async function start(page, url) {
   await page.evaluate(() => window.MQFusionLab && window.MQProfileStorage.createProfileStorage(localStorage).setFusionLab(window.MQFusionLab.invite()));
   // 週1回の操作説明（MQ-58）は collection-guide だけで確かめる。ほかの画面の操作と撮影を止めないため。
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCollectionGuideLastShownJst?.(new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Tokyo"}).format()));
+  // カプセルのお知らせ（MQ-170）は energy-capsule だけで確かめる。
+  await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCapsulePowerUpShownJst?.("2026-12-31"));
 }
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
@@ -1544,7 +1549,22 @@ module.exports = [
       return;
     }
     await settled("level-15");
-    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル +1 ゲット！"]);
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
+    // 画面の形が変わっても、ほかのムービーと同じ4:3のまま真ん中に出す。横長の窓でも、伸びない。
+    const window0=page.viewportSize();
+    // 縦の窓は、今の形のまま確かめる。横から縦に変えると、アプリはiPadの誤った縦の知らせとみなして、横の形を保つため。
+    for(const size of window0.width<window0.height?[window0]:[{width:1900,height:800},window0]){
+      await page.setViewportSize(size);
+      assert.deepEqual(await page.locator(".level-up-frame").evaluate(movieShape),{fills:true,centred:true,ratio:1.333});
+    }
+    // カプセルと「エネルギーカプセル ゲット！」は、エンブレムよりはっきり右に置く（MQ-184）。文字は、いちばん長い称号（右端1010）より右で、画面に収まる。
+    const column=await page.evaluate(()=>{
+      const k=1400/document.querySelector(".level-up-stage").getBoundingClientRect().width,left=document.querySelector(".level-up-stage").getBoundingClientRect().left,award=document.getElementById("level-up-capsule-award"),range=document.createRange();range.selectNodeContents(award);
+      const lines=[...range.getClientRects()].filter(r=>r.width>2),middle=r=>(r.left+r.right)/2*k,emblem=middle(document.querySelector(".level-up-number").getBoundingClientRect());
+      const crosses=id=>{const e=document.getElementById(id);let r=e.getBoundingClientRect();if(id!=="level-up-close"){range.selectNodeContents(e);r=range.getBoundingClientRect();}return lines.some(l=>l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top);};
+      return {shift:middle(award.getBoundingClientRect())-emblem>=120,off:lines.map(r=>Math.round(middle(r)-middle(award.getBoundingClientRect()))).filter(gap=>Math.abs(gap)>1),clear:lines.every(r=>(r.left-left)*k>=1020&&(r.right-left)*k<=1390),crosses:["level-up-new-title","level-up-close"].filter(crosses)};
+    });
+    assert.deepEqual(column,{shift:true,off:[],clear:true,crosses:[]});
     assert.match(await page.locator("#level-up-old-avatar").getAttribute("src"),/Minato-Lv14-front/);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Minato-Lv15-front/);
     // 50の称号がすべて、前の姿の側と新しい姿の側に収まり、重ならない。使う字が、入れた書体に全部ある。
@@ -1553,12 +1573,12 @@ module.exports = [
       const old=document.getElementById("level-up-old-title"),now=document.getElementById("level-up-new-title"),before=[old.innerHTML,now.innerHTML];
       const range=document.createRange(),width=e=>{range.selectNodeContents(e);const r=range.getBoundingClientRect();return [(r.left-stage.left)*k,(r.right-stage.left)*k];};
       for(let level=1;level<=50;level++){
-        old.innerHTML=now.innerHTML=window.MiqueLevelSystem.titleHtml(level);
+        [old,now].forEach(e=>window.MQLevelUpCelebration.showTitle(e,window.MiqueLevelSystem.titleHtml(level)));
         [...now.textContent].forEach(letter=>letters.add(letter));
         const [a,b]=width(old),[c,d]=width(now);
-        if(a<10||b>c||b>500||c<470||d>1390)wrong.push([level,a,b,c,d]);
+        if(a<10||b>c||b>330||c<335||d>1010)wrong.push([level,a,b,c,d]);
       }
-      [old.innerHTML,now.innerHTML]=before;
+      [old,now].forEach((e,i)=>window.MQLevelUpCelebration.showTitle(e,before[i]));
       [...document.getElementById("level-up-capsule-award").textContent+document.getElementById("level-up-close").textContent+"0123456789"].forEach(letter=>letters.add(letter));
       const g=document.createElement("canvas").getContext("2d"),draw=(letter,font)=>{g.canvas.width=g.canvas.height=60;g.font=font;g.fillText(letter,10,45);return g.canvas.toDataURL();};
       const missing=[...letters].filter(letter=>letter.trim()&&draw(letter,'900 28px "Mique Level Up Text",serif')===draw(letter,"900 28px serif"));
@@ -1571,7 +1591,7 @@ module.exports = [
     assert.equal(await acknowledged(),15);
 
     await celebrate(45,85300,true);await settled("level-48");
-    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 45","48","エネルギーカプセル +3 ゲット！"]);
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 45","48","エネルギーカプセル\n3こ ゲット！"]);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Sumire-Lv48-front/);
     await close.click();
     // 動きを減らす設定では、最後の形をすぐに見せる。
@@ -1581,6 +1601,161 @@ module.exports = [
     await close.click();
     assert.equal(await acknowledged(),2);
     await page.emulateMedia({reducedMotion:"no-preference"});
+  }},
+  // MQ-170：レベル5からのカプセルのパワーアップ。お知らせの2ページと、「アイテム」の説明、使った時の量。
+  {id:"energy-capsule", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.evaluate(()=>Boolean(window.MQEnergyCapsule))){await snap("before-capsule","unavailable");return;}
+    // level のプレイヤーで開き直す。acknowledged … お祝いが済んでいるレベル。told … お知らせを見たことがある
+    const open=async(level,{acknowledged=level,told=false}={})=>{
+      await page.evaluate(([level,acknowledged,told])=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage),key=store.keys.profiles;
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})).map((p,i)=>({0:{...p,stage:2,masterMedal:false,energy:3},1:{...p,stage:4,masterMedal:false,energy:70},3:{...p,stage:5,masterMedal:false,energy:60},4:{...p,friendly:false,friendship:2,stage:2,masterMedal:false,energy:0},5:{...p,egg:true,hatched:true,energy:200,fusionEnergy:285}}[i]||p)));
+        store.setTopCollectionLastUsedJst(null);
+        const registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId()),total=window.MiqueLevelSystem.requiredPoints(level);
+        Object.assign(profile,{levelAcknowledged:acknowledged,energyCapsuleAwardedLevel:acknowledged,energyCapsuleCount:10,pointLedger:{schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]}});
+        profile.progress.capsulePowerUpShownJst=told?"2026-12-31":null;
+        localStorage.setItem(key,JSON.stringify(registry));
+      },[level,acknowledged,told]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});
+    };
+    const saved=()=>page.evaluate(()=>{const p=window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile();return {told:Boolean(p.progress.capsulePowerUpShownJst),count:p.energyCapsuleCount,energy:p.progress.rewardProgressPhase1[2].energy};});
+    const news=page.locator("dialog.capsule-news[open]");
+    // レベル5の時だけ実際の時間で見る。ほかの子の時は、同じ動きを終わりまで進める。
+    const still=async level=>{if(level>5)await page.evaluate(()=>document.getAnimations().forEach(a=>{if(a.effect.target?.closest(".capsule-news"))a.finish();}));await page.waitForFunction(()=>document.getAnimations().every(a=>!a.effect.target?.closest(".capsule-news")||a.playState==="finished"));};
+    // はみ出し、重なり、おおわれたボタンがないこと。
+    const fits=(root,parts)=>page.evaluate(([root,parts])=>{
+      const card=document.querySelector(root),box=card.getBoundingClientRect(),wrong=[];
+      if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight||card.scrollHeight>card.clientHeight+1||card.scrollWidth>card.clientWidth+1)wrong.push("card");
+      let last=-Infinity;
+      for(const e of card.querySelectorAll(parts)){
+        if(!e.offsetWidth)continue;
+        const range=document.createRange();range.selectNodeContents(e);const r=range.getBoundingClientRect();
+        if(r.left<box.left||r.right>box.right||r.top<last-2)wrong.push(e.textContent);
+        last=r.bottom;
+      }
+      for(const b of card.querySelectorAll("button")){const r=b.getBoundingClientRect();if(!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))||r.bottom>box.bottom)wrong.push("button");}
+      return wrong;
+    },[root,parts]);
+    const readNews=async(level,amount,bars)=>{
+      await news.waitFor();
+      // 枠は、窓の形によらず4:3の画面の91%。順番に出て、ボタンは最後。
+      const frame=await news.evaluate(e=>({share:Math.round(e.getBoundingClientRect().width/Math.min(innerWidth,innerHeight*4/3)*100),button:getComputedStyle(e.querySelector("button")).visibility}));
+      assert.deepEqual(frame,{share:91,button:"hidden"});
+      await still(level);
+      assert.deepEqual(await news.locator("strong").allTextContents(),["+20","+"+amount]);
+      assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+      await snap("news-level-"+level+"-page-1");
+      await news.getByRole("button",{name:"つぎへ"}).click();await still(level);
+      assert.deepEqual(await news.locator("small").allTextContents(),bars);
+      // 「いまの きみ」は、今のレベルの棒のすぐ上だけに付く。
+      assert.deepEqual(await news.locator(".capsule-news-chart div").evaluateAll(all=>all.filter(e=>e.querySelector("span")).map(e=>e.textContent)),["いまの きみ+"+amount+"レベル "+level]);
+      assert.ok(await news.locator(".capsule-news-panel").evaluate(e=>e.querySelector("span").getBoundingClientRect().top>=e.getBoundingClientRect().top+4),"いまの きみ が切れる");
+      assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+      await snap("news-level-"+level+"-page-2");
+      const before=await saved();
+      assert.equal(before.told,false,"最後まで見るまでは、見たことにしない");
+      await news.getByRole("button",{name:"わかった！"}).click();
+      // お知らせの前からレベル6以上の子には、カプセルを1こだけプレゼントする。
+      if(level>5){
+        await news.getByRole("button",{name:"やった！"}).waitFor();await still(level);
+        assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+        await snap("news-level-"+level+"-gift");
+        assert.deepEqual([(await saved()).told,(await saved()).count],[true,before.count+1]);
+        await news.getByRole("button",{name:"やった！"}).click();
+      }else assert.equal((await saved()).count,before.count);
+      await news.waitFor({state:"detached"});
+      assert.equal((await saved()).told,true);
+    };
+    // すでにレベル5をこえている子には、「はじめる」を押した後に出す。トップ画面では出さない。
+    const begin=async()=>{await page.waitForTimeout(300);assert.equal(await news.count(),0,"トップ画面では出さない");await page.locator("#start-button").click();await page.locator("#mode-select-screen.active").waitFor();};
+    const garage=async()=>{
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+      await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+      await page.locator("#collection-item-button").click();
+      await page.locator(".collection-item-capsule").evaluate(image=>image.decode());
+    };
+    // レベル5になった時は、レベルアップの画面のすぐ後に出る。
+    await open(5,{acknowledged:4});
+    await page.locator("#level-up-close").waitFor();
+    assert.equal(await news.count(),0);
+    await page.waitForFunction(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).every(a=>a.effect.getTiming().iterations===Infinity||a.playState==="finished"));
+    await page.locator("#level-up-close").click();
+    await readNews(5,25,["レベル 5","レベル 6","レベル 7","レベル 10"]);
+    // 自分のレベルの数字で出る。見た後は出ない。
+    await open(50);await begin();
+    await readNews(50,250,["レベル 47","レベル 48","レベル 49","レベル 50"]);
+    await open(14);await begin();
+    await readNews(14,70,["レベル 14","レベル 15","レベル 16","レベル 20"]);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});await page.waitForTimeout(300);
+    await begin();await page.waitForTimeout(300);
+    assert.equal(await news.count(),0,"同じ子には1回だけ");
+    await page.locator("#mode-select-back").click();await page.locator("#start-screen.active").waitFor();
+    await garage();
+    // 個数は、カプセルの絵のすぐ右に大きく出す。
+    assert.equal(await page.locator(".collection-item-stock strong").innerText(),"11こ");
+    assert.ok(await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),art=r(".collection-item-stock img"),count=r(".collection-item-stock strong");return count.left>=art.right&&count.top>=art.top&&count.bottom<=art.bottom;}));
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,p,button"),[]);
+    await snap("item-level-14");
+    await page.locator("#collection-item-use").click();
+    assert.deepEqual(await fits("#collection-item-target-panel","h2,p"),[]);
+    assert.equal(await page.locator("#collection-item-target-panel h2").evaluate(e=>Math.round(e.offsetHeight/parseFloat(getComputedStyle(e).fontSize))),1,"見出しは1行");
+    await snap("item-level-14-choose");
+    await page.locator("#collection-item-select-start").click();
+    // 乗り物を選ぶ画面。「あと○」は仲よしの乗り物に出し、70で届くものだけ紫。下の箱に、たまる量を書く。
+    const badge=index=>page.locator(`#collection-grid .collection-card[data-vehicle="${index}"] .card-bonus-remaining`);
+    assert.deepEqual(await Promise.all([0,1,3,5].map(async i=>[await badge(i).textContent(),await badge(i).evaluate(e=>e.classList.contains("is-reachable"))])),[["あと27",true],["あと30",true],["あと140",false],["あと15",true]]);
+    assert.equal(await badge(4).count(),0,"まだ仲よしでない乗り物には使えない");
+    assert.equal(await badge(3).evaluate(e=>getComputedStyle(e).fontSize),"17px","タイムボーナス・クエスト達成ボーナスの選択と同じ大きさ");
+    assert.equal(await page.locator("#collection-capsule-tray").innerText(),"エネルギーを 70 チャージ！");
+    assert.ok(await page.evaluate(()=>{const box=e=>e.getBoundingClientRect(),tray=box(document.querySelector("#collection-capsule-tray")),clock=box([...document.querySelectorAll("#collection-screen .collection-time-panel")].find(e=>e.offsetWidth));
+      return tray.bottom<=innerHeight&&tray.left>=0&&tray.right<=clock.left&&[...document.querySelectorAll("#collection-grid .collection-card")].every(card=>box(card).bottom<=tray.top);}),"箱がカードや時計に重なる");
+    await snap("item-level-14-vehicles");
+    const before=await saved();
+    const effect=page.locator(".capsule-charge");
+    await page.locator('#collection-grid .collection-card[data-vehicle="2"]').click();
+    await effect.waitFor();
+    const started=Date.now();
+    assert.equal(await page.locator("#collection-grid .card-bonus-remaining").count(),0);
+    // ほかのムービーと同じ4:3の画面で、カードと同じ乗り物が出て、数字がカプセルの量まで増える。
+    assert.deepEqual(await effect.evaluate(movieShape),{fills:true,centred:true,ratio:1.333});
+    assert.deepEqual(await effect.locator(".is-hero img").evaluateAll(all=>all.map(e=>e.src)),await page.locator('#collection-grid .collection-card[data-vehicle="2"] .card-vehicle').evaluateAll(all=>all.map(e=>e.src)));
+    await page.waitForFunction(()=>document.querySelector(".capsule-charge b")?.textContent==="+70");
+    assert.ok(await effect.evaluate(e=>[...e.querySelectorAll("p,.is-gauge")].every(part=>{const r=part.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})),"文字とゲージが画面からはみ出す");
+    const after=await saved();
+    assert.deepEqual([after.energy-before.energy,after.count-before.count],[70,-1]);
+    await effect.waitFor({state:"detached"});
+    assert.ok(Date.now()-started>4000,"動きは約5秒");
+    // 終わったら、すぐにコレクションの画面。ためたカードが光り、知らせの箱は出さない。
+    assert.ok(await page.locator('#collection-grid .collection-card[data-vehicle="2"]').evaluate(e=>e.classList.contains("is-capsule-charged")));
+    assert.equal(await page.locator("#collection-item-toast").isVisible(),false);
+    await snap("item-level-14-charged");
+    // 進化する乗り物は、カプセルが入って光った後に、いつもの獲得の画面へ進む。
+    await page.locator("#collection-item-button").click();await page.locator("#collection-item-use").click();await page.locator("#collection-item-select-start").click();
+    await page.locator('#collection-grid .collection-card[data-vehicle="0"]').click();
+    await effect.waitFor();
+    // チャージの画面は、進化のムービーが上にかぶさるまで残る。途中でガレージを見せない。
+    await page.evaluate(()=>{window.garageSeen=0;const look=()=>{if(document.querySelector("#acquisition-movie"))return;if(!document.querySelector(".capsule-charge"))window.garageSeen+=1;requestAnimationFrame(look);};look();});
+    await page.locator("#acquisition-movie").waitFor({timeout:20000});
+    assert.equal(await page.evaluate(()=>window.garageSeen),0,"チャージとムービーの間にガレージが見える");
+    assert.equal(await effect.count(),0);
+    await page.locator("#reward-screen.active").waitFor({timeout:15000});
+    assert.equal((await saved()).count,9);
+    // レベル4までは今までと同じ20。お知らせは出ない。
+    await open(4);await begin();await page.waitForTimeout(300);
+    assert.equal(await news.count(),0);
+    await page.locator("#mode-select-back").click();await page.locator("#start-screen.active").waitFor();
+    await garage();
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,p,button"),[]);
+    await snap("item-level-4");
+    await open(50,{told:true});await garage();
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,p,button"),[]);
+    await snap("item-level-50");
   }},
   // MQ-142：コレクション上部のプレートとアバター、押すと開くプレイヤー詳細。
   {id:"collection-player", async run({page,url,snap}) {

@@ -367,7 +367,7 @@
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
     mode: defaultGameModeId, longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
-    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
+    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmSilent: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
 
   function emptyVehicleProgress() { return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false }; }
@@ -4218,7 +4218,7 @@
     if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], resumeVehicleRequest);
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -6111,7 +6111,17 @@
       if (run === state.runId && onDone) onDone();
     }
   }
-  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
+  // The pictures for AcquisitionMovie, in the order it numbers them.
+  function acquisitionMoviePaths(vehicleIndex) {
+    return [...[playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
+      superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+      masterMedalArtworkPath].map(path => path(vehicleIndex)),
+      collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
+      collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
+      "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp"];
+  }
+  // onShown: called when the acquisition covers the screen, so the picture before it can go.
+  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null, onShown = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
     const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
@@ -6194,12 +6204,7 @@
     }
     if (useMovie) {
       const k = stage === 1 && kind === "discovery" ? 0 : stage;
-      const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
-        superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
-        masterMedalArtworkPath].map(path => path(vehicleIndex));
-      paths.push(collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
-        collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
-        "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp");
+      const paths = acquisitionMoviePaths(vehicleIndex);
       pauseGameTimer();
       setBackgroundMusicDucked(true);
       $("reward-backplate").hidden = true;
@@ -6209,7 +6214,7 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, onShown, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
           if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;
@@ -6920,7 +6925,7 @@
     video.preload = "auto";
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"contain",objectPosition:"center",pointerEvents:"none"});
     if(protectUnlock){
       // Cover the garage even before the first decoded video frame. Keep the
       // video hidden until it is ready so the browser cannot expose the grid.
@@ -6970,6 +6975,7 @@
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
             video.style.visibility="visible";
+            layer.style.background = "#000"; // Beside the 4:3 movie in a wide or tall window.
             layer.style.opacity = "1";
             // Safari can composite the transparent video layer one frame late.
             // Keep the outgoing scene mounted through the first visible paint.
@@ -7100,13 +7106,7 @@
           }
           updateEgg(card, "card-egg", idx, progress.egg);
           updateCardMode(card, progress);
-          const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
-          if (Number(card.dataset.stage) !== correctStage) {
-            card.dataset.stage = String(correctStage);
-            const art = card.querySelector(".card-vehicle");
-            if (art) art.src = answerArtworkPath(idx,correctStage);
-          }
-          card.querySelector(".card-vehicle")?.classList.toggle("is-pre-friendship",!progress.friendly && correctStage === 2);
+          updateCardArtwork(card, idx, progress);
         }
       });
       sizeCollectionStage();
@@ -7239,6 +7239,7 @@
   let capsuleChoiceDeadline = 0;
   let capsuleCollectionRemainingMs = 0;
   let capsuleToastTimer = null;
+  let capsuleChargeEffect = null;
   function capsuleEligibleIndexes() {
     return collectionDisplayOrder.filter((index) => {
       const progress = vehicleProgress(index);
@@ -7639,8 +7640,15 @@
     $("collection-item-count").textContent = String(count);
     $("collection-item-count").setAttribute("data-empty", String(count === 0));
     $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
-    $("collection-item-owned").textContent = "× " + count;
+    $("collection-item-owned").textContent = String(count);
+    // MQ-170: the numbers on the page are always what the capsule would give right now.
+    const level = currentPlayerLevel();
+    document.querySelectorAll("[data-capsule-amount]").forEach((node) => { node.textContent = String(window.MQEnergyCapsule.amount(level)); });
+    $("collection-item-rule").innerHTML = window.MQEnergyCapsule.ruleHtml(level);
     $("collection-item-use").disabled = !count || !capsuleEligibleIndexes().length;
+  }
+  function currentPlayerLevel() {
+    return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function clearCapsuleChoiceTimer() {
     if (capsuleChoiceTimer !== null) window.clearInterval(capsuleChoiceTimer);
@@ -7650,6 +7658,8 @@
     clearCapsuleChoiceTimer();
     if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
     capsuleToastTimer = null;
+    capsuleChargeEffect?.remove();
+    capsuleChargeEffect = null;
     $("collection-item-toast").hidden = true;
     capsuleSelecting = false;
     $("collection-screen").classList.remove("is-capsule-select");
@@ -7708,33 +7718,18 @@
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
     const progressBefore = state.rewardProgress.map((entry) => ({ ...entry })), incubatorBefore = incubatorPending;
+    const from = document.querySelector("#collection-capsule-tray img").getBoundingClientRect();
+    const amount = window.MQEnergyCapsule.amount(currentPlayerLevel());
+    let result = null;
     try {
       if (!availableEnergyCapsuleCount()) throw new Error("capsule inventory empty");
       capsuleSpendPending = true;
       const progress = vehicleProgress(chosen);
-      const result = applyEnergyGain(progress, chosen, 20, { source: "energy_capsule" });
-      if (!result.reward) saveCollectionProgress();
+      const gain = applyEnergyGain(progress, chosen, amount, { source: "energy_capsule" });
+      if (!gain.reward) saveCollectionProgress();
       if (capsuleSpendPending) throw new Error("capsule change was not saved");
-      const toast = $("collection-item-toast");
-      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを20チャージ！";
-      toast.hidden = false;
+      result = gain;
       $("collection-item-dialog").hidden = true;
-      if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
-      capsuleToastTimer = window.setTimeout(() => {
-        toast.hidden = true;
-        capsuleToastTimer = null;
-        if (result.reward) {
-          // ShowReward already invokes playFanfareSound() for newly earned evolutions.
-          // Await the actual MP3 decoding so it cannot fall back to the short tone.
-          preloadFanfareSounds().then(() => showReward(result.reward, false, () => {
-            showScreen("collection-screen");
-            updateCapsuleHeader();
-            resumeCapsuleCollectionClock();
-          }));
-        } else {
-          resumeCapsuleCollectionClock();
-        }
-      }, 2000);
     } catch (error) {
       capsuleSpendPending = false;
       // Reload persistent progress if a write failed before it committed.
@@ -7750,36 +7745,93 @@
       finishCapsuleSelectionUi();
       $("collection-item-panel").hidden = false;
       updateCapsuleHeader();
-      // The normal clock resumes after the acquisition popup, not behind it.
-      // Refresh only the target's visible energy meter; other names never remount.
-      const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
-      if (chargedCard) {
-        const current = vehicleProgress(chosen);
-        const formStage = current.masterMedal ? 5 : Math.max(2, Math.min(5, current.stage));
-        chargedCard.dataset.stage = String(formStage);
-        const image = chargedCard.querySelector(".card-vehicle");
-        if (image) {
-          image.src = answerArtworkPath(chosen, formStage);
-          image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
-          image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
-        }
-        if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
-        updateCardMode(chargedCard, current);
-        const meter = chargedCard.querySelector(".collection-card-energy");
-        if (meter) {
-          const maxEnergy = requiredEnergyForProgress(current);
-          const fill = meter.querySelector("i");
-          meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
-          if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
-        }
+    }
+    if (result) playCapsuleCharge(chosen, amount, result.reward, from, progressBefore[chosen]);
+    else { refreshChargedCard(chosen); resumeCapsuleCollectionClock(); }
+  }
+  // MQ-170: the charge is already saved here. The capsule flies from the tray into the card, the
+  // meter fills, and only then an evolution is shown. The normal clock resumes after all of it.
+  function playCapsuleCharge(chosen, amount, reward, from, before) {
+    const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`), toast = $("collection-item-toast");
+    const { playCharge, burstMs, endMs } = window.MQEnergyCapsule, after = vehicleProgress(chosen);
+    const filled = (progress) => Math.min(1, activeEnergy(progress) / requiredEnergyForProgress(progress));
+    const movie = Boolean(reward) && reward.stage <= 5 && Boolean(window.AcquisitionMovie); // Later stages: egg, buddy and fusion.
+    const removeEffect = () => { capsuleChargeEffect?.remove(); capsuleChargeEffect = null; };
+    const glow = () => {
+      document.querySelectorAll("#collection-grid .is-capsule-charged").forEach((each) => each.classList.remove("is-capsule-charged"));
+      if (!card) return;
+      void card.offsetWidth;
+      card.classList.add("is-capsule-charged");
+    };
+    const later = (step, ms) => { capsuleToastTimer = window.setTimeout(() => { capsuleToastTimer = null; step(); }, ms); };
+    const finish = () => {
+      if (reward) {
+        // ShowReward already invokes playFanfareSound() for newly earned evolutions.
+        // Await the actual MP3 decoding so it cannot fall back to the short tone.
+        // The charge stays until the movie covers it, so the garage does not flash by in between.
+        // The other acquisitions put up their own full screen at once.
+        preloadFanfareSounds().then(() => {
+          showReward(reward, false, () => {
+            removeEffect();
+            refreshChargedCard(chosen);
+            showScreen("collection-screen");
+            updateCapsuleHeader();
+            resumeCapsuleCollectionClock();
+          }, removeEffect);
+          if (!movie) removeEffect();
+        });
+        return;
       }
-      if (chargedCard) {
-        chargedCard.classList.remove("is-capsule-charged");
-        void chargedCard.offsetWidth;
-        chargedCard.classList.add("is-capsule-charged");
-        window.setTimeout(() => chargedCard.classList.remove("is-capsule-charged"), 2000);
-      }
-      if (!capsuleToastTimer) resumeCapsuleCollectionClock();
+      removeEffect();
+      resumeCapsuleCollectionClock();
+    };
+    if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
+    capsuleChargeEffect = playCharge(from, {
+      amount, name:vehicles[chosen].nameJa,
+      // The same picture as the card: the egg or buddy, the new equipment over its shadowy robot, or the vehicle.
+      art:[[".card-egg"], [".card-super-robot-ghost", ".card-equipment-feature"], [".card-vehicle"]]
+        .map((names) => names.map((each) => card?.querySelector(each)?.src).filter(Boolean)).find((found) => found.length) || [],
+      gauge:{ from:filled(before), to:reward ? 1 : filled(after) }
+    });
+    if (!capsuleChargeEffect) {
+      // Reduced motion: the card glows and a message says what happened.
+      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
+      // Keep the message off the card: below it for the upper two rows, above it for the lower two.
+      toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
+      toast.hidden = false;
+      glow();
+      if (!reward) refreshChargedCard(chosen);
+      later(() => { toast.hidden = true; card?.classList.remove("is-capsule-charged"); finish(); }, 2000);
+      return;
+    }
+    if (movie) window.AcquisitionMovie.preload({ k:reward.stage, paths:acquisitionMoviePaths(chosen), index:chosen, context:audioContext, decode:decodeAudio });
+    playCapsuleChargeSound(false);
+    later(() => {
+      playCapsuleChargeSound(true);
+      // The charge ends with a cut straight back to the garage, where the charged card glows once.
+      later(() => { if (!reward) { refreshChargedCard(chosen); glow(); } finish(); }, endMs - burstMs);
+    }, burstMs);
+  }
+  function playCapsuleChargeSound(landed) {
+    try {
+      const ctx = audioContext();
+      window.MQEnergyCapsule.playSound(ctx, ctx.mqOutput, landed);
+    } catch (_) { /* Audio failure must never interrupt the charge. */ }
+  }
+  // Refresh only the charged card; the other names never remount.
+  function refreshChargedCard(chosen) {
+    const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
+    if (!chargedCard) return;
+    const current = vehicleProgress(chosen);
+    updateCardArtwork(chargedCard, chosen, current);
+    if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+    updateCardMode(chargedCard, current);
+    const meter = chargedCard.querySelector(".collection-card-energy");
+    if (meter) {
+      const maxEnergy = requiredEnergyForProgress(current);
+      const fill = meter.querySelector("i");
+      meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
+      if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
     }
   }
   let capsulePreviousCategory = "summary";
@@ -7793,11 +7845,13 @@
     // card needs a fresh render, avoiding a 20-card typography relayout.
     document.querySelectorAll("#collection-grid .collection-card").forEach((card) => {
       card.classList.remove("is-capsule-disabled");
+      card.querySelector(".card-bonus-remaining")?.remove();
       card.disabled = false;
       card.removeAttribute("aria-disabled");
     });
   }
   function startCapsuleSelection() {
+    window.MQEnergyCapsule.preload();
     if (capsuleSelecting || !state.collectionUsed || state.collectionClosing
       || state.collectionMode !== "browse"
       || !availableEnergyCapsuleCount()) return;
@@ -8745,11 +8799,13 @@
     showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
-    if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
+    // MQ-170: choosing a vehicle for an energy capsule shows the same badge.
+    const capsule = capsuleSelecting && progress.friendly;
+    if (!progress.discovered || !(capsule || ((questBonusSelecting || timeEnergySelecting) && state.collectionMode === "phonics-reward-select"))) return "";
     const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
-    const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
+    const available = capsule ? window.MQEnergyCapsule.amount(currentPlayerLevel()) : timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
   }
   // One small medal per mode reached after the master medal, stacked from the top left.
@@ -8773,6 +8829,32 @@
     card.querySelector(".card-mode-medals")?.remove();
     card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
   }
+  function cardFormStage(progress) { return progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage)); }
+  // The picture on a garage card. Each form has its own images and scale, so a card that evolves needs all of this again,
+  // not only a new image address (MQ-188).
+  function cardArtwork(index, progress) {
+    const { discovered, masterMedal:complete } = progress, formStage = cardFormStage(progress);
+    if (!discovered) return `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
+    // Stage 5 summary: standalone equipment in front, with a transparent bust
+    // of its unequipped super robot behind. Master-medal cards keep their
+    // equipped robot and medal composition instead.
+    if (formStage === 5 && !complete) return `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(index)}" alt="" decoding="async">`;
+    const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
+    const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
+    const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(index)}" alt="" decoding="async">` : "";
+    return `${medal}<img class="card-vehicle ${formClass}${grayscaleClass}" src="${answerArtworkPath(index, formStage)}" alt="" decoding="async">`;
+  }
+  // Brings one mounted card to the vehicle's current form, exactly as a fresh render would draw it.
+  function updateCardArtwork(card, index, progress) {
+    const area = card.querySelector(".vehicle-area"), fresh = document.createElement("span");
+    fresh.innerHTML = cardArtwork(index, progress);
+    card.dataset.stage = String(cardFormStage(progress));
+    card.classList.toggle("complete", Boolean(progress.masterMedal));
+    card.setAttribute("aria-label", `${vehicles[index].nameJa}、進捗${cardFormStage(progress)}`);
+    // Unchanged pictures stay mounted, so they never blink.
+    const same = (image, other) => image.getAttribute("src") === other?.getAttribute("src") && image.className === other.className;
+    if (area && !(area.children.length === fresh.children.length && [...fresh.children].every((image, n) => same(image, area.children[n])))) area.replaceChildren(...fresh.children);
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -8780,22 +8862,10 @@
       const vehicle = vehicles[vehicleIndex];
       const progress = vehicleProgress(vehicle.index);
       const discovered = progress.discovered, complete = progress.masterMedal;
-      const formStage = complete ? 5 : Math.max(2, Math.min(5, progress.stage));
+      const formStage = cardFormStage(progress);
       const status = !discovered ? "" : !progress.friendly
         ? `<span class="collection-card-status collection-card-hearts" aria-label="なかよし ${progress.friendship} / 5">${[5,4,3,2,1].map((level) => `<i class="${level <= progress.friendship ? "is-earned" : ""}">♥</i>`).join("")}</span>`
         : `<span class="collection-card-status collection-card-energy" aria-label="エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}"><i style="height:${Math.min(100, activeEnergy(progress) / (requiredEnergyForProgress(progress)) * 100)}%"></i></span>`;
-      const artPath = discovered ? answerArtworkPath(vehicle.index, formStage) : vehicleArtworkPath(0);
-      const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
-      const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
-      const artwork = discovered ? `<img class="card-vehicle ${formClass}${grayscaleClass}" src="${artPath}" alt="" decoding="async">`
-        : `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
-      // Stage 5 summary: standalone equipment in front, with a transparent bust
-      // of its unequipped super robot behind. Master-medal cards keep their
-      // equipped robot and medal composition instead.
-      const equipmentComposition = discovered && formStage === 5 && !complete
-        ? `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(vehicle.index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(vehicle.index)}" alt="" decoding="async">`
-        : "";
-      const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(vehicle.index)}" alt="" decoding="async">` : "";
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
@@ -8804,7 +8874,7 @@
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
-        <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
+        <span class="card-garage"></span><span class="vehicle-area">${cardArtwork(vehicle.index, progress)}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
@@ -9243,7 +9313,7 @@
   }
   function backgroundMusicVolume(group = state.bgmGroup || state.desiredBgmGroup) {
     const track = bgmTrack(group);
-    if (!track) return 0;
+    if (!track || state.bgmSilent) return 0;
     return track.normalVolume * (state.bgmDucked ? bgmConfig.rewardDuckMultiplier : 1);
   }
   function bgmLoopBounds(buffer, group) {
@@ -9401,13 +9471,21 @@
       if (nextGroup && state.desiredBgmGroup === nextGroup && state.bgmEnabled) startBackgroundMusic(nextGroup);
     }, bgmConfig.transitionDurationSeconds * 1000);
   }
+  function glideBackgroundMusicVolume(timeConstant = 0.025) {
+    if (!state.bgmGain) return;
+    const ctx = audioContext();
+    state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+    state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, timeConstant);
+  }
   function setBackgroundMusicDucked(ducked) {
     state.bgmDucked = Boolean(ducked);
-    if (state.bgmGain) {
-      const ctx = audioContext();
-      state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
-      state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, 0.025);
-    }
+    glideBackgroundMusicVolume();
+  }
+  // The level-up music plays alone. The BGM keeps running at volume 0 and swells back afterwards.
+  function setBackgroundMusicSilent(silent) {
+    if (state.bgmSilent === silent) return;
+    state.bgmSilent = silent;
+    glideBackgroundMusicVolume(silent ? 0.025 : 0.5);
   }
   function canPlayBackgroundMusic(group = state.desiredBgmGroup) {
     if (document.getElementById("beast-fusion")) return false;
@@ -9479,6 +9557,15 @@
       const response = await fetch(path); if (!response.ok) throw new Error(path); return decodeAudio(ctx, await response.arrayBuffer());
     })).then((buffers) => { state.fanfareSoundBuffers = buffers; return buffers; }).catch(() => { state.fanfareSoundsLoading = null; return []; });
     return state.fanfareSoundsLoading;
+  }
+  let levelUpSound = null;
+  function loadLevelUpSound() {
+    levelUpSound ||= (async () => {
+      const response = await fetch("./assets/audio/level-up.mp3");
+      if (!response.ok) throw new Error("level-up.mp3");
+      return decodeAudio(audioContext(), await response.arrayBuffer());
+    })().catch(() => { levelUpSound = null; return null; });
+    return levelUpSound;
   }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
   function playStartSound() { if (!state.startSound) preloadStartSound(); state.startSound.currentTime = 0; state.startSound.play().catch(() => {}); }
@@ -9577,60 +9664,128 @@
     const awardNoticeCount = capsulesAdded || previousAward;
     const awardLabel = $("level-up-capsule-award");
     awardLabel.hidden = !awardNoticeCount;
-    awardLabel.textContent = awardNoticeCount ? "エネルギーカプセル +" + awardNoticeCount + " ゲット！" : "";
+    awardLabel.textContent = awardNoticeCount ? window.MQEnergyCapsule.awardText(awardNoticeCount) : "";
     if (previous === null) {
       profileStore.setLevelAcknowledged(current); // First install: existing points are baseline, not a new level-up.
       return;
     }
     if (current <= previous) return;
     pendingLevelCelebration = { previous, current, points: ledger.total, awardedCapsules: awardNoticeCount };
-    levelUpCelebration.prepare({ previous, current, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    levelUpCelebration.prepare({ previous, current, points: levelSystem.requiredPoints(current), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
-    if (!pendingLevelCelebration || (qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
-    levelUpCelebration.open();
+    if (!pendingLevelCelebration) return;
+    if ((qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
+    const celebration = pendingLevelCelebration, moving = levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
     levelFanfareDeferred = true;
-    preloadFanfareSounds().then(() => {
-      if (!pendingLevelCelebration || $("level-up-overlay").hidden) return;
-      try {
-        const context = audioContext();
-        if (context.state === "running") {
-          playFanfareSound();
-          levelFanfareDeferred = false;
-        } else {
-          context.resume().then(() => {
-            if (context.state === "running" && pendingLevelCelebration && !$("level-up-overlay").hidden && levelFanfareDeferred) {
-              playFanfareSound();
-              levelFanfareDeferred = false;
-            }
-          }).catch(() => {});
-        }
-      } catch (_) {}
-    });
+    setBackgroundMusicSilent(true);
+    playLevelCelebrationSounds(celebration, moving).catch(() => {});
+  }
+  // MQ-184: the special music follows the picture, and the fanfare greets the capsule.
+  async function playLevelCelebrationSounds(celebration, moving) {
+    const watching = () => pendingLevelCelebration === celebration && !$("level-up-overlay").hidden;
+    await moving;
+    const began = Date.now(), passed = () => Date.now() - began;
+    const buffer = await loadLevelUpSound(), context = audioContext();
+    if (context.state !== "running") await context.resume();
+    if (context.state !== "running" || !watching()) return;
+    levelFanfareDeferred = false;
+    // The BGM comes back once the music and the fanfare (up to 2.4 seconds) are over.
+    const fanfareMs = 2400, returnBgmAt = (ms) => window.setTimeout(() => { if (watching()) setBackgroundMusicSilent(false); }, Math.max(0, ms - passed()));
+    if (!buffer) { playFanfareSound(); returnBgmAt(passed() + fanfareMs); return; }
+    // When the sound could only start late, join the music where the picture is now.
+    const late = passed() / 1000;
+    if (late < buffer.duration) {
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = buffer; gain.gain.value = 0.32;
+      source.connect(gain).connect(context.mqOutput); source.start(0, late);
+      celebration.stopSound = () => source.stop();
+    }
+    const musicEnd = buffer.duration * 1000;
+    if (!celebration.awardedCapsules) { returnBgmAt(musicEnd); return; }
+    returnBgmAt(Math.max(musicEnd, Math.max(window.MQLevelUpCelebration.capsuleAt, passed()) + fanfareMs));
+    preloadFanfareSounds();
+    window.setTimeout(() => { if (watching()) playFanfareSound(); }, Math.max(0, window.MQLevelUpCelebration.capsuleAt - passed()));
   }
   // 開発者ツールの再生。画面と音は本番と同じで、レベル、ポイント、カプセルは記録しない。
   function playLevelUpSample(level) {
     if (pendingLevelCelebration) return;
     closeAdminPanel();
     $("level-up-capsule-award").hidden = false;
-    $("level-up-capsule-award").textContent = "エネルギーカプセル +1 ゲット！";
-    pendingLevelCelebration = { sample: true };
-    levelUpCelebration.prepare({ previous: level - 1, current: level, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    $("level-up-capsule-award").textContent = window.MQEnergyCapsule.awardText(1);
+    pendingLevelCelebration = { sample: true, current: level, awardedCapsules: 1 };
+    levelUpCelebration.prepare({ previous: level - 1, current: level, points: levelSystem.requiredPoints(level), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     openPendingLevelCelebration();
   }
   function closeLevelCelebration() {
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
+    const { sample, current, stopSound } = pendingLevelCelebration;
+    try { stopSound?.(); setBackgroundMusicSilent(false); } catch (_) {}
     try {
       // Another window may already have shown a higher level.
-      if (!pendingLevelCelebration.sample && pendingLevelCelebration.current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
+      if (!sample && current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
       levelUpCelebration.close();
+      if (!sample) showCapsulePowerUp();
+      else if (current === window.MQEnergyCapsule.powerUpLevel) showCapsulePowerUp({ sampleLevel: current });
     } catch (error) { console.error("Level notice save failed",error); }
+  }
+  // MQ-170: from level 5 the energy capsule grows with the level. Each player is told
+  // once: on the top screen right after the level-up picture, or else on mode select
+  // after はじめる. Both follow a tap, so an iPad can already play the sounds.
+  // sampleLevel … a replay for developers. It is never written to the child's record.
+  function capsulePowerUpAllowed(sampleLevel, screen) {
+    if (activeScreenId() !== screen || !$("startup-loader")?.hidden || pendingLevelCelebration) return false;
+    if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden) || document.querySelector("dialog[open]")) return false;
+    if (sampleLevel) return true;
+    return Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
+      && currentPlayerLevel() >= window.MQEnergyCapsule.powerUpLevel && !profileStore.getCapsulePowerUpShownJst();
+  }
+  // One page of the notice: its parts come in one at a time with their sounds, the button last.
+  async function showCapsuleNewsPage(dialog, page) {
+    dialog.innerHTML = `${page.html}<button type="button" style="--at:${page.buttonAt}ms">${page.button}</button>`;
+    if (!dialog.open) dialog.showModal();
+    const button = dialog.querySelector("button"), calm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    button.focus();
+    // A hidden button cannot take the focus until it has come in.
+    button.onanimationend = () => button.focus();
+    const timers = calm ? [] : page.sounds.map(([at, kind, step]) => window.setTimeout(() => {
+      try {
+        const context = audioContext();
+        if (context.state === "running") window.MQEnergyCapsule.playNewsSound(context, context.mqOutput, kind, step);
+      } catch (_) { /* Audio failure must never interrupt the notice. */ }
+    }, at));
+    await waitIncubatorDialog(dialog);
+    timers.forEach((timer) => window.clearTimeout(timer));
+  }
+  async function showCapsulePowerUp({ sampleLevel = null, screen = "start-screen" } = {}) {
+    if (!capsulePowerUpAllowed(sampleLevel, screen)) return;
+    const profileId = profileStore.getActiveProfileId();
+    const dialog = document.createElement("dialog");
+    dialog.className = "collection-guide capsule-news";
+    dialog.setAttribute("aria-labelledby", "capsule-news-title");
+    document.body.append(dialog);
+    try {
+      const level = sampleLevel || currentPlayerLevel(), capsule = window.MQEnergyCapsule;
+      if (level >= capsule.giftLevel) { capsule.preload(); preloadFanfareSounds(); }
+      for (const page of capsule.newsPages(level)) await showCapsuleNewsPage(dialog, page);
+      // Closing the app halfway leaves it unread, so it comes again.
+      if (sampleLevel || profileId !== profileStore.getActiveProfileId()) return;
+      // Players already past level 5 also get one capsule, saved together with the read mark.
+      const gift = level >= capsule.giftLevel ? 1 : 0;
+      if (!profileStore.finishCapsulePowerUp(japanDateKey(), gift)) return;
+      if (audioContext().state === "running") playFanfareSound();
+      await showCapsuleNewsPage(dialog, capsule.giftPage);
+    } catch (error) { console.error("Capsule notice failed", error); }
+    finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
   }
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {

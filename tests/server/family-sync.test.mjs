@@ -139,6 +139,7 @@ test("アプリを開いただけ、日付が変わっただけでは、変わ�
   await a.go();
   a.store.setRecentVehicles([1, 2, 3]);
   a.store.setCollectionGuideLastShownJst("2026-12-30");
+  a.store.setCapsulePowerUpShownJst("2026-12-31");
   a.store.setLevelAcknowledged(1);
   a.store.setOpeningMovieLastPlayedJst("2026-12-28");
   a.store.setDailyMission({ date: "2026-12-28", completedCounts: {} });

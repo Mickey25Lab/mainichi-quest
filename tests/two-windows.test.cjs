@@ -353,7 +353,8 @@ test("a lesson reward and a capsule are added to the newer progress", async () =
     await otherWindow(flow, (other) => playRound(other, 0));
     flow.get("capsuleSelecting = true");
     flow.get("useCapsuleOnVehicle")(0);
-    assert.deepEqual([energies(flow, 0), flow.store.getEnergyCapsuleCount()], [[41], 0]);
+    // 21 so far, and a capsule gives this player, who is on level 5, 5 x 5 (MQ-170).
+    assert.deepEqual([energies(flow, 0), flow.store.getEnergyCapsuleCount()], [[46], 0]);
     assert.equal(flow.onDisk().points, pointsOf(flow));
   });
   // The other window plays with the same vehicle while the child is choosing here.
