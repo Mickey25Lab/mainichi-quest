@@ -12,7 +12,7 @@
 </style>
 <h1>見本の子で開く</h1>
 <p>押すと、見本の子の記録を作り直して、マイクエを開きます。<br>ほかの子の記録は変わりません。</p>
-<a href="?level=5">レベル5に なった ところ</a>
+<a href="?level=5">レベルアップを見る（レベル5に なった ところ）</a>
 <a href="?level=6">レベル6の子が はじめて 開いた ところ</a>
 <a href="?level=15">レベル15の子が はじめて 開いた ところ</a>
 <p id="error" role="alert"></p>
@@ -41,7 +41,7 @@
       const registry = JSON.parse(localStorage.getItem(store.keys.profiles));
       const profile = registry.profiles.find((item) => item.profileId === id), total = MiqueLevelSystem.requiredPoints(level);
       const acknowledged = level === 5 ? 4 : level;
-      Object.assign(profile, { levelAcknowledged:acknowledged, energyCapsuleAwardedLevel:acknowledged, energyCapsuleCount:10,
+      Object.assign(profile, { levelAcknowledged:acknowledged, energyCapsuleAwardedLevel:acknowledged, energyCapsuleCount:level === 5 ? 10 : 0,
         pointLedger:{ schemaVersion:1, total, initialPoints:total, observedProgress:progress, nextSequence:1, recentEvents:[] } });
       profile.progress.capsulePowerUpShownJst = null;
       localStorage.setItem(store.keys.profiles, JSON.stringify(registry));

@@ -779,6 +779,17 @@
     function getCollectionGuideLastShownJst() { return getActiveProfile()?.progress.collectionGuideLastShownJst ?? null; }
     function setCollectionGuideLastShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.collectionGuideLastShownJst = value ? String(value) : null; }); }
     function getCapsulePowerUpShownJst() { return getActiveProfile()?.progress.capsulePowerUpShownJst ?? null; }
+    // お知らせを見た印と、プレゼントのカプセルを、いっしょに1回だけ保存する。ふえた数を返す。
+    function finishCapsulePowerUp(date, gift) {
+      let added = 0;
+      mutateActiveProfile((profile) => {
+        if (profile.progress.capsulePowerUpShownJst) return;
+        profile.progress.capsulePowerUpShownJst = String(date);
+        added = Math.min(99 - profile.energyCapsuleCount, gift);
+        profile.energyCapsuleCount += added;
+      });
+      return added;
+    }
     function setCapsulePowerUpShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.capsulePowerUpShownJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
     function getDailyMission() {
@@ -927,7 +938,7 @@
       getProgressSnapshot, restoreProgressSnapshot,
       getRecentVehicles, setRecentVehicles, getBestTime, setBestTime,
       getTopCollectionLastUsedJst, setTopCollectionLastUsedJst, getCollectionGuideLastShownJst, setCollectionGuideLastShownJst,
-      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst,
+      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst, finishCapsulePowerUp,
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,

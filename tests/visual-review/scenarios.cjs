@@ -1623,7 +1623,8 @@ module.exports = [
     };
     const saved=()=>page.evaluate(()=>{const p=window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile();return {told:Boolean(p.progress.capsulePowerUpShownJst),count:p.energyCapsuleCount,energy:p.progress.rewardProgressPhase1[2].energy};});
     const news=page.locator("dialog.capsule-news[open]");
-    const still=()=>page.waitForFunction(()=>document.getAnimations().every(a=>!a.effect.target?.closest(".capsule-news")||a.playState==="finished"));
+    // レベル5の時だけ実際の時間で見る。ほかの子の時は、同じ動きを終わりまで進める。
+    const still=async level=>{if(level>5)await page.evaluate(()=>document.getAnimations().forEach(a=>{if(a.effect.target?.closest(".capsule-news"))a.finish();}));await page.waitForFunction(()=>document.getAnimations().every(a=>!a.effect.target?.closest(".capsule-news")||a.playState==="finished"));};
     // はみ出し、重なり、おおわれたボタンがないこと。
     const fits=(root,parts)=>page.evaluate(([root,parts])=>{
       const card=document.querySelector(root),box=card.getBoundingClientRect(),wrong=[];
@@ -1639,19 +1640,32 @@ module.exports = [
       return wrong;
     },[root,parts]);
     const readNews=async(level,amount,bars)=>{
-      await news.waitFor();await still();
+      await news.waitFor();
+      // 枠は、窓の形によらず4:3の画面の91%。順番に出て、ボタンは最後。
+      const frame=await news.evaluate(e=>({share:Math.round(e.getBoundingClientRect().width/Math.min(innerWidth,innerHeight*4/3)*100),button:getComputedStyle(e.querySelector("button")).visibility}));
+      assert.deepEqual(frame,{share:91,button:"hidden"});
+      await still(level);
       assert.deepEqual(await news.locator("strong").allTextContents(),["+20","+"+amount]);
       assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
       await snap("news-level-"+level+"-page-1");
-      await news.getByRole("button",{name:"つぎへ"}).click();await still();
+      await news.getByRole("button",{name:"つぎへ"}).click();await still(level);
       assert.deepEqual(await news.locator("small").allTextContents(),bars);
       // 「いまの きみ」は、今のレベルの棒のすぐ上だけに付く。
       assert.deepEqual(await news.locator(".capsule-news-chart div").evaluateAll(all=>all.filter(e=>e.querySelector("span")).map(e=>e.textContent)),["いまの きみ+"+amount+"レベル "+level]);
       assert.ok(await news.locator(".capsule-news-panel").evaluate(e=>e.querySelector("span").getBoundingClientRect().top>=e.getBoundingClientRect().top+4),"いまの きみ が切れる");
       assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
       await snap("news-level-"+level+"-page-2");
-      assert.equal((await saved()).told,false,"最後まで見るまでは、見たことにしない");
+      const before=await saved();
+      assert.equal(before.told,false,"最後まで見るまでは、見たことにしない");
       await news.getByRole("button",{name:"わかった！"}).click();
+      // お知らせの前からレベル6以上の子には、カプセルを1こだけプレゼントする。
+      if(level>5){
+        await news.getByRole("button",{name:"やった！"}).waitFor();await still(level);
+        assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+        await snap("news-level-"+level+"-gift");
+        assert.deepEqual([(await saved()).told,(await saved()).count],[true,before.count+1]);
+        await news.getByRole("button",{name:"やった！"}).click();
+      }else assert.equal((await saved()).count,before.count);
       await news.waitFor({state:"detached"});
       assert.equal((await saved()).told,true);
     };
@@ -1680,7 +1694,7 @@ module.exports = [
     assert.equal(await news.count(),0,"同じ子には1回だけ");
     await garage();
     // 個数は、カプセルの絵のすぐ右に大きく出す。
-    assert.equal(await page.locator(".collection-item-stock strong").innerText(),"10こ");
+    assert.equal(await page.locator(".collection-item-stock strong").innerText(),"11こ");
     assert.ok(await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),art=r(".collection-item-stock img"),count=r(".collection-item-stock strong");return count.left>=art.right&&count.top>=art.top&&count.bottom<=art.bottom;}));
     assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,p,button"),[]);
     await snap("item-level-14");
@@ -1727,7 +1741,7 @@ module.exports = [
     assert.equal(await page.evaluate(()=>window.garageSeen),0,"チャージとムービーの間にガレージが見える");
     assert.equal(await effect.count(),0);
     await page.locator("#reward-screen.active").waitFor({timeout:15000});
-    assert.equal((await saved()).count,8);
+    assert.equal((await saved()).count,9);
     // レベル4までは今までと同じ20。お知らせは出ない。
     await open(4);
     assert.equal(await news.count(),0);

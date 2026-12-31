@@ -24,19 +24,32 @@
     const first = Math.min(level, maxLevel - 3);
     return [first, first + 1, first + 2, Math.min(maxLevel, (Math.floor((first + 2) / 10) + 1) * 10)];
   }
-  // お知らせの2ページ。1ページ目は前と今の量、2ページ目はレベルごとの量。
+  // お知らせのページ。1ページ目は前と今の量、2ページ目はレベルごとの量。
+  // 一度に見せると目が追いつかないので、1つずつ出す（Kimi、2026-12-31）。at（ms）は出る時こく、buttonAt はボタンの出る時こく。
+  // sounds は [時こく, 音の名前, 何番目か]。
+  const barMs = 1000, barEveryMs = 1250, firstBarAt = 1200;
+  const at = (ms) => `style="--at:${ms}ms"`;
   function newsPages(level) {
-    const image = '<img src="./assets/ui/items/energy-capsule.webp" width="160" height="160" alt="">';
+    const image = (ms) => `<img class="is-in" ${at(ms)} src="./assets/ui/items/energy-capsule.webp" width="160" height="160" alt="">`;
     const levels = chartLevels(level), low = amount(levels[0]), top = amount(levels[levels.length - 1]);
+    const bar = (each, index) => {
+      const start = firstBarAt + index * barEveryMs, height = ((amount(each) - low) / (top - low) * 6.6 + 6.2).toFixed(1);
+      return `<div${each === level ? ' class="is-now"' : ""}>${each === level ? `<span class="is-in" ${at(start + barMs)}>いまの きみ</span>` : ""}<i style="height:${height}em;--at:${start}ms;--grow:${barMs}ms"><b class="is-in" ${at(start + barMs)}>+${amount(each)}</b></i><small>レベル ${each}</small></div>`;
+    };
+    const barsEnd = firstBarAt + (levels.length - 1) * barEveryMs + barMs;
     return [
-      { button:"つぎへ", html:`<h2 id="capsule-news-title">エネルギーカプセルが <b>パワーアップ！</b></h2><div class="capsule-news-panel">
-        <div class="capsule-news-change"><div class="is-before">${image}<small>いままで</small><strong>+${baseAmount}</strong></div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 13h18V3l18 17-18 17V27H2z"/></svg><div class="is-after">${image}<small>いまの きみは</small><strong>+${amount(level)}</strong></div></div>
-        <p>レベル × 5（レベルの すうじの 5ばい）の<br>エネルギーが たまるよ！</p></div>` },
-      { button:"わかった！", html:`<h2 id="capsule-news-title">レベルが あがると <b>カプセルも つよくなる！</b></h2><div class="capsule-news-panel">
-        <p class="capsule-news-caption">カプセル 1こで たまる エネルギー</p><div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${((amount(each) - low) / (top - low) * 6.6 + 6.2).toFixed(1)}em"><b>+${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
-        <p>${level < maxLevel ? tipHtml(keepHtml) : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
+      { button:"つぎへ", buttonAt:6800, sounds:[[1200, "pop"], [2600, "pop"], [3600, "power"]], html:`<h2 id="capsule-news-title">エネルギーカプセルが <b>パワーアップ！</b></h2><div class="capsule-news-panel">
+        <div class="capsule-news-change"><div class="is-before">${image(600)}<small class="is-in" ${at(600)}>いままで</small><strong class="is-in" ${at(1200)}>+${baseAmount}</strong></div><svg class="is-in" ${at(2000)} viewBox="0 0 40 40" aria-hidden="true"><path d="M2 13h18V3l18 17-18 17V27H2z"/></svg><div class="is-after">${image(2600)}<small class="is-in" ${at(2600)}>いまの きみは</small><strong class="is-in is-power" ${at(3600)}>+${amount(level)}</strong></div></div>
+        <p class="is-in" ${at(5000)}>レベル × 5（レベルの すうじの 5ばい）の<br>エネルギーが たまるよ！</p></div>` },
+      { button:"わかった！", buttonAt:barsEnd + 2600, sounds:[...levels.map((_, index) => [firstBarAt + index * barEveryMs, "grow", index]), [barsEnd + 700, "hint"]], html:`<h2 id="capsule-news-title">レベルが あがると <b>カプセルも つよくなる！</b></h2><div class="capsule-news-panel">
+        <p class="capsule-news-caption">カプセル 1こで たまる エネルギー</p><div class="capsule-news-chart">${levels.map(bar).join("")}</div>
+        <p class="is-in" ${at(barsEnd + 700)}>${level < maxLevel ? tipHtml(keepHtml) : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
     ];
   }
+  // お知らせが始まる前からレベル6以上だった子への、1度だけのプレゼント。音は app.js がファンファーレを鳴らす。
+  const giftLevel = powerUpLevel + 1;
+  const giftPage = { button:"やった！", buttonAt:1800, sounds:[], html:`<h2 id="capsule-news-title">エネルギーカプセル <b>ゲット！</b></h2><div class="capsule-news-panel is-gift">
+        <img class="is-in" ${at(200)} src="./assets/ui/items/energy-capsule-large.webp" alt=""><p class="is-in" ${at(900)}>とくべつに 1こ プレゼント！</p></div>` };
   // 使った時の動き。全画面で約5秒（MQ-170）。
   // カプセルが下の箱（from）から真ん中へ飛んで大きくなり、光をためて（burstMs で）はじけ、乗り物に「+75」がたまり、
   // （endMs で）そのままガレージに切りかわる。gauge は、たまる前と後の割合（0〜1）。
@@ -46,11 +59,10 @@
   const largeArt = "./assets/ui/items/energy-capsule-large.webp";
   // 使う前に読みこんでおき、動きの最初から絵が出るようにする。
   function preload() { if (typeof Image === "function") new Image().src = largeArt; }
-  // 音。低いうなりがだんだん高く、明るく、速くふるえて、たまっていく。はじけた後（burst）は、おなかにひびく低い音、
-  // 数字と一緒にのぼる低い音、最後の低い和音。iPadの小さなスピーカーでも聞こえるよう、倍音のある波を使う。
-  function playSound(ctx, output, burst) {
+  // 1つの音。type の波を、at 秒後から length 秒、from から to の高さへ動かして鳴らす。
+  function voices(ctx, output) {
     const now = ctx.currentTime + .02;
-    const voice = (type, from, to, at, length, volume, { attack = .03, open = [900, 900], pulse = null } = {}) => {
+    return (type, from, to, at, length, volume, { attack = .03, open = [900, 900], pulse = null } = {}) => {
       const wave = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), start = now + at, end = start + length;
       wave.type = type;
       wave.frequency.setValueAtTime(from, start); wave.frequency.exponentialRampToValueAtTime(to, end);
@@ -72,6 +84,26 @@
       last.connect(output);
       wave.start(start); wave.stop(end);
     };
+  }
+  // お知らせの音。pop … 絵が出る、power … 今の量が出る、grow … 棒が1秒でのびる（後の棒ほど高い）、hint … ヒントが出る。
+  function playNewsSound(ctx, output, kind, step = 0) {
+    const voice = voices(ctx, output), clear = { attack:.01, open:[5000, 5000] };
+    if (kind === "pop") { voice("sine", 440, 700, 0, .16, .2, clear); return; }
+    if (kind === "hint") { voice("sine", 1047, 1047, 0, .25, .14, clear); voice("sine", 1568, 1568, .13, .5, .14, clear); return; }
+    if (kind === "grow") {
+      const base = 262 * Math.pow(2, step * 3 / 12), end = barMs / 1000;
+      voice("triangle", base, base * 2, 0, end + .08, .2, { attack:.08, open:[1400, 4000] });
+      voice("sine", base * 4, base * 4, end, .4, .16, clear);
+      return;
+    }
+    voice("sine", 150, 42, 0, .8, .5, clear);
+    voice("sawtooth", 196, 784, 0, .3, .16, { attack:.02, open:[600, 4000] });
+    [523, 659, 784, 1047].forEach((hz, index) => voice("triangle", hz, hz, .2 + index * .06, 1.1, .13, clear));
+  }
+  // 音。低いうなりがだんだん高く、明るく、速くふるえて、たまっていく。はじけた後（burst）は、おなかにひびく低い音、
+  // 数字と一緒にのぼる低い音、最後の低い和音。iPadの小さなスピーカーでも聞こえるよう、倍音のある波を使う。
+  function playSound(ctx, output, burst) {
+    const voice = voices(ctx, output);
     if (!burst) {
       const length = burstMs / 1000, attack = length * .85;
       voice("sawtooth", 55, 165, 0, length, .34, { attack, open:[180, 1500], pulse:[4, 18] });
@@ -119,5 +151,5 @@
   }
   // レベルアップの画面の言葉（MQ-184）。ふだんは1個なので数を書かない。
   function awardText(count) { return `エネルギーカプセル\n${count > 1 ? count + "こ " : ""}ゲット！`; }
-  return Object.freeze({ powerUpLevel, burstMs, endMs, amount, ruleHtml, chartLevels, newsPages, preload, playSound, playCharge, awardText });
+  return Object.freeze({ powerUpLevel, burstMs, endMs, amount, ruleHtml, chartLevels, newsPages, giftLevel, giftPage, preload, playSound, playNewsSound, playCharge, awardText });
 });

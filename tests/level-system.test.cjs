@@ -297,14 +297,18 @@ test("カプセルのお知らせは、レベルアップの画面の後に出�
     await press();
     assert.equal(store.getCapsulePowerUpShownJst(),null,"途中で閉じたら、次にもう一度出す");
     texts=storedTexts();
+    const count=store.getEnergyCapsuleCount();
     await press();
-    assert.deepEqual([news(),Boolean(store.getCapsulePowerUpShownJst())],[null,true]);
+    assert.ok(news().textContent.includes("プレゼント"),"レベル6以上の子には1こプレゼントする");
+    assert.deepEqual([Boolean(store.getCapsulePowerUpShownJst()),store.getEnergyCapsuleCount()],[true,count+1]);
+    await press();
+    assert.deepEqual([news(),store.getEnergyCapsuleCount()],[null,count+1]);
   });
   // 1ページ目だけ見て閉じた次の起動。レベルアップがなくても出る。見終えたら、もどって来ても出ない。
   await newsFlow({storage:texts},async({get,settle,news,launch,press})=>{
     await launch();
     assert.ok(news().open);
-    await press();await press();
+    await press();await press();await press();
     get("showScreen")("mode-select-screen");get("showScreen")("start-screen");await settle();
     assert.equal(news(),null);
   });
@@ -318,6 +322,6 @@ test("カプセルのお知らせは、レベル4まで・QAモード・ほか�
     get("playLevelUpSample")(9);el("level-up-close").click();assert.equal(news(),null);
     get("playLevelUpSample")(5);el("level-up-close").click();assert.ok(news().textContent.includes("25"));
     await press();await press();
-    assert.deepEqual([news(),store.getCapsulePowerUpShownJst()],[null,null]);
+    assert.deepEqual([news(),store.getCapsulePowerUpShownJst(),store.getEnergyCapsuleCount()],[null,null,0]);
   });
 });

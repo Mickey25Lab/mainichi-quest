@@ -226,6 +226,12 @@ test("the capsule notice is kept per profile, defaults to unread in older record
   next.setActiveProfile(a.profileId);
   const reopened = makeStore(storage);
   assert.deepEqual([reopened.getCapsulePowerUpShownJst(), reopened.getRewardProgress(), reopened.getEnergyCapsuleCount()], ["2026-12-31", [1], 7]);
+  // プレゼントは、見た印と一緒に1回だけ。上限の99をこえない。
+  assert.equal(next.finishCapsulePowerUp("2027-01-01", 1), 0);
+  next.setActiveProfile(b.profileId);
+  assert.deepEqual([next.finishCapsulePowerUp("2027-01-01", 1), next.finishCapsulePowerUp("2027-01-02", 1), next.getCapsulePowerUpShownJst(), next.getEnergyCapsuleCount()], [1, 0, "2027-01-01", 8]);
+  next.setActiveProfile(a.profileId);
+  assert.equal(next.getEnergyCapsuleCount(), 7);
   next.resetActiveProfileData();
   assert.equal(next.getCapsulePowerUpShownJst(), null);
 });

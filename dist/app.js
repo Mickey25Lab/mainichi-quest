@@ -9746,6 +9746,23 @@
     return Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
       && currentPlayerLevel() >= window.MQEnergyCapsule.powerUpLevel && !profileStore.getCapsulePowerUpShownJst();
   }
+  // One page of the notice: its parts come in one at a time with their sounds, the button last.
+  async function showCapsuleNewsPage(dialog, page) {
+    dialog.innerHTML = `${page.html}<button type="button" style="--at:${page.buttonAt}ms">${page.button}</button>`;
+    if (!dialog.open) dialog.showModal();
+    const button = dialog.querySelector("button"), calm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    button.focus();
+    // A hidden button cannot take the focus until it has come in.
+    button.onanimationend = () => button.focus();
+    const timers = calm ? [] : page.sounds.map(([at, kind, step]) => window.setTimeout(() => {
+      try {
+        const context = audioContext();
+        if (context.state === "running") window.MQEnergyCapsule.playNewsSound(context, context.mqOutput, kind, step);
+      } catch (_) { /* Audio failure must never interrupt the notice. */ }
+    }, at));
+    await waitIncubatorDialog(dialog);
+    timers.forEach((timer) => window.clearTimeout(timer));
+  }
   async function showCapsulePowerUp({ sampleLevel = null } = {}) {
     if (!capsulePowerUpAllowed(sampleLevel)) return;
     const profileId = profileStore.getActiveProfileId();
@@ -9754,14 +9771,16 @@
     dialog.setAttribute("aria-labelledby", "capsule-news-title");
     document.body.append(dialog);
     try {
-      for (const page of window.MQEnergyCapsule.newsPages(sampleLevel || currentPlayerLevel())) {
-        dialog.innerHTML = `${page.html}<button type="button">${page.button}</button>`;
-        if (!dialog.open) dialog.showModal();
-        dialog.querySelector("button").focus();
-        await waitIncubatorDialog(dialog);
-      }
+      const level = sampleLevel || currentPlayerLevel(), capsule = window.MQEnergyCapsule;
+      if (level >= capsule.giftLevel) { capsule.preload(); preloadFanfareSounds(); }
+      for (const page of capsule.newsPages(level)) await showCapsuleNewsPage(dialog, page);
       // Closing the app halfway leaves it unread, so it comes again.
-      if (!sampleLevel && profileId === profileStore.getActiveProfileId()) profileStore.setCapsulePowerUpShownJst(japanDateKey());
+      if (sampleLevel || profileId !== profileStore.getActiveProfileId()) return;
+      // Players already past level 5 also get one capsule, saved together with the read mark.
+      const gift = level >= capsule.giftLevel ? 1 : 0;
+      if (!profileStore.finishCapsulePowerUp(japanDateKey(), gift)) return;
+      if (audioContext().state === "running") playFanfareSound();
+      await showCapsuleNewsPage(dialog, capsule.giftPage);
     } catch (error) { console.error("Capsule notice failed", error); }
     finally {
       if (dialog.open) dialog.close();
