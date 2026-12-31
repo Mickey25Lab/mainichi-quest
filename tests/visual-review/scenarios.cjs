@@ -2237,8 +2237,10 @@ module.exports = [
     // 4. 1日休むと、光は消えている。
     await seed({lights:4,day:-2});await top();
     await press(page.locator("#top-collection-button"));await garage();
-    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-lost");
+    await press(page.locator("#fusion-lab-button"));await tapCard();await snap("lab-lost");
     assert.match(await say.innerText(),/とうめいに/);
+    await press(say);await okInside();await snap("lab-lost-rule");
+    assert.match(await say.innerText(),/つづけて/);
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
     // 5. 研究所にいる間に時間が来たら、そのまま終わりの案内が出る。
     await page.locator("#time-up").waitFor({timeout:70000});await snap("time-up");

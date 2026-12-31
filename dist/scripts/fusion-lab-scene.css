@@ -565,6 +565,16 @@ h1 {
 #pick b {
   color: #ffe45a;
   font-size: 1.25em;
+  margin-right: 0.15em;
+}
+/* The outline is sized for the reading itself, and the reading sits clear of its letter. */
+#pick rt {
+  font-size: 0.42em;
+  -webkit-text-stroke: 0.24em #1c1147;
+  transform: translateY(-0.4em);
+}
+#pick ruby {
+  margin: 0 0.1em 0 0.08em;
 }
 .bots .rb {
   opacity: 1;

@@ -117,8 +117,7 @@ const days = [null, "いちにち", "ふつか", "みっか", "よっか", "い�
 test("every light count has its own words, and every number of days has its reading", async () => {
   const words = { 0:"はじめるのじゃ！", 1:"いい スタートじゃ！", 2:"ひかりが ふえてきたのう！", 3:"はんぶんを こえたぞ！", 4:"のこりの ひかりが ぜんぶ ともるぞ！", 7:"よく がんばったのう！" };
   // A visit: the child taps the card until it warps, and the professor speaks.
-  const visit = async (options) => {
-    const scene = loadScene();
+  const visit = async (options, scene = loadScene()) => {
     scene.mount({ kind:"visit", ...options });
     const card = scene.el("c"), press = card.__node.listeners.get("pointerdown")[0];
     for (let taps = 0; !card.classList.contains("open"); taps += 1) { assert.ok(taps < 60, "the card opens"); press({ preventDefault() {} }); await scene.pass(50); }
@@ -134,7 +133,26 @@ test("every light count has its own words, and every number of days has its read
   assert.ok((await visit({ lights:0, doneToday:true })).includes(days[5] + "</b>！ あしたの クエストから"), "today's light is already in: start tomorrow");
   assert.ok((await visit({ lights:4 })).includes("きょうの クエストで"));
   assert.ok((await visit({ lights:4, doneToday:true })).includes("あしたは"), "the last lights come tomorrow");
-  assert.ok((await visit({ lights:0, lost:true })).includes("だいじょうぶ！ また あつめるのじゃ！"));
+  // After a missed day: first the comfort, then the rule, and only then the button to leave.
+  const lost = loadScene();
+  assert.ok((await visit({ lights:0, lost:true }, lost)).includes("だいじょうぶ！ また あつめるのじゃ！"));
+  assert.equal(lost.el("ok").hidden, true);
+  lost.el("say").onclick();
+  await lost.pass(1000);
+  assert.ok(lost.el("say").innerHTML.includes(days[5] + " つづけて</b> クエストを たっせいすると"));
+  assert.equal(lost.el("ok").hidden, false);
+});
+
+test("the professor calls the child by name, and a name is never read as markup", async () => {
+  const scene = loadScene();
+  scene.mount({ kind:"invite", lights:0, playerName:"<b>み&" });
+  const envelope = scene.el("env"), card = scene.el("c"), said = [];
+  envelope.onclick();
+  await scene.pass(3000);
+  for (let taps = 0; !card.classList.contains("open"); taps += 1) { assert.ok(taps < 200, "the card opens"); card.__node.listeners.get("pointerdown")[0]({ preventDefault() {} }); await scene.pass(50); }
+  await scene.pass(9000);
+  scene.el("say").onclick();
+  assert.ok(scene.el("say").innerHTML.includes("&#60;b&#62;み&#38;の <b>お"), scene.el("say").innerHTML);
 });
 
 test("a new light says how many days are left, and the fifth day completes the crystal", async () => {

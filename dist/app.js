@@ -7348,7 +7348,7 @@
     return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function mountFusionScene(options, parent = $("app")) {
-    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, playerName:profileStore.getActiveProfile()?.displayName || "", doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
   }
   async function runFusionScene(scene) {
     setBackgroundMusicDucked(true);

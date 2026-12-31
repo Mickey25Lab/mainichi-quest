@@ -505,7 +505,10 @@
       const DY = [0, "いちにち", "ふつか", "みっか", "よっか", "いつか"],
         DAY = (n) => R(n + "日", DY[n]),
         IRO = R("7色", "なないろ"),
+        // The name is what someone typed: it goes in as words, never as markup.
+        NAME_OF = options.playerName ? options.playerName.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`) + (options.playerName.length > 9 ? "の<br>" : "の ") : "",
         PICK = "<b>すきな</b> 2" + R("体", "たい") + "を えらべるよ！";
+      const RULE = "<b>" + DAY(DAYS) + " つづけて</b> クエストを たっせいすると、<br>" + R("虹", "にじ") + "の <b>クリスタル</b>が かんせいするぞ！";
       const GT = R("合体", "がったい"),
         TALK = [
           [
@@ -519,7 +522,7 @@
               "じゃ！",
           ],
           [
-            "これが <b>" + GT + "マシーン</b>じゃ！<br><b>すきな</b> スーパーロボットを <b>2" + R("体", "たい") + "</b> えらんで、<br>" + GT + "できるのじゃ！",
+            "これが <b>" + GT + "マシーン</b>じゃ！<br>" + NAME_OF + "<b>お" + R("気", "き") + "に" + R("入", "い") + "り</b>の スーパーロボットを<br><b>2" + R("体", "たい") + "</b> えらんで、" + GT + "できるのじゃ！",
             () => {
               C("dr", "sm", true);
               C("say", "sm", true);
@@ -541,7 +544,7 @@
             },
           ],
           [
-            "<b>" + DAY(DAYS) + " つづけて</b> クエストを たっせいすると、<br>" + R("虹", "にじ") + "の <b>クリスタル</b>が かんせいするぞ！",
+            RULE,
             async () => {
               for (const n of [1, 2, 3, 4, 7]) {
                 if (li !== 4) return;
@@ -836,6 +839,7 @@
         }
         speak(TALK[li][0]);
         if (TALK[li][1]) TALK[li][1]();
+        fitWords($("say")); // The box gets narrower when the professor steps aside.
       };
       const ding = () => {
         const f = 392 * 2 ** ([0, 2, 4, 5, 7, 9, 12][lit - 1] / 12);
@@ -853,14 +857,23 @@
         },
         TOMORROW = AT(DAYS) + "あしたの クエストから<br>はじめるのじゃ！",
         LOST = "とうめいに もどってしまったのう…。<br>だいじょうぶ！ また あつめるのじゃ！";
-      if (options.kind !== "charge") letters([...(first ? [PICK, ...TALK.map(([words]) => words)] : []), ...Object.values(CHEER), TOMORROW, LOST].join(""), 9000);
-      let lost = Boolean(options.lost);
+      if (options.kind !== "charge") letters([...(first ? [PICK, ...TALK.map(([words]) => words)] : []), ...Object.values(CHEER), TOMORROW, LOST, RULE].join(""), 9000);
+      let lost = Boolean(options.lost),
+        more = null;
       const rest = () => {
-        C("say", "end", true);
-        C("say", "ask", true);
-        speak(lost ? LOST : !lit && options.doneToday ? TOMORROW : CHEER[lit]);
+        // After a missed day the professor says one more thing: the rule, which may be forgotten.
+        if (lost) {
+          speak(LOST);
+          kt = setTimeout(() => (more = () => closing(RULE)), 600);
+        } else closing(!lit && options.doneToday ? TOMORROW : CHEER[lit]);
         (first ? options.onInvited : options.onArrived)?.();
         show("bk");
+      };
+      const closing = (words) => {
+        more = null;
+        C("say", "end", true);
+        C("say", "ask", true);
+        speak(words);
         // Whenever the way on is to leave, the words themselves carry the button.
         // It comes a little later, so that a tap on the words before does not leave.
         kt = setTimeout(() => show("ok"), 600);
@@ -1078,7 +1091,8 @@
         timer = setTimeout(done, 7000);
       };
       $("say").onclick = () => {
-        if (!busy && !said) talk();
+        if (more) more();
+        else if (!busy && !said) talk();
       };
       let timer = 0,
         left = false;
