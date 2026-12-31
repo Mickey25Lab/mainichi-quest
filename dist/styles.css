@@ -4460,18 +4460,18 @@ html.mq-viewport-landscape-pinned body {
 .level-up-sparks i { position:absolute; width:calc(var(--u) * var(--size)); height:calc(var(--u) * var(--size)); margin:calc(var(--u) * var(--size) / -2); background:#fff; clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%); }
 .level-up-sparks i:nth-child(3n) { background:#ffe066; }
 .level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
-/* The emblem holds one or two digits. */
-.level-up-number { left:calc(var(--u) * 925); top:calc(var(--u) * 150); width:calc(var(--u) * 400); height:calc(var(--u) * 327); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
+/* The emblem stands close to the new avatar and holds one or two digits. */
+.level-up-number { left:calc(var(--u) * 885); top:calc(var(--u) * 190); width:calc(var(--u) * 330); height:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
 /* The glow and the flash are layers of their own: a filter on the emblem could leave the words washed out. */
 .level-up-number::before { content:""; position:absolute; z-index:-1; inset:-16%; background:radial-gradient(closest-side,rgba(127,233,255,.6) 35%,rgba(127,233,255,.18) 70%,transparent); }
 .level-up-number::after { content:""; position:absolute; inset:-16%; opacity:0; background:radial-gradient(closest-side,#fff 40%,transparent); }
 .level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
-.level-up-number span { top:calc(var(--u) * 74); color:#ffe94f; font-size:calc(var(--u) * 46); -webkit-text-stroke:calc(var(--u) * 8) #04163f; paint-order:stroke fill; }
-.level-up-number strong { top:calc(var(--u) * 106); height:calc(var(--u) * 158); font-size:min(calc(var(--u) * 166),calc(var(--u) * 296) / var(--letters,1)); line-height:calc(var(--u) * 158); font-weight:800; -webkit-text-stroke:calc(var(--u) * 12) #04163f; paint-order:stroke fill; }
+.level-up-number span { top:calc(var(--u) * 61); color:#ffe94f; font-size:calc(var(--u) * 38); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
+.level-up-number strong { top:calc(var(--u) * 87); height:calc(var(--u) * 130); font-size:min(calc(var(--u) * 137),calc(var(--u) * 244) / var(--letters,1)); line-height:calc(var(--u) * 130); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
 .level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 610) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
-/* The capsule won with the level: on the centre line of the emblem, with the words just below the line of the new title. */
-.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 935); top:calc(var(--u) * 528); width:calc(var(--u) * 380); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+/* The capsule won with the level: well to the right of the emblem, so that its words stay clear of the new title. */
+.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 1015); top:calc(var(--u) * 528); width:calc(var(--u) * 380); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-capsule-award[hidden] { display:none!important; }
 .level-up-capsule-award::before { content:""; display:block; width:calc(var(--u) * 240); height:calc(var(--u) * 240); margin:0 auto calc(var(--u) * 20); background:url("./assets/ui/items/energy-capsule-large.webp") center/contain no-repeat; filter:drop-shadow(0 0 calc(var(--u) * 26) #47d0ff); }
 #level-up-close { left:0; right:0; margin:0 auto; width:max-content; top:calc(var(--u) * 860); height:calc(var(--u) * 92); padding:0 calc(var(--u) * 60); border:calc(var(--u) * 4) solid #fff6cf; border-radius:calc(var(--u) * 60); color:#17305a; background:linear-gradient(#ffeaa4,#ffc13f); font:900 calc(var(--u) * 38)/1 "Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; box-shadow:0 calc(var(--u) * 8) 0 #a0690d,0 0 calc(var(--u) * 30) rgba(255,198,79,.55); cursor:pointer; }

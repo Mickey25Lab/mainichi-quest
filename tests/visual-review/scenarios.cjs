@@ -1547,14 +1547,14 @@ module.exports = [
     }
     await settled("level-15");
     assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
-    // エンブレム、カプセル、「エネルギーカプセル ゲット！」の中心線がそろう（MQ-184）。文字は称号とボタンに重ならない。
+    // カプセルと「エネルギーカプセル ゲット！」は、エンブレムよりはっきり右に置く（MQ-184）。文字は、いちばん長い称号（右端1010）より右で、画面に収まる。
     const column=await page.evaluate(()=>{
-      const k=1400/document.querySelector(".level-up-stage").getBoundingClientRect().width,award=document.getElementById("level-up-capsule-award"),range=document.createRange();range.selectNodeContents(award);
+      const k=1400/document.querySelector(".level-up-stage").getBoundingClientRect().width,left=document.querySelector(".level-up-stage").getBoundingClientRect().left,award=document.getElementById("level-up-capsule-award"),range=document.createRange();range.selectNodeContents(award);
       const lines=[...range.getClientRects()].filter(r=>r.width>2),middle=r=>(r.left+r.right)/2*k,emblem=middle(document.querySelector(".level-up-number").getBoundingClientRect());
       const crosses=id=>{const e=document.getElementById(id);let r=e.getBoundingClientRect();if(id!=="level-up-close"){range.selectNodeContents(e);r=range.getBoundingClientRect();}return lines.some(l=>l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top);};
-      return {off:[award.getBoundingClientRect(),...lines].map(r=>Math.round(middle(r)-emblem)).filter(gap=>Math.abs(gap)>1),crosses:["level-up-new-title","level-up-close"].filter(crosses)};
+      return {shift:middle(award.getBoundingClientRect())-emblem>=120,off:lines.map(r=>Math.round(middle(r)-middle(award.getBoundingClientRect()))).filter(gap=>Math.abs(gap)>1),clear:lines.every(r=>(r.left-left)*k>=1020&&(r.right-left)*k<=1390),crosses:["level-up-new-title","level-up-close"].filter(crosses)};
     });
-    assert.deepEqual(column,{off:[],crosses:[]});
+    assert.deepEqual(column,{shift:true,off:[],clear:true,crosses:[]});
     assert.match(await page.locator("#level-up-old-avatar").getAttribute("src"),/Minato-Lv14-front/);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Minato-Lv15-front/);
     // 50の称号がすべて、前の姿の側と新しい姿の側に収まり、重ならない。使う字が、入れた書体に全部ある。
