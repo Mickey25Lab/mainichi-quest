@@ -33,10 +33,11 @@ test("screen groups select the intended BGM through one controller", async () =>
 
 test("same-group transitions keep the active source and track changes crossfade it", async () => {
   await loadBgm({}, async (page) => {
-    // The first track fades in from silence over half a second and loops.
+    // MQ-187: the top music starts at half its level, and its quiet first 3 seconds are lifted before it settles at its normal level.
     const first = page.sources()[0];
     assert.equal(first.loop, true);
-    assert.deepEqual(page.gain().gain.changes.filter((change) => change[0] !== "cancel").slice(-2), [["set", 0.0001, page.in(0)], ["ramp", page.volume("heroic"), page.in(0.5)]]);
+    assert.deepEqual(page.gain().gain.changes.filter((change) => change[0] !== "cancel").slice(-5), [["set", 0.0001, page.in(0)], ["ramp", page.volume("heroic") * 0.5, page.in(0.005)],
+      ["ramp", page.volume("heroic") * 1.4, page.in(0.5)], ["ramp", page.volume("heroic") * 1.4, page.in(3)], ["ramp", page.volume("heroic"), page.in(4)]]);
     // Screens of the same group: the same source goes on, untouched.
     const fades = page.fades().length;
     await page.show("mode-select-screen");
@@ -58,6 +59,8 @@ test("same-group transitions keep the active source and track changes crossfade 
     assert.equal(first.stopped, true);
     assert.deepEqual(page.playing(), [page.file("collection")]);
     assert.equal(page.sources()[1].loop, true);
+    // The other tracks fade in from silence over half a second.
+    assert.deepEqual(page.gain().gain.changes.slice(-2), [["set", 0.0001, page.in(0)], ["ramp", page.volume("collection"), page.in(0.5)]]);
     assert.deepEqual(page.lastFade(), ["ramp", page.volume("collection"), page.in(0.5)]);
   });
 });

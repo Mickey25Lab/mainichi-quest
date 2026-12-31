@@ -371,14 +371,27 @@
       return clone(readRegistry().profiles);
     }
 
+    // MQ-186：この画面（タブ・ウィンドウ）で遊んでいるプレイヤー。決めた後は、別の画面がプレイヤーを
+    // 切り替えても、この部品の「選択中」は変わらない。画面が覚えている記録を、別の子に保存しないため。
+    let boundProfileId = null;
+    function bindActiveProfile() {
+      boundProfileId = null;
+      boundProfileId = ensureActiveProfile();
+      return boundProfileId;
+    }
+    // 端末で選ばれているプレイヤーが、この画面のプレイヤーのままか。別の画面で切り替えた・消したときは false。
+    function isBoundProfileSelected() {
+      return boundProfileId === null || storage.getItem(keys.activeProfileId) === boundProfileId;
+    }
+
     function getActiveProfileId() {
-      const id = storage.getItem(keys.activeProfileId);
+      const id = boundProfileId ?? storage.getItem(keys.activeProfileId);
       return id && readRegistry().profiles.some((profile) => profile.profileId === id) ? id : null;
     }
 
     function ensureActiveProfile() {
       const existing = getActiveProfileId();
-      if (existing) return existing;
+      if (existing || boundProfileId) return existing;
       const first = readRegistry().profiles[0];
       if (!first) return null;
       setStoredItem(keys.activeProfileId, first.profileId);
@@ -888,7 +901,7 @@
 
     const api = withSaveOperationNames({
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
+      listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
