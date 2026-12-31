@@ -320,8 +320,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.deepEqual(phonicsParts.map((id) => targetsOf({ enabledModes:{ phonics:false } })[id]), [0, 0, 0, 0, 0], "shared OFF");
   assert.deepEqual(phonicsParts.map((id) => targetsOf({})[id]), [1, 1, 1, 1, 1], "nothing saved");
   assert.equal(targetsOf({ enabledModes:{ phonics:false } })["phonics-review"], 1);
-  assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" });
-  assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" });
+  assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1", onFor:"everyone" });
+  assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5", onFor:"everyone" });
   // Phonics parts show an energy level on the quest list, not "なし".
   const shownEnergy = shownModes({ dailyTargetCounts:{ phonics:1 }, energyMultipliers:{ "phonics-part-1":"large", "phonics-part-5":"small" } });
   assert.match(shownEnergy["phonics-part-1"].energyClass, /^mode-select-energy energy-level-\d$/);
