@@ -6,12 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "dist/app.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 
 // MQ-155 (step 3): the real question maker and the real 2x2 answer panel of
-// dist/app.js run (tests/play-panel-helper.cjs). app.js is read as text only to
-// make sure a class that was removed for good is not written anywhere again.
+// dist/app.js run (tests/play-panel-helper.cjs). Only the look in styles.css is
+// read as text: colours, sizes and places of the guides, which nothing runs
+// outside a browser.
 function loadTwoDigitQuestionGenerator() {
   return questionMaker("makeTwoDigitMultiplicationQuestions");
 }
@@ -121,13 +121,18 @@ test("the operand guide uses independent upper and lower backgrounds in the 2x2 
   assert.match(css, /data-stage="ones"/);
   assert.match(css, /data-stage="tens"/);
   assert.match(css, /--operation-guide-radius:14px/);
-  assert.doesNotMatch(css, /is-operation-guide/);
   assert.match(css, /\.multiplication-2x2-sum-operator/);
 });
 
-test("the obsolete upper gray multiplication cross is not rendered", () => {
-  assert.doesNotMatch(app, /is-crossed/);
-  assert.doesNotMatch(css, /is-crossed/);
+test("the obsolete upper gray multiplication cross is not rendered", async () => {
+  // Nothing is ever drawn on the digits of the problem: they stay as they were first written.
+  await loadPlayPanel({}, async (panel) => {
+    await panel.start("multiplication2x2", twoQuestions(24, 13));
+    const problem = () => ["multiplication-2x2-multiplicand", "multiplication-2x2-multiplier"].map((id) => el(panel, id).innerHTML);
+    const written = [[2, 4], [1, 3]].map((digits) => digits.map((digit) => `<span class="multiplication-problem-digit">${digit}</span>`).join(""));
+    assert.deepEqual(problem(), written);
+    for (const digit of [2, 7, 4, 2, 2, 1, 3]) { panel.press(digit); assert.deepEqual(problem(), written); panel.elapse(760); assert.deepEqual(problem(), written); }
+  });
   assert.match(css, /\.multiplication-2x2-shift-guide/);
 });
 

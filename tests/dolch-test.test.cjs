@@ -4,7 +4,6 @@ const { startOf, loadModeSelect, tapStarts, shownModes } = require("./mode-selec
 const { loadWordPage, WORD_SCRIPTS } = require("./word-page-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const html = fs.readFileSync(path.resolve(__dirname,"../dist/index.html"),"utf8");
 const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.css"),"utf8");
 
 // MQ-155 (step 4): what the test does is checked by running the real scripts on a stand-in page
@@ -21,7 +20,6 @@ test("reading and test are one mode per part, with no separate test entry",async
   assert.deepEqual(tapStarts("dolch-basic"), ["startWordLessonMode", "dolch-basic"], "must pass mode ID, not PointerEvent");
   assert.deepEqual(loadModeSelect().definitions.map(mode => mode.id).filter(id => /^dolch-[a-z0-9]+-test$/.test(id)), []);
   assert.deepEqual(loadModeSelect().buttons.map(button => button.mode).filter(id => /^dolch-[a-z0-9]+-test$/.test(id)), []);
-  assert.doesNotMatch(html,/data-mode="dolch-[a-z0-9]+-test"/);
   // The page's own scripts, run in the page's order, give a lesson that hands over to the test.
   const h = loadWordPage({ scripts:[...WORD_SCRIPTS, "scripts/word-lesson.js"], fonts:"manual" }), shownScreens = [];
   void h.lesson.start({ part:"part1", profileId:"kid", today:"2026-01-05", show:screen => shownScreens.push(screen), onComplete(){}, onQuit(){}, sample:{ rounds:3, testFirstOn:"sample" } });

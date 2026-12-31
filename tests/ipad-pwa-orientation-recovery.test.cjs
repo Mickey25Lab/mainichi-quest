@@ -358,6 +358,7 @@ test("viewport is pinned before paint and normal viewport can still update", () 
     page.settle();
     assert.equal(page.spies.sizeStages.calls.length, 2);
   });
+  // Kept as text: CSS. Nothing applies it outside a browser.
   const css = fs.readFileSync(path.join(__dirname, "../dist/styles.css"), "utf8");
   assert.match(css, /:root\.mq-viewport-landscape-pinned \.app\s*\{/);
   assert.match(css, /width: var\(--mq-locked-viewport-width\)/);

@@ -1,18 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModeSelect, startOf, questionSourceOf, missionTargets } = require("./mode-select-helper.cjs");
+const { questionMaker } = require("./play-panel-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "dist/app.js"), "utf8");
-const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 
 test("guided 3x2 uses five unique questions and the guided 2x2 digit restrictions", () => {
-  const extracted = app.match(/function makeThreeDigitGuidedMultiplicationQuestions\(\) \{[\s\S]*?\n  \}\n\n  function makeTwoDigitMultiplicationQuestions/);
-  assert.ok(extracted);
-  const generator = vm.runInNewContext("(" + extracted[0].replace(/\n\n  function makeTwoDigitMultiplicationQuestions$/, "") + ")", { Math, Set });
+  const generator = questionMaker("makeThreeDigitGuidedMultiplicationQuestions");
   for (let run = 0; run < 100; run++) {
     const questions = generator();
     assert.equal(questions.length, 5);
@@ -42,6 +38,7 @@ test("guided 3x2 is wired into the shared worksheet and parent mode settings", (
   assert.equal(startOf("multiplication3x2"), "game");
   const buttons = loadModeSelect().markup;
   assert.match(buttons, /id="mode-select-multiplication-3x2"/);
+  // Kept as text: CSS layout, which nothing runs outside a browser.
   assert.match(css, /\.multiplication-2x2-panel\.is-three-digit/);
   assert.match(css, /grid-template-columns:repeat\(5, var\(--multiplication-2x2-column\)\)/);
   assert.match(css, /\.multiplication-2x2-operation-guide\[data-stage="tens"\]::before/);
