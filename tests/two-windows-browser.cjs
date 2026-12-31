@@ -48,8 +48,8 @@ async function openTwo(t, { asleep = false } = {}) {
   const ids = await here.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const sora = store.getActiveProfileId();
-    // どの乗り物も「なかよし」で、1問につきエネルギーが3ふえる。レベルアップの画面は、このテストの対象ではない。
-    const fill = () => { store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:4, energy:10, masterMedal:false }))); store.setLevelAcknowledged(50); };
+    // どの乗り物も「なかよし」で、1問につきエネルギーが3ふえる。レベルアップの画面と、カプセルのお知らせは、このテストの対象ではない。
+    const fill = () => { store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:4, energy:10, masterMedal:false }))); store.setLevelAcknowledged(50); store.setCapsulePowerUpShownJst("2026-12-31"); };
     fill();
     const umi = store.createProfile("うみ").profileId;
     fill();
@@ -209,6 +209,7 @@ test("画面が1つなら、プレイ・ボーナス・コレクション・設�
     store.setProfileLearningSettings(id, { ...settings, dailyTargetCounts:Object.fromEntries([...Object.keys(settings.dailyTargetCounts), "dolch-basic-test"].map((mode) => [mode, /^counting[12]$/.test(mode) ? 1 : 0])) });
     store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:4, energy:10, masterMedal:false })));
     store.setLevelAcknowledged(50);
+    store.setCapsulePowerUpShownJst("2026-12-31"); // カプセルのお知らせ（MQ-170）は、このテストの対象ではない。
   });
   await page.reload();
   await started(page);
