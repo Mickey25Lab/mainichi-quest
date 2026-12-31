@@ -605,6 +605,77 @@ const openDelete = async (page) => {
   await page.locator("#player-delete-open").click();
   await page.locator("#player-delete-overlay").waitFor({ state: "visible" });
 };
+// 端末の記録を、何もしていない頃の記録に戻す（ポイントも、育てた車もなし）。
+const rollBack = (page) => page.evaluate(() => {
+  const store = window.MQProfileStorage.createProfileStorage(localStorage);
+  const [profile] = store.listProfiles();
+  const empty = profile.progress.rewardProgressPhase1.map(() => ({ discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false }));
+  store.putProfile({ ...profile, pointLedger: undefined, progress: { ...profile.progress, rewardProgressPhase1: empty } });
+});
+
+test("記録が食い違ったら、おうちの人に聞かずに、ポイントが多い方の記録で再開する (MQ-167)", async (t) => {
+  const home = await newFamily();
+  const page = await openDevice(t);
+  await join(page, home.invite);
+  await play(page);
+  await earn(page, 3);
+  const earned = await points(page);
+  assert.ok(earned > 0);
+  await boot(page);
+  await waitCloud(home, earned);
+  const userId = (await family.getAccount(home.id)).users[0].id;
+  const state = async () => JSON.parse((await storage(page))["mq-family:sync-v1"]).users[userId];
+
+  // クラウドのほうが多い：ほかの画面が開いている間（遊んでいる途中と同じ扱い）は、入れ替えない。
+  await rollBack(page);
+  assert.equal(await points(page), 0);
+  await openManager(page);
+  await page.locator(".family-row", { hasText: "クラウドの記録に切り替えます" }).waitFor();
+  await shot(page, "mq167-waiting");
+  await page.waitForTimeout(2_500);
+  assert.equal(await points(page), 0, "画面を開いている間は入れ替えない");
+  assert.equal((await cloudSave(home)).points, earned, "クラウドは上書きしない");
+  assert.equal((await state()).stopped, "save_decreased");
+  assert.equal(await page.locator("#parent-settings-button.family-attention").count(), 0, "おうちの人に知らせる印は付けない");
+  // トップ画面に戻ると、クラウドの記録に入れ替わり、読み込み直す。端末にあった記録は控えに残る。
+  await Promise.all([page.waitForEvent("load"), press(page, "もどる")]);
+  await page.locator("#start-screen.active").waitFor();
+  await ready(page);
+  assert.equal(await points(page), earned);
+  assert.equal((await state()).stopped, null);
+  const backup = JSON.parse((await storage(page))[`mq-family:backup-v1:${userId}`]);
+  assert.equal(backup.profile.pointLedger ?? null, null, "入れ替える前の記録が控えにある");
+  assert.equal(players(await storage(page))[0].displayName, "そら");
+  assert.equal((await cloudSave(home)).points, earned);
+  await openManager(page);
+  await page.locator(".family-row", { hasText: "最後の保存：今日" }).waitFor();
+  await press(page, "もどる");
+
+  // 起動したときに止まっていても、同じように入れ替わる。
+  await rollBack(page);
+  await Promise.all([page.waitForEvent("load"), page.reload()]); // 起動
+  await page.waitForEvent("load"); // 入れ替えたあとの読み込み直し
+  await page.locator("#start-screen.active").waitFor();
+  await ready(page);
+  assert.equal(await points(page), earned);
+
+  // 端末のほうが多い：端末の記録はそのままで、クラウドへ保存する。クラウドの前の版も残る。
+  await rollBack(page);
+  await openManager(page);
+  await page.locator(".family-row", { hasText: "クラウドの記録に切り替えます" }).waitFor();
+  await earn(page, 8);
+  const more = await points(page);
+  assert.ok(more > earned);
+  await press(page, "もどる");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await waitCloud(home, more);
+  assert.equal(await points(page), more, "端末の記録は入れ替えない");
+  assert.equal((await state()).stopped, null);
+  const { saves: versions } = await saves.listSaves(home.id, userId);
+  assert.ok(versions.some((version) => version.points === earned), "クラウドの前の版が履歴にある");
+  assert.deepEqual(page.errors, []);
+});
+
 const cloudRows = (DB, userId) => Object.fromEntries(["saves", "held_saves", "save_links", "user_devices"]
   .map((table) => [table, DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`).get(userId).n]));
 
@@ -668,14 +739,22 @@ test("プレイヤーを消すと、端末とクラウドの両方から消え�
   // 通信できないときは、端末の記録も消さず、理由を表示する。
   apiDown = true;
   t.after(() => { apiDown = false; });
+  const finalConfirm = page.locator("#player-delete-final-confirm");
   await confirm.click();
+  // 最後の確認。ここまでは、何も消していない。
+  assert.equal(await page.locator("#player-delete-final-title").textContent(), "本当に「そら」を消しますか？");
+  await shotDialog("6-final");
+  assert.deepEqual(await storage(page), before);
+  assert.equal(cloudRows(DB, sora.id).save_links, 1);
+  await finalConfirm.click();
   await page.locator("#player-delete-error", { hasText: "通信できなかったので、何も消していません" }).waitFor();
   await shotDialog("4-offline");
   assert.deepEqual(await storage(page), before);
   assert.equal(cloudRows(DB, sora.id).save_links, 1);
   apiDown = false;
 
-  await Promise.all([page.waitForEvent("load"), confirm.click()]);
+  await confirm.click();
+  await Promise.all([page.waitForEvent("load"), finalConfirm.click()]);
   await page.locator("#start-screen.active").waitFor();
   await ready(page);
   // クラウド：そらの控えは1行も残らない。子どもの登録と、うみの控えはそのまま。
@@ -767,14 +846,18 @@ test("別の端末に移った子は、古い端末では端末の記録だけ�
   await first.locator("#player-delete-select").selectOption(soraLocal);
   await first.locator("#player-delete-name").fill("そら");
   const confirm = first.locator("#player-delete-confirm");
+  const finalConfirm = first.locator("#player-delete-final-confirm");
   await confirm.click();
+  await finalConfirm.click();
   // 1回目は何も消さず、消せる範囲を説明して、選び直してもらう。
   await first.locator("#player-delete-lead", { hasText: "いま別の端末で遊んでいます" }).waitFor();
   assert.equal(await confirm.textContent(), "この端末の記録だけ消す");
   if (process.env.SHOTS) await first.screenshot({ path: path.join(process.env.SHOTS, "mq160-5-device-only.png") });
   assert.deepEqual(await storage(first), before);
   assert.equal(JSON.stringify(serverDb.sqlite.prepare("SELECT * FROM saves WHERE user_id = ?").all(sora.id)), cloudBefore);
-  await Promise.all([first.waitForEvent("load"), confirm.click()]);
+  await confirm.click();
+  assert.match(await first.locator("#player-delete-final-lead").textContent(), /この端末にある記録/);
+  await Promise.all([first.waitForEvent("load"), finalConfirm.click()]);
   await first.locator("#start-screen.active").waitFor();
   const after = await storage(first);
   assert.deepEqual(players(after).map((item) => item.displayName), ["うみ"]);

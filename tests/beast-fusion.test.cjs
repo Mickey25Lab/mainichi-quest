@@ -2,17 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
-const source = readFileSync(require.resolve("../dist/app.js"), "utf8");
-function section(start, end) {
-  const offset = source.indexOf(start);
-  assert.ok(offset >= 0 && source.indexOf(end, offset) > offset);
-  return source.slice(offset, source.indexOf(end, offset));
-}
+const { runApp, namesReachedFrom } = require("./app-runtime-helper.cjs");
+const { loadGarage, newVehicle, medalVehicle, buddyVehicle, plain } = require("./garage-helper.cjs");
+const growth = ["normalizeVehicleProgress", "chargeMedalOrEgg", "activeEnergy", "requiredEnergyForProgress", "isFused", "isBeastEnergyFull"];
 const { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull } =
-  Function(section("function emptyVehicleProgress()", "function loadRewardProgress()") +
-    section("const energyRequirementsByStage =", "function energyStageForRequired") +
-    section("function chargeMedalOrEgg(", "function eggReward(") +
-    "return { normalizeVehicleProgress, chargeMedalOrEgg, activeEnergy, requiredEnergyForProgress, isFused, isBeastEnergyFull };")();
+  runApp({ take:namesReachedFrom(growth) }, (app) => Object.fromEntries(growth.map((name) => [name, (...args) => {
+    // What the app answers is made of its own objects; compare it as plain data.
+    const result = app.get(name)(...args);
+    return result && typeof result === "object" ? plain(result) : result;
+  }])));
 const egg = { discovered:true, friendship:5, friendly:true, stage:5, energy:199, masterMedal:true, egg:true };
 test("hatch starts a separate empty 300 gauge; crossing once discards overflow", () => {
   const p = {...egg};
@@ -52,7 +50,7 @@ test("MQ-131: Beast energy grows to 1000, survives reload, and stops there witho
   // A buddy can never carry Beast energy.
   assert.equal(normalizeVehicleProgress({...beast,fusionEnergy:299,beastEnergy:500}).beastEnergy,undefined);
 });
-test("MQ-131: saved Beast energy survives storage reload unchanged; an unsaved gauge starts at 0", () => {
+test("MQ-131: saved Beast energy survives storage reload unchanged; an unsaved gauge starts at 0", async () => {
   const data = new Map();
   const memory = { getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,String(v)), removeItem:k=>data.delete(k) };
   const s = createProfileStorage(memory);
@@ -64,7 +62,11 @@ test("MQ-131: saved Beast energy survives storage reload unchanged; an unsaved g
   assert.deepEqual(reloaded,p);
   assert.deepEqual([activeEnergy(reloaded[3]),requiredEnergyForProgress(reloaded[3]),reloaded[3].fusionEnergy],[28,1000,300]);
   assert.equal(activeEnergy(normalizeVehicleProgress(beast)),0);
-  assert.doesNotMatch(source,/seedLegacyBeastEnergy/);
+  // The app itself, too, opens such a record at 0 and writes nothing into it.
+  await loadGarage({ saved:{ 0:buddyVehicle(300) } }, (garage) => {
+    assert.equal(garage.card(0).querySelector(".collection-card-energy").getAttribute("aria-label"), "エネルギー 0 / 1000");
+    assert.equal(garage.onDisk().progress[0].beastEnergy, undefined);
+  });
 });
 test("MQ-131: Beast energy counts as points and a fused vehicle leaves the incubator at 0/1000", () => {
   const s = createProfileStorage({ getItem:()=>null, setItem(){}, removeItem(){} });
@@ -109,40 +111,70 @@ test("295 + 8 time allocation commits once and retains the other 19 vehicles", (
   assert.equal(s.getTimeEnergy().balance,0);
 });
 
-test("QA and rewards use the same Canvas animation and four existing images for every stable ID", async () => {
-  const window = { MQProfileStorage: { createProfileStorage: () => ({}) } };
-  Function("window", readFileSync(require.resolve("../dist/scripts/buddy-hatch.js"), "utf8"))(window);
+// MQ-155 (step 7): the movies the app asks for. Each one is noted with what it was given, and ends at once.
+function watchMovies(garage) {
   const calls = [];
-  window.BeastFusion = { play: config => calls.push(config) };
-  const { playFusion, order } = Function("window", `
-    const $=()=>null, audioContext=()=>{}, decodeAudio=()=>{},
-      stopBackgroundMusic=()=>{}, startBackgroundMusic=()=>{};
-    ${section("const rarityConfig =", "  const collectionDisplayOrder")}
-  ` +
-    source.match(/const collectionDisplayOrder = .*;/)[0] +
-    section("function vehicleRarityBadge", "function setupTimeEnergyQaControls") +
-    section("function beastPath", "function energyStageForProgress") +
-    section("function equippedSuperRobotArtworkPath", "function eggArtworkPath") +
-    "return { playFusion, order:collectionDisplayOrder };")(window);
-  assert.equal(new Set(order).size,20);
-  for (const id of order) {
-    await playFusion(id);
-    const { urls, rarity } = calls.at(-1);
-    assert.match(rarity.stars,/^★{1,4}$/);
-    assert.equal(rarity.label,["ノーマル","スペシャル","レア","スーパーレア"][rarity.stars.length-1]);
-    assert.equal(urls.length,4);
-    for (const url of urls) {
-      assert.ok(url.split("/").pop().startsWith(String(id+1).padStart(2,"0")+"_"));
-      assert.ok(readFileSync(require.resolve("../dist/"+url)).length>0);
+  garage.window.BeastFusion = { play:async (asked) => { calls.push({ movie:"fusion", ...asked }); } };
+  garage.window.BuddyHatch = { ...garage.window.BuddyHatch, play:async (index, name, eggPath, audioContext, decodeAudio, rarity, retainFrame) => { calls.push({ movie:"hatch", index, name, rarity, retainFrame }); } };
+  return calls;
+}
+const rarityLabels = ["ノーマル","スペシャル","レア","スーパーレア"];
+const rarityOf = (garage, index) => { const { rarityLabel:label, rarityStars:stars } = garage.vehicles[index]; return { label, stars }; };
+
+test("QA and rewards use the same Canvas animation and four existing images for every stable ID", async () => {
+  await loadGarage({ closed:true, entries:["playFusion", "setupTimeEnergyQaControls"] }, async (garage) => {
+    const calls = watchMovies(garage), order = plain(garage.get("collectionDisplayOrder"));
+    assert.equal(new Set(order).size,20);
+    for (const id of order) {
+      await garage.get("playFusion")(id);
+      const { urls, rarity } = calls.at(-1);
+      assert.match(rarity.stars,/^★{1,4}$/);
+      assert.equal(rarity.label,rarityLabels[rarity.stars.length-1]);
+      assert.equal(urls.length,4);
+      for (const url of urls) {
+        assert.ok(url.split("/").pop().startsWith(String(id+1).padStart(2,"0")+"_"));
+        assert.ok(readFileSync(require.resolve("../dist/"+url)).length>0);
+      }
     }
-  }
-  assert.match(source,/playFusion\(Number\(picker.value\)\)/);
-  assert.match(source,/playFusion\(vehicleIndex, keepLastPicture\)/);
+    // The developer's tool plays the vehicle that was picked, and only in the QA mode.
+    calls.length = 0;
+    garage.store.setActiveQaState({ qaEnabled:true });
+    garage.get("setupTimeEnergyQaControls")();
+    const made = (id) => garage.document.getElementById(id) || garage.created.find((element) => element.id === id);
+    made("qa-fusion-vehicle").value = "7";
+    const button = garage.created.find((element) => element.tagName === "BUTTON" && element.textContent.includes("ビースト合体"));
+    button.click();
+    assert.deepEqual(calls.map((call) => [call.movie, call.name]), [["fusion", garage.vehicles[7].nameJa]]);
+    made("qa-scenarios").hidden = true;
+    button.click();
+    assert.equal(calls.length, 1);
+  });
+  // The last point of the buddy's gauge leads to the same movie, which hands over its last picture.
+  await loadGarage({ saved:{ 4:buddyVehicle(299) }, closed:true }, async (garage) => {
+    const calls = watchMovies(garage);
+    await garage.round({ vehicle:4, questions:1 });
+    garage.answer();
+    await garage.passUntil(() => calls.length === 1, 5000, "the fusion");
+    assert.deepEqual([calls[0].movie, calls[0].name, typeof calls[0].retainFrame], ["fusion", garage.vehicles[4].nameJa, "function"]);
+  });
 });
 
-test("MQ-125: every acquisition movie receives the rarity, drawn as two centred rows", () => {
-  assert.match(source,/BuddyHatch\.play\([^\n]*vehicleRarityBadge\(vehicleIndex\)/);
-  assert.match(source,/AcquisitionMovie\.play\(\{[^\n]*rarity:vehicleRarityBadge\(vehicleIndex\)/);
+test("MQ-125: every acquisition movie receives the rarity, drawn as two centred rows", async () => {
+  // The first vehicle of each rarity is found, hatches a buddy and becomes a beast.
+  const { vehicles } = require("../dist/scripts/vehicle-master.js");
+  const firsts = [...new Set(vehicles.map((vehicle) => vehicle.rarity))].map((rarity) => vehicles.find((vehicle) => vehicle.rarity === rarity).index);
+  assert.equal(firsts.length, 4);
+  for (const index of firsts) for (const [movie, before] of [["acquisition", newVehicle()], ["hatch", { ...medalVehicle(199), egg:true }], ["fusion", buddyVehicle(299)]]) {
+    await loadGarage({ saved:{ [index]:before }, closed:true }, async (garage) => {
+      const calls = watchMovies(garage);
+      await garage.round({ vehicle:index, questions:1 });
+      garage.answer();
+      await garage.passUntil(() => calls.length + garage.movies.length === 1, 5000, movie);
+      const [asked] = [...calls, ...garage.movies];
+      assert.equal(asked.movie ?? "acquisition", movie);
+      assert.deepEqual(plain(asked.rarity), rarityOf(garage, index), `${movie} of vehicle ${index}`);
+    });
+  }
   const window = {};
   Function("window", readFileSync(require.resolve("../dist/scripts/rarity-badge.js"), "utf8"))(window);
   const texts = [];

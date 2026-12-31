@@ -209,6 +209,33 @@ test("the weekly collection guide date is kept per profile and defaults to null 
   assert.equal(next.getCollectionGuideLastShownJst(), null);
 });
 
+test("the capsule notice is kept per profile, defaults to unread in older records, and changes nothing else", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const b = store.createProfile("B");
+  const a = store.createProfile("A");
+  store.setRewardProgress([1]);
+  const registry = JSON.parse(storage.getItem(keys.profiles));
+  for (const profile of registry.profiles) { delete profile.progress.capsulePowerUpShownJst; profile.energyCapsuleCount = 7; }
+  storage.setItem(keys.profiles, JSON.stringify(registry));
+  const next = makeStore(storage);
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+  next.setCapsulePowerUpShownJst("2026-12-31");
+  next.setActiveProfile(b.profileId);
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+  next.setActiveProfile(a.profileId);
+  const reopened = makeStore(storage);
+  assert.deepEqual([reopened.getCapsulePowerUpShownJst(), reopened.getRewardProgress(), reopened.getEnergyCapsuleCount()], ["2026-12-31", [1], 7]);
+  // プレゼントは、見た印と一緒に1回だけ。上限の99をこえない。
+  assert.equal(next.finishCapsulePowerUp("2027-01-01", 1), 0);
+  next.setActiveProfile(b.profileId);
+  assert.deepEqual([next.finishCapsulePowerUp("2027-01-01", 1), next.finishCapsulePowerUp("2027-01-02", 1), next.getCapsulePowerUpShownJst(), next.getEnergyCapsuleCount()], [1, 0, "2027-01-01", 8]);
+  next.setActiveProfile(a.profileId);
+  assert.equal(next.getEnergyCapsuleCount(), 7);
+  next.resetActiveProfileData();
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+});
+
 test("admin reset clears only the active profile child data", () => {
   const storage = new MemoryStorage();
   const store = makeStore(storage);
@@ -460,14 +487,15 @@ test("daily collection slot does not accumulate and parent reset is isolated", (
 
 const eggSource = require("node:fs").readFileSync(require("node:path").join(__dirname, "../dist/app.js"), "utf8");
 function eggHarness() {
-  const context = { incubatorPending: null, markIncubatorTrigger:()=>{}, releaseIncubatorTarget:()=>{}, incubatorState:()=>null, window:{MQIncubator:require("../dist/scripts/incubator.js")} };
+  const context = { noteProgressSaved:()=>{}, keepUnsaved:()=>{ throw new Error("the checkpoint was not saved"); }, incubatorPending: null, markIncubatorTrigger:()=>{}, releaseIncubatorTarget:()=>{}, incubatorState:()=>null, window:{MQIncubator:require("../dist/scripts/incubator.js")} };
   const section = (start, end) => eggSource.slice(eggSource.indexOf(start), eggSource.indexOf(end, eggSource.indexOf(start)));
   require("node:vm").runInNewContext([
     section("function emptyVehicleProgress()", "function loadRewardProgress()"),
     section("const energyRequirementsByStage", "function energyStageForRequired"),
     section("function chargeMedalOrEgg(", "function finishDeferredTimeBonusProgress(")
   ].join("\n"), context);
-  return context;
+  // One window only here; two windows have their own test (tests/two-windows.test.cjs).
+  return Object.assign(context, { takeSavedProgress:()=>false, noteSavedProgress:()=>{} });
 }
 test("medal needs a positive charge, discards overflow and only awards one egg", () => {
   const h = eggHarness();
@@ -517,8 +545,9 @@ test("egg checkpoint survives interrupted round, preserves points and isolates u
   assert.equal(next.getPointLedger().total,total+196);
 });
 test("all vehicle IDs use the approved egg palette", () => {
-  const rows = [...eggSource.matchAll(/"(\d\d)_[a-z_]+\.webp", "#[a-f0-9]+", "[a-z-]+", "([a-z]+)"\]/gi)];
-  assert.deepEqual(rows.map(m=>m[1]+m[2]), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
+  // MQ-165: the egg colours are written in the vehicle master.
+  const rows = require("../dist/scripts/vehicle-master.js").vehicles;
+  assert.deepEqual(rows.map(vehicle=>vehicle.number+vehicle.eggColor), "01blue 02red 03red 04green 05red 06blue 07blue 08green 09orange 10orange 11orange 12orange 13blue 14orange 15red 16black 17gold 18gold 19black 20gold".split(" "));
 });
 
 test("hatching checkpoints one vehicle before playback and cannot repeat on reload", () => {

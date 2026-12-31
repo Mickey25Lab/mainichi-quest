@@ -4,6 +4,7 @@
 // what the app asked of it (which file loops, how the volume is faded, when
 // the output is suspended or resumed). Music files are "fetched" from memory.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const { loadPageLifecycle, plain } = require("./page-lifecycle-helper.cjs");
 
@@ -71,24 +72,26 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running", se
 
 // What showScreen does besides choosing the music belongs to other tests.
 const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer", "closeFusionLabVisit", "setRewardScreenInputLock", "cancelCollectionDrag", "clearRewardCurtain",
-  "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
+  "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "retryUnsavedRound", "windowStaysOpen", "checkIdleBgmTimeout", "gameInitialized",
   "recordBgmDiagnostic", "setAdminActionStatus", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError", "collectionPlayer"];
 
 // options: resume, loads, initialState, seconds (see makeSound), store (saved text), entries (more names whose real code runs),
 //          started: false to leave the app before the point where startup lets the music load,
-//          diagnostics: true to run the real BGM-loss log as well (otherwise it is left out).
+//          diagnostics: true to run the real BGM-loss log as well (otherwise it is left out),
+//          voice: true to load the real read-aloud voice (english-voice.js) and connect it as app.js does at startup.
 // The body receives the page (see loadPageLifecycle) plus what is needed to follow the music.
-function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [], started = true, diagnostics = false } = {}, body) {
+function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [], started = true, diagnostics = false, voice = false } = {}, body) {
   const resolved = () => Promise.resolve();
   return loadPageLifecycle({
     entries:["showScreen", "preloadAfterStartup", "suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "stopBackgroundMusic",
       "setBackgroundMusicDucked", "loadBgmEnabledPreference", "allowAudioInSilentMode", "playFanfareSound", ...(diagnostics ? ["setupBgmDiagnostics", "toggleBgmDiagnostics"] : []), ...entries],
     stop:besideTheMusic.filter((name) => !(diagnostics && name === "recordBgmDiagnostic")),
-    startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference", ...(diagnostics ? ["toggleBgmDiagnostics"] : [])],
+    startup:["suspendAudioForBackground", "resumeAudioAfterVisible", "primeBackgroundMusicFromGesture", "toggleBackgroundMusic", "loadBgmEnabledPreference", ...(diagnostics ? ["toggleBgmDiagnostics"] : []), ...(voice ? ["audioContext"] : [])],
     store,
     globals:(device) => {
       const made = makeSound({ resume, loads, initialState, seconds });
       Object.assign(device.window, { AudioContext:made.AudioContext });
+      if (voice) Function("window", "fetch", "console", fs.readFileSync(path.join(__dirname, "../dist/scripts/english-voice.js"), "utf8"))(device.window, made.fetch, { warn() {} });
       return { fetch:made.fetch, Audio:made.Audio, gameInitialized:false, preloadImage:resolved, loadModeSelectFonts:resolved, loadDeferredScreenImages:resolved,
         readAheadQuestionBackgrounds:resolved, loadCharacterInfoEntries:resolved, preloadStartSound() {}, withTimeout:(promise) => promise, __sound:made.sound,
         collectionPlayer:{ close() {}, refresh() {}, setHeader() {} } };

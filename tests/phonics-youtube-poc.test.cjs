@@ -159,6 +159,13 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   const remainingBefore = await page.locator("#mode-select-phonics-part-2 .mode-select-remaining-number").textContent();
   await completionButton.click();
   await page.locator("#collection-screen.active").waitFor();
+  // MQ-109: one line for this viewing: the letters watched, in order, and the time.
+  const watched = await page.evaluate(() => window.MQLearningRecords.read(localStorage, localStorage.getItem("warizan-robot:active-profile-id-v1")));
+  assert.equal(watched.length, 1);
+  assert.equal(watched[0].mode, "phonics-part-2");
+  assert.ok(Math.abs(watched[0].startedAt - Date.now() / 1000) < 300);
+  assert.deepEqual(watched[0].answers.map((entry) => entry.problem + entry.outcome), expectedFrames.map(([id]) => id + "p"));
+  assert.ok(watched[0].result && watched[0].result.total === 0);
   assert.equal(await page.locator("#collection-screen").evaluate((node) => node.classList.contains("is-phonics-reward-select")), true);
   assert.match(await page.locator("#collection-header-title").innerHTML(), /どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？/);
   await page.locator("#phonics-reward-intro:not([hidden])").waitFor();
@@ -313,8 +320,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.deepEqual(phonicsParts.map((id) => targetsOf({ enabledModes:{ phonics:false } })[id]), [0, 0, 0, 0, 0], "shared OFF");
   assert.deepEqual(phonicsParts.map((id) => targetsOf({})[id]), [1, 1, 1, 1, 1], "nothing saved");
   assert.equal(targetsOf({ enabledModes:{ phonics:false } })["phonics-review"], 1);
-  assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" });
-  assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" });
+  assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1", onFor:"everyone" });
+  assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5", onFor:"everyone" });
   // Phonics parts show an energy level on the quest list, not "なし".
   const shownEnergy = shownModes({ dailyTargetCounts:{ phonics:1 }, energyMultipliers:{ "phonics-part-1":"large", "phonics-part-5":"small" } });
   assert.match(shownEnergy["phonics-part-1"].energyClass, /^mode-select-energy energy-level-\d$/);

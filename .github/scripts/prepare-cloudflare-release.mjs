@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { versionAppFiles } from "./version-app-files.mjs";
 
 // The last release of the former GitHub Pages version series.
 // Count only first-parent mainline commits after this fixed anchor.
@@ -39,3 +40,4 @@ const meta = { schemaVersion: 1, environment, version, commit, branch, releaseCo
   versionSource: seriesStart ? "first-parent-main-since-0.4.0" : "first-parent-main-since-mq-prod-v0.3.61" };
 writeFileSync("dist/release-meta.json", JSON.stringify(meta, null, 2) + "\n");
 console.log("Cloudflare release metadata:", JSON.stringify(meta));
+console.log("Versioned app file references:", versionAppFiles("dist"));

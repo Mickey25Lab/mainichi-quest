@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 
 const branch = process.env.CF_PAGES_BRANCH || "";
 const commit = process.env.CF_PAGES_COMMIT_SHA || "";
@@ -34,5 +34,7 @@ const metadata = {
 };
 
 await writeFile("dist/preview-meta.json", JSON.stringify(metadata));
+// 見本の子で開くページ。Kimi が Preview で、お知らせなどの一度きりの画面を何度でも見るため。本番には置かない。
+if (metadata.environment === "preview") await copyFile("scripts/preview/sample.html", "dist/sample.html");
 console.log("Generated dist/preview-meta.json", metadata);
 // Cloudflare build configuration verified for B-line preview identity.

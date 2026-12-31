@@ -1,15 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { loadModeSelect, loadModeKinds, tapStarts, questionSourceOf } = require("./mode-select-helper.cjs");
-const { runStartupUntil } = require("./app-runtime-helper.cjs");
+const { withModes, loadModeSelect, loadModeKinds, loadModeRuntime, tapStarts, shownModes, missionTargets, questionSourceOf } = require("./mode-select-helper.cjs");
+const { runApp, namesReachedFrom, runStartupUntil, createPage, plain } = require("./app-runtime-helper.cjs");
+const { loadPlayPanel, columnQuestion, twoDigitQuestion } = require("./play-panel-helper.cjs");
+const { loadRewardFlow, friendVehicle } = require("./reward-flow-helper.cjs");
+const { loadWordPage } = require("./word-page-helper.cjs");
+const learningRecords = require("../dist/scripts/learning-records.js");
+const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
+const { createFamilySync } = require("../dist/scripts/family-sync.js");
+const { createPlayerDelete } = require("../dist/scripts/player-delete.js");
 
 // MQ-147: the mode-select buttons are generated from parentModeDefinitions.
 // This pins the generated markup to the buttons that were hand-written in
 // index.html before the change.
-const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
 
 // The opening tags exactly as they were hand-written in index.html before MQ-147.
 const frozenButtonTags = [
@@ -62,9 +65,10 @@ test("the generated buttons are identical to the hand-written ones they replaced
 });
 
 test("index.html no longer hand-writes the buttons and app.js fills the list before any other use", () => {
-  // The page as shipped: an empty list and no hand-written button (fixed HTML, nothing to run).
-  assert.match(html, /<div class="mode-select-list" id="mode-select-list"><\/div>/);
-  assert.doesNotMatch(html, /mode-select-choice/);
+  // The page as shipped, before app.js runs: an empty list and no button of a mode anywhere.
+  const shipped = createPage().document;
+  assert.equal(shipped.getElementById("mode-select-list").innerHTML, "");
+  assert.equal(shipped.querySelectorAll(".mode-select-choice").length, 0);
   // MQ-155: run app.js from its first statement on the shipped page until the list is filled.
   const filled = runStartupUntil((app) => app.document.getElementById("mode-select-list").children.length > 0);
   // Filling the list is the very first thing app.js does with the page, so
@@ -90,9 +94,9 @@ test("every mode starts through a launcher named in the table", () => {
     const expected = {
       "game":["startGameFromGesture", mode.id],
       "phonics-video":["showPhonicsIntro", mode.phonicsLesson, mode.id],
-      "phonics-words":["startPhonicsWordMode"],
+      "phonics-words":["startPhonicsWordMode", mode.id],
       "word-lesson":["startWordLessonMode", mode.id],
-      "english-talk":["startEnglishTalkMode"]
+      "english-talk":["startEnglishTalkMode", mode.id]
     }[mode.start];
     assert.deepEqual(tapStarts(mode.id), expected, `${mode.id}: what a tap starts`);
   }
@@ -111,6 +115,11 @@ const frozenKinds = {
   column:["multiplication", "subtraction", "addition1", "addition2", "subtraction1", "subtraction2"],
   column2x2:["multiplication3x2", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero"],
   counting:["counting1", "counting2"],
+  longDivision:["longdivision"],
+  numberCards:["numbercards"],
+  countToFive:["counting1"],
+  numberPick:["numbercards", "counting1", "counting2"],
+  calculation:["addition1", "addition2", "subtraction1", "subtraction2", "subtraction", "normal", "longdivision", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero", "multiplication3x2"],
   horizontal:["addition1", "addition2", "subtraction1", "subtraction2"]
 };
 const frozenWordLessonParts = { "dolch-basic":"part1", "dolch-part2":"part2", "dolch-part3":"part3" };
@@ -143,7 +152,8 @@ test("every game mode has a play kind, and only game modes have one", () => {
 test("an id that is not a mode matches no kind", () => {
   // Ids that exist only in saved data or on Object.prototype must not match.
   for (const mode of loadModeKinds(["", "phonics", "dolch-basic-test", "constructor", "toString", "__proto__"])) {
-    assert.deepEqual(mode, { id:mode.id, play:null, column:false, column2x2:false, counting:false, horizontal:false, wordLessonPart:null });
+    assert.deepEqual(mode, { id:mode.id, play:null, column:false, column2x2:false, counting:false, horizontal:false,
+      longDivision:false, numberCards:false, countToFive:false, numberPick:false, calculation:false, wordLessonPart:null });
   }
 });
 
@@ -164,11 +174,255 @@ test("a round of each game mode takes its questions from that mode's maker", () 
   });
 });
 
-test("app.js no longer lists the mode ids of a kind by hand", () => {
-  const code = app.replace(/^\s*\/\/.*$/gm, "");
-  assert.doesNotMatch(code, /mode === "counting1" \|\| (state\.)?mode === "counting2"/);
-  assert.doesNotMatch(code, /mode === "addition1" \|\| (state\.)?mode === "addition2"/);
-  assert.doesNotMatch(code, /mode === "multiplication2x2" \|\| (state\.)?mode === "multiplication2x2-unguided" \|\|/);
-  assert.doesNotMatch(code, /\]\.includes\((state\.)?mode\)/);
-  assert.doesNotMatch(code, /wordLessonParts/);
+// MQ-152: what a row must say. One that was forgotten, or written on the wrong kind of mode, fails here.
+test("every row of the table says what its kind of mode needs, and nothing else", () => {
+  const app = runApp({ take:namesReachedFrom(["parentModeDefinitions", "phonicsYoutubeLessons"]) });
+  const modes = app.get("parentModeDefinitions");
+  const always = ["id", "label", "detail", "button", "look", "start", "onFor"];
+  const byStart = { "game":["play", "questions"], "phonics-video":["phonicsLesson"], "phonics-words":[], "word-lesson":["wordLessonPart"], "english-talk":[] };
+  const byPlay = { counting:["countTo"], column2x2:["guides"] };
+  const optional = { column:["horizontal"], column2x2:["zeroInOneRow"] };
+  const lessons = Object.keys(app.get("phonicsYoutubeLessons"));
+  for (const mode of modes) {
+    const needed = [...always, ...byStart[mode.start], ...(byPlay[mode.play] || [])];
+    assert.deepEqual(needed.filter((field) => mode[field] === undefined), [], `${mode.id}: fields the row lacks`);
+    assert.deepEqual(Object.keys(mode).filter((field) => ![...needed, ...(optional[mode.play] || [])].includes(field)), [], `${mode.id}: fields the row should not have`);
+    assert.ok(["everyone", "new-players"].includes(mode.onFor), `${mode.id}: onFor "${mode.onFor}"`);
+    if (mode.start === "phonics-video") assert.ok(lessons.includes(mode.phonicsLesson), `${mode.id}: no video lesson "${mode.phonicsLesson}"`);
+    if (mode.play === "counting") assert.ok([5, 10].includes(mode.countTo), `${mode.id}: countTo`);
+    if (mode.play === "column2x2") assert.equal(typeof mode.guides, "boolean", `${mode.id}: guides`);
+    if (mode.start !== "game") continue;
+    // The real makers, several rounds: the questions are of the kind that the mode's panel can show.
+    const kinds = { numbercards:["numbercards"], counting:["counting"], column:mode.horizontal ? ["addition", "basic-subtraction"] : ["multiplication", "subtraction"], column2x2:["multiplication2x2"], division:[undefined], longdivision:[undefined] }[mode.play];
+    const questions = Array.from({ length:20 }, () => [...mode.questions(mode)]).flat();
+    assert.ok(questions.length >= 100, `${mode.id}: at least five questions a round`);
+    assert.ok(questions.every((question) => kinds.includes(question.kind)), `${mode.id}: questions of another kind`);
+    if (mode.play === "counting") assert.equal(Math.max(...questions.map((question) => question.value)), mode.countTo, `${mode.id}: the largest number`);
+    if (mode.play === "column2x2") assert.equal(questions.some((question) => question.multiplier % 10 === 0), Boolean(mode.zeroInOneRow), `${mode.id}: zeroInOneRow goes with multipliers that end in 0`);
+  }
+  assert.deepEqual(app.autoNames, []);
+});
+
+test("which 2x2 modes point out the digits, and which write ×20 in one row", () => {
+  const chosen = (field, value) => loadModeSelect().definitions.filter((mode) => mode[field] === value).map((mode) => mode.id);
+  assert.deepEqual(chosen("guides", true), ["multiplication2x2", "multiplication3x2"]);
+  assert.deepEqual(chosen("guides", false), ["multiplication2x2-unguided", "multiplication2x2-zero"]);
+  assert.deepEqual(chosen("zeroInOneRow", true), ["multiplication2x2-zero"]);
+});
+
+// MQ-152: the ids exactly as they were listed in app.js. A mode added later must never be on by itself for a child who already plays.
+const onForEveryone = ["numbercards", "counting1", "counting2", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "normal", "longdivision",
+  "phonics-part-1", "phonics-part-2", "phonics-part-3", "phonics-part-4", "phonics-part-5", "phonics-review"];
+
+// The modes that are on for a player made now, as saved by the real profile store.
+const modesOfNewPlayer = () => runApp({ take:["parentModeDefinitions", "createNewPlayer"], page:false, globals:() => {
+  const texts = new Map();
+  return { profileStore:createProfileStorage({ getItem:(key) => texts.get(key) ?? null, setItem:(key, value) => { texts.set(key, String(value)); }, removeItem:(key) => { texts.delete(key); } }) };
+} }, (app, { profileStore }) => {
+  const { profileId } = app.get("createNewPlayer")("あたらしい");
+  return Object.entries(profileStore.getProfileLearningSettings(profileId).dailyTargetCounts).filter(([, target]) => target === 1).map(([id]) => id);
+});
+
+test("which modes are on before a parent has chosen anything", () => {
+  const ids = loadModeSelect().definitions.map((mode) => mode.id);
+  const { parent, child } = missionTargets({});
+  assert.deepEqual(child, parent);
+  // えいごのことば パート1 is on through the test it was merged with: that one was never in the list of later modes. Intended (Kimi, 2026-12-31).
+  assert.deepEqual(ids.filter((id) => parent[id] === 1), ids.filter((id) => onForEveryone.includes(id) || id === "dolch-basic"));
+  assert.deepEqual(ids.filter((id) => parent[id] !== 1 && parent[id] !== 0), []);
+  assert.deepEqual(modesOfNewPlayer(), ids); // Every mode, たし算 and ひき算 パート1・2 included (Kimi, 2026-12-31).
+});
+
+test("the modes that app.js still names one by one are in the table", () => {
+  const { definitions } = loadModeSelect();
+  const app = runApp({ take:["defaultGameModeId", "mergedModeIds"], page:false });
+  assert.equal(definitions.find((mode) => mode.id === app.get("defaultGameModeId"))?.start, "game", "the mode before one is chosen");
+  // Saved data: a merged mode keeps reading the setting of the mode it took over, which is no longer a mode itself.
+  assert.deepEqual(plain(app.get("mergedModeIds")), { "dolch-basic":"dolch-basic-test", "dolch-part2":"dolch-part2-test", "dolch-part3":"dolch-part3-test" });
+  for (const [id, old] of Object.entries(app.get("mergedModeIds"))) assert.deepEqual([id, old].map((name) => definitions.some((mode) => mode.id === name)), [true, false], id);
+});
+
+// MQ-152: places outside the table that name every part of えいごのことば by hand (the word lists and the saved results in
+// scripts/word-lesson.js and dolch-test.js, the copy for the cloud in family-sync.js, deleting a player in player-delete.js).
+test("every part of the word lessons has its own words and results, which are backed up and deleted with the player", async () => {
+  const parts = loadModeSelect().definitions.filter((mode) => mode.start === "word-lesson").map((mode) => ({ part:mode.wordLessonPart, words:Number(/(\d+) words/.exec(mode.detail)?.[1]) }));
+  const texts = new Map();
+  const storage = { get length() { return texts.size; }, key:(index) => [...texts.keys()][index] ?? null, getItem:(key) => texts.get(key) ?? null, setItem:(key, value) => { texts.set(key, String(value)); }, removeItem:(key) => { texts.delete(key); } };
+  const store = createProfileStorage(storage);
+  const { profileId } = store.createProfile("そら");
+  store.createProfile("うみ");
+  const asked = new Set();
+  for (const { part, words } of parts) {
+    const page = loadWordPage();
+    page.start(profileId, part);
+    await page.flush();
+    await page.answerAll();
+    const list = Object.keys(JSON.parse(page.storage.get(page.api.historyKey(profileId, part))).runs[0].mistakes);
+    assert.equal(list.length, words, `${part}: as many words as the mode says`);
+    asked.add([...list].sort().join());
+    page.storage.forEach((value, key) => { assert.ok(!texts.has(key), `${part}: writes over ${key}`); texts.set(key, value); });
+  }
+  assert.equal(asked.size, parts.length, "no two parts ask the same words");
+  let sent = null;
+  const sync = createFamilySync({ storage, createStore:createProfileStorage, readLinks:() => ({ user:profileId }), api:async (method, _, body) => { sent = body.profile; return { save:{ version:1, savedAt:1 } }; } });
+  assert.equal(await sync.save("user"), "saved");
+  assert.equal(Object.keys(sent.deviceRecords.dolch).length, parts.length, "family-sync.js: DOLCH_PARTS");
+  assert.equal((await createPlayerDelete({ storage, api:async () => ({ ok:true }) }).remove({ profileId, typedName:"そら" })).status, "deleted");
+  assert.deepEqual([...texts.keys()].filter((key) => key.includes(profileId) && !key.startsWith("mq-family:")), [], "player-delete.js: DOLCH_PARTS");
+});
+
+// MQ-152: adding a mode is adding a row to the table. A new row of each kind is put into the
+// running app; it must work exactly like the mode it was copied from. Code that still
+// listed the known ids of a kind would treat the new one differently.
+const newModeId = "brand-new-mode";
+const asModel = (value, model) => JSON.parse(JSON.stringify(plain(value)).replaceAll(newModeId, model));
+
+test("a mode added to the table is played like the others of its kind", async () => {
+  // hint … tap ヒント first; answers … the keys tapped, one after the other
+  const play = (mode, { questions, hint, answers }) => loadPlayPanel({
+    real:["setupCounting", "renderCounting", "updateAssistButton", "inputCountingAnswer", "useAssist"], startup:["inputCountingAnswer", "useAssist"]
+  }, async (panel) => {
+    const seen = [], { document } = panel;
+    // The whole play screen, and what the round has noted so far.
+    const look = () => seen.push([document.getElementById("play-screen").innerHTML, panel.state("current")]);
+    const tap = (digit) => document.getElementById("counting-keypad-grid").hidden ? panel.press(digit) : document.querySelectorAll(".counting-key").find((key) => key.dataset.countingNumber === digit).click();
+    await panel.start(mode, questions); look();
+    if (hint) { document.getElementById("assist-button").click(); look(); }
+    for (const digit of answers) { tap(digit); look(); panel.elapse(800); look(); }
+    panel.elapse(10000); look();
+    return plain({ seen, spies:Object.fromEntries(Object.entries(panel.spies).map(([name, spy]) => [name, spy.calls.length])) });
+  });
+  const counting = (value) => ({ kind:"counting", id:`counting-10-${value}`, value, quotient:value, remainder:0 });
+  const cases = [
+    ["addition1", [columnQuestion("addition", 3, 4, 7), columnQuestion("addition", 2, 4, 6)], "7", "8"],
+    ["subtraction", [columnQuestion("subtraction", 503, 315, 188), columnQuestion("subtraction", 83, 47, 36)], "881", "981"],
+    ["multiplication", [columnQuestion("multiplication", 12, 3, 36), columnQuestion("multiplication", 11, 3, 33)], "63", "64"],
+    ["multiplication2x2", [twoDigitQuestion(24, 13), twoDigitQuestion(31, 12)], "2742213", "28"],
+    ["multiplication2x2-unguided", [twoDigitQuestion(24, 13), twoDigitQuestion(31, 12)], "2742213", "28"],
+    ["multiplication2x2-zero", [twoDigitQuestion(24, 20), twoDigitQuestion(31, 12)], "0840", "1"],
+    ["multiplication3x2", [twoDigitQuestion(124, 13), twoDigitQuestion(131, 12)], "273", "28"],
+    ["counting1", [counting(3), counting(4)], "3", "5"],
+    ["counting2", [counting(3), counting(4)], "3", "5"]
+  ];
+  for (const [model, questions, right, wrong] of cases) {
+    for (const round of [{ answers:right }, { answers:wrong }, { hint:true, answers:"" }]) {
+      const known = await play(model, { questions, ...round });
+      assert.notDeepEqual(known.seen.at(-1), known.seen[0], `${model}: the round went on`);
+      assert.deepEqual(await withModes([{ like:model, id:newModeId }], () => play(newModeId, { questions, ...round })), known, `${model} ${JSON.stringify(round)}`);
+    }
+  }
+});
+
+// A whole day with one mode, from the tap on its button to the bonus: a right answer, a wrong one, a hint, the review, the result.
+// Everything between the page and the saved texts is the app's own code (tests/reward-flow-helper.cjs).
+const playDay = (mode) => loadRewardFlow({
+  saved:Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, friendVehicle(4, 3)])), // Far from the next picture, so that no movie comes in between.
+  entries:["modeSelectButtonsMarkup", "modeLaunchers", "windowStaysOpen", "renderModeSelectMission", "useAssist", "chooseNumberCard", "inputCountingAnswer", "openParentSettings", "changeParentTarget"],
+  spies:["primeBackgroundMusicFromGesture", "playStartSound", "audioContext", "resumeAudioContext", "playNumberCardCorrectSound",
+    "showPhonicsIntro", "startPhonicsWordMode", "startWordLessonMode", "startEnglishTalkMode", "renderParentFreePlaySettings"],
+  startup:["modeSelectButtonsMarkup", "modeLaunchers"],
+  globals:(device) => { device.window.MQLearningRecords = learningRecords; return {}; }
+}, async (flow) => {
+  const seen = {}, { state, store } = flow, profileId = store.getActiveProfileId();
+  const ids = flow.get("parentModeDefinitions").map((row) => row.id);
+  // The parent turns everything off, then this mode on, to once a day, with the energy level 大.
+  const settings = { enabledModes:{}, energyMultipliers:{ [mode]:"large" }, dailyTargetCounts:Object.fromEntries(ids.flatMap((id) => [[id, 0], [`${id}-test`, 0]])) };
+  store.setProfileLearningSettings(profileId, settings);
+  flow.get("openParentSettings")();
+  const row = () => flow.el("parent-mode-settings").children.find((line) => line.dataset.mode === mode);
+  row().querySelector(".parent-target-control").lastElementChild.click();
+  seen.parent = row().innerHTML;
+  store.setProfileLearningSettings(profileId, plain(flow.get("parentSettingsDrafts").get(profileId)));
+  flow.get("renderModeSelectMission")();
+  const button = flow.document.querySelector(`.mode-select-choice[data-mode="${mode}"]`);
+  seen.before = [button.innerHTML, flow.document.querySelectorAll(".mode-select-choice").filter((other) => !other.hidden).length];
+  state.preparedInitialVehicleIndex = 0;
+  button.click();
+  state.questions = state.questions.slice(0, 3);
+  const at = (index) => flow.passUntil(() => flow.ready() && state.initialIndex === index, 20000, `question ${index + 1}`);
+  const look = (name) => { seen[name] = [flow.el("play-screen").innerHTML, state.mode, state.current]; };
+  await at(0); look("first");
+  flow.answer(); look("right");
+  await at(1);
+  if (state.numberCards) flow.get("chooseNumberCard")(2);
+  else if (state.counting) flow.get("inputCountingAnswer")(state.current.value + 1);
+  else flow.answer(false);
+  await flow.pass(600); look("wrong");
+  if (state.numberCards || state.counting) { await flow.passUntil(flow.ready, 5000, "another try"); flow.answer(); }
+  await at(2);
+  flow.get("useAssist")(); look("hint");
+  flow.answer();
+  // The review of the wrong and the helped question, where the mode has one.
+  let reviewed = 0;
+  while (!flow.active().includes("result-screen")) {
+    await flow.passUntil(() => (state.phase === "retry" && flow.ready()) || flow.active().includes("result-screen"), 20000, "the review or the result");
+    if (flow.active().includes("result-screen")) break;
+    look(`review ${++reviewed}`);
+    flow.answer();
+  }
+  const saved = flow.onDisk();
+  Object.assign(seen, { reviewed, result:flow.el("result-screen").innerHTML, saved, bestTime:store.getBestTime(), records:learningRecords.read(flow.localStorage, profileId), counts:store.getDailyMission().completedCounts });
+  flow.get("endToModeSelect")();
+  await flow.pass(1000);
+  seen.after = [button.innerHTML, button.classList.contains("is-complete"), flow.el("quest-bonus-continue").hidden];
+  return plain(seen);
+});
+
+test("a mode added to the table works from its button to the day's bonus", async () => {
+  const games = loadModeSelect().definitions.filter((mode) => mode.start === "game");
+  const reviewsNothing = ["numbercards", "counting1", "counting2"];
+  for (const { id:model, label, detail } of games) {
+    const known = await playDay(model);
+    // What one round does, so that the comparison below is not between two rounds in which nothing happened.
+    assert.equal(known.before[1], 1, `${model}: the only mode on the list`);
+    assert.equal(known.reviewed, reviewsNothing.includes(model) ? 0 : 2, `${model}: the questions reviewed`);
+    assert.deepEqual(known.counts, { [model]:1 }, `${model}: counted once for today`);
+    assert.deepEqual([known.records.length, known.records[0].mode, known.records[0].result.total], [1, model, 3], `${model}: the learning record`);
+    assert.equal(typeof known.bestTime, "number", `${model}: the best time`);
+    assert.ok(known.saved.progress[0].energy > 3 && known.saved.points > 0, `${model}: energy and points`);
+    assert.equal(known.saved.timeEnergy > 0, !reviewsNothing.includes(model), `${model}: time energy for a quick answer`);
+    assert.deepEqual(known.after.slice(1), [true, false], `${model}: done for today, and the bonus is offered`);
+    const added = await withModes([{ like:model, id:newModeId }], () => playDay(newModeId));
+    assert.deepEqual(asModel(added, model), known, `a copy of ${model}`);
+    await withModes([{ like:model, id:newModeId, label:"あたらしい", ...(detail ? { detail:"ためし" } : {}) }], () => {
+      assert.deepEqual(tapStarts(newModeId), ["startGameFromGesture", newModeId]);
+      assert.equal(missionTargets({}).child[newModeId], 0, "off for a child who already plays");
+      assert.ok(modesOfNewPlayer().includes(newModeId), "on for a new player");
+      const shown = shownModes({ dailyTargetCounts:{ [newModeId]:1 } });
+      assert.deepEqual([shown[newModeId].title, shown[newModeId].detail, shown[newModeId].hidden], ["あたらしい", detail ? "ためし" : "", false]);
+      assert.equal(shown[model].title, label);
+    });
+  }
+});
+
+test("an English mode added to the table starts, is recorded and is counted under its own id", async () => {
+  // The lesson itself has its own tests; here it only starts, and is finished or left.
+  const run = (mode, finish) => {
+    const lesson = { begin() {}, quit() {}, start:(options) => { lesson.options = options; return Promise.resolve(); } };
+    const begun = [];
+    const lessons = { MQPhonicsWords:lesson, MQWordLesson:lesson, MQEnglishTalk:lesson, MQLearningRecords:{ begin:(_, profileId, id) => { begun.push(id); return { mark() {}, finish() { begun.push("finished"); }, quit() { begun.push("quit"); } }; } } };
+    return loadModeRuntime({ real:["startPhonicsWordMode", "startWordLessonMode", "startEnglishTalkMode", "studyLog", "beginStudyLog", "finishStudyLog", "quitStudyLog"], spies:["openPhonicsRewardSelection"],
+      settings:{ dailyTargetCounts:{ [mode]:1 } }, globals:() => { begun.length = 0; lesson.options = null; return { localStorage:{}, windowProperties:lessons }; } }, (runtime) => {
+      runtime.tap(mode);
+      assert.ok(lesson.options, `${mode}: the tap starts the lesson`);
+      const { part = null } = lesson.options;
+      runtime.events.length = 0;
+      if (finish) lesson.options.onComplete(); else lesson.options.onQuit();
+      return { part, begun:[...begun], events:plain(runtime.events) };
+    });
+  };
+  for (const { id:model, start, phonicsLesson } of loadModeSelect().definitions.filter((mode) => mode.start !== "game")) {
+    await withModes([{ like:model, id:newModeId }], () => {
+      assert.deepEqual(asModel(tapStarts(newModeId), model), tapStarts(model), model);
+      assert.equal(missionTargets({}).child[newModeId], 0, "off for a child who already plays");
+      assert.ok(modesOfNewPlayer().includes(newModeId), "on for a new player");
+      if (start === "phonics-video") { assert.deepEqual(tapStarts(newModeId), ["showPhonicsIntro", phonicsLesson, newModeId]); return; }
+      for (const finish of [true, false]) {
+        const added = run(newModeId, finish);
+        assert.deepEqual(added.begun, [newModeId, finish ? "finished" : "quit"], `${model}: the learning record`);
+        assert.deepEqual(added.events, finish ? [["save-mission", { [newModeId]:1 }], ["openPhonicsRewardSelection"]] : [], `${model}: counted when finished, not when left`);
+        assert.deepEqual(asModel(added, model), run(model, finish), `a copy of ${model}`);
+      }
+    });
+  }
 });

@@ -309,6 +309,78 @@ test("a save that fails during play is announced once, after the child leaves th
   assert.deepEqual(errors, []);
 });
 
+// MQ-174：最後の問題に答えたところで保存領域がいっぱいになっても、結果の画面まで進み、保存できるようになったら1回だけ保存する。
+test("a full device at the end of a round still shows the result, and the round is stored once when saving works again", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await createInitialProfile(page, "あおい");
+  // どの乗り物も「なかよし」で、1問につきエネルギーが3ふえる。
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:3, energy:10, masterMedal:false })));
+    store.setLevelAcknowledged(50); // レベルアップの画面は、このテストの対象ではない。
+    store.setCapsulePowerUpShownJst("2026-12-31"); // カプセルのお知らせ（MQ-170）も同じ。
+  });
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  await page.evaluate(() => {
+    const originalSet = Storage.prototype.setItem;
+    window.deviceFull = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (window.deviceFull && key === "warizan-robot:profiles-v1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      return originalSet.call(this, key, value);
+    };
+  });
+  const stored = () => page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), progress = store.getRewardProgress();
+    return { energy:progress.reduce((sum, entry) => sum + entry.energy - 10, 0), counts:store.getDailyMission().completedCounts, bestTime:store.getBestTime() !== null };
+  });
+  const nothing = { energy:0, counts:{}, bestTime:false }, once = { energy:30, counts:{ counting1:1 }, bestTime:true };
+  const notice = page.locator("#save-failure-notice");
+
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-counting-1").click();
+  await page.locator("#play-screen.active").waitFor();
+  for (let question = 1; question <= 10; question += 1) {
+    await page.waitForFunction((number) => document.getElementById("progress-count").textContent.replace(/\s/g, "") === `${number}/10`, question, { timeout: 20000 });
+    if (question === 10) await page.evaluate(() => { window.deviceFull = true; });
+    await page.locator(`.counting-key[data-counting-number="${await page.locator("#counting-dots .counting-dot").count()}"]`).click();
+  }
+  await page.locator("#result-screen.active").waitFor({ timeout: 20000 });
+  assert.equal((await page.locator("#result-correct-count").textContent()).trim(), "10 / 10");
+  assert.equal(await notice.isVisible(), false, "結果の画面では、まだ知らせない");
+  assert.deepEqual(await stored(), nothing);
+
+  // コレクションを見てからモード選択へ戻る、ふつうの道。
+  await page.locator("#collection-button").click();
+  await page.locator("#collection-screen.active").waitFor({ timeout: 30000 });
+  await page.locator("#collection-exit").click();
+  await page.locator("#collection-exit-yes").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  await notice.waitFor({ state: "visible" });
+  assert.match(await notice.innerText(), /端末の空き容量が足りず/);
+  await page.getByRole("button", { name: "わかった" }).click();
+  await notice.waitFor({ state: "hidden" });
+  assert.deepEqual(await stored(), nothing, "まだいっぱいの間は、何も保存されない");
+
+  // 空きができたら、次にトップ画面へ戻ったときに保存する。何度行き来しても増えない。
+  await page.evaluate(() => { window.deviceFull = false; });
+  for (let visit = 0; visit < 2; visit += 1) {
+    await page.locator("#mode-select-back").click();
+    await page.locator("#start-screen.active").waitFor();
+    assert.deepEqual(await stored(), once);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+  }
+  assert.equal(await notice.isVisible(), false);
+  await page.reload();
+  assert.deepEqual(await stored(), once, "開き直しても、1回分のまま");
+  assert.deepEqual(errors, []);
+});
+
 test("unfinished acquisition is not persisted and QA preset does not add history", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
@@ -539,9 +611,10 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
   const date = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileId = store.getActiveProfileId();
-    const modes = ["numbercards","counting1","counting2","subtraction","multiplication","multiplication2x2","multiplication2x2-unguided","multiplication2x2-zero","multiplication3x2","normal","longdivision","phonics-part-1","phonics-part-2","phonics-part-3","phonics-part-4","phonics-part-5","phonics-review","phonics-words","dolch-basic","dolch-part2","dolch-part3","english-talk-part1"];
-    const dailyTargetCounts = Object.fromEntries([...modes,"dolch-basic-test"].map((mode) => [mode,mode === "normal" ? 1 : 0]));
-    store.setProfileLearningSettings(profileId,{...store.getProfileLearningSettings(profileId),dailyTargetCounts});
+    // Only わり算計算 is asked for today: every other mode that is on for a new player is set to 0.
+    const settings = store.getProfileLearningSettings(profileId);
+    const dailyTargetCounts = Object.fromEntries([...Object.keys(settings.dailyTargetCounts), "dolch-basic-test"].map((mode) => [mode, mode === "normal" ? 1 : 0]));
+    store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
     const today = fields.year + "-" + fields.month + "-" + fields.day;
@@ -728,7 +801,7 @@ test("えいごで おはなし runs untouched to the vehicle searchlight and le
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage(),errors=watchErrors(page);
  // 最後の画面（10000）は、Playwrightが表示を確かめる間隔（0.5秒）より十分長く残す。300msでは、まれに見逃す。
- await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,600,800,1000,2000,2500,3500,4000].includes(ms)?5:ms===5000?300:ms===10000?2000:ms,...rest);});
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,800,1000,2000,2500,3500,4000].includes(ms)||(ms>=700&&ms<800)?5:ms===5000?300:ms===10000?2000:ms,...rest);});
  await createInitialProfile(page,"おはなし");
  // このモードの設定がまだない、前から使っている子ども。
  await page.evaluate(()=>{
@@ -842,8 +915,30 @@ test("player delete needs the typed name, removes only that player, and leaves t
   await page.locator("#player-delete-name").fill(" B さん ");
   assert.equal(await confirm.isDisabled(), false);
   assert.deepEqual(await dump(), before);
+  // 文字の大きさ：プレイヤーの選択欄と入力欄は、読みやすい大きさにする。
+  for (const id of ["select", "name"]) assert.equal(await page.locator(`#player-delete-${id}`).evaluate((node) => getComputedStyle(node).fontSize), "24px");
 
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  // 「消す」を続けて2回押しても（同じ場所を押し続けても）消えない。最後の確認で「やめる」になる。
+  const finalConfirm = page.locator("#player-delete-final-confirm");
+  await confirm.click();
+  await finalConfirm.waitFor({ state: "visible" });
+  assert.equal(await page.locator("#player-delete-final-title").textContent(), "本当に「B さん」を消しますか？");
+  assert.equal(await page.locator("#player-delete-entry").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "player-delete-final-cancel"); // Enter でも消えない
+  await page.keyboard.press("Enter");
+  await overlay.waitFor({ state: "hidden" });
+  assert.deepEqual(await dump(), before);
+  await page.locator("#player-delete-open").click();
+  assert.equal(await finalConfirm.isVisible(), false);
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  await page.locator("#player-delete-select").selectOption(seeded.b);
+  await page.locator("#player-delete-name").fill("B さん");
+  await confirm.click();
+  const box = async (id) => page.locator(`#${id}`).boundingBox();
+  const [no, yes] = [await box("player-delete-final-cancel"), await box("player-delete-final-confirm")];
+  assert.ok(no.x + no.width <= yes.x); // 「消す」があった左側は「やめる」
+  assert.deepEqual(await dump(), before);
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), finalConfirm.click()]);
   await page.locator("#start-screen.active").waitFor();
   const after = await dump();
   assert.ok(!JSON.stringify(after).includes(seeded.b));
@@ -859,11 +954,69 @@ test("player delete needs the typed name, removes only that player, and leaves t
   await page.locator("#player-delete-open").click();
   assert.equal(await page.locator("#player-delete-select-row").isVisible(), false);
   await page.locator("#player-delete-name").fill("A");
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await confirm.click();
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), finalConfirm.click()]);
   await page.locator("#profile-setup-overlay").waitFor({ state: "visible" });
   assert.match(await page.locator("#profile-setup-message").textContent(), /なまえをいれてね/);
   assert.deepEqual(Object.keys(await dump()).filter((key) => key.startsWith("warizan-robot:") || key.startsWith("mq.dolch") || key.startsWith("maique:")), ["maique:vehicle-requests-v1"]);
   assert.equal((await dump())["maique:vehicle-requests-v1"], "[]");
   assert.deepEqual(apiRequests, []); // 家庭アカウントと対応していない子では、通信しない
   assert.deepEqual(errors, []);
+});
+
+// MQ-168：保存が新しい版のアプリで書かれていたら、この版は書き込まず、アプリを新しくする。
+test("a save written by a newer app is never rewritten: the app reloads once, then waits for the parent (MQ-168)", async (t) => {
+  const browser = await chromium.launch({ executablePath: browserExecutable });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const page = await context.newPage();
+  await createInitialProfile(page, "そら");
+  const KEY = "warizan-robot:profiles-v1";
+  const setVersion = (target, version) => target.evaluate(([key, value]) => {
+    const registry = JSON.parse(localStorage.getItem(key));
+    registry.schemaVersion = value;
+    registry.futureShape = { keep: "me" };
+    localStorage.setItem(key, JSON.stringify(registry));
+    return localStorage.getItem(key);
+  }, [KEY, version]);
+  const saved = () => page.evaluate((key) => localStorage.getItem(key), KEY);
+  const guard = page.locator("#save-version-guard");
+
+  // 今の版の保存では、何も出ない。
+  await page.goto(baseUrl);
+  await page.locator("#start-screen.active").waitFor();
+  assert.equal(await guard.count(), 0);
+
+  // 起動時：知らせてから1回だけ読み込み直し、古いままなら、ボタンを出して待つ。
+  const newer = await setVersion(page, 2);
+  await page.goto(baseUrl);
+  await guard.getByText("アプリを あたらしくしています").waitFor();
+  await guard.getByText("アプリを あたらしくしてください").waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(2_500);
+  assert.equal(await guard.getByText("アプリを あたらしくしてください").count(), 1, "繰り返し読み込み直さない");
+  assert.equal(await saved(), newer, "新しい版の保存は1文字も変わらない");
+  const box = await guard.boundingBox();
+  assert.deepEqual([box.x, box.y, box.width, box.height], [0, 0, 1180, 820], "画面全体をおおい、下の画面を押せない");
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "mq168-ask.png") });
+
+  // ボタンで試しても古いままなら、同じ画面で待つ。保存は変わらない。
+  await Promise.all([page.waitForEvent("load"), guard.getByRole("button", { name: "あたらしくする" }).click()]);
+  await guard.getByText("アプリを あたらしくしてください").waitFor();
+  assert.equal(await saved(), newer);
+
+  // アプリが新しくなった（ここでは保存を今の番号に戻して代える）あとは、記録そのままで遊べる。
+  await setVersion(page, 1);
+  await Promise.all([page.waitForEvent("load"), guard.getByRole("button", { name: "あたらしくする" }).click()]);
+  await page.locator("#start-screen.active").waitFor();
+  assert.equal(await guard.count(), 0);
+  const registry = JSON.parse(await saved());
+  assert.equal(registry.profiles[0].displayName, "そら");
+  assert.deepEqual(registry.futureShape, { keep: "me" });
+
+  // 遊んでいる途中：ほかの画面で新しい版が保存を書き換えたら、この画面も止まる。
+  const other = await context.newPage();
+  await other.goto(`${baseUrl}/styles.css`); // 同じ保存を使う、アプリではないページ
+  const again = await setVersion(other, 3);
+  await guard.getByText("アプリを あたらしくしてください").waitFor({ timeout: 10_000 });
+  assert.equal(await saved(), again);
 });

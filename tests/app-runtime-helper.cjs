@@ -19,6 +19,8 @@ const vm = require("node:vm");
 const dist = path.resolve(__dirname, "../dist");
 const appSource = fs.readFileSync(path.join(dist, "app.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const vehicleMaster = require(path.join(dist, "scripts/vehicle-master.js"));
+const storageKeys = require(path.join(dist, "scripts/storage-keys.js"));
 
 // ---------------------------------------------------------------------------
 // Cutting app.js into top-level statements
@@ -163,10 +165,19 @@ function statementDeclaring(name) {
   return found[0];
 }
 
+// Runs `run` while the statement that declares `name` reads edit(its text) instead, for every helper built on this file.
+// For "what if app.js said this instead" questions, such as one more row in a table (tests/mode-select-helper.cjs, withModes).
+async function withEditedStatement(name, edit, run) {
+  const statement = statementDeclaring(name), original = statement.text;
+  statement.text = edit(original);
+  assert.notEqual(statement.text, original, `${name}: the edit changed nothing`);
+  try { return await run(); } finally { statement.text = original; }
+}
+
 // Top-level statements that are not declarations (event wiring and other work
 // done while the app starts) and that use every one of the given names.
 function startupStatementsUsing(...names) {
-  const uses = (text, name) => new RegExp(`(^|[^A-Za-z0-9_$.])${name.replace(/[$]/g, "\\$")}(?![A-Za-z0-9_$])`).test(text.replace(/\/\/[^\n]*/g, ""));
+  const uses = (text, name) => new RegExp(`(^|[^A-Za-z0-9_$.]|\\.\\.\\.)${name.replace(/[$]/g, "\\$")}(?![A-Za-z0-9_$])`).test(text.replace(/\/\/[^\n]*/g, ""));
   return appStatements().filter((statement) => statement.kind === "statement" && names.every((name) => uses(statement.text, name)));
 }
 
@@ -182,9 +193,9 @@ function namesReachedFrom(entries, stop = [], statements = []) {
   const reached = new Set();
   const todo = entries.map((name) => statementDeclaring(name) && name);
   const follow = (text) => {
-    // Comments and the insides of plain strings are not code.
-    const code = text.replace(/\/\/[^\n]*/g, "").replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""');
-    for (const match of code.matchAll(/(?:^|[^A-Za-z0-9_$.])([A-Za-z_$][A-Za-z0-9_$]*)/g)) if (byName.has(match[1]) && !reached.has(match[1])) todo.push(match[1]);
+    // `...name` uses the name; `object.name` does not. Comments and the insides of plain strings are not code. (Quotes around ${…} are part of a template.)
+    const code = text.replace(/\/\/[^\n]*/g, "").replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (quoted) => quoted.includes("${") ? quoted : '""');
+    for (const match of code.matchAll(/(?:^|[^A-Za-z0-9_$.]|\.\.\.)([A-Za-z_$][A-Za-z0-9_$]*)/g)) if (byName.has(match[1]) && !reached.has(match[1])) todo.push(match[1]);
   };
   statements.forEach((statement) => follow(statement.text));
   while (todo.length) {
@@ -261,9 +272,9 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       get firstElementChild() { return api.children[0] || null; },
       get lastElementChild() { return api.children[api.children.length - 1] || null; },
       get textContent() { const read = (item) => item.nodeType === 3 ? item.value : item.childNodes.map(read).join(""); return read(node); },
-      set textContent(value) { node.childNodes = []; if (String(value)) adopt([String(value)]).forEach((child) => node.childNodes.push(child)); },
+      set textContent(value) { node.childNodes.forEach((child) => { child.parent = null; }); node.childNodes = []; if (String(value)) adopt([String(value)]).forEach((child) => node.childNodes.push(child)); },
       get innerHTML() { return node.childNodes.map(serialize).join(""); },
-      set innerHTML(value) { node.childNodes = []; parseInto(node, String(value)); },
+      set innerHTML(value) { node.childNodes.forEach((child) => { child.parent = null; }); node.childNodes = []; parseInto(node, String(value)); },
       classList:{
         add:(...names) => setClasses([...classNames(), ...names]),
         remove:(...names) => setClasses(classNames().filter((name) => !names.includes(name))),
@@ -288,6 +299,21 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       matches:(selector) => select([node], selector, null).length === 1,
       addEventListener:(type, listener) => { if (!node.listeners.has(type)) node.listeners.set(type, []); node.listeners.get(type).push(listener); },
       removeEventListener:(type, listener) => { node.listeners.set(type, (node.listeners.get(type) || []).filter((entry) => entry !== listener)); },
+      closest:(selector) => { for (let item = node; item && item.localName !== "#root"; item = item.parent) if (select([item], selector, null).length) return item.element; return null; },
+      get isConnected() { let item = node; while (item.parent) item = item.parent; return item.localName === "#root"; },
+      insertBefore:(item, before) => { const [child] = adopt([item]); const at = before ? node.childNodes.indexOf(before.__node) : -1; node.childNodes.splice(at < 0 ? node.childNodes.length : at, 0, child); return item; },
+      // A copy has the same tags, attributes, texts and inline style, but none of the listeners, as in a browser.
+      cloneNode:(deep = false) => {
+        const copyOf = (item) => {
+          if (item.nodeType === 3) return makeText(item.value);
+          const copy = makeElement(item.localName);
+          item.attributes.forEach((value, name) => copy.attributes.set(name, value));
+          Object.assign(copy.element.style, item.element.style);
+          if (deep) item.childNodes.forEach((child) => { const inner = copyOf(child); inner.parent = copy; copy.childNodes.push(inner); });
+          return copy;
+        };
+        return copyOf(node).element;
+      },
       // What a tap does: every "click" listener gets an event object.
       click:() => { const event = { type:"click", target:node.element, currentTarget:node.element, isTrusted:true, preventDefault() {}, stopPropagation() {} }; (node.listeners.get("click") || []).forEach((listener) => listener.call(node.element, event)); return event; },
       listenerCount:(type) => (node.listeners.get(type) || []).length,
@@ -300,6 +326,8 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       get(target, key) {
         if (key in target) return target[key];
         if (key in node.properties) return node.properties[key];
+        // element.src reads what the markup says until the code sets another one.
+        if (key === "src" && node.attributes.has("src")) return node.attributes.get("src");
         if (typeof key === "symbol" || key === "then") return undefined;
         return makeDummy(`<${node.localName}#${api.id}>.${key}`, calls);
       },
@@ -332,6 +360,8 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       if (!match[2]) continue;
       const child = makeElement(match[2]);
       for (const attribute of match[3].matchAll(/([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g)) child.attributes.set(attribute[1], decode(attribute[2] ?? attribute[3] ?? attribute[4] ?? ""));
+      // style="--item-x:10px;top:4px" can be read back with style.getPropertyValue.
+      for (const rule of (child.attributes.get("style") || "").split(";")) { const colon = rule.indexOf(":"); if (colon > 0) child.element.style.setProperty(rule.slice(0, colon).trim(), rule.slice(colon + 1).trim()); }
       child.parent = stack[stack.length - 1];
       child.parent.childNodes.push(child);
       if (voidTags.has(child.localName) || match[4]) continue;
@@ -347,14 +377,15 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
     addText(markup.slice(last));
   }
 
-  // Selectors used by the code under test: tag, #id, .class, [attr], [attr="value"],
+  // Selectors used by the code under test: tag, #id, .class, [attr], [attr="value"], :last-child,
   // and a space for "anywhere inside".
   function matchesCompound(item, compound) {
-    const parts = compound.match(/^[A-Za-z][\w-]*|#[\w-]+|\.[\w-]+|\[[^\]]+\]/g);
+    const parts = compound.match(/^[A-Za-z][\w-]*|#[\w-]+|\.[\w-]+|\[[^\]]+\]|:last-child/g);
     assert.ok(parts && parts.join("") === compound, `selector "${compound}" is not supported by the stand-in page`);
     return parts.every((part) => {
       if (part[0] === "#") return item.attributes.get("id") === part.slice(1);
       if (part[0] === ".") return (item.attributes.get("class") || "").split(/\s+/).includes(part.slice(1));
+      if (part === ":last-child") return Boolean(item.parent) && item.parent.childNodes.filter((child) => child.nodeType === 1).at(-1) === item;
       if (part[0] === "[") {
         const [, name, value] = /^\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]$/.exec(part) || [];
         assert.ok(name, `selector "${part}" is not supported by the stand-in page`);
@@ -476,6 +507,9 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
         clearInterval:(id) => { if (intervals[id - 1]) intervals[id - 1].cancelled = true; },
         requestAnimationFrame:() => 0, cancelAnimationFrame() {},
         document:sandbox.document,
+        // MQ-165: the vehicle master is plain data that app.js reads while it starts, so the real one is always there.
+        MQVehicleMaster:vehicleMaster,
+        MQStorageKeys:storageKeys, // MQ-176: the names of the saved items, plain data as well.
         ...(supplied.windowProperties || {})
       }, {
         get(target, key) { if (key in target) return target[key]; if (typeof key === "symbol") return undefined; return makeDummy(`window.${key}`, calls); },
@@ -520,4 +554,4 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
   throw new Error("too many unknown names: " + autoNames.join(", "));
 }
 
-module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, spy, plain };
+module.exports = { appStatements, statementDeclaring, withEditedStatement, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };

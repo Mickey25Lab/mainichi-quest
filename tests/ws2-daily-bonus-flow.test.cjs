@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { loadFlowRuntime, finishedDay, onlyThese } = require("./quest-flow-helper.cjs");
 const { plain } = require("./app-runtime-helper.cjs");
-const app = fs.readFileSync("dist/app.js", "utf8");
 
 // MQ-155: these tests run the real bonus flow from app.js (see
 // tests/quest-flow-helper.cjs) instead of reading its source text.
@@ -236,7 +235,6 @@ test("WS2 PR7 leaves existing earning formulas and atomic storage paths intact",
 test("WS2 PR7 keeps bonus action inside visible completion panel", () => {
   // Kept as text: these are CSS rules; nothing runs them outside a browser.
   const css = fs.readFileSync("dist/styles.css", "utf8");
-  assert.match(css, /WS2 PR7: keep the claim button inside the visible completion panel/);
   assert.match(css, /\.mode-select-screen > \.mode-select-mission-complete \{\s*gap:12px;\s*padding:32px 42px;/);
   assert.match(css, /\.mode-select-screen > \.mode-select-mission-complete #quest-bonus-continue:not\(\[hidden\]\)/);
   // The banner says which of the bonus states it shows.
@@ -375,8 +373,6 @@ test("WS2 PR7 QA complete-day override never writes production daily mission", (
 });
 
 test("WS2 PR7 removes stale dark scan overlay before opening the next bonus card grid", async () => {
-  // Kept as text: a rule about what must NOT be written; there is nothing to run.
-  assert.doesNotMatch(app, /さあコレクションを見てみよう|showPhonicsCollectionHandoff/);
   const leftovers = ["phonics-reward-scrim", "phonics-scan-showcase"];
   const pending = ["is-phonics-reward-handoff-pending", "is-phonics-winner-selected", "is-phonics-scanning"];
   await bonusFlow({ spies:[...flowSpies.filter((name) => name !== "openPhonicsRewardSelection"), "renderCollectionGrid", "preloadCollectionVehicleArtwork", "preloadFanfareSounds", "startQuestBonusTimer", "showScreen"],
@@ -391,6 +387,8 @@ test("WS2 PR7 removes stale dark scan overlay before opening the next bonus card
     const drawGrid = runtime.spies.renderCollectionGrid;
     runtime.context.renderCollectionGrid = (...args) => { seenWhenGridWasDrawn = { leftovers:leftovers.filter((id) => runtime.document.getElementById(id)), pending:pending.filter((name) => screen.classList.contains(name)) }; return drawGrid(...args); };
     await runtime.get("openPhonicsRewardSelection")({ quest:true });
+    // The cards come at once, with no "let us look at the collection" step in between.
+    assert.equal(runtime.document.querySelector("body").textContent.includes("コレクションを見てみよう"), false);
     assert.deepEqual(plain(drawGrid.calls), [[{ showSessionMarkers:false }]]);
     assert.deepEqual(seenWhenGridWasDrawn, { leftovers:[], pending:[] });
     assert.deepEqual(leftovers.filter((id) => runtime.document.getElementById(id)), []);

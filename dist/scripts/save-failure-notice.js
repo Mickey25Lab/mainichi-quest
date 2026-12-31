@@ -8,10 +8,10 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  // 最後に知らせた日（日本の日付）と時刻。プロフィールの保存キー（warizan-robot:）とは別にし、移行にもクラウド保存にも含めない。
-  const SHOWN_KEY = "mq-001:save-failure-notice-shown-v1";
+  // 最後に知らせた日（日本の日付）と時刻。プロフィールの保存キーとは別にし、移行にもクラウド保存にも含めない。
+  const SHOWN_KEY = (typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys).key.saveFailureNoticeShown;
   // 子どもの進み具合にかかわる保存だけを知らせる（理由は docs/master/platform/プロファイル・保存・復元.md）。
-  const TRIGGER_TARGETS = Object.freeze(["profiles", "activeProfileId", "dolchHistory", "wordLesson", "vehicleRequest"]);
+  const TRIGGER_TARGETS = Object.freeze(["profiles", "activeProfileId", "dolchHistory", "wordLesson", "learningRecords", "vehicleRequest"]);
 
   // 記録には失敗の名前と短い説明しかない。保存領域がいっぱいのときの名前は、ブラウザによって
   // QuotaExceededError / NS_ERROR_DOM_QUOTA_REACHED（Firefox）/ QUOTA_EXCEEDED_ERR（古い Safari）と違うが、どれも quota を含む。

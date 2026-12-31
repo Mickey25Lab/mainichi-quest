@@ -5,7 +5,7 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 let state=null, timer=0, stepTimer=0, speechDelay=0, speechToken=0;
 function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;window.MQEnglishVoice.stop();}
 function stop(){stopSpeech();clearInterval(timer);clearTimeout(stepTimer);timer=stepTimer=0;}
-function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph"+(["Q","t","y"].includes(ch)?" dt-jost":"");span.textContent=ch;node.append(span);}return node;}
+function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph";span.textContent=ch;node.append(span);}return node;}
 // Expand native ruby into explicit reading + base spans for stable iPad Safari glyph painting.
 function meaningMarkup(markup){
  const aligned=markup.replace(/<\/ruby>の<ruby>/g,'</ruby><ruby>の<rt>　</rt></ruby><ruby>');
@@ -13,24 +13,7 @@ function meaningMarkup(markup){
   '<span class="dt-inline-ruby"><span class="dt-ruby-base">'+base+'</span><span class="dt-ruby-reading">'+reading+'</span></span>') + '</span>';
 }
 
-// Load the actual alphabet stylesheet before asking FontFaceSet for the exact glyphs.
-// The images and Japanese ruby are also prepared offscreen before the meaning phase.
-async function prepareEnglishFonts(vocab){
- try{
-  await window.MQPhonicsWords.alphabetFontsReady;
-  const fonts=document.fonts;
-  if(!fonts)return;
-  const alphabet=vocab.map(item=>item.word+" "+item.word.toLowerCase()).join(" ");
-  await Promise.all([
-   fonts.load('700 60px "Andika"',alphabet),
-   fonts.load('700 26px "Andika"',alphabet),
-   fonts.load('700 56px "Andika"',alphabet),
-   fonts.load('700 60px "Jost"',"Q t y"),
-   fonts.load('700 26px "Jost"',"Q t y")
-  ]);
-  await fonts.ready;
- }catch(error){console.warn("Dolch alphabet font preparation failed",error);}
-}
+// The images and Japanese ruby are prepared offscreen before the meaning phase.
 function prepareMeaning(vocab){
  const images=vocab.map(item=>{
   const image=new Image();
@@ -106,7 +89,7 @@ function speakThree({first=false}={}){
   });
  };utter();
 }
-function replay(){speakThree();}
+function replay(){if(state&&!state.speaking&&!state.locked)state.replayed=true;speakThree();}
 let getAudio=()=>null;
 function connect(provider){getAudio=provider;}
 function beep(ok){
@@ -120,7 +103,7 @@ function beep(ok){
  }catch(_){}
 }
 function readHistory(id,part){try{const v=JSON.parse(localStorage.getItem(historyKey(id,part)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
-function historyKey(id,part){return "mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part3"?".part3":part==="part2"?".part2":"");}
+function historyKey(id,part){return window.MQStorageKeys.key.wordHistory(id,part==="part3"?".part3":part==="part2"?".part2":"");}
 // MQ-154：保存の失敗を記録する。記録の部品がなくても、記録で失敗しても、テストはそのまま続く。
 function noteSaveFailure(key,value,error){try{let storage=null;try{storage=localStorage;}catch(_){}window.MQProfileStorage?.recordSaveFailure?.({operation:"dolchPersist",target:"dolchHistory",key,value,error,storage});}catch(_){}}
 function persist(){
@@ -154,6 +137,8 @@ function confetti(){
 function choose(word){
  const s=state;if(!s||s.locked||s.phase==="result"||(s.phase==="spelling"&&!s.heard)||s.done.has(word))return;
  const phase=s.phase,ok=word===s.words[s.index].word;
+ // MQ-109：何を聞かれ、何を選んだか。/e は英語、/m は意味。
+ s.log?.note({problem:s.words[s.index].word+(phase==="spelling"?"/e":"/m"),answer:word,outcome:ok?"o":"x",replayed:s.replayed});
  if(ok){if(s.mistakes[word][phase]===0)s.score[phase]++;}
  else s.mistakes[s.words[s.index].word][phase]++;
  // Cancel whatever is being spoken on both correct and wrong answers.
@@ -161,23 +146,24 @@ function choose(word){
  s.locked=true;render();beep(ok);
  const selected=[...$("dolch-test-board").children].find(button=>button.dataset.word===word);
  const mark=document.createElement("span");mark.className="dt-card-mark "+(ok?"dt-ok":"dt-no");mark.setAttribute("aria-hidden","true");if(selected)selected.append(mark);
- stepTimer=setTimeout(async()=>{stepTimer=0;if(state!==s)return;if(ok&&phase==="spelling")await s.meaningReady;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
+ stepTimer=setTimeout(async()=>{stepTimer=0;if(state!==s)return;if(ok&&phase==="spelling")await s.meaningReady;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(ok){s.replayed=false;s.log?.mark();}if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
 }
 function quit(){if(!state)return;const callback=state.onQuit;stop();state=null;callback();}
 function requestQuit(){if(!state)return;if(state.onQuitRequest)state.onQuitRequest();else quit();}
-function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=true,testFirst=false,leadMs=0,part="part1"}){
+function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=true,testFirst=false,leadMs=0,part="part1",log=null}){
  stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():part==="part2"?window.MQPhonicsWords.getPart2Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
  const count=part==="part3"?20:part==="part2"?16:12;
  if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
  $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
- state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest,onResult,day,record,testFirst};
+ state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest,onResult,day,record,testFirst,log,replayed:false};
+ log?.mark();
  window.MQEnglishVoice.prepare(words.map(v=>v.word));
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
  // Start speech in the same user gesture that selected the test mode (iPad Safari).
  // leadMs があるときは、端末の音声出力が起きるまで待つ。
  if(leadMs)speechDelay=setTimeout(()=>speakThree({first:true}),leadMs);else speakThree({first:true});
- return prepareEnglishFonts(vocab);
+ return window.MQPhonicsWords.prepareReadingFonts(vocab);
 }
 const screen=document.createElement("section");screen.id="dolch-test-screen";screen.className="screen phonics-intro-screen";screen.setAttribute("aria-label","えいごのことばテスト");
 screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><div id="dolch-test-confetti" class="dt-confetti" aria-hidden="true"></div><h2 id="dolch-test-title"></h2><div class="dt-rings"><div id="dolch-test-ring-spelling"><b>えいご</b><span id="dolch-test-score-spelling"></span></div><div id="dolch-test-ring-meaning"><b>いみ</b><span id="dolch-test-score-meaning"></span></div></div><div id="dolch-test-goal" class="dt-goal" hidden><div id="dolch-test-stamp-1" class="dt-stamp">1日め</div><div id="dolch-test-stamp-2" class="dt-stamp">2日め</div><p id="dolch-test-goal-text"></p></div><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="lesson-close collection-close-icon" id="dolch-test-quit" type="button" aria-label="やめる"><span aria-hidden="true"></span></button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';

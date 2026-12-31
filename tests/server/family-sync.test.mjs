@@ -25,10 +25,8 @@ async function setup() {
     const storage = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
     const store = createProfileStorage(storage);
     const links = {};
-    const d = { storage, store, links, offline: false, loseResponse: false, calls: [] };
-    d.sync = createFamilySync({
-      storage, createStore: createProfileStorage, readLinks: () => links,
-      async api(method, path, body) {
+    const d = { storage, store, links, session, map, offline: false, loseResponse: false, calls: [] };
+    d.api = async function api(method, path, body) {
         d.calls.push(method);
         if (d.offline) throw Object.assign(new Error("offline"), { code: "offline" });
         const [, id, kind] = path.split("/");
@@ -41,8 +39,8 @@ async function setup() {
         if (method === "PUT" && d.loseResponse) { d.loseResponse = false; throw Object.assign(new Error("offline"), { code: "offline" }); }
         if (method === "GET") d.tamper?.(save);
         return { save };
-      }
-    });
+    };
+    d.sync = createFamilySync({ storage, createStore: createProfileStorage, readLinks: () => links, api: d.api });
     d.join = () => d.sync.moveHere(user.id, "そら", (name, target) => target.createProfile(name, { initialModeIds: ["counting1"] }), (id) => { links[user.id] = id; });
     d.play = (n) => {
       store.setActiveProfile(links[user.id]);
@@ -66,6 +64,8 @@ test("新しい端末は続きから始まり、古い端末からは保存で�
   a.play(2);
   const id = Object.values(a.links)[0];
   a.storage.setItem(`mq.dolch-test.v1.${id}.part2`, JSON.stringify({ version: 1, runs: [{ english: 9 }], words: {} }));
+  const math = JSON.stringify({ version: 1, rounds: ["subtraction2 1798676254 13-7=5x4"] });
+  a.storage.setItem(`warizan-robot:learning-records-v1:${id}`, math);
   a.storage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId: id, date: "2026-12-28", selected: ["x"] }, { profileId: "other", date: "2026-12-28" }]));
   assert.equal(await a.go(), "saved");
   const b = await device();
@@ -75,6 +75,7 @@ test("新しい端末は続きから始まり、古い端末からは保存で�
   assert.equal(b.points(), a.points());
   assert.equal(b.store.listProfiles()[0].displayName, "そら");
   assert.equal(JSON.parse(b.storage.getItem(`mq.dolch-test.v1.${id}.part2`)).runs[0].english, 9);
+  assert.equal(b.storage.getItem(`warizan-robot:learning-records-v1:${id}`), math);
   assert.equal(JSON.parse(b.storage.getItem("maique:vehicle-requests-v1")).length, 1);
   b.play(4);
   assert.equal(await b.go(), "saved");
@@ -138,6 +139,7 @@ test("アプリを開いただけ、日付が変わっただけでは、変わ�
   await a.go();
   a.store.setRecentVehicles([1, 2, 3]);
   a.store.setCollectionGuideLastShownJst("2026-12-30");
+  a.store.setCapsulePowerUpShownJst("2026-12-31");
   a.store.setLevelAcknowledged(1);
   a.store.setOpeningMovieLastPlayedJst("2026-12-28");
   a.store.setDailyMission({ date: "2026-12-28", completedCounts: {} });
@@ -176,24 +178,243 @@ test("保存の返事だけが届かなくても、自分の記録どうしで�
   assert.equal((await cloud()).points, a.points());
 });
 
-test("端末の記録が空に戻っても、クラウドを上書きせずに止める", async () => {
+// MQ-167：端末とクラウドが食い違ったら、だれにも聞かずに「ポイントが多い方」の記録にする。
+// 端末の記録を、前の記録（ポイントも獲得も少ない）に戻す。
+function rollBack(d, to) {
+  const [profile] = d.store.listProfiles();
+  d.store.putProfile({ ...profile, ...to });
+}
+
+test("端末の記録が空に戻ったら、クラウドを上書きせず、トップ画面でクラウドの記録に入れ替える", async () => {
   const { first, cloud, user, account, saves } = await setup();
   const a = await first();
   await a.join();
   a.play(3);
   await a.go();
   const points = a.points();
-  const [profile] = a.store.listProfiles();
-  a.store.putProfile({ ...profile, pointLedger: undefined, acquisitionHistory: [] });
+  const before = await cloud();
+  rollBack(a, { pointLedger: undefined, acquisitionHistory: [] });
   assert.equal(a.points(), 0);
+  // 遊んでいる途中：クラウドも端末も変えずに待つ。待っている間は、同じ記録を何度も預けない。
   assert.equal(await a.go(), "stopped");
   assert.equal(await a.go(), "stopped");
-  assert.equal(a.sync.hasChanges(user.id), false);
-  assert.equal((await cloud()).points, points);
+  assert.equal(a.status().stopped, "save_decreased");
+  assert.equal(a.sync.hasChanges(user.id), true, "止まっている間も、比べ直す機会を逃さない");
+  assert.deepEqual(await cloud(), before);
+  assert.equal(a.points(), 0);
   assert.equal((await saves.listSaves(account.id, user.id)).held.length, 1);
-  await a.join(); // コードを入れ直すと、クラウドの記録に戻る
+  // トップ画面：クラウドの記録に入れ替える。端末にあった記録は控える。
+  assert.equal(await a.sync.takeCloud(user.id), true);
   assert.equal(a.points(), points);
   assert.equal(a.status().stopped, null);
+  assert.equal(a.backup().profile.pointLedger ?? null, null, "入れ替える前の端末の記録が控えにある");
+  assert.equal(a.store.listProfiles()[0].displayName, "そら", "名前はそのまま");
+  assert.deepEqual(await cloud(), before, "クラウドは変えていない");
+  // 入れ替えたあとは、ふつうに続きを保存できる。
+  assert.equal(await a.sync.takeCloud(user.id), false);
+  a.play(5);
+  assert.equal(await a.go(), "saved");
+  assert.equal((await cloud()).points, a.points());
+});
+
+test("止まったあとに遊んで端末のほうが多くなったら、端末の記録で再開し、クラウドの前の版も残す", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  await a.go();
+  const cloudPoints = a.points();
+  rollBack(a, { pointLedger: undefined, acquisitionHistory: [] });
+  assert.equal(await a.go(), "stopped");
+  // 入れ替わる前に、子どもが遊び続けた。
+  a.play(8);
+  assert.ok(a.points() > cloudPoints);
+  const points = a.points();
+  assert.equal(await a.sync.takeCloud(user.id), false, "端末のほうが多いので、入れ替えない");
+  assert.equal(a.points(), points);
+  assert.equal(await a.go(), "saved");
+  assert.equal(a.status().stopped, null);
+  assert.equal((await cloud()).points, points);
+  // クラウドの前の記録は、前の版として読める。
+  const { saves: versions } = await saves.listSaves(account.id, user.id);
+  const previous = versions.find((version) => version.points === cloudPoints);
+  assert.ok(previous, "前の版が履歴にある");
+  assert.equal((await saves.getVersion(account.id, user.id, previous.version)).profile.pointLedger.total, cloudPoints);
+  a.play(9);
+  assert.equal(await a.go(), "saved");
+});
+
+test("ポイントは端末が多いが、獲得の件数は少ないとき：ポイントが多い端末の記録にする", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  a.store.appendAcquisitionHistory({ vehicleId: "car-1", acquisitionType: "discover", mode: "counting1" });
+  await a.go();
+  assert.equal((await cloud()).acquisitions, 1);
+  const [profile] = a.store.listProfiles();
+  rollBack(a, { acquisitionHistory: [], pointLedger: { ...profile.pointLedger, total: profile.pointLedger.total + 50 } });
+  const points = a.points();
+  assert.equal(await a.go(), "saved", "サーバーは減ったと見るが、ポイントが多いのでそのまま再開する");
+  assert.equal(a.status().stopped, null);
+  assert.equal((await cloud()).points, points);
+  assert.equal((await cloud()).acquisitions, 0);
+  // 止められた端末の記録は預かりに、クラウドの前の記録は前の版に残っている。
+  const { saves: versions, held } = await saves.listSaves(account.id, user.id);
+  assert.equal(held.length, 1);
+  assert.ok(versions.some((version) => version.acquisitions === 1));
+});
+
+test("ポイントが同じなら獲得の件数が多い方、全部同じならクラウドの記録にする", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  a.store.setActiveProfile(a.links[user.id]);
+  a.store.appendAcquisitionHistory({ vehicleId: "car-1", acquisitionType: "discover", mode: "counting1" });
+  await a.go();
+  const points = a.points();
+  // ポイントは同じで、獲得の件数だけ少ない → クラウド。
+  rollBack(a, { acquisitionHistory: [] });
+  assert.equal(await a.go(), "stopped");
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  assert.equal(a.store.listProfiles()[0].acquisitionHistory.length, 1);
+  // ポイントは同じで、獲得の件数は端末が多い → 端末（クラウドには、知らない版が入っている）。
+  const other = JSON.parse(JSON.stringify((await cloud()).profile));
+  other.updatedAt = "2000-01-01T00:00:00.000Z";
+  other.progress.rewardProgressPhase1[19].friendship = 1;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: other });
+  a.store.appendAcquisitionHistory({ vehicleId: "car-2", acquisitionType: "discover", mode: "counting1" });
+  assert.equal(await a.go(), "saved");
+  assert.equal((await cloud()).acquisitions, 2);
+  // 3つの数字が全部同じで、中身だけ違う → クラウド。
+  const same = JSON.parse(JSON.stringify((await cloud()).profile));
+  same.progress.rewardProgressPhase1[19].friendship = 2;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: same });
+  const [mine] = a.store.listProfiles();
+  mine.progress.rewardProgressPhase1[18].friendship = 1;
+  rollBack(a, { progress: mine.progress });
+  assert.equal(await a.go(), "stopped");
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  const [after] = a.store.listProfiles();
+  assert.equal(after.progress.rewardProgressPhase1[19].friendship, 2, "クラウドの記録になった");
+  assert.equal(a.backup().profile.progress.rewardProgressPhase1[18].friendship, 1, "端末の記録は控えにある");
+  assert.equal((await cloud()).points, points);
+});
+
+test("版が食い違ったとき（ほかの保存が先に入っていた）も、同じ決まりで再開する", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(2);
+  await a.go();
+  // この端末が知らない版が、クラウドに入った（多い記録）。
+  const ahead = JSON.parse(JSON.stringify((await cloud()).profile));
+  ahead.pointLedger.total += 500;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: ahead });
+  a.play(3);
+  assert.equal(await a.go(), "stopped", "クラウドのほうが多い");
+  assert.equal(a.status().stopped, "save_conflict");
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  assert.equal(a.points(), ahead.pointLedger.total);
+  // 逆：クラウドに知らない版が入ったが、端末のほうが多い。
+  const behind = JSON.parse(JSON.stringify((await cloud()).profile));
+  behind.updatedAt = "2000-01-01T00:00:00.000Z";
+  a.play(6);
+  const points = a.points();
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: behind });
+  assert.equal(await a.go(), "saved");
+  assert.equal((await cloud()).points, points);
+});
+
+test("通信できない間は入れ替えず、止まったまま待つ。開発者ツールで差し替えている間も入れ替えない", async () => {
+  const { first, user } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  await a.go();
+  rollBack(a, { pointLedger: undefined, acquisitionHistory: [] });
+  assert.equal(await a.go(), "stopped");
+  a.offline = true;
+  await assert.rejects(a.sync.takeCloud(user.id), { code: "offline" });
+  await assert.rejects(a.go(), { code: "offline" });
+  assert.equal(a.points(), 0);
+  assert.equal(a.status().stopped, "save_decreased");
+  a.offline = false;
+  a.store.setActiveProfile(a.links[user.id]);
+  a.store.setActiveQaState({ qaEnabled: true });
+  assert.equal(await a.sync.takeCloud(user.id), false);
+  assert.equal(a.points(), 0);
+});
+
+test("入れ替える前の控えを保存できないときは、入れ替えない", async () => {
+  const { first, user } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  await a.go();
+  rollBack(a, { pointLedger: undefined, acquisitionHistory: [] });
+  assert.equal(await a.go(), "stopped");
+  const setItem = a.storage.setItem;
+  a.storage.setItem = (key, value) => { if (key.startsWith("mq-family:backup-v1:")) throw new Error("full"); return setItem(key, value); };
+  await assert.rejects(a.sync.takeCloud(user.id), /full/);
+  assert.equal(a.points(), 0, "端末の記録はそのまま");
+  assert.equal(a.status().stopped, "save_decreased");
+});
+
+// MQ-168：クラウドの記録が、この版より新しい版のアプリで書かれていたら、受け取らず、上書きもしない。
+test("クラウドの記録が新しい版のものなら、受け取らず、上書きもせず、アプリを新しくする合図を出す", async () => {
+  const { first, device, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  await a.go();
+  // 新しい版のアプリが、形を変えた記録を保存した（番号 2）。
+  const newer = JSON.parse(JSON.stringify((await cloud()).profile));
+  newer.deviceRecords.schemaVersion = 2;
+  newer.pointLedger.total += 100;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: newer });
+  const before = await cloud();
+  let asked = 0;
+  const withSignal = (d) => {
+    d.sync = createFamilySync({ storage: d.storage, createStore: createProfileStorage, readLinks: () => d.links, api: d.api, onNewerSave: () => { asked += 1; } });
+    return d;
+  };
+  withSignal(a);
+  const local = JSON.stringify([...a.map]);
+  // 続きを送ろうとして食い違う → 比べる前に気づいて止まる（端末のほうが多くても、上書きしない）。
+  a.play(9);
+  const played = JSON.stringify([...a.map]);
+  await assert.rejects(a.sync.save(user.id), { code: "newer_save" });
+  assert.equal(asked, 1);
+  assert.deepEqual(await cloud(), before, "クラウドは変えない");
+  assert.notEqual(played, local);
+  // 端末の記録は、保存の状態の書き留め（送った印）のほかは変わらない。
+  const records = (d) => JSON.stringify([...d.map].filter(([key]) => key !== "mq-family:sync-v1"));
+  assert.equal(records(a), JSON.stringify(JSON.parse(played).filter(([key]) => key !== "mq-family:sync-v1")));
+  // 新しい端末に移るときも、受け取らない。
+  const b = withSignal(await device());
+  await assert.rejects(b.sync.moveHere(user.id, "そら", (name, target) => target.createProfile(name, { initialModeIds: ["counting1"] }), (id) => { b.links[user.id] = id; }), { code: "newer_save" });
+  assert.equal(b.store.listProfiles().length, 0, "新しい端末には何も入れない");
+  assert.equal(asked, 2);
+  assert.equal((await cloud()).points, before.points);
+});
+
+test("今の版は番号を送らない（前から控えてある内容と変わらない）。番号が今の版以下なら、ふつうに受け取る", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(2);
+  await a.go();
+  assert.equal("schemaVersion" in (await cloud()).profile.deviceRecords, false);
+  const same = JSON.parse(JSON.stringify((await cloud()).profile));
+  same.deviceRecords.schemaVersion = 1;
+  same.pointLedger.total += 100;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: same });
+  a.play(3);
+  assert.equal(await a.go(), "stopped");
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  assert.equal(a.points(), same.pointLedger.total);
 });
 
 test("開発者ツールで記録を差し替えている間は、送らず受け取らない", async () => {
@@ -215,6 +436,7 @@ function oldRecords(d) {
   d.store.commitRewardProgressWithPoints(progress(6));
   d.storage.setItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`, JSON.stringify({ version: 1, runs: [{ score: 9 }], words: {} }));
   d.storage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId, date: "2026-12-01", selected: ["a"] }, { profileId: "other", date: "2026-12-01", selected: [] }]));
+  d.storage.setItem(`warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`, JSON.stringify({ version: 1, rounds: ["addition1 1 3+4=8x5"] }));
   return profileId;
 }
 const kept = (d) => [d.storage.getItem(d.store.keys.profiles), d.storage.getItem("maique:vehicle-requests-v1")];
@@ -250,6 +472,22 @@ test("前からの記録を、変えずにクラウドへ写し、新しい端�
   await b.join();
   assert.equal(b.points(), a.points());
   assert.equal(JSON.parse(b.storage.getItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`)).runs[0].score, 9);
+  assert.equal(JSON.parse(b.storage.getItem(`warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`)).rounds[0], "addition1 1 3+4=8x5");
+});
+
+test("算数の答えが増えると送る。記録がないうちは、前から控えてある内容と変わらない", async () => {
+  const { first, cloud } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(2);
+  await a.go();
+  assert.equal("learningRecords" in (await cloud()).profile.deviceRecords, false);
+  assert.equal(await a.go(), "current");
+  const id = Object.values(a.links)[0];
+  a.storage.setItem(`warizan-robot:learning-records-v1:${id}`, JSON.stringify({ version: 1, rounds: ["addition1 1 3+4=8x5"] }));
+  assert.equal(await a.go(), "saved");
+  assert.equal((await cloud()).profile.deviceRecords.learningRecords.rounds.length, 1);
+  assert.equal(await a.go(), "current");
 });
 
 test("保存した内容が端末と違えば、引き継ぎ済みにしない", async () => {

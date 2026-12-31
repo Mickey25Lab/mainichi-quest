@@ -1,5 +1,5 @@
 /* MQ-160：プレイヤーを、この端末とクラウドの両方から消す。消したら戻せない。
-   入口は、開発者ツールの「プレイヤーを消す」だけ。名前を入力して確かめた後にだけ消す。
+   入口は、開発者ツールの「プレイヤーを消す」だけ。名前を入力し、最後の確認でもう一度「本当に消す」を押した後にだけ消す。
    順番：先にクラウドの記録を消し、成功してから端末の記録を消す。通信できないときは、何も消さない。
    端末の記録は、消す子の分だけを消す。途中で失敗したら、消す前の状態に戻す。
    子どもの名前・IDを、記録（コンソール）にも通信にも残さない（通信で使うのは、URLに入る子どものIDだけ）。 */
@@ -10,22 +10,8 @@
   if (root && root.document) api.mount(root);
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const PREFIX = "warizan-robot:";
-  const PROFILES_KEY = PREFIX + "profiles-v1";
-  const ACTIVE_KEY = PREFIX + "active-profile-id-v1";
-  const MIGRATION_KEY = PREFIX + "profile-migration-v1";
-  const QA_KEY = PREFIX + "profile-qa-state-v1";
-  // プレイヤー機能ができる前の形式の記録。引き継いだプレイヤーを消すときは、この写しも消す（残すと、次に作るプレイヤーに引き継がれて戻ってしまう）。
-  const LEGACY_KEYS = ["best-time-ms", "vehicle-collection-v1", "recent-vehicles-v1", "history", "ranking", "top-collection-last-used-jst", "reward-progress-phase1-v1"].map((name) => PREFIX + name);
-  const DOLCH_PARTS = ["", ".part2", ".part3"];
-  const dolchKey = (profileId, part) => `mq.dolch-test.v1.${encodeURIComponent(profileId)}${part}`;
-  const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
-  const GENDERS_KEY = "mq-family:genders-v1";
-  const LINKS_KEY = "mq-family:links-v1";
-  const ADOPTING_KEY = "mq-family:adopting-v1";
-  const SYNC_KEY = "mq-family:sync-v1";
-  const BACKUP_PREFIX = "mq-family:backup-v1:";
-  const ADOPT_BACKUP_PREFIX = "mq-family:adopt-backup-v1:";
+  const { APP_PREFIX, key: storageKey, keysRemovedWithPlayer, migratedKeys } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
+  const BACKUP_PREFIX = storageKey.familyBackup("");
   const SIGNED_OUT = ["signed_out", "unauthenticated"];
 
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -40,7 +26,7 @@
 
     // プロフィールの一覧は、壊れていたら何もしない（空とみなして消し進めない）。
     function readProfiles() {
-      const data = parse(storage.getItem(PROFILES_KEY));
+      const data = parse(storage.getItem(storageKey.profiles));
       if (!isObject(data) || !Array.isArray(data.profiles)) return null;
       return data;
     }
@@ -48,18 +34,18 @@
 
     // この端末のプレイヤーに対応する、クラウドの子ども。引き継ぎの途中で止まった子も含める。
     function linkedUsers(profileId) {
-      const raw = storage.getItem(LINKS_KEY);
+      const raw = storage.getItem(storageKey.familyLinks);
       const links = raw === null ? {} : parse(raw)?.links;
       if (!isObject(links)) throw Object.assign(new Error("family links are broken"), { code: "broken" });
       const ids = Object.keys(links).filter((userId) => links[userId] === profileId);
-      const adopting = parse(storage.getItem(ADOPTING_KEY));
+      const adopting = parse(storage.getItem(storageKey.familyAdopting));
       if (isObject(adopting) && typeof adopting[profileId] === "string" && !ids.includes(adopting[profileId])) ids.push(adopting[profileId]);
       return ids;
     }
 
     // 開発者ツールで記録を一時的に差し替えている間は、消さない（family-sync.js の isPaused と同じ見分け方）。
     function isPaused(profileId) {
-      const qa = parse(storage.getItem(QA_KEY))?.[profileId];
+      const qa = parse(storage.getItem(storageKey.qaState))?.[profileId];
       return isObject(qa) && Object.keys(qa).length > 0;
     }
 
@@ -84,48 +70,48 @@
       const changes = new Map();
       const data = readProfiles();
       const remaining = data.profiles.filter((item) => !(isObject(item) && item.profileId === profileId));
-      const migration = parse(storage.getItem(MIGRATION_KEY));
+      const migration = parse(storage.getItem(storageKey.migration));
       const migratedHere = isObject(migration) && migration.profileId === profileId;
       const keys = allKeys();
 
       if (remaining.length === 0) {
         // 最後の1人：アプリの保存を空に戻す（以前のデータを読み込む機能が、空の端末にだけ書き込めるため）。
         // 別の記録である「引き継いでいない古い形式の記録」は残す。
-        const keep = migratedHere ? [] : [MIGRATION_KEY, ...LEGACY_KEYS];
-        for (const key of keys) if (key.startsWith(PREFIX) && !keep.includes(key)) changes.set(key, null);
+        const keep = migratedHere ? [] : migratedKeys;
+        for (const key of keys) if (key.startsWith(APP_PREFIX) && !keep.includes(key)) changes.set(key, null);
       } else {
-        changes.set(PROFILES_KEY, JSON.stringify({ ...data, profiles: remaining }));
-        if (storage.getItem(ACTIVE_KEY) === profileId) changes.set(ACTIVE_KEY, remaining.find((item) => isObject(item) && typeof item.profileId === "string")?.profileId ?? null);
-        const qa = parse(storage.getItem(QA_KEY));
-        if (isObject(qa) && has(qa, profileId)) changes.set(QA_KEY, JSON.stringify(without(qa, (key) => key === profileId)));
-        if (migratedHere) for (const key of [MIGRATION_KEY, ...LEGACY_KEYS]) if (storage.getItem(key) !== null) changes.set(key, null);
+        changes.set(storageKey.profiles, JSON.stringify({ ...data, profiles: remaining }));
+        if (storage.getItem(storageKey.activeProfileId) === profileId) changes.set(storageKey.activeProfileId, remaining.find((item) => isObject(item) && typeof item.profileId === "string")?.profileId ?? null);
+        const qa = parse(storage.getItem(storageKey.qaState));
+        if (isObject(qa) && has(qa, profileId)) changes.set(storageKey.qaState, JSON.stringify(without(qa, (key) => key === profileId)));
+        if (migratedHere) for (const key of migratedKeys) if (storage.getItem(key) !== null) changes.set(key, null);
       }
 
-      // 英単語テストの履歴（ことばのレッスンの記録も同じ場所）。
-      for (const part of DOLCH_PARTS) if (storage.getItem(dolchKey(profileId, part)) !== null) changes.set(dolchKey(profileId, part), null);
+      // この子だけのキー（英単語テストの履歴、学習の記録など）。storage-keys.js の onDelete で決まる。
+      for (const key of keysRemovedWithPlayer(profileId)) if (storage.getItem(key) !== null) changes.set(key, null);
 
       // みんなで1つの保存に入っている記録は、この子の分だけを抜く。
-      const requests = parse(storage.getItem(VEHICLE_REQUESTS_KEY));
-      if (Array.isArray(requests) && requests.some((row) => row?.profileId === profileId)) {
-        changes.set(VEHICLE_REQUESTS_KEY, JSON.stringify(requests.filter((row) => row?.profileId !== profileId)));
+      for (const key of [storageKey.vehicleRequests, storageKey.vehicleRequestPending]) {
+        const rows = parse(storage.getItem(key));
+        if (Array.isArray(rows) && rows.some((row) => row?.profileId === profileId)) changes.set(key, JSON.stringify(rows.filter((row) => row?.profileId !== profileId)));
       }
-      const genders = parse(storage.getItem(GENDERS_KEY));
+      const genders = parse(storage.getItem(storageKey.familyGenders));
       if (isObject(genders?.genders) && has(genders.genders, profileId)) {
-        changes.set(GENDERS_KEY, JSON.stringify({ ...genders, genders: without(genders.genders, (key) => key === profileId) }));
+        changes.set(storageKey.familyGenders, JSON.stringify({ ...genders, genders: without(genders.genders, (key) => key === profileId) }));
       }
-      const links = parse(storage.getItem(LINKS_KEY));
+      const links = parse(storage.getItem(storageKey.familyLinks));
       if (isObject(links?.links) && Object.values(links.links).includes(profileId)) {
-        changes.set(LINKS_KEY, JSON.stringify({ ...links, links: without(links.links, (key) => links.links[key] === profileId) }));
+        changes.set(storageKey.familyLinks, JSON.stringify({ ...links, links: without(links.links, (key) => links.links[key] === profileId) }));
       }
-      const adopting = parse(storage.getItem(ADOPTING_KEY));
-      if (isObject(adopting) && has(adopting, profileId)) changes.set(ADOPTING_KEY, JSON.stringify(without(adopting, (key) => key === profileId)));
-      const sync = parse(storage.getItem(SYNC_KEY));
+      const adopting = parse(storage.getItem(storageKey.familyAdopting));
+      if (isObject(adopting) && has(adopting, profileId)) changes.set(storageKey.familyAdopting, JSON.stringify(without(adopting, (key) => key === profileId)));
+      const sync = parse(storage.getItem(storageKey.familySync));
       if (isObject(sync?.users) && userIds.some((userId) => has(sync.users, userId))) {
-        changes.set(SYNC_KEY, JSON.stringify({ ...sync, users: without(sync.users, (key) => userIds.includes(key)) }));
+        changes.set(storageKey.familySync, JSON.stringify({ ...sync, users: without(sync.users, (key) => userIds.includes(key)) }));
       }
 
       // 控え（バックアップ）。この子のものだけ。
-      if (storage.getItem(ADOPT_BACKUP_PREFIX + profileId) !== null) changes.set(ADOPT_BACKUP_PREFIX + profileId, null);
+      if (storage.getItem(storageKey.familyAdoptBackup(profileId)) !== null) changes.set(storageKey.familyAdoptBackup(profileId), null);
       for (const key of keys) {
         if (!key.startsWith(BACKUP_PREFIX)) continue;
         const owner = key.slice(BACKUP_PREFIX.length);
@@ -290,9 +276,17 @@
       const confirm = h("button", { type: "submit", id: "player-delete-confirm", textContent: "消す", disabled: true });
       const cancel = h("button", { type: "button", id: "player-delete-cancel", textContent: "やめる" });
       const selectRow = h("div", { id: "player-delete-select-row" }, h("label", { htmlFor: "player-delete-select", textContent: "消すプレイヤー" }), select);
-      const card = h("form", { className: "profile-card admin-card player-delete-card", noValidate: true },
-        h("h2", { id: "player-delete-title", textContent: "プレイヤーを消す" }), selectRow, lead, list, warning, label, input, error,
+      const entry = h("div", { id: "player-delete-entry" }, h("h2", { id: "player-delete-title", textContent: "プレイヤーを消す" }), selectRow, lead, list, warning, label, input, error,
         h("div", { className: "admin-confirm-actions" }, confirm, cancel));
+      // 最後の確認。「消す」を続けて2回押しても消えないよう、同じ場所には「やめる」を置く。
+      const finalTitle = h("h2", { id: "player-delete-final-title" });
+      const finalLead = h("p", { id: "player-delete-final-lead" });
+      const finalCancel = h("button", { type: "button", id: "player-delete-final-cancel", textContent: "やめる" });
+      const finalConfirm = h("button", { type: "button", id: "player-delete-final-confirm" });
+      const final = h("div", { id: "player-delete-final", hidden: true }, finalTitle, finalLead,
+        h("p", { id: "player-delete-final-warning" }, h("strong", { textContent: "消すと、もとに戻せません。" })),
+        h("div", { className: "admin-confirm-actions" }, finalCancel, finalConfirm));
+      const card = h("form", { className: "profile-card admin-card player-delete-card", noValidate: true }, entry, final);
       const overlay = h("div", { className: "profile-overlay", id: "player-delete-overlay", hidden: true }, card);
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
@@ -303,8 +297,15 @@
       let deviceOnly = false; // クラウドを消せないと分かり、「この端末の記録だけ」を確かめている間だけ true
       let busy = false;
       const matches = () => Boolean(target) && sameName(input.value, target.displayName);
-      const refresh = () => { confirm.disabled = busy || !matches(); cancel.disabled = busy; select.disabled = busy; input.disabled = busy; };
+      const refresh = () => { confirm.disabled = busy || !matches(); cancel.disabled = busy; select.disabled = busy; input.disabled = busy;
+        finalConfirm.disabled = busy; finalCancel.disabled = busy; };
+      function showFinal(visible) {
+        final.hidden = !visible;
+        entry.hidden = visible;
+        overlay.setAttribute("aria-labelledby", visible ? "player-delete-final-title" : "player-delete-title");
+      }
       function render() {
+        showFinal(false);
         error.textContent = "";
         try { target = deleter.describe(select.value); } catch { target = null; error.textContent = TEXT.broken; }
         const name = target?.displayName ?? "";
@@ -323,7 +324,7 @@
       }
       function show() {
         const players = deleter.listPlayers();
-        const active = root.localStorage.getItem(ACTIVE_KEY);
+        const active = root.localStorage.getItem(storageKey.activeProfileId);
         select.replaceChildren(...players.map((player) => h("option", { value: player.profileId, textContent: player.displayName })));
         if (players.some((player) => player.profileId === active)) select.value = active;
         selectRow.hidden = players.length < 2;
@@ -342,14 +343,24 @@
       }
       open.addEventListener("click", show);
       cancel.addEventListener("click", close);
+      finalCancel.addEventListener("click", close);
       overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
       select.addEventListener("change", () => { deviceOnly = false; input.value = ""; render(); });
       input.addEventListener("input", () => { error.textContent = ""; refresh(); });
-      card.addEventListener("submit", async (event) => {
+      // 1回目の「消す」では、何も消さずに最後の確認を出す。
+      card.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (busy || !matches()) return;
+        if (busy || entry.hidden || !matches()) return;
+        finalTitle.textContent = `本当に「${target.displayName}」を消しますか？`;
+        finalLead.textContent = deviceOnly ? "この端末にある記録が、すべて消えます。" : "これまでの学習の記録と、集めたのりものが、\nすべて消えます。";
+        finalConfirm.textContent = "本当に消す";
+        showFinal(true);
+        finalCancel.focus();
+      });
+      finalConfirm.addEventListener("click", async () => {
+        if (busy || final.hidden || !matches()) return;
         busy = true;
-        error.textContent = "";
+        finalConfirm.textContent = "消しています…";
         refresh();
         let result;
         try {
@@ -358,7 +369,7 @@
           result = { status: "broken" };
         }
         if (result.status === "deleted") {
-          lead.textContent = "消しました。";
+          finalLead.textContent = "消しました。";
           root.location.reload();
           return;
         }

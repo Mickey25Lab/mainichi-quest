@@ -40,7 +40,7 @@ test("real code runs with supplied collaborators; unknown names become harmless 
   // clean start each time an unknown name is found.
   const result = runApp({ take:["modeLaunchers"], globals:() => ({ startGameFromGesture:spy() }) }, (app, supplied) => {
     app.get("modeLaunchers").game({ id:"normal" });
-    app.get("modeLaunchers")["phonics-words"]();
+    app.get("modeLaunchers")["phonics-words"]({ id:"phonics-words" });
     return { started:plain(supplied.startGameFromGesture.calls), dummyCalls:app.callsTo("startPhonicsWordMode").length, auto:[...app.autoNames] };
   });
   assert.deepEqual(result.started, [["normal"]]);
@@ -80,4 +80,15 @@ test("the stand-in page is made from the shipped index.html and behaves like a p
   first.click();
   assert.deepEqual(received, ["click"]);
   assert.throws(() => document.querySelector("a > b"), /not supported/);
+  // Going up, copying and putting one element before another.
+  assert.equal(title.closest(".choice").id, "first");
+  assert.equal(title.closest(".missing"), null);
+  const copy = first.cloneNode(true);
+  assert.deepEqual([copy.innerHTML, copy.className, copy.listenerCount("click"), copy.isConnected, first.isConnected], [first.innerHTML, first.className, 0, false, true]);
+  assert.equal(first.cloneNode().innerHTML, "");
+  copy.id = "copy";
+  list.insertBefore(copy, second);
+  assert.deepEqual(list.children.map((child) => child.id), ["first", "copy", "second"]);
+  list.innerHTML = '<i style="--x:12px; top:4px"></i>';
+  assert.deepEqual([list.children[0].style.getPropertyValue("--x"), list.children[0].style.top, first.isConnected], ["12px", "4px", false]);
 });

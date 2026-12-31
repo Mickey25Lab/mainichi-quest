@@ -18,8 +18,8 @@ function runScenario({elapsed=2000, wrong=false, interrupted=false}={}) {
   const state={phase:"initial",mode:"normal",currentVehicleIndex:0,currentStage:2,current};
   const ctx=vm.createContext({
     state,roundTransaction:tx,performance:{now:()=>6000},
-    timeBonusConfig:{enabled:true,amount:1,modes:["normal"],limitMsByAnswerDigits:{1:4000,2:5000,3:10000,4:15000,5:20000}},
-    vehicleProgress:()=>progress,scaledEnergyGain:x=>x,
+    timeBonusConfig:{enabled:true,amount:1,limitMsByAnswerDigits:{1:4000,2:5000,3:10000,4:15000,5:20000}},
+    isCalculationMode:mode=>mode==="normal",vehicleProgress:()=>progress,scaledEnergyGain:x=>x,
     applyEnergyGain:(p,i,amount)=>{p.energy+=amount;return {reward:null,appliedEnergy:p.energy,required:30}},
     saveCollectionProgress:()=>{},currentStageForVehicle:()=>2,
     commitAcquisition:()=>null

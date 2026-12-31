@@ -84,6 +84,13 @@ button, input { font: inherit; }
   width: var(--mq-locked-viewport-width);
   height: var(--mq-locked-viewport-height);
 }
+/* The 4:3 pictures laid over the app follow the same pinned size and place. */
+:root.mq-viewport-landscape-pinned .level-up-overlay {
+  inset:0 auto auto 0; width:var(--mq-locked-viewport-width); height:var(--mq-locked-viewport-height);
+}
+:root.mq-viewport-landscape-pinned :is(.capsule-charge,#egg-discovery.time-up) {
+  inset:calc((var(--mq-locked-viewport-height) - var(--content-stage-height)) / 2) auto auto calc((var(--mq-locked-viewport-width) - var(--content-stage-width)) / 2); margin:0;
+}
 /* The portrait aspect-ratio media query normally enables document scrolling.
    When orientation APIs still report landscape, that is a false-portrait
    viewport and must not turn a full-screen PWA into a scrolling page.
@@ -272,12 +279,16 @@ html.mq-viewport-landscape-pinned body {
 .player-delete-card { max-height:calc(100dvh - 48px); overflow:auto; box-sizing:border-box; }
 .player-delete-card p { white-space:pre-line; margin-bottom:12px; }
 .player-delete-card ul { margin:0 0 12px; padding-left:1.4em; text-align:left; font-size:16px; line-height:1.6; }
-.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font:700 20px/1.2 inherit; }
-.player-delete-card #player-delete-warning { color:#b42318; }
+.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font-family:inherit; font-size:24px; font-weight:700; line-height:1.2; }
+.player-delete-card input { font-family:inherit; font-size:24px; font-weight:700; line-height:1.2; }
+.player-delete-card button { font-family:inherit; font-size:20px; font-weight:800; line-height:1.2; }
+.player-delete-card #player-delete-warning, .player-delete-card #player-delete-final-warning { color:#b42318; }
+.player-delete-card #player-delete-final p { text-align:center; font-size:20px; line-height:1.6; }
+.player-delete-card #player-delete-final h2 { margin-bottom:18px; line-height:1.4; overflow-wrap:anywhere; }
 .player-delete-card .admin-confirm-actions { margin-top:16px; }
-.profile-card #player-delete-confirm { background:#c92f38; }
-.profile-card #player-delete-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
-.profile-card #player-delete-cancel { background:#60768a; }
+.profile-card #player-delete-confirm, .profile-card #player-delete-final-confirm { background:#c92f38; }
+.profile-card #player-delete-confirm:disabled, .profile-card #player-delete-final-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
+.profile-card #player-delete-cancel, .profile-card #player-delete-final-cancel { background:#60768a; }
 
 
 /* Parent learning settings */
@@ -2853,7 +2864,7 @@ html.mq-viewport-landscape-pinned body {
 .reward-stage[data-stage="5"] #reward-image { left:calc(12.43% + 7.142857%); top:14.27%; width:68%; height:68%; object-fit:fill; transform:scale(.85); transform-origin:center center; }
 /* MQ-130: last acquisition picture, kept until the next screen is revealed. */
 #reward-curtain { position:fixed; inset:0; z-index:2147483100; overflow:hidden; touch-action:none; }
-#reward-curtain:has(> canvas) { background:#030615; }
+#reward-curtain:has(> canvas) { background:#000; }
 #reward-curtain > .reward-next-vehicle-overlay, #egg-discovery.picked > .reward-next-vehicle-overlay {
   position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:none;
   animation:reward-next-vehicle-in .2s ease-out;
@@ -3944,6 +3955,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage.is-category-view .collection-header h2,
 .collection-stage.is-category-view .collection-header .medal-count { display:none; }
 .collection-category-scene {
+  --collection-drag-edge-width:160px; /* 長押し中にページを送る端の帯。app.js の判定と、光る幅で共通（MQ-185） */
   position:absolute;
   z-index:1;
   inset:0;
@@ -4395,10 +4407,10 @@ html.mq-viewport-landscape-pinned body {
 /* Collection navigation: enlarged hit areas stay visually fixed and above artwork. */
 .collection-category-scene .collection-nav-chevron {
   z-index:10000;
-  width:160px;
-  height:240px;
-  min-width:160px;
-  min-height:240px;
+  width:90px;
+  height:300px;
+  min-width:90px;
+  min-height:300px;
   touch-action:manipulation;
 }
 .collection-category-scene .collection-nav-chevron-left span { left:28px; }
@@ -4426,17 +4438,93 @@ html.mq-viewport-landscape-pinned body {
 #admin-points-reference-note { font-size: .78rem; line-height: 1.45; }
 
 
-.level-up-overlay{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:rgba(1,7,30,.82);padding:20px;box-sizing:border-box;backdrop-filter:blur(8px);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
-.level-up-overlay[hidden]{display:none!important}
-.level-up-card{isolation:isolate;position:relative;overflow:hidden;width:min(90vw,760px);box-sizing:border-box;padding:clamp(22px,4vw,46px);border-radius:32px;border:3px solid #f9d675;background:radial-gradient(ellipse at 50% 12%,#2257ab 0%,#0b234f 52%,#08132e 100%);box-shadow:0 0 50px #ebbf6088,inset 0 0 35px #359eff55;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:18px}
-.level-up-rays{pointer-events:none;position:absolute;z-index:-1;inset:-90%;background:repeating-conic-gradient(from 0deg,rgba(240,206,94,.08) 0deg 12deg,transparent 12deg 30deg);animation:level-rays 22s linear infinite}
-.level-up-kicker{margin:0;font-size:clamp(26px,5vw,52px);font-weight:1000;color:#ffe18b;letter-spacing:.12em;text-shadow:0 0 20px #f5b71a}
-.level-up-numbers{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,38px);font-size:clamp(21px,3.5vw,40px);font-weight:900}.level-up-numbers strong{color:#ffe68a;font-size:1.2em}.level-up-arrow{color:#79e4ff}
-.level-up-titles{width:100%;padding:20px 8px;box-sizing:border-box;border-block:1px solid #6996bd;display:flex;flex-direction:column;align-items:center;gap:12px;font-size:clamp(20px,3.5vw,38px);line-height:1.5}.level-up-titles>span:first-child{color:#c5d3e8;font-size:.7em}.level-up-title-arrow{color:#89e9ff!important;font-size:22px!important}.level-up-titles strong{color:#ffe8a2;filter:drop-shadow(0 0 12px #ffc94b88)}.level-up-titles rt{font-size:.38em;color:inherit}
-.level-up-points{margin:0;font-size:clamp(23px,3.8vw,42px);font-weight:900}.level-up-points small{font-size:.42em;margin-left:5px}
-#level-up-close{background:linear-gradient(#ffeaa4,#ffc64f);color:#172b4c;border:2px solid #fff3c6;border-radius:50px;padding:14px 34px;font-weight:1000;font-size:clamp(17px,2.5vw,26px);box-shadow:0 6px 0 #a0690d;cursor:pointer}
-@keyframes level-rays{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.level-up-rays{animation:none}}
+/* Level-up screen (MQ-142). A 1400x1050 picture on black, the same as the fusion movie, whatever the shape of the window (MQ-184).
+   The people and words are laid out on a 1400x1000 stage in it, --u = one stage pixel. Base styles are the final picture; every motion only leads up to it. */
+@font-face { font-family:"Mique Level Up Text"; src:url("./assets/ui/level-up/level-up-text.woff2") format("woff2"); font-display:block; }
+@font-face { font-family:"Mique Level Up Number"; src:url("./assets/ui/level-up/level-up-number.woff2") format("woff2"); font-display:block; }
+.level-up-overlay { --u:calc(var(--content-stage-width) / 1400); position:fixed; inset:0; z-index:11000; display:grid; place-items:center; overflow:hidden; color:#fff; background:#000; font-family:"Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; font-weight:900; }
+.level-up-frame { position:relative; display:grid; place-items:center; width:calc(var(--u) * 1400); height:calc(var(--u) * 1050); overflow:hidden; background:radial-gradient(circle at 60% 52%,#0f55ad 0,#062a66 32%,#020a24 68%); }
+.level-up-overlay[hidden] { display:none!important; }
+.level-up-rays { position:absolute; left:50%; top:50%; width:calc(var(--u) * 2800); height:calc(var(--u) * 2800); margin:calc(var(--u) * -1400) 0 0 calc(var(--u) * -1400); pointer-events:none; background:repeating-conic-gradient(rgba(63,195,255,.2) 0 8deg,transparent 8deg 20deg); -webkit-mask-image:radial-gradient(#000 0,transparent 55%); mask-image:radial-gradient(#000 0,transparent 55%); }
+.level-up-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.level-up-confetti i { position:absolute; top:calc(var(--u) * -50); opacity:0; }
+.level-up-stage { position:relative; width:calc(var(--u) * 1400); height:calc(var(--u) * 1000); }
+.level-up-stage > * { position:absolute; margin:0; }
+.level-up-heading { left:0; width:100%; top:calc(var(--u) * 28); text-align:center; font:800 calc(var(--u) * 150)/1 "Mique Level Up Number","Arial Rounded MT Bold",sans-serif; letter-spacing:.02em; color:transparent; background:linear-gradient(#fffbd0 18%,#ffd84a 48%,#ff9b1c 82%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 calc(var(--u) * 5) 0 #8a3c00) drop-shadow(0 0 calc(var(--u) * 26) #ffb52e); }
+/* Why the level went up: "1600ポイント たまった！" turns over into LEVEL UP! with the burst of light. Only while things move. */
+.level-up-heading.level-up-reason { display:none; top:calc(var(--u) * 38); white-space:nowrap; font:900 calc(var(--u) * 88)/1.5 "Mique Level Up Text",sans-serif; }
+.level-up-reason b { font:800 1.55em/1 "Mique Level Up Number",sans-serif; }
+.level-up-podium { left:calc(var(--u) * 420); top:calc(var(--u) * 605); width:calc(var(--u) * 560); height:calc(var(--u) * 90); box-sizing:border-box; border:calc(var(--u) * 5) solid #63ecff; border-radius:50%; background:#0b61b8; box-shadow:0 0 calc(var(--u) * 60) #35c9f5; }
+.level-up-new-avatar { left:calc(var(--u) * 474); top:calc(var(--u) * 105); width:calc(var(--u) * 452.6); height:calc(var(--u) * 640); filter:drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); transform-origin:50% 88%; }
+.level-up-old-avatar { left:calc(var(--u) * 23.5); top:calc(var(--u) * 300); width:calc(var(--u) * 283); height:calc(var(--u) * 400); filter:brightness(.55) saturate(.6); --from:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.6); transform-origin:50% 88%; }
+.level-up-stage :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
+.level-up-stage :is(img,canvas)[hidden] { display:none; }
+.level-up-old-label { left:calc(var(--u) * 5); top:calc(var(--u) * 697); width:calc(var(--u) * 320); text-align:center; color:#d6e6ff; transform-origin:50% 0; filter:brightness(.79) saturate(1); --from:translate(calc(var(--u) * 535),calc(var(--u) * 15)) scale(1.5); white-space:nowrap; }
+.level-up-old-label span { display:block; font-size:min(calc(var(--u) * 32),calc(var(--u) * 298) / var(--letters,1)); line-height:1.7; }
+.level-up-old-label #level-up-from { font:800 calc(var(--u) * 48)/1 "Mique Level Up Number",sans-serif; }
+.level-up-arrow { left:calc(var(--u) * 300); top:calc(var(--u) * 420); width:calc(var(--u) * 170); height:calc(var(--u) * 134); overflow:visible; fill:#ffd84a; stroke:#fff6cf; stroke-width:6; stroke-linejoin:round; }
+.level-up-flash { left:calc(var(--u) * 250); top:calc(var(--u) * -25); width:calc(var(--u) * 900); height:calc(var(--u) * 900); border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle,#fff 0 30%,rgba(160,240,255,.75) 45%,transparent 70%); }
+.level-up-sparks { display:none; left:calc(var(--u) * 700); top:calc(var(--u) * 425); }
+.level-up-sparks i { position:absolute; width:calc(var(--u) * var(--size)); height:calc(var(--u) * var(--size)); margin:calc(var(--u) * var(--size) / -2); background:#fff; clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%); }
+.level-up-sparks i:nth-child(3n) { background:#ffe066; }
+.level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
+/* The emblem stands close to the new avatar and holds one or two digits. */
+.level-up-number { left:calc(var(--u) * 885); top:calc(var(--u) * 190); width:calc(var(--u) * 330); height:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
+/* The glow and the flash are layers of their own: a filter on the emblem could leave the words washed out. */
+.level-up-number::before { content:""; position:absolute; z-index:-1; inset:-16%; background:radial-gradient(closest-side,rgba(127,233,255,.6) 35%,rgba(127,233,255,.18) 70%,transparent); }
+.level-up-number::after { content:""; position:absolute; inset:-16%; opacity:0; background:radial-gradient(closest-side,#fff 40%,transparent); }
+.level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
+.level-up-number span { top:calc(var(--u) * 61); color:#ffe94f; font-size:calc(var(--u) * 38); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
+.level-up-number strong { top:calc(var(--u) * 87); height:calc(var(--u) * 130); font-size:min(calc(var(--u) * 137),calc(var(--u) * 244) / var(--letters,1)); line-height:calc(var(--u) * 130); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
+.level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 610) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+.level-up-stage rt { font-size:.36em; }
+/* The capsule won with the level: well to the right of the emblem, so that its words stay clear of the new title. */
+.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 1015); top:calc(var(--u) * 528); width:calc(var(--u) * 380); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+.level-up-capsule-award[hidden] { display:none!important; }
+.level-up-capsule-award::before { content:""; display:block; width:calc(var(--u) * 240); height:calc(var(--u) * 240); margin:0 auto calc(var(--u) * 20); background:url("./assets/ui/items/energy-capsule-large.webp") center/contain no-repeat; filter:drop-shadow(0 0 calc(var(--u) * 26) #47d0ff); }
+#level-up-close { left:0; right:0; margin:0 auto; width:max-content; top:calc(var(--u) * 860); height:calc(var(--u) * 92); padding:0 calc(var(--u) * 60); border:calc(var(--u) * 4) solid #fff6cf; border-radius:calc(var(--u) * 60); color:#17305a; background:linear-gradient(#ffeaa4,#ffc13f); font:900 calc(var(--u) * 38)/1 "Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; box-shadow:0 calc(var(--u) * 8) 0 #a0690d,0 0 calc(var(--u) * 30) rgba(255,198,79,.55); cursor:pointer; }
+@keyframes level-rays { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:no-preference) {
+  /* Wait for the pictures and fonts (level-up-celebration.js), so nothing of the change is missed. */
+  .level-up-overlay:not(.is-playing) .level-up-stage { opacity:0; pointer-events:none; }
+  .is-playing .level-up-rays { animation:level-rays 40s linear infinite; }
+  /* 1. Why, and who it was: the old avatar with its name. 2. It steps aside, then the arrow. 3. Light gathers and bursts into the new avatar.
+     4. Its title, then the emblem. 5. Time to enjoy it, the capsule, the button. The music (scripts/level-up-sound/build.py) follows these times. */
+  .is-playing .level-up-heading.level-up-reason { display:block; animation:level-up-pop .7s cubic-bezier(.3,1.6,.5,1) both,level-up-turn-out .22s ease-in 4.28s forwards; }
+  .is-playing .level-up-podium { animation:level-up-appear .8s both; }
+  .is-playing :is(.level-up-old-avatar,.level-up-old-label) { animation:level-up-appear .8s both,level-up-aside 1.1s ease-in-out 1.7s both; }
+  .is-playing .level-up-arrow { animation:level-up-slide .6s ease-out 2.9s both; }
+  .is-playing .level-up-sparks { display:block; }
+  .is-playing .level-up-sparks i { animation:level-up-gather .7s ease-in calc(3s + var(--wait)) both,level-up-burst 1.7s cubic-bezier(.1,.7,.3,1) 4.5s forwards; }
+  .is-playing .level-up-flash { animation:level-up-flash 1.8s ease-out 3.7s both; }
+  .is-playing .level-up-heading { animation:level-up-turn-in .7s cubic-bezier(.3,1.7,.5,1) 4.5s both; }
+  .is-playing .level-up-new-avatar { animation:level-up-arrive 1.5s ease-out 4.5s both; }
+  .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(4.6s + var(--wait)) infinite; }
+  .is-playing .level-up-new-title { animation:level-up-pop .8s cubic-bezier(.3,1.5,.5,1) 5.3s both; }
+  .is-playing .level-up-number { animation:level-up-stamp .8s ease-out 5.8s both; }
+  .is-playing .level-up-number::after { animation:level-up-emblem-flash .8s ease-out 5.8s; }
+  .is-playing .level-up-capsule-award { animation:level-up-pop .8s cubic-bezier(.3,1.6,.5,1) 10.6s both; }
+  .is-playing #level-up-close { animation:level-up-appear .5s 13.6s both; }
+  .is-playing .level-up-capsule-award[hidden] + #level-up-close { animation-delay:10.6s; }
+}
+@keyframes level-up-pop { from { opacity:0; transform:scale(.3); } 50% { opacity:1; } }
+@keyframes level-up-turn-out { to { opacity:0; transform:perspective(900px) rotateX(90deg); } }
+@keyframes level-up-turn-in { from { opacity:0; transform:perspective(900px) rotateX(-90deg) scale(.7); } 15% { opacity:1; } }
+@keyframes level-up-appear { from { opacity:0; pointer-events:none; } 99% { pointer-events:none; } }
+@keyframes level-up-slide { from { opacity:0; transform:translateX(calc(var(--u) * -50)); } }
+/* The previous self stands on the podium first, is wrapped in light, and then stays on the left as a memory. */
+@keyframes level-up-aside { from { transform:var(--from); filter:brightness(1) saturate(1); } }
+@keyframes level-up-gather { from { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far))) scale(.4); } 70% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * 40)); } }
+@keyframes level-up-burst { from { opacity:1; transform:rotate(var(--turn)) translateX(0) scale(.6); } 60% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far) * 1.25)) rotate(180deg) scale(1.5); } }
+@keyframes level-up-stamp { from { opacity:0; transform:scale(2.6); } 45% { opacity:1; transform:scale(.9); } 70% { transform:scale(1.06); } }
+@keyframes level-up-emblem-flash { 20% { opacity:0; } 45% { opacity:.85; } }
+@keyframes level-up-flash { 0% { opacity:0; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.35); } }
+@keyframes level-up-arrive {
+  0% { opacity:0; transform:scale(.8); filter:brightness(5) drop-shadow(0 0 calc(var(--u) * 60) #fff); }
+  45% { opacity:1; transform:scale(1.1); filter:brightness(2) drop-shadow(0 0 calc(var(--u) * 50) #dffaff); }
+  100% { filter:brightness(1) drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); }
+}
+@keyframes level-up-fall { 0% { opacity:.9; transform:none; } 90% { opacity:.9; } 100% { opacity:0; transform:translate(calc(var(--u) * var(--drift)),calc(var(--u) * 1130)) rotate(680deg); } }
 
 /* Version is unobtrusive developer metadata: single baseline and transparent. */
 .start-screen .start-version,.start-screen .start-version.is-preview{position:absolute;left:1.4%;bottom:1px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;white-space:nowrap;color:rgba(255,255,255,.77);font-size:clamp(13.5px,1.425vw,19.5px);font-weight:400;line-height:1.15;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.8)}
@@ -4790,7 +4878,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-dialog[hidden],.collection-item-panel[hidden]{display:none!important}
 .collection-item-panel{position:relative;display:flex;flex-direction:column;align-items:center;gap:15px;width:min(88%,960px);max-height:90%;overflow:auto;box-sizing:border-box;padding:34px 42px;border:4px solid #56dcff;border-radius:28px;background:linear-gradient(155deg,#123979,#091a4a);box-shadow:0 0 38px #27bbff77;text-align:center}
 .collection-item-panel h3{margin:0;font-size:42px;color:#fff0ac}
-.collection-item-panel h4{margin:0;font-size:30px}
 .collection-item-panel p{margin:0;font-size:24px;font-weight:900}
 .collection-item-panel button{padding:13px 36px;border:3px solid #d5eaff;border-radius:17px;background:linear-gradient(#247bd2,#134484);color:#fff;font-size:26px;font-weight:900;cursor:pointer}
 .collection-item-panel button:disabled{opacity:.5;cursor:default}
@@ -4803,8 +4890,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-targets button[disabled] small{color:#afb5c0}
 @media(prefers-reduced-motion:reduce){.collection-item-capsule{box-shadow:none}}
 
-.level-up-capsule-award{margin:4px 0 16px;color:#fff1a1;font-size:clamp(21px,2.4vw,31px);font-weight:900;text-shadow:0 2px 8px #134277}
-.level-up-capsule-award[hidden]{display:none!important}
 
 
 .collection-item-toast{position:absolute;z-index:81;top:41%;left:50%;transform:translateX(-50%);margin:0;padding:22px 36px;max-width:78%;border:3px solid #fff0a5;border-radius:22px;background:rgba(7,43,99,.95);color:#fff0a5;text-align:center;font-weight:900;font-size:clamp(23px,3vw,38px);text-shadow:0 2px 8px #061c4e;box-shadow:0 0 24px #5fe9ff}
@@ -4849,6 +4934,31 @@ html.mq-viewport-landscape-pinned body {
   box-shadow:none;text-shadow:none;filter:drop-shadow(0 0 18px rgba(71,208,255,.45));
 }
 .collection-item-symbol img{width:34px;height:34px;display:block;object-fit:contain}
+
+/* MQ-170: like the other dialogs of the scaled 1400x1050 garage, the item window needs larger logical sizes. */
+.collection-item-panel{width:1180px;max-width:94%;gap:22px;padding-top:34px;padding-bottom:38px}
+.collection-item-panel h3{font-size:64px;line-height:1.2;color:#ffe76d}
+.collection-item-stock{display:flex;align-items:center;justify-content:center;gap:26px}
+.collection-item-panel .collection-item-stock img{width:180px;height:180px;max-width:none}
+.collection-item-stock strong{color:#ffe76d;font-size:64px;line-height:1;text-shadow:0 5px 0 #061c4e,0 0 18px rgba(71,208,255,.55)}
+.collection-item-stock span{margin-right:6px;font-size:124px}
+.collection-item-panel p{font-size:39px;line-height:1.42}
+.collection-item-panel .collection-item-effect{font-size:46px;white-space:nowrap}
+.collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
+.collection-item-panel .collection-item-rule{margin-bottom:6px;color:#bfe9ff;line-height:1.62}
+.collection-item-rule span{display:block;margin-bottom:20px;color:#fff;line-height:1.42}
+.collection-item-rule .is-next{display:inline-block;width:.62em;height:.86em;margin:0 .6em;vertical-align:-.06em;background:#ffe76d;clip-path:polygon(0 0,100% 50%,0 100%)}
+.collection-item-rule b{display:inline-block;padding:0 .5em;border:3px solid #56dcff;border-radius:99px;background:#0d4c94;line-height:1.35}
+.collection-item-rule span::after{content:"";display:block;width:940px;height:5px;margin:24px auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,#56dcff 22%,#eafcff 50%,#56dcff 78%,transparent);filter:drop-shadow(0 0 5px #56dcff) drop-shadow(0 0 14px #27bbff)}
+.collection-item-panel p:empty{display:none}
+.collection-stage .collection-item-toast{width:max-content;max-width:94%;box-sizing:border-box;padding:30px 48px;font-size:50px;line-height:1.4}
+.collection-item-panel button{padding:9px 60px;font-size:46px;line-height:1.3}
+.collection-item-dialog .collection-capsule-intro{width:1000px;padding:60px 70px}
+.collection-item-dialog .collection-capsule-intro h2{margin:0;font-size:60px;white-space:nowrap}
+.collection-item-dialog .collection-capsule-intro p{margin:0;font-size:50px;line-height:1.4}
+.collection-item-dialog .collection-capsule-intro .collection-capsule-note{font-size:40px}
+.collection-item-dialog .collection-capsule-intro .quit-confirm-actions{gap:36px;margin-top:20px}
+.collection-item-dialog .collection-capsule-intro .quit-confirm-actions button{width:360px;min-height:120px;font-size:44px;line-height:1.15}
 
 /* Capsule inventory appears only on the collection summary, never category scenes. */
 .collection-stage.is-category-view .collection-item-button { display:none!important; }
@@ -6149,7 +6259,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-page-indicator { direction:ltr; flex-direction:row; z-index:10001; }
 .collection-category-scene.is-page-sliding .collection-scene-item { pointer-events:none; }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before,
-.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:160px; z-index:9999; pointer-events:none; opacity:.45; }
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:var(--collection-drag-edge-width); z-index:9999; pointer-events:none; opacity:.45; }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { right:0; background:linear-gradient(-90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-drag-edge-left::before,.collection-category-scene.is-drag-edge-right::after { opacity:1!important; }
@@ -6283,9 +6393,9 @@ html.mq-viewport-landscape-pinned body {
 .card-egg { height:28%; width:auto; aspect-ratio:1; left:4%; bottom:45px; }
 .is-phonics-art-only .card-egg { left:65%; bottom:19%; height:24%; }
 #egg-discovery.time-up {
-  position:fixed; inset:0; margin:0; padding:0; border:0; transform:none;
-  width:100%; height:100%; max-width:none; max-height:none; overflow:hidden;
-  font:inherit; font-size:clamp(17px,min(4vw,6vh),48px); font-weight:1000;
+  position:fixed; inset:0; margin:auto; padding:0; border:0; transform:none;
+  width:var(--content-stage-width); height:var(--content-stage-height); max-width:none; max-height:none; overflow:hidden; box-shadow:0 0 0 100vmax #000;
+  font:inherit; font-size:clamp(17px,calc(var(--content-stage-width) * .045),48px); font-weight:1000;
 }
 #egg-discovery::backdrop { background:transparent; }
 #egg-discovery strong, #egg-discovery p { position:absolute; margin:0; width:96%; }
@@ -6295,7 +6405,7 @@ html.mq-viewport-landscape-pinned body {
   text-shadow:0 2px 3px #031631, 0 0 .5em rgba(255,194,30,.38);
 }
 #egg-discovery img { width:50px; transition:width .65s cubic-bezier(.2,.8,.3,1); }
-#egg-discovery.picked img { width:min(335px,52vh,72vw); }
+#egg-discovery.picked img { width:min(335px,calc(var(--content-stage-width) * .39)); }
 #egg-discovery button {
   position:absolute; top:64%; padding:.5em 1.4em; border:3px solid white;
   border-radius:2em; background:linear-gradient(#20bffe,#0866ce); color:white;
@@ -6435,7 +6545,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-nav-chevron { width:112px; height:176px; min-width:112px; min-height:176px; touch-action:manipulation; }
 .collection-nav-chevron-left span { left:28px; }
 .collection-nav-chevron-right span { left:calc(100% - 28px); }
-.collection-category-scene .collection-nav-chevron { width:320px; height:480px; min-width:320px; min-height:480px; }
 
 /* PR #292: navigation hit targets above collection artwork and interaction layers. */
 .collection-category-scene .collection-nav-chevron,
@@ -6992,9 +7101,10 @@ html.mq-viewport-landscape-pinned body {
   .collection-scene-item-beast::before,
   .collection-scene-item-beast::after { animation:none !important; }
 }
-/* MQ-58: weekly guide to the three touches of a category list. 1em = 10px on an 1180x820 iPad. */
+/* MQ-58: weekly guide to the three touches of a category list. 1em = 10px on an 1180x820 iPad.
+   The size follows the 4:3 stage, so it never grows past the stage in a wide window. */
 .collection-guide{
-  font-size:min(calc(84vw / 99.6),calc(88vh / 57));
+  font-size:calc(var(--content-stage-width) * .00915);
   box-sizing:border-box;width:99.6em;height:57em;max-width:none;max-height:none;margin:auto;padding:2.2em 3em;overflow:hidden;
   border:.5em solid #c9d3df;border-radius:3em;background:linear-gradient(#22324d,#101a2d);
   box-shadow:0 0 0 .3em #44546b,0 1.8em 5em rgba(0,0,0,.66),inset 0 0 0 .3em #0a1220;
@@ -7037,6 +7147,43 @@ html.mq-viewport-landscape-pinned body {
   font:900 3.1em/1 "Noto Sans JP",sans-serif;touch-action:manipulation;
 }
 .collection-guide button:active{transform:translateY(.08em)}
+
+/* MQ-170: the energy capsule grows from level 5. Two pages in the frame of the guide above. */
+.capsule-news-panel{height:35em;margin-top:1.6em;padding-top:1.4em;box-sizing:border-box;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
+.capsule-news-panel p{font-size:3.1em;line-height:1.4}
+.capsule-news-change{display:flex;justify-content:center;align-items:center;gap:2.4em;height:24em}
+.capsule-news-change div{width:27em}
+.capsule-news-change img{display:block;width:9em;height:auto;margin:auto}
+.capsule-news-change small{display:block;font-size:2.7em;line-height:1.4}
+.capsule-news-change strong{display:block;font-size:6.6em;line-height:1.1}
+.capsule-news-change svg{width:9em;height:9em;fill:#ff7a1a}
+.capsule-news-change .is-before{color:#5d6b80}
+.capsule-news-change .is-before img{filter:grayscale(1);opacity:.6}
+.capsule-news-change .is-after img{width:11em;filter:drop-shadow(0 0 1.2em #29c8ff)}
+.capsule-news-change .is-after strong{color:#d94f08;font-size:8.6em;line-height:1.05}
+.capsule-news-chart{display:flex;justify-content:center;align-items:flex-end;gap:2.8em;height:20.2em;margin-bottom:.2em}
+.capsule-news-panel .capsule-news-caption{font-size:2.9em;line-height:1.3}
+.capsule-news-chart div{width:17em}
+.capsule-news-chart i{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-style:normal}
+.capsule-news-chart i::before{content:"";position:absolute;inset:0;border-radius:1.2em 1.2em 0 0;background:linear-gradient(#2f9fe6,#145fae)}
+.capsule-news-chart b{position:relative;font-size:4.2em}
+.capsule-news-chart small{display:block;font-size:2.5em;line-height:1.55;white-space:nowrap}
+.capsule-news-chart .is-now i::before{background:linear-gradient(#f5801f,#cf4406)}
+.capsule-news-chart span{display:block;font-size:2.5em;line-height:1.3;white-space:nowrap}
+.capsule-news-chart .is-now :is(span,small){color:#b83c04}
+.capsule-news-panel.is-gift img{display:block;width:20em;height:20em;object-fit:contain;margin:2em auto 1.6em;filter:drop-shadow(0 0 2em #29c8ff)}
+.capsule-news-panel.is-gift p{font-size:4em}
+/* Each part waits for its own time (--at), so the eye can follow one thing at a time. */
+@media(prefers-reduced-motion:no-preference){
+  .capsule-news .is-in{animation:capsule-news-in .45s var(--at) cubic-bezier(.2,1.5,.4,1) backwards}
+  .capsule-news .is-power{animation:capsule-news-power .7s var(--at) cubic-bezier(.2,1.3,.4,1) backwards}
+  .capsule-news-chart i::before{animation:capsule-news-grow var(--grow) var(--at) linear backwards}
+  .capsule-news button{animation:capsule-news-button .3s var(--at) backwards}
+}
+@keyframes capsule-news-in{from{opacity:0;transform:scale(.6)}}
+@keyframes capsule-news-power{from{opacity:0;transform:scale(2.4)}}
+@keyframes capsule-news-grow{from{transform:translateY(100%)}}
+@keyframes capsule-news-button{from{opacity:0;visibility:hidden}}
 
 /* MQ-51: top screen. Coordinates come from the 1448x1086 design, scaled to the 1400x1050 stage.
    The avatar frame is fixed, so tall helmets and capes never change the size of the child. */
@@ -7310,3 +7457,75 @@ html.mq-viewport-landscape-pinned body {
 /* Level 50 has no next step: the total alone, in the middle of the column. */
 .player-detail-progress.is-complete .player-detail-points-label { top:140px; }
 .player-detail-progress.is-complete .player-detail-points { top:203px; }
+
+/* MQ-170: choosing a vehicle for an energy capsule. The tray sits where the category tabs were. */
+.collection-capsule-tray{display:none;position:absolute;z-index:12;left:50%;bottom:12px;transform:translateX(-50%);align-items:center;gap:18px;height:98px;box-sizing:border-box;padding:0 44px 0 26px;border:4px solid #56dcff;border-radius:26px;background:linear-gradient(155deg,#123979,#091a4a);box-shadow:0 0 22px #27bbff88;color:#fff;font-size:42px;font-weight:900;white-space:nowrap}
+.collection-screen.is-capsule-select .collection-capsule-tray{display:flex}
+/* This screen alone has a light backdrop, so its title is dark instead of the shared white. */
+.collection-screen.is-capsule-select .collection-header h2{color:#0a2c74;-webkit-text-fill-color:currentColor;text-shadow:0 0 10px #fff,0 0 3px #fff}
+.collection-capsule-tray img{width:92px;height:92px;filter:drop-shadow(0 0 10px #47d0ff)}
+.collection-capsule-tray b{color:#ffe76d;font-size:1.4em;line-height:1}
+.collection-card.is-capsule-charged .collection-card-energy i{transition:height .8s ease-out}
+/* Using a capsule shows a 4:3 picture for about five seconds, the same shape as the movies. --v is 1% of its width; every part is
+   placed from its middle. The white flash happens once, so it never flickers. */
+.capsule-charge{--v:calc(var(--content-stage-width) / 100);position:fixed;z-index:2000;inset:0;margin:auto;width:var(--content-stage-width);height:var(--content-stage-height);overflow:hidden;box-shadow:0 0 0 100vmax #000;font-family:inherit}
+.capsule-charge>*,.capsule-charge .is-stage>*{position:absolute;pointer-events:none}
+.capsule-charge .is-night{inset:0;background:radial-gradient(circle,#1746a8 0,#0a1d5c 38%,#030822 78%);animation:capsule-night .35s both}
+.capsule-charge .is-stage{left:50%;top:50%;width:0;height:0;animation:capsule-quake 1.1s calc(var(--burst) - .7s) linear}
+.capsule-charge .is-white{inset:0;background:#fff;opacity:0;animation:capsule-white .75s calc(var(--burst) - .1s) ease-out}
+.capsule-charge .is-line{left:0;top:calc(var(--v)*-.3);width:calc(var(--v)*30);height:calc(var(--v)*.6);transform-origin:left center;border-radius:99px;background:linear-gradient(90deg,#fff,#58e4ff 40%,transparent);opacity:0;animation:capsule-line .62s calc(.3s + var(--wait)) ease-in 2}
+.capsule-charge .is-mote{left:calc(var(--v)*-1.3);top:calc(var(--v)*-1.3);width:calc(var(--v)*2.6);height:calc(var(--v)*2.6);border-radius:50%;background:radial-gradient(circle,#fff 20%,#6ff0ff 45%,transparent 72%);opacity:0;animation:capsule-mote .8s calc(.3s + var(--wait)) ease-in 1}
+.capsule-charge .is-glow{left:calc(var(--v)*-38);top:calc(var(--v)*-38);width:calc(var(--v)*76);height:calc(var(--v)*76);border-radius:50%;background:radial-gradient(circle,#fff,#7df1ffcc 24%,#1ea6ff66 48%,transparent 70%);opacity:0;animation:capsule-glow calc(var(--burst)/.6) linear forwards}
+.capsule-charge .is-capsule{left:calc(var(--v)*-23);top:calc(var(--v)*-23);width:calc(var(--v)*46);height:calc(var(--v)*46);animation:capsule-fly var(--burst) both}
+.capsule-charge .is-shine-wheel{left:calc(var(--v)*-90);top:calc(var(--v)*-90);width:calc(var(--v)*180);height:calc(var(--v)*180);border-radius:50%;background:repeating-conic-gradient(#5fe6ff66 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 12%,transparent 66%);mask:radial-gradient(circle,#000 12%,transparent 66%);opacity:0;animation:capsule-wheel calc(var(--end) - var(--burst)) var(--burst) linear forwards}
+.capsule-charge .is-pillar{left:calc(var(--v)*-21);top:calc(var(--v)*-45);width:calc(var(--v)*42);height:calc(var(--v)*90);background:linear-gradient(90deg,transparent,#36c9ff88 25%,#e9ffff 50%,#36c9ff88 75%,transparent);opacity:0;animation:capsule-pillar calc(var(--end) - var(--burst)) var(--burst) ease-out forwards}
+.capsule-charge .is-ring{left:calc(var(--v)*-25);top:calc(var(--v)*-25);width:calc(var(--v)*50);height:calc(var(--v)*50);box-sizing:border-box;border:calc(var(--v)*2.4) solid #c6faff;border-radius:50%;box-shadow:0 0 calc(var(--v)*4) #35d3ff,inset 0 0 calc(var(--v)*4) #35d3ff;opacity:0;animation:capsule-ring 1s var(--burst) ease-out}
+.capsule-charge .is-second{animation-delay:calc(var(--burst) + .22s)}
+.capsule-charge .is-third{border-color:#ffe76d;animation-delay:calc(var(--burst) + 1.5s)}
+.capsule-charge .is-spark{left:calc(var(--v)*-1.2);top:calc(var(--v)*-1.2);width:calc(var(--v)*2.4);height:calc(var(--v)*2.4);border-radius:50%;background:radial-gradient(circle,#fff 25%,#6fefff 55%,transparent 75%);opacity:0;animation:capsule-spark 1.5s var(--burst) cubic-bezier(.1,.7,.3,1)}
+.capsule-charge .is-star{left:calc(var(--v)*-2);top:calc(var(--v)*-2);width:calc(var(--v)*4);height:calc(var(--v)*4);background:#ffe54a;clip-path:polygon(50% 0,61% 36%,98% 36%,68% 58%,80% 95%,50% 72%,20% 95%,32% 58%,2% 36%,39% 36%);opacity:0;animation:capsule-star 1.2s calc(var(--burst) + 1.5s) cubic-bezier(.1,.7,.3,1)}
+.capsule-charge .is-hero{left:calc(var(--v)*-23);top:calc(var(--v)*-29);width:calc(var(--v)*46);height:calc(var(--v)*46);opacity:0;animation:capsule-hero calc(var(--end) - var(--burst)) var(--burst) forwards}
+.capsule-charge .is-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 calc(var(--v)*1.6) #fff) drop-shadow(0 0 calc(var(--v)*3) #27c4ff)}
+.capsule-charge .is-hero .is-ghost{opacity:.4}
+.capsule-charge .is-hero .is-equipment{transform:scale(.8)}
+.capsule-charge p{left:0;top:calc(var(--v)*-33);margin:0;color:#fff;font-size:calc(var(--v)*4);font-weight:900;line-height:1;white-space:nowrap;-webkit-text-stroke:calc(var(--v)*1) #0a2a6b;paint-order:stroke fill;opacity:0;animation:capsule-word 2.5s var(--burst) forwards}
+.capsule-charge b{left:0;top:calc(var(--v)*18);color:#ffe94f;font-size:calc(var(--v)*17);font-weight:900;line-height:1;white-space:nowrap;-webkit-text-stroke:calc(var(--v)*2.6) #0a2a6b;paint-order:stroke fill;opacity:0;animation:capsule-number 2.5s var(--burst) forwards}
+.capsule-charge .is-gauge{left:0;top:calc(var(--v)*27);width:calc(var(--v)*56);height:calc(var(--v)*5);box-sizing:border-box;padding:calc(var(--v)*.6);border:calc(var(--v)*.5) solid #dffbff;border-radius:99px;background:#061440;box-shadow:0 0 calc(var(--v)*2.4) #35d3ff;overflow:hidden;opacity:0;animation:capsule-word 2.5s var(--burst) forwards}
+.capsule-charge .is-gauge i{display:block;height:100%;border-radius:99px;transform-origin:left center;transform:scaleX(var(--gauge-from));background:linear-gradient(#d9fdff,#2fd0ff 45%,#0d8bf0);animation:capsule-gauge 1.1s calc(var(--burst) + .35s) ease-in-out forwards}
+@keyframes capsule-night{from{opacity:0}}
+@keyframes capsule-quake{0%,100%{transform:none}10%,50%{transform:translate(calc(var(--v)*.5),calc(var(--v)*-.4))}20%,60%{transform:translate(calc(var(--v)*-.7),calc(var(--v)*.5))}30%,75%{transform:translate(calc(var(--v)*1),calc(var(--v)*.7))}40%,88%{transform:translate(calc(var(--v)*-.9),calc(var(--v)*-.7))}}
+@keyframes capsule-white{0%{opacity:0}14%,24%{opacity:1}100%{opacity:0}}
+@keyframes capsule-line{0%{transform:rotate(var(--turn)) translateX(calc(var(--v)*75*var(--far)));opacity:0}30%{opacity:.9}100%{transform:rotate(var(--turn)) translateX(calc(var(--v)*8)) scaleX(.15);opacity:0}}
+@keyframes capsule-mote{0%{transform:rotate(var(--turn)) translateX(calc(var(--v)*56*var(--far))) scale(1.6);opacity:0}25%{opacity:1}100%{transform:rotate(calc(var(--turn) + 110deg)) translateX(calc(var(--v)*3)) scale(.5);opacity:.8}}
+@keyframes capsule-glow{0%,15%{transform:scale(.2);opacity:0}36%{transform:scale(.6);opacity:.5}60%{transform:scale(1.5);opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes capsule-fly{
+  0%{transform:translate(var(--from-x),var(--from-y)) rotate(0deg) scale(.12);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  34%{transform:rotate(360deg) scale(1);animation-timing-function:ease-in}
+  56%{transform:rotate(358deg) scale(1.04)}62%{transform:rotate(363deg) scale(1.06)}68%{transform:rotate(356deg) scale(1.09)}
+  74%{transform:rotate(365deg) scale(1.12)}80%{transform:rotate(354deg) scale(1.16)}86%{transform:rotate(367deg) scale(1.2)}92%{transform:rotate(353deg) scale(1.26);opacity:1}
+  100%{transform:rotate(360deg) scale(1.7);opacity:0}
+}
+@keyframes capsule-wheel{0%{transform:rotate(0) scale(.3);opacity:0}12%{transform:rotate(6deg) scale(1);opacity:1}100%{transform:rotate(56deg) scale(1);opacity:1}}
+@keyframes capsule-pillar{0%{transform:scaleX(.1);opacity:0}8%{transform:scaleX(1.5);opacity:1}30%,100%{transform:scaleX(1);opacity:.6}}
+@keyframes capsule-ring{0%{transform:scale(.1);opacity:1}100%{transform:scale(2.6);opacity:0}}
+@keyframes capsule-spark{0%{transform:rotate(var(--turn)) translateX(calc(var(--v)*6));opacity:1}60%{opacity:1}100%{transform:rotate(var(--turn)) translateX(calc(var(--v)*62*var(--far))) scale(.3);opacity:0}}
+@keyframes capsule-star{0%{transform:rotate(var(--turn)) translateX(calc(var(--v)*12)) scale(.3);opacity:1}70%{opacity:1}100%{transform:rotate(var(--turn)) translateX(calc(var(--v)*58*var(--far))) rotate(240deg) scale(1.1);opacity:0}}
+@keyframes capsule-hero{
+  0%{transform:scale(.2);opacity:0;animation-timing-function:cubic-bezier(.2,.9,.3,1)}
+  12%{transform:scale(1.15);opacity:1}18%{transform:scale(1)}48%{transform:translateY(calc(var(--v)*-1.2)) scale(1.03)}
+  52%{transform:scale(1.18)}60%{transform:scale(1.02)}82%,100%{transform:none;opacity:1}
+}
+@keyframes capsule-word{0%{transform:translateX(-50%) scale(.4);opacity:0}10%,100%{transform:translateX(-50%);opacity:1}}
+@keyframes capsule-number{0%,8%{transform:translate(-50%,-50%) scale(.3);opacity:0}16%{transform:translate(-50%,-50%) scale(.72);opacity:1}58%{transform:translate(-50%,-50%) scale(.8)}64%{transform:translate(-50%,-50%) scale(1.45)}74%,100%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
+@keyframes capsule-gauge{to{transform:scaleX(var(--gauge-to))}}
+/* Hint: the text stays centered and the light bulb hangs on its left. */
+.capsule-tip{position:relative;display:inline-block;font-style:normal}
+.capsule-tip svg{position:absolute;right:100%;top:50%;width:2.1em;height:2.1em;margin-right:.45em;transform:translateY(-50%);fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.capsule-tip .is-shine{stroke:#ffb400}
+.capsule-tip .is-bulb{fill:#ffdf3d;stroke:#e08a00;stroke-width:3}
+.capsule-tip .is-base{stroke:#7d8ea6}
+.collection-item-rule .capsule-tip svg{filter:drop-shadow(0 0 10px #ffd84d99)}
+.collection-item-rule .is-base{stroke:#c9dcf2}
+
+/* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
+:root { --mq-styles-complete:1; }

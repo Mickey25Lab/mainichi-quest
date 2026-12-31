@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css=read("dist/scripts/dolch-test.css");
 const expected=["POT","FROG","FOX","ANT","MUG","MASK","JAM","HAT","BAG","CUP","PEN","DRUM","TENT","BUS","DAD","MOM"];
 const sorted=list=>[...list].sort();
@@ -18,6 +19,7 @@ test("Part 2 vocabulary has the 16 approved unique nouns, with MUG and TENT inst
  h.words.getPart2Vocabulary()[0].word="CHANGED";
  assert.deepEqual(h.vocabulary("part2").map(item=>item.word),expected,"the list hands out copies");
  for(const word of expected){
+  // Kept as text: the picture file itself.
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
   assert.match(svg,/<svg\b/,"meaning illustration for "+word);
  }
@@ -36,8 +38,8 @@ test("Part 2 uses the same 4x4 grid card dimensions and unified test controls",a
  assert.deepEqual(sorted(h.order()),sorted(expected),"the 16 cards are the Part 2 words");
  assert.equal(h.get("dolch-test-progress").textContent,"1 / 16");
  // Fonts and pictures are prepared for the Part 2 words.
- for(const load of h.fontLoads.filter(item=>item.spec.includes("Andika")))for(const word of expected)assert.ok(load.text.includes(word)&&load.text.includes(word.toLowerCase()),word);
- assert.equal(h.fontLoads.filter(item=>item.spec.includes("Andika")).length,3);
+ for(const load of h.fontLoads.filter(item=>item.spec.includes("Mique English")))for(const word of expected)assert.ok(load.text.includes(word)&&load.text.includes(word.toLowerCase()),word);
+ assert.equal(h.fontLoads.filter(item=>item.spec.includes("Mique English")).length,1);
  assert.deepEqual(sorted(h.images.map(image=>image.src)),sorted(expected.map(word=>"./assets/ui/phonics-words/"+word.toLowerCase()+".svg")));
  const first=h.asked();
  h.answer(first);await h.advance();

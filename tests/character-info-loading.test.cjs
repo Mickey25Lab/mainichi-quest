@@ -6,18 +6,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { runApp, namesReachedFrom, createPage } = require("./app-runtime-helper.cjs");
+const { loadPageLifecycle } = require("./page-lifecycle-helper.cjs");
 
 const dist = path.join(__dirname, "..", "dist");
 const appSource = fs.readFileSync(path.join(dist, "app.js"), "utf8");
 const dataSource = fs.readFileSync(path.join(dist, "scripts", "character-info.js"), "utf8");
-const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-
-function between(source, startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  const end = source.indexOf(endMarker, start);
-  assert.ok(start >= 0 && end > start, `app.js must contain ${startMarker} … ${endMarker}`);
-  return source.slice(start, end);
-}
 
 function loadData() {
   const window = {};
@@ -28,7 +22,6 @@ function loadData() {
 // Runs the loader of app.js against a fake document. `outcomes` decides, per injected
 // script, whether it loads ("load"), fails ("error"), or never answers ("hang").
 function createLoader(outcomes) {
-  const loaderSource = between(appSource, "  const characterInfoOrder = ", "  const characterInfoPanelPath=");
   const scripts = [];
   const timers = [];
   const window = {};
@@ -50,16 +43,12 @@ function createLoader(outcomes) {
       }
     }
   };
-  const context = {
-    window, document,
-    setTimeout: (callback, ms) => timers.push({ callback, ms }),
-    clearTimeout: () => {}
-  };
-  const api = vm.runInNewContext(
-    `(() => {\n${loaderSource}\n return { load: loadCharacterInfoEntries, hasEntry: characterInfoHasEntry, order: characterInfoOrder, path: characterInfoScriptPath }; })()`,
-    context
-  );
-  return { ...api, scripts, timers, window };
+  const app = runApp({
+    take: namesReachedFrom(["loadCharacterInfoEntries", "characterInfoHasEntry", "characterInfoOrder"]), page: false,
+    globals: () => ({ window, document, setTimeout: (callback, ms) => timers.push({ callback, ms }), clearTimeout: () => {} })
+  });
+  assert.deepEqual(app.autoNames, [], "the loader needs nothing else of app.js");
+  return { load: app.get("loadCharacterInfoEntries"), hasEntry: app.get("characterInfoHasEntry"), order: app.get("characterInfoOrder"), scripts, timers, window };
 }
 
 test("the data file has one text per category for each of the 20 vehicles", () => {
@@ -84,10 +73,16 @@ test("the data file has one text per category for each of the 20 vehicles", () =
 
 test("app.js no longer carries the texts and index.html does not load them at startup", () => {
   const entries = loadData();
+  // Kept as text: this is about what the first download carries, not about anything app.js does.
   assert.ok(!appSource.includes(entries["0:vehicle"].text));
   assert.ok(!appSource.includes(entries["19:beast"].text));
-  assert.ok(!/character-info\.js/.test(indexHtml));
-  assert.ok(fs.statSync(path.join(dist, "app.js")).size < 600000, "app.js grew back to its size with the texts inside");
+  // Nothing the page brings in by itself (scripts, preloads) is the text file.
+  const page = createPage().document;
+  const brought = [...page.querySelectorAll("script[src]"), ...page.querySelectorAll("link[href]")].map((element) => element.getAttribute("src") || element.getAttribute("href"));
+  assert.ok(brought.includes("./app.js"));
+  assert.deepEqual(brought.filter((file) => file.includes("character-info")), []);
+  // With the texts inside, app.js was 661,485 bytes; without them it had grown to 599,081 by 2026-12-31.
+  assert.ok(fs.statSync(path.join(dist, "app.js")).size < 620000, "app.js grew back to its size with the texts inside");
 });
 
 test("the texts are loaded once and the result is reused", async () => {
@@ -98,7 +93,7 @@ test("the texts are loaded once and the result is reused", async () => {
   const entries = await first;
   assert.equal(loader.scripts.length, 1);
   assert.equal(loader.scripts[0].src, "./scripts/character-info.js");
-  assert.ok(fs.existsSync(path.join(dist, loader.path)));
+  assert.ok(fs.existsSync(path.join(dist, loader.scripts[0].src)));
   assert.equal(entries["0:vehicle"].title, "パトカー");
   assert.equal(await loader.load(), entries);
   assert.equal(loader.scripts.length, 1);
@@ -135,10 +130,23 @@ test("before the texts arrive every known category counts as having a text", asy
   assert.equal(loader.hasEntry(0, "unknown"), false);
 });
 
-test("the texts are fetched after startup, behind everything the first quest needs", () => {
-  const preload = between(appSource, "  async function preloadAfterStartup() {", "\n  }\n");
-  const lines = preload.trim().split("\n");
-  assert.match(lines.at(-1), /loadCharacterInfoEntries\(\)/, "the texts must be the last thing loaded after startup");
-  assert.match(appSource, /whenStartupFinished\(\(\) => \{ void preloadAfterStartup\(\); \}\);/);
-  assert.equal(appSource.split("loadCharacterInfoEntries()").length - 1, 3, "definition, after-startup load, and the tap");
+test("the texts are fetched after startup, behind everything the first quest needs", async () => {
+  // MQ-155: app.js's own startup work runs. Each thing it loads answers a little later, so
+  // whatever does not wait for its turn shows up out of order.
+  const loaders = ["preloadImage", "loadModeSelectFonts", "syncBackgroundMusicForActiveScreen", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries"];
+  let order = [];
+  const load = (name) => () => { order.push(name); return new Promise((resolve) => setImmediate(() => { order.push(name + " done"); resolve(); })); };
+  await loadPageLifecycle({ entries: ["preloadAfterStartup", "whenStartupFinished"], startup: ["preloadAfterStartup"], spies: loaders, spyResult: load }, async (page) => {
+    const settle = async () => { for (let round = 0; round < 60; round += 1) await new Promise((resolve) => setImmediate(resolve)); };
+    order = [];
+    // While the startup screen is up nothing of this is asked for.
+    assert.equal(page.document.getElementById("startup-loader").hidden, false);
+    await settle();
+    assert.deepEqual(order, []);
+    page.fire("mique-startup-finished");
+    await settle();
+    for (const name of loaders) assert.ok(order.includes(name), name);
+    assert.equal(order.filter((name) => name === "loadCharacterInfoEntries").length, 1);
+    assert.deepEqual(order.slice(-2), ["loadCharacterInfoEntries", "loadCharacterInfoEntries done"], "the texts come last, after everything else has arrived");
+  });
 });

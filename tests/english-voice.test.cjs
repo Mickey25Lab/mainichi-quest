@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { loadWordPage, pageScripts } = require("./word-page-helper.cjs");
+const { loadBgm } = require("./bgm-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -45,8 +47,20 @@ function harness({ ok = true, state = "running", resumes = true, hangs = false, 
 const recordings = () => JSON.parse(read("config/english-voice/list.json"))
   .flatMap(({ id, voices = ["a"] }) => voices.map(voice => voice === "a" ? id : id + "-" + voice));
 
+// The words the real lesson scripts hand out: the three parts of えいごのことば, and
+// the words the five-word mode says when it is played from start to end.
+const partWords = () => { const page = loadWordPage(); return new Set(["part1", "part2", "part3"].flatMap(part => page.vocabulary(part)).map(entry => entry.word.toLowerCase())); };
+function fiveWordModeWords() {
+  const page = loadWordPage();
+  let done = false;
+  page.words.start({ onComplete() { done = true; }, onQuit() {} });
+  for (let taps = 0; !done; taps++) { assert.ok(taps < 100, "the round ends"); page.get("phonics-words-action").click(); }
+  return new Set(page.spoken.map(utterance => utterance.text.toLowerCase()));
+}
+
 test("every lesson word has a recorded MP3, and the list matches the lessons", () => {
-  const words = new Set([...read("dist/scripts/phonics-words.js").matchAll(/\{word:"([A-Z]+)"/g)].map(m => m[1].toLowerCase()));
+  assert.equal(fiveWordModeWords().size, 5);
+  const words = new Set([...partWords(), ...fiveWordModeWords()]);
   const list = JSON.parse(read("config/english-voice/list.json")).map(item => item.id);
   assert.equal(new Set(list).size, list.length, "ids are unique");
   for (const word of words) assert.ok(list.includes(word), word + " is in the recording list");
@@ -84,10 +98,10 @@ test("a prepared word plays its recording at once and never uses device speech",
   h.voice.prepare(["CAT"]);
   await flush();
   assert.deepEqual(h.fetched, ["./assets/audio/english/cat.mp3"]);
-  h.voice.speak("CAT", { onstart: () => events.push("start"), onend: () => events.push("end") });
+  h.voice.speak("CAT", { onstart: (ms) => events.push("start", ms), onend: () => events.push("end") });
   assert.equal(h.played.length, 1, "starts synchronously");
   h.played[0].onended();
-  assert.deepEqual(events, ["start", "end"]);
+  assert.deepEqual(events, ["start", 1000, "end"], "the length of the recording is told, so the mouth can close just before the end");
   assert.equal(h.spoken.length, 0);
   h.voice.speak("CAT");
   assert.equal(h.fetched.length, 1, "the recording is reused");
@@ -122,8 +136,7 @@ test("the Japanese meaning has its own recording and a Japanese device voice as 
 
 test("every part word has a Japanese recording, and none is unused", () => {
   const list = Object.keys(JSON.parse(read("config/japanese-voice/list.json")));
-  const lessons = read("dist/scripts/phonics-words.js").matchAll(/\{word:"([A-Z]+)",label:"[^"]+",meaning/g);
-  assert.deepEqual([...new Set([...lessons].map(m => m[1].toLowerCase()))].sort(), [...list].sort());
+  assert.deepEqual([...partWords()].sort(), [...list].sort());
   const recorded = fs.readdirSync(path.join(root, "dist/assets/audio/japanese")).map(f => f.replace(/\.mp3$/, ""));
   assert.deepEqual(recorded.sort(), [...list].sort());
 });
@@ -205,11 +218,21 @@ test("a lost end notification cannot leave the lesson stuck", async () => {
   assert.equal(ended, 1);
 });
 
-test("the app shares its audio context, and the player loads before the lessons", () => {
-  assert.match(read("dist/app.js"), /window\.MQEnglishVoice\.connect\(audioContext\);/);
-  const html = read("dist/index.html");
-  const at = (file) => html.indexOf(`<script src="./scripts/${file}"></script>`);
-  assert.ok(at("english-voice.js") > 0 && at("english-voice.js") < at("phonics-words.js"));
+test("the app shares its audio context, and the player loads before the lessons", async () => {
+  // The page brings the player in before every lesson that speaks.
+  const scripts = pageScripts(), at = (file) => { const found = scripts.indexOf("scripts/" + file); assert.ok(found >= 0, file + " is on the page"); return found; };
+  for (const lesson of ["phonics-words.js", "dolch-test.js", "word-lesson.js", "english-talk.js"]) assert.ok(at("english-voice.js") < at(lesson), lesson);
+  // MQ-155: the real player and the real sound code of app.js run together. iPad allows only a few
+  // sound outputs, so the word must come out of the one the music already uses.
+  await loadBgm({ voice:true }, async (page) => {
+    page.window.MQEnglishVoice.speak("CAT");
+    await page.settle();
+    const word = page.sources().find((node) => node.buffer.file === "cat.mp3");
+    assert.ok(word, "the recording plays");
+    assert.equal(page.sound.contexts.length, 1);
+    assert.deepEqual(word.connectedTo, [page.output().mqMaster]);
+    assert.deepEqual(page.output().mqMaster.connectedTo, [page.output().destination]);
+  });
 });
 
 test("the start sound file itself is quiet, because iPad ignores the volume of an audio element", () => {
@@ -221,6 +244,7 @@ test("the start sound file itself is quiet, because iPad ignores the volume of a
 });
 
 test("only the voice plays at full level; every other sound goes through the shared quieter output", () => {
+  // Kept as text: a rule for every script file, also for sounds no test plays. What the app's own sounds do is checked below.
   const files = ["app.js", ...fs.readdirSync(path.join(root, "dist/scripts")).filter(f => f.endsWith(".js")).map(f => "scripts/" + f)];
   const direct = files.filter(f => /\.connect\((ctx|ac|context)\.destination\)/.test(read("dist/" + f)));
   // 端末につなぐのは app.js だけ。共通の出口 mqMaster と、停止の合図に使う無音の2か所（MQ-92）。
@@ -233,5 +257,30 @@ test("only the voice plays at full level; every other sound goes through the sha
   // 音声出力を別に作ると、アプリを離れても止まらない。
   const makers = files.filter(f => /webkitAudioContext/.test(read("dist/" + f)));
   assert.deepEqual(makers, ["app.js"]);
-  assert.match(read("dist/app.js"), /backgroundSoundLevel = 0\.32;/);
+});
+
+test("the music and every sound effect of the app come out at 0.32 of their level, the voice at full level", async () => {
+  const effects = ["playSimpleCorrectSound", "playWrongSound", "playNumberCardCorrectSound", "playFinishSound", "playCollectionEndSound", "playIncubatorAchievementSound", "playTimeEnergyPulseSound", "playFanfareSound"];
+  await loadBgm({ voice:true, entries:effects }, async (page) => {
+    // Every way a sound takes from where it starts to the speakers: the nodes it passes.
+    const speakers = page.output().destination;
+    const ways = (node) => node === speakers ? [[]] : node.connectedTo.flatMap((next) => ways(next).map((way) => [node, ...way]));
+    // Every sound leaves through the one exit that is faded on leaving the app (MQ-92).
+    // The last volume control before that exit is the shared one.
+    const exit = page.output().mqMaster;
+    const levels = (node) => { const found = ways(node); assert.ok(found.length, "the sound reaches the speakers"); return found.map((way) => { assert.equal(way.at(-1), exit); return way.at(-2) === node ? "direct" : way.at(-2).gain.value; }); };
+    const started = () => [...page.sources(), ...page.sound.oscillators];
+    assert.deepEqual(levels(page.sources()[0]), [0.32], "the music");
+    for (const name of [...effects, "playFanfareSound"]) {
+      const before = new Set(started());
+      page.get(name)(0);
+      await page.settle(); // the first fanfare loads its recordings, the second plays one
+      const made = started().filter((node) => !before.has(node));
+      assert.ok(made.length, name + " makes a sound");
+      made.forEach((node) => assert.deepEqual(levels(node), [0.32], name));
+    }
+    page.window.MQEnglishVoice.speak("CAT");
+    await page.settle();
+    assert.deepEqual(levels(page.sources().find((node) => node.buffer.file === "cat.mp3")), ["direct"], "the voice");
+  });
 });

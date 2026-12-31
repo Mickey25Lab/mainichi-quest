@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 360" width="440" height="360">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbd6"/><stop offset=".28" stop-color="#ffdc55"/><stop offset=".52" stop-color="#f09a16"/><stop offset=".6" stop-color="#ffcf4a"/><stop offset="1" stop-color="#a85a06"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3a8"/><stop offset=".5" stop-color="#c47208"/><stop offset="1" stop-color="#7a3b00"/></linearGradient>
+    <linearGradient id="wing" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfeaff"/><stop offset="1" stop-color="#3d9be0"/></linearGradient>
+    <radialGradient id="field" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#1f74dc"/><stop offset=".5" stop-color="#0c469f"/><stop offset="1" stop-color="#051c55"/></radialGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0dc"/><stop offset=".45" stop-color="#ff3b6b"/><stop offset="1" stop-color="#97002f"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <g id="side">
+      <g fill="url(#wing)" stroke="#12427f" stroke-width="5" stroke-linejoin="round">
+        <path d="M112 268C70 276 42 262 26 236c26 8 52 4 84-14z"/>
+        <path d="M108 236C58 244 26 222 10 186c32 16 62 14 98-4z"/>
+        <path d="M108 200C54 200 18 170 4 122c34 28 68 30 104 14z"/>
+        <path d="M112 164C62 152 26 112 18 54c32 40 64 52 102 44z"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#side"/><use href="#side" transform="translate(440 0) scale(-1 1)"/>
+  <g stroke-linejoin="round" transform="translate(220 0) scale(1.14 1) translate(-220 0)">
+    <path d="M220 26 338 66 352 196C346 262 296 312 220 346 144 312 94 262 88 196L102 66Z" fill="url(#gold)" stroke="#6b3200" stroke-width="6"/>
+    <path d="M220 48 320 82 331 194C325 248 283 290 220 320 157 290 115 248 109 194L120 82Z" fill="url(#edge)"/>
+    <path d="M220 60 309 90 319 193C313 241 276 279 220 306 164 279 127 241 121 193L131 90Z" fill="url(#field)" stroke="#7fe9ff" stroke-width="4"/>
+    <path d="M220 66 303 94 309 150C260 172 180 172 131 150L137 94Z" fill="url(#shine)"/>
+  </g>
+  <g stroke="#6b3200" stroke-width="4" stroke-linejoin="round">
+    <path d="M220 2 234 28 264 20 256 52 220 66 184 52 176 20 206 28Z" fill="url(#gold)"/>
+    <path d="M220 28 233 42 220 58 207 42Z" fill="url(#gem)"/>
+    <path d="M220 290 238 312 220 340 202 312Z" fill="url(#gem)"/>
+  </g>
+  <g fill="#fff6c9" stroke="#6b3200" stroke-width="3"><circle cx="89" cy="196" r="8"/><circle cx="351" cy="196" r="8"/><circle cx="102.500" cy="76" r="8"/><circle cx="337.500" cy="76" r="8"/></g>
+</svg>

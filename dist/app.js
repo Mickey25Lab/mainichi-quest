@@ -16,34 +16,41 @@
   //   play          … which play-screen panel and input a start:"game" mode uses
   //                   (numbercards / counting / column / column2x2 / division / longdivision)
   //   horizontal    … true when a play:"column" mode shows the sum on one line
+  //   countTo       … the largest number to count, only for play:"counting" (5 also gives five large keys)
+  //   guides        … true when a play:"column2x2" mode points out which digits to multiply
+  //   zeroInOneRow  … true when a play:"column2x2" mode writes ×20, ×30 … in a single answer row, the 0 first
+  //   questions     … makes the questions of a round, only for start:"game"
   //   wordLessonPart … part id in word-lesson.js, only for start:"word-lesson"
+  //   onFor         … who has the mode on (once a day) until a parent chooses: "new-players" (only
+  //                   players made after it was added; use this for a new mode) or "everyone"
+  // docs/master/learning/学習モード.md says what else a new mode needs.
   const parentModeDefinitions = Object.freeze([
-    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards" }),
-    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting" }),
-    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting" }),
-    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column" }),
-    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column" }),
-    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game", play:"division" }),
-    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game", play:"longdivision" }),
-    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" }),
-    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2" }),
-    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3" }),
-    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4" }),
-    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" }),
-    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review" }),
-    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1" }),
-    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2" }),
-    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3" }),
-    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk" })
+    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards", questions:() => makeNumberCardQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting", countTo:5, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
+    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting", countTo:10, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
+    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition1"), onFor:"new-players" }),
+    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition2"), onFor:"new-players" }),
+    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction1"), onFor:"new-players" }),
+    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction2"), onFor:"new-players" }),
+    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column", questions:() => makeSubtractionQuestions(), onFor:"new-players" }),
+    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column", questions:() => makeMultiplicationQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2", guides:true, questions:() => makeTwoDigitMultiplicationQuestions(false, false), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game", play:"column2x2", guides:false, questions:() => makeTwoDigitMultiplicationQuestions(true, false), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game", play:"column2x2", guides:false, zeroInOneRow:true, questions:() => makeTwoDigitMultiplicationQuestions(false, true), onFor:"new-players" }),
+    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game", play:"column2x2", guides:true, questions:() => makeThreeDigitGuidedMultiplicationQuestions(), onFor:"new-players" }),
+    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game", play:"division", questions:() => makeQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game", play:"longdivision", questions:() => makeLongDivisionQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3", onFor:"new-players" }),
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk", onFor:"new-players" })
   ]);
   // The mode-select buttons are made from the table above, before anything
   // else looks them up. The markup (including whitespace) is kept identical to
@@ -63,9 +70,18 @@
   const modePlayOf = (modeId) => modeDefinitionById.get(modeId)?.play;
   const isColumnMode = (modeId) => modePlayOf(modeId) === "column";
   const isColumn2x2Mode = (modeId) => modePlayOf(modeId) === "column2x2";
+  const isLongDivisionMode = (modeId) => modePlayOf(modeId) === "longdivision";
+  const isNumberCardsMode = (modeId) => modePlayOf(modeId) === "numbercards";
   const isCountingMode = (modeId) => modePlayOf(modeId) === "counting";
+  const isCountToFiveMode = (modeId) => modeDefinitionById.get(modeId)?.countTo === 5;
+  // すうじあつめ・かずかぞえ: the child taps a number. No review round, no answer to show, no time bonus.
+  const isNumberPickMode = (modeId) => isNumberCardsMode(modeId) || isCountingMode(modeId);
+  // 計算モード: every other mode on the play screen.
+  const isCalculationMode = (modeId) => Boolean(modePlayOf(modeId)) && !isNumberPickMode(modeId);
   const isHorizontalArithmeticMode = (modeId) => modeDefinitionById.get(modeId)?.horizontal === true;
   const wordLessonPartOf = (modeId) => modeDefinitionById.get(modeId)?.wordLessonPart;
+  // The mode of the play screen before one has been chosen.
+  const defaultGameModeId = "normal";
   const parentEnergyLevels = Object.freeze([
     Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
     Object.freeze({ id:"small", label:"小" }),
@@ -156,19 +172,18 @@
   const gaugeFillDurationMs = 320;
   // MQ-130: a full gauge sparkles this long before its acquisition starts.
   const fullGaugeFlashDurationMs = 1500;
-  // Temporary, Minato-only rule.  Keep the thresholds, amount, modes, and
-  // copy together so the whole feature can be removed or tuned in one place.
+  // Temporary, Minato-only rule for every isCalculationMode mode.  Keep the thresholds,
+  // amount, and copy together so the whole feature can be removed or tuned in one place.
   const timeBonusConfig = Object.freeze({
     enabled: true,
     amount: 1,
     label: "タイムボーナス +1",
-    modes: Object.freeze(["addition1", "addition2", "subtraction1", "subtraction2", "subtraction", "normal", "longdivision", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero", "multiplication3x2"]),
     limitMsByAnswerDigits: Object.freeze({ 1: 4000, 2: 5000, 3: 10000, 4: 15000, 5: 20000 })
   });
   // All screens share one preference and one Web Audio controller. Screens only
   // select a music group; the controller owns loading, switching, looping, and volume.
   const bgmConfig = Object.freeze({
-    storageKey: "warizan-robot:bgm-enabled-v1",
+    storageKey: window.MQStorageKeys.key.bgmEnabled,
     rewardDuckMultiplier: 0.30,
     transitionDurationSeconds: 0.5,
     tracks: Object.freeze({
@@ -178,7 +193,10 @@
       // scripts/encode-loop-bgm.sh.
       heroic: Object.freeze({
         filePath: "./assets/audio/heroic_loop.mp3", normalVolume: 0.063,
-        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 })
+        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 }),
+        // [seconds, level] from the first note (MQ-187): start at half so it does not startle,
+        // then lift the song's quiet first 3 seconds. Later loops play at the normal level.
+        opening: Object.freeze([[0.005, 0.5], [0.5, 1.4], [3, 1.4], [4, 1]])
       }),
       collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 })
     }),
@@ -286,35 +304,15 @@
   });
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let capsuleSpendPending = false;
-  const vehicles = [
-    ["Patrol Car", "パトカー", "01_Patrol_Car.webp", "01_patrol_car.webp", "#28aaff", "normal", "blue"],
-    ["Fire Engine", "消防車", "02_Fire_Engine.webp", "02_fire_engine.webp", "#ff453a", "normal", "red"],
-    ["Ambulance", "救急車", "03_Ambulance.webp", "03_ambulance.webp", "#ff6b6b", "normal", "red"],
-    ["Delivery Truck", "宅配車", "04_Delivery_Truck.webp", "04_delivery_truck.webp", "#35d471", "normal", "green"],
-    ["Mail Van", "郵便車", "05_Mail_Van.webp", "05_mail_van.webp", "#ef4450", "normal", "red"],
-    ["Garbage Truck", "ごみ収集車", "06_Garbage_Truck.webp", "06_garbage_truck.webp", "#168fe5", "normal", "blue"],
-    ["Tow Truck", "レッカー車", "07_Tow_Truck.webp", "07_tow_truck.webp", "#ffd42a", "normal", "blue"],
-    ["Crane Truck", "クレーン車", "08_Crane_Truck.webp", "08_crane_truck.webp", "#41d66c", "special", "green"],
-    ["Concrete Mixer", "ミキサー車", "09_Concrete_Mixer.webp", "09_concrete_mixer.webp", "#27de75", "special", "orange"],
-    ["Bulldozer", "ブルドーザー", "10_Bulldozer.webp", "10_bulldozer.webp", "#f4b21b", "special", "orange"],
-    ["Road Roller", "ロードローラー", "11_Road_Roller.webp", "11_road_roller.webp", "#f0a515", "special", "orange"],
-    ["Tank Lorry", "タンクローリー", "12_Tank_Lorry.webp", "12_tank_lorry.webp", "#ff8c22", "special", "orange"],
-    ["Watering Truck", "散水車", "13_Watering_Truck.webp", "13_watering_truck.webp", "#27afff", "normal", "blue"],
-    ["Kindergarten Bus", "幼稚園バス", "14_Kindergarten_Bus.webp", "14_kindergarten_bus.webp", "#ffd322", "normal", "orange"],
-    ["Sightseeing Bus", "観光バス", "15_Sightseeing_Bus.webp", "15_sightseeing_bus.webp", "#f04b42", "normal", "red"],
-    ["Formula Racer", "フォーミュラカー", "16_Formula_Racer.webp", "16_formula_racer.webp", "#ca54ff", "super-rare", "black"],
-    ["Racing Bike", "レーシングバイク", "17_Racing_Bike.webp", "17_racing_bike.webp", "#ffd524", "rare", "gold"],
-    ["Snowmobile", "スノーモービル", "18_Snowmobile.webp", "18_snowmobile.webp", "#63cfff", "rare", "gold"],
-    ["Helicopter", "ヘリコプター", "19_Helicopter.webp", "19_helicopter.webp", "#f44943", "rare", "black"],
-    ["Airplane", "ジェット機", "20_Airplane.webp", "20_airplane.webp", "#44a9ff", "super-rare", "gold"]
-  ].map(([nameEn, nameJa, image, stemFile, color, rarity, eggColor], index) => ({
-    index, eggColor, nameEn, nameJa, image: `./assets/collection/09_complete/detail/${image}`,
-    stem: stemFile.replace(/\.webp$/, ""), color, rarity,
-    rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars, weight: rarityConfig[rarity].weight
+  // MQ-165: every vehicle is written once, in scripts/vehicle-master.js. This list adds what app.js shows.
+  const vehicles = window.MQVehicleMaster.vehicles.map(({ index, eggColor, nameEn, nameJa, stem, color, rarity }) => ({
+    index, eggColor, nameEn, nameJa,
+    stem, color, rarity,
+    rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars
   }));
   // Keep stable vehicle IDs for saved progress.  The garage uses this explicit
   // display order instead of reordering the persistent vehicles array.
-  const collectionDisplayOrder = Object.freeze([0, 1, 2, 3, 4, 5, 6, 13, 14, 12, 11, 8, 7, 9, 10, 15, 16, 17, 18, 19]);
+  const collectionDisplayOrder = window.MQVehicleMaster.displayOrder;
   const rewardTitles = ["", "のりもの発見！", "ロボットに進化！", "スーパーロボット！", "スペシャル装備をゲット！", "マスターメダルをゲット！"];
   const rewardLabels = ["", "のりもの", "ロボット", "スーパーロボット", "スペシャル装備", "マスターメダル"];
   const rewardBackplates = [null, "reward_stage01_vehicle.webp", "reward_stage02_robot.webp", "reward_stage03_super_robot.webp", "reward_stage04_special_equipment.webp"];
@@ -362,14 +360,14 @@
     transitioning: false, confirmingAnswer: false, confirmingQuit: false, runId: 0,
     inputMode: "quotient", quotientInput: "", remainderInput: "", fanfareSoundBuffers: [],
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
-    collection: Array(20).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
+    collection: Array(vehicles.length).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
-    mode: "normal", longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
-    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
+    mode: defaultGameModeId, longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
+    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmSilent: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
 
   function emptyVehicleProgress() { return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false }; }
@@ -404,8 +402,56 @@
   function fitSavedVehicleList(saved, normalize) {
     return Array.from({ length: vehicles.length }, (_, index) => normalize(saved[index]));
   }
+  // MQ-186: the saved progress as this window last read or wrote it. Another window
+  // of the same device may have saved since; then the saved one is the newer one.
+  let savedProgress = null; // { qa, vehicles:[text of each vehicle] }
+  const progressTexts = (list) => list.map((entry) => JSON.stringify(normalizeVehicleProgress(entry)));
+  function noteSavedProgress(list) { savedProgress = { qa:qaProgressModeEnabled(), vehicles:progressTexts(list) }; }
+  // Takes over what another window has saved. Call it before progress is read for a
+  // round, the garage or a bonus, and right before any save made from memory.
+  // A vehicle that changed only here keeps the change; one that was saved elsewhere
+  // becomes the saved one, so newer progress is never replaced by older.
+  function takeSavedProgress() {
+    if (!savedProgress) return false;
+    let qa, saved;
+    try {
+      qa = qaProgressModeEnabled();
+      const qaSaved = qa ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
+      saved = isSavedVehicleList(qaSaved) ? qaSaved : profileStore.getRewardProgress();
+    } catch (_) { return false; }
+    if (!isSavedVehicleList(saved)) return false;
+    const vehiclesNow = fitSavedVehicleList(saved, normalizeVehicleProgress), texts = progressTexts(vehiclesNow);
+    // QA progress and real progress are never mixed.
+    const newer = (index) => qa !== savedProgress.qa || texts[index] !== savedProgress.vehicles[index];
+    if (!texts.some((_, index) => newer(index))) return false;
+    const replaces = (index, text) => newer(index) && texts[index] !== text;
+    const merge = (list) => progressTexts(list).map((text, index) => replaces(index, text) ? { ...vehiclesNow[index] } : list[index]);
+    const own = progressTexts(state.rewardProgress), taken = (index) => replaces(index, own[index]);
+    // Only an incubator slot opened here is kept; its eggs are the saved ones.
+    const mergeIncubator = (pending) => {
+      if (pending === null) return null;
+      const current = window.MQIncubator.normalize(qa ? profileStore.getActiveQaState().incubator : profileStore.getIncubator());
+      return window.MQIncubator.normalize({ ...current, unlocked:Math.max(current.unlocked, pending.unlocked) });
+    };
+    state.rewardProgress = merge(state.rewardProgress);
+    state.collection = state.rewardProgress.map(collectionStageForProgress);
+    state.resultStartProgress = merge(state.resultStartProgress);
+    incubatorPending = mergeIncubator(incubatorPending);
+    if (roundTransaction) {
+      roundTransaction.rewardProgress = merge(roundTransaction.rewardProgress);
+      roundTransaction.collection = roundTransaction.rewardProgress.map(collectionStageForProgress);
+      roundTransaction.incubatorPending = mergeIncubator(roundTransaction.incubatorPending);
+      // What this round won for such a vehicle is not kept, so it is not shown or noted as won.
+      const lost = new Set(vehicles.filter(({ index }) => taken(index)).map(({ stem }) => stem));
+      roundTransaction.acquisitionHistory = roundTransaction.acquisitionHistory.filter(({ vehicleId }) => !lost.has(vehicleId));
+      state.sessionResultGets = state.sessionResultGets.filter(({ vehicleIndex }) => !taken(vehicleIndex));
+    }
+    savedProgress = { qa, vehicles:texts };
+    return true;
+  }
   function loadRewardProgress() {
     incubatorPending = null;
+    savedProgress = { qa:null, vehicles:[] }; // If reading fails, all of it is taken over before the next save.
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
@@ -421,6 +467,7 @@
       if (currentQa.timeEnergyRewardProgress) profileStore.setActiveQaState({ ...currentQa, timeEnergyRewardProgress:state.rewardProgress });
         }
       }
+      noteSavedProgress(state.rewardProgress);
     } catch (_) {}
     syncCollectionFromRewardProgress();
   }
@@ -431,7 +478,8 @@
     state.rewardProgress = roundTransaction.rewardProgress;
     state.collection = roundTransaction.collection;
     state.recentVehicleHistory = roundTransaction.recentVehicleHistory;
-    incubatorPending = null;
+    // MQ-174: an earlier round that is not saved yet keeps its incubator state.
+    incubatorPending = roundTransaction.incubatorPending;
     roundTransaction = null;
     capsuleSpendPending = false;
   }
@@ -439,22 +487,29 @@
     discardRoundTransaction();
     roundTransaction = {
       profileId: profileStore.getActiveProfileId(),
+      qa: qaProgressModeEnabled(),
       rewardProgress: state.rewardProgress.map((entry) => ({ ...entry })),
       collection: [...state.collection],
       recentVehicleHistory: [...state.recentVehicleHistory],
+      incubatorPending,
       acquisitionHistory: [],
       timeEnergyAmount: 0,
       incubatorEarned: 0,
       timeEnergyEventId: "round-" + (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2))
     };
   }
+  // False when another window deleted this player, or switched QA mode, during the round.
+  function roundIsStillTheirs(round) {
+    return round.profileId === profileStore.getActiveProfileId() && round.qa === qaProgressModeEnabled();
+  }
   function commitRoundTransaction() {
     const pending = roundTransaction;
     if (!pending) return;
-    if (pending.profileId !== profileStore.getActiveProfileId()) {
+    if (!roundIsStillTheirs(pending)) {
       discardRoundTransaction();
       throw new Error("Active profile changed during a round");
     }
+    takeSavedProgress();
     // Persist the round using the existing transaction gate. If a required
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
@@ -465,11 +520,13 @@
         pending.incubatorApplied = true;
       }
       saveCollectionProgress();
+      pending.progressSaved = true;
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
         try { profileStore.appendAcquisitionHistory(acquisition); }
-        catch (error) { console.error("Acquisition history save failed", error); }
+        catch (error) { console.error("Acquisition history save failed", error); keepUnsaved({ acquisitions:[acquisition] }); }
       }
+      pending.acquisitionHistory = [];
       if (pending.timeEnergyAmount > 0) {
         profileStore.creditTimeEnergy(pending.timeEnergyAmount, pending.timeEnergyEventId);
       }
@@ -477,6 +534,56 @@
     } catch (error) {
       roundTransaction = pending;
       throw error;
+    }
+  }
+  // MQ-174: what a finished round could not save. It lives in memory only. The
+  // child plays on from state.rewardProgress, which already holds the round, so
+  // the progress is saved again as a whole and never added a second time. The
+  // parts that ARE added (time energy, missions) leave the list once saved.
+  let unsavedRound = null;
+  function keepUnsaved({ progress = false, acquisitions = [], timeCredits = [], missions = [], bestTimeMs = null }) {
+    const profileId = profileStore.getActiveProfileId(), qa = qaProgressModeEnabled();
+    unsavedRound ??= { profileId, qa, progress:false, acquisitions:[], timeCredits:[], missions:[], bestTimeMs:null };
+    // Never mix two children, or QA play and real play.
+    if (unsavedRound.profileId !== profileId || unsavedRound.qa !== qa) return;
+    unsavedRound.progress ||= progress;
+    unsavedRound.acquisitions.push(...acquisitions);
+    unsavedRound.timeCredits.push(...timeCredits);
+    unsavedRound.missions.push(...missions);
+    if (bestTimeMs !== null) unsavedRound.bestTimeMs = Math.min(bestTimeMs, unsavedRound.bestTimeMs ?? Infinity);
+  }
+  // After a failed commit: closes the round so that nothing more can be added to
+  // it, keeps what is not saved yet, and returns the incubator rewards to show.
+  function closeRoundUnsaved() {
+    const pending = roundTransaction;
+    if (!pending) return [];
+    roundTransaction = null;
+    keepUnsaved({
+      progress:!pending.progressSaved, acquisitions:pending.acquisitionHistory,
+      timeCredits:pending.timeEnergyAmount > 0 ? [{ amount:pending.timeEnergyAmount, eventId:pending.timeEnergyEventId }] : []
+    });
+    return pending.incubatorRewards || [];
+  }
+  function noteProgressSaved() {
+    if (unsavedRound?.profileId === profileStore.getActiveProfileId()) unsavedRound.progress = false;
+  }
+  // Called at calm moments only: on TOP and mode select, before the next round
+  // or bonus, and before another player is chosen.
+  function retryUnsavedRound() {
+    const unsaved = unsavedRound;
+    if (!unsaved || roundTransaction || unsaved.profileId !== profileStore.getActiveProfileId() || unsaved.qa !== qaProgressModeEnabled()) return;
+    const saveEach = (list, save) => { while (list.length) { save(list[0]); list.shift(); } };
+    try {
+      if (unsaved.progress) { saveCollectionProgress(); saveRecentVehicles(); }
+      saveEach(unsaved.acquisitions, (acquisition) => profileStore.appendAcquisitionHistory(acquisition));
+      saveEach(unsaved.timeCredits, ({ amount, eventId }) => profileStore.creditTimeEnergy(amount, eventId));
+      saveEach(unsaved.missions, (attempt) => countDailyMission(attempt.mode, attempt));
+      const best = getBestTime();
+      if (unsaved.bestTimeMs !== null && (best === null || unsaved.bestTimeMs < best)) profileStore.setBestTime(unsaved.bestTimeMs);
+      unsavedRound = null;
+    } catch (error) {
+      // The profile store has recorded the failure; what is left is tried again at the next calm moment.
+      console.warn("Unsaved round is still waiting", error);
     }
   }
   let timeEnergySelecting = false;
@@ -616,6 +723,18 @@
     // Never retry a commit if the subsequent screen throws.
     commit();
   }
+  // MQ-174: a bonus that could not be saved is not taken. It stays available on mode select.
+  function leaveUnsavedBonus() {
+    endTimeEnergyAllocationUi();
+    stopQuestBonusTimer();
+    questBonusSelecting = false;
+    questBonusSelectionDate = null;
+    questBonusSelectionProfileId = null;
+    questBonusClaimPendingDate = null;
+    dailyBonusFlow = false;
+    setCollectionPresentationMode("browse");
+    endToModeSelect();
+  }
   function endTimeEnergyAllocationUi() {
     clearTimeEnergyTimer();
     $("collection-screen").classList.remove("is-time-bonus-select");
@@ -625,11 +744,16 @@
     $("phonics-grow-confirm").hidden = true;
   }
   function applyTimeEnergyCharge(vehicleIndex) {
+    takeSavedProgress();
     const allocation = timeEnergyAllocation();
-    if (!allocation || !Number.isInteger(vehicleIndex)) return false;
+    // MQ-186: the bonus was already used in another window.
+    if (!allocation) { leaveUnsavedBonus(); return false; }
+    if (!Number.isInteger(vehicleIndex)) return false;
     const eligible = state.rewardProgress[vehicleIndex]?.discovered;
     if (!eligible) return false;
-    const locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex);
+    let locked = null;
+    try { locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex); }
+    catch (error) { console.error("Time energy allocation was not committed", error); leaveUnsavedBonus(); return false; }
     if (!locked || locked.vehicleIndex !== vehicleIndex) return false;
     const next = state.rewardProgress.map((item) => ({ ...item }));
     const progress = next[vehicleIndex];
@@ -654,6 +778,7 @@
       const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
       if (!committed) return false;
       state.rewardProgress = next;
+      noteSavedProgress(next);
       incubatorPending = null;
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
@@ -686,6 +811,7 @@
       return true;
     } catch (error) {
       console.error("Time energy allocation was not committed", error);
+      leaveUnsavedBonus();
       return false;
     }
   }
@@ -696,7 +822,9 @@
     if (timeEnergySelecting) {
       const allocation = timeEnergyAllocation();
       if (!allocation || timeEnergyScanRunning) return;
-      const locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex);
+      let locked = null;
+      try { locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex); }
+      catch (error) { console.error("Time energy vehicle could not be saved", error); leaveUnsavedBonus(); return; }
       if (!locked || locked.vehicleIndex !== vehicleIndex) return;
       timeEnergyScanRunning = true;
       clearTimeEnergyTimer();
@@ -724,7 +852,7 @@
   function updateTimeEnergyClock() {
     if (!timeEnergySelecting || timeEnergyScanRunning) return;
     const allocation = timeEnergyAllocation();
-    if (!allocation) { clearTimeEnergyTimer(); return; }
+    if (!allocation) { leaveUnsavedBonus(); return; } // MQ-186: used in another window
     const seconds = Math.max(0,Math.ceil((allocation.deadline - Date.now())/1000));
     $("collection-seconds").textContent = String(seconds);
     $("detail-seconds").textContent = String(seconds);
@@ -796,6 +924,18 @@
       if (!menu.hidden) playFusion(Number(picker.value));
     });
     menu.append(picker, fusion);
+    const levelPicker = document.createElement("select");
+    levelPicker.id = "qa-level-up";
+    levelPicker.setAttribute("aria-label", "レベルアップ画面のレベル");
+    levelPicker.style.cssText = picker.style.cssText;
+    for (let level = 2; level <= 50; level += 1) levelPicker.add(new Option(`Level ${level - 1} → Level ${level}`, level));
+    const levelUp = document.createElement("button");
+    levelUp.type = "button";
+    levelUp.textContent = "QA：選んだレベルのレベルアップ画面を再生";
+    levelUp.addEventListener("click", () => {
+      if (!menu.hidden) playLevelUpSample(Number(levelPicker.value));
+    });
+    menu.append(levelPicker, levelUp);
     const exportVotes = document.createElement("button");
     exportVotes.type = "button";
     exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
@@ -840,7 +980,7 @@
       "fusion-lab-invite": "QA：合体研究所の招待状が とどく",
       "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
       "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
-      "fusion-lab-6": "QA：合体研究所 光6 → ボーナスをもらう！（完成）",
+      "fusion-lab-4": "QA：合体研究所 光4 → ボーナスをもらう！（完成）",
       "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
     };
     for (const [key, label] of Object.entries(scenarios)) {
@@ -978,6 +1118,7 @@
   }
   function saveRewardProgress() {
     if (roundTransaction) return;
+    takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
     const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // QA presets must never become permanent player points.
@@ -995,6 +1136,8 @@
       incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
+      noteSavedProgress(state.rewardProgress);
+      noteProgressSaved();
       return;
     }
     profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
@@ -1002,6 +1145,8 @@
     incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
+    noteSavedProgress(state.rewardProgress);
+    noteProgressSaved();
   }
   function syncCollectionFromRewardProgress() {
     state.collection = state.rewardProgress.map(collectionStageForProgress);
@@ -1059,6 +1204,8 @@
     toggle.setAttribute("aria-checked", String(enabled));
     toggle.querySelector("span").textContent = enabled ? "ON" : "選択";
     $("qa-scenarios").hidden = !enabled;
+    // The next level of the current player is the one to look at first.
+    $("qa-level-up").value = String(Math.min(50, levelSystem.levelAt(profileStore.getPointLedger()?.total || 0) + 1));
   }
   function restoreQaProgressBackup() {
     qaCollectionManualOrders.delete(profileStore.getActiveProfileId());
@@ -1152,7 +1299,7 @@
     } catch (_) { return null; }
   }
   function saveBestTime(ms) {
-    try { profileStore.setBestTime(ms); } catch (_) {}
+    try { profileStore.setBestTime(ms); } catch (_) { keepUnsaved({ bestTimeMs:ms }); }
   }
   function japanDateKey(date = new Date()) {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -1175,6 +1322,7 @@
     image.alt = used ? "今日はもう見たよ" : "コレクションを見る";
   }
   function openTopCollection() {
+    if (!windowStaysOpen()) return;
     if (state.collectionUsed || topCollectionAlreadyUsedToday()) { updateTopCollectionButton(); return; }
     try { profileStore.setTopCollectionLastUsedJst(japanDateKey()); } catch (_) {}
     const button = $("top-collection-button");
@@ -1201,10 +1349,12 @@
   // ほかのダイアログやミッション達成の流れの途中では出さない。
   const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
   function saveFailureNoticeAllowed() {
+    return calmScreenShown() && Boolean(profileStore.getActiveProfileId()) && !Object.keys(profileStore.getActiveQaState()).length;
+  }
+  function calmScreenShown() {
     if (!gameInitialized || startupScreenActive() || questStartTimer !== null || dailyBonusFlow) return false;
     const active = screens.filter((screenId) => $(screenId).classList.contains("active"));
     if (active.length !== 1 || !saveFailureCalmScreens.includes(active[0])) return false;
-    if (!profileStore.getActiveProfileId() || Object.keys(profileStore.getActiveQaState()).length) return false;
     if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden && node.id !== "save-failure-notice")) return false;
     return !document.querySelector("dialog[open]");
   }
@@ -1217,6 +1367,35 @@
     doc: document
   });
   window.addEventListener("mique-startup-finished", () => saveFailureNotice.request());
+  // MQ-186: the app may be open in two windows on one device. When another window chose
+  // another player (or deleted this one), this window opens again for that player, but only on
+  // a calm screen. Until then it keeps playing, and saving, for the player it was opened for.
+  // False once the page is being opened again: the caller then does nothing more.
+  let reopening = false;
+  function windowStaysOpen() {
+    if (reopening) return false;
+    if (profileStore.isBoundProfileSelected() || !calmScreenShown() || !$("save-failure-notice").hidden) return true;
+    retryUnsavedRound();
+    // A round that still cannot be saved exists only in this window.
+    if (unsavedRound && profileStore.getActiveProfileId()) return true;
+    reopening = true;
+    window.location.reload();
+    return false;
+  }
+  // Another window may have saved something: show the current records on a calm screen.
+  // A round, a bonus or the garage takes them over by itself, when it starts and when it saves.
+  function followOtherWindows() {
+    if (document.hidden || !windowStaysOpen() || !calmScreenShown()) return;
+    if (takeSavedProgress()) {
+      state.preparedInitialVehicleIndex = null;
+      loadRecentVehicles();
+      prepareInitialVehicle();
+    }
+    if (activeScreenId() === "mode-select-screen") { renderModeSelectMission(); return; }
+    updateActiveProfileUi();
+    refreshTopLevel();
+    updateTopCollectionButton();
+  }
   function showScreen(id) {
     endQuestStart();
     closeCharacterInfo();
@@ -1228,6 +1407,10 @@
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     clearRewardCurtain();
+    if (saveFailureCalmScreens.includes(id)) {
+      retryUnsavedRound();
+      if (!windowStaysOpen()) return;
+    }
     if (id === "start-screen" && gameInitialized) {
       prepareLevelCelebration();
       // The next TOP visit, including navigation back from another screen,
@@ -1270,6 +1453,17 @@
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === "collection-screen" || screenId === "reward-screen"));
     setDesiredBgmGroup("collection");
   }
+  // MQ-109: what the child did in the English mode that is open now. Kept next
+  // to the arithmetic answers; see scripts/learning-records.js.
+  let studyLog = null;
+  function beginStudyLog(modeId) {
+    quitStudyLog();
+    if (qaProgressModeEnabled()) return;
+    try { studyLog = window.MQLearningRecords.begin(window.localStorage, profileStore.getActiveProfileId(), modeId); }
+    catch (error) { console.error("Learning was not recorded", error); }
+  }
+  function finishStudyLog(result) { studyLog?.finish(result); studyLog = null; }
+  function quitStudyLog() { studyLog?.quit(); studyLog = null; }
   const phonicsYoutube = {
     player: null, apiPromise: null, checkpointPollId: 0,
     started: false, ready: false, autoStartPending: false,
@@ -1299,7 +1493,22 @@
       ? `${frame.id} を再生しています。`
       : `${frame.id} をもう一度再生しています。`;
   }
+  // MQ-109: what was watched. Each letter once its repeat is over; the full
+  // A-Z video, which is never interrupted, as far as it was played.
+  function notePhonicsWatched(ended = false) {
+    if (!studyLog || !phonicsYoutube.started) return;
+    const { uninterrupted, frames } = activePhonicsYoutubeLesson;
+    let problem = currentPhonicsYoutubeFrame()?.id;
+    if (uninterrupted) {
+      const time = Number(phonicsYoutube.player?.getCurrentTime?.()) || 0;
+      const last = ended ? frames.at(-1) : frames.filter((frame) => frame.end <= time).at(-1);
+      problem = last && `${frames[0].letter}~${last.letter}`;
+    }
+    if (problem) studyLog.note({ problem, outcome:"p" });
+    studyLog.mark();
+  }
   function finishPhonicsYoutubeSequence() {
+    if (activePhonicsYoutubeLesson.uninterrupted || phonicsYoutube.pass === "second") notePhonicsWatched(true);
     stopPhonicsYoutubePolling();
     phonicsYoutube.started = false;
     phonicsYoutube.pass = "complete";
@@ -1332,9 +1541,10 @@
         return;
       }
       if (phonicsYoutube.pass === "second" && currentTime >= frame.end) {
+        notePhonicsWatched();
         phonicsYoutube.frameIndex += 1;
-        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         phonicsYoutube.pass = "first";
+        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
       }
     }, 50);
@@ -1343,6 +1553,7 @@
     const stateCode = event.data;
     if (stateCode === youtubePlayerState("PLAYING")) {
       if (phonicsYoutube.started) {
+        studyLog?.resume("video");
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
         runPhonicsYoutubeCheckpointPoll();
       }
@@ -1350,6 +1561,7 @@
     }
     if (stateCode === youtubePlayerState("PAUSED")) {
       stopPhonicsYoutubePolling();
+      studyLog?.pause("video");
       if (phonicsYoutube.started) setPhonicsYoutubeStatus("一時停止中です。プレーヤーの再生ボタンで続けられます。");
       return;
     }
@@ -1439,6 +1651,10 @@
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.add("is-pending");
     setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
+    // Only the time the video really plays is counted.
+    if (!studyLog) beginStudyLog(phonicsYoutube.activeModeId);
+    studyLog?.mark();
+    if (phonicsYoutube.player.getPlayerState?.() !== youtubePlayerState("PLAYING")) studyLog?.pause("video");
     phonicsYoutube.player.seekTo?.(activePhonicsYoutubeLesson.frames[0].start, true);
     phonicsYoutube.player.playVideo();
   }
@@ -1615,6 +1831,8 @@
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
     closePhonicsYoutubeConfirm();
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    quitStudyLog();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1643,6 +1861,7 @@
     if (lessonQuit) return;
     lessonQuit = lesson;
     lesson.pause?.();
+    studyLog?.pause("confirm");
     $("lesson-quit-confirm").hidden = false;
     $("lesson-quit-continue").focus();
   }
@@ -1651,6 +1870,7 @@
     lessonQuit = null;
     $("lesson-quit-confirm").hidden = true;
     lesson?.resume?.();
+    studyLog?.resume("confirm");
   }
   function confirmLessonQuit() {
     const lesson = lessonQuit;
@@ -1684,11 +1904,11 @@
     if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
     else completePhonicsYoutubeAndLeave();
   }
-  function startPhonicsWordMode() {
-    const modeId = "phonics-words";
+  function startPhonicsWordMode(modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const wordBackground = $("phonics-words-background");
@@ -1705,15 +1925,19 @@
         await readingFontsReady;
         if (wordsRequestId !== visualRequestId || !wordBackground.isConnected || !window.MQPhonicsWords) return;
         showScreen("phonics-words-screen");
+        studyLog?.mark();
         schedulePlayStageSize("phonics-words");
       });
     const readingFontsReady = window.MQPhonicsWords.start({
+      log: studyLog,
       onComplete: () => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1730,9 +1954,12 @@
       if (!acceptQuestStart(modeId)) return;
       beginDailyMissionAttempt(modeId);
     }
+    if (sample) quitStudyLog();
+    else beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQWordLesson.start({
+      log:studyLog,
       part:wordLessonPartOf(modeId),
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
@@ -1742,13 +1969,15 @@
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
-      onComplete:() => {
+      onComplete:(result) => {
+        finishStudyLog(result);
         if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQWordLesson),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
@@ -1773,25 +2002,29 @@
     return [...owned.map(vehicleArtworkPath), ...owned.filter((index) => vehicleProgress(index).hatched).map((index) => window.BuddyHatch.get(index).src)];
   }
   // えいごで おはなし（MQ-22）：問いかけ・まね・おはなしは english-talk.js が続けて進める。
-  function startEnglishTalkMode() {
-    const modeId = "english-talk-part1";
+  function startEnglishTalkMode(modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQEnglishTalk.start({
+      log:studyLog,
       friends:englishTalkFriends(),
+      canJump:$("app-version").classList.contains("is-preview"),
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
       onComplete:() => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQEnglishTalk),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1809,6 +2042,8 @@
       });
   }
   function completePhonicsYoutubeAndLeave() {
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    finishStudyLog();
     if (phonicsYoutube.activeModeId) completeDailyMissionRound(phonicsYoutube.activeModeId);
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;
@@ -1880,7 +2115,7 @@
   const maxConcurrentDecodes = 2;
   let visualRequestId = 0;
   const visualDiagnosticsEnabled = new URLSearchParams(window.location.search).get("visual-diagnostics") === "1";
-  const visualDiagnosticsStorageKey = "mq-001:visual-diagnostics-v1";
+  const visualDiagnosticsStorageKey = window.MQStorageKeys.key.visualDiagnostics;
   let visualDiagnostics = [];
   let visualDiagnosticSequence = 0;
   function visualPathKind(path) {
@@ -2329,8 +2564,8 @@
   let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
   let scaleUpdateRequest = 0;
-  const viewportDiagnosticsPreferenceKey = "mq-001:viewport-diagnostics-enabled-v1";
-  const viewportDiagnosticsStorageKey = "mq-001:viewport-diagnostics-v1";
+  const viewportDiagnosticsPreferenceKey = window.MQStorageKeys.key.viewportDiagnosticsEnabled;
+  const viewportDiagnosticsStorageKey = window.MQStorageKeys.key.viewportDiagnostics;
   let viewportDiagnosticsEnabled = false;
   let viewportDiagnosticsButton = null;
   function loadViewportDiagnosticsEnabled() {
@@ -3545,12 +3780,12 @@
   }
 
   function setGameMode(mode) {
-    const isLongDivision = mode === "longdivision";
-    const isNumberCards = mode === "numbercards";
+    const isLongDivision = isLongDivisionMode(mode);
+    const isNumberCards = isNumberCardsMode(mode);
     const isMultiplication = isColumnMode(mode);
     const isMultiplication2x2 = isColumn2x2Mode(mode);
     const isCounting = isCountingMode(mode);
-    state.mode = isLongDivision ? "longdivision" : isNumberCards ? "numbercards" : isMultiplication ? mode : isMultiplication2x2 ? mode : isCounting ? mode : "normal";
+    state.mode = modePlayOf(mode) ? mode : defaultGameModeId;
     state.longDivision = null;
     state.numberCards = null;
     state.counting = null;
@@ -3592,13 +3827,13 @@
     document.querySelector(".play-screen .game-area").classList.toggle("multiplication-2x2-layout", isMultiplication2x2);
     $("question-answer-card").classList.toggle("multiplication-2x2-mode", isMultiplication2x2);
     $("question-answer-card").classList.toggle("counting-mode", isCounting);
-    $("question-answer-card").classList.toggle("counting1-mode", mode === "counting1");
+    $("question-answer-card").classList.toggle("counting1-mode", isCountToFiveMode(mode));
     $("keypad").classList.toggle("long-division-mode", isLongDivision);
     $("keypad").classList.toggle("number-card-mode", isNumberCards);
     $("keypad").classList.toggle("multiplication-mode", isMultiplication);
     $("keypad").classList.toggle("multiplication-2x2-mode", isMultiplication2x2);
     $("keypad").classList.toggle("counting-mode", isCounting);
-    $("keypad").classList.toggle("counting1-mode", mode === "counting1");
+    $("keypad").classList.toggle("counting1-mode", isCountToFiveMode(mode));
     $("long-division-skip-key").disabled = !isLongDivision;
   }
   function resetAnswerCard() {
@@ -3613,7 +3848,7 @@
   }
   function setQuestionCardState(kind = "") {
     $("question-answer-card").querySelector(".time-bonus-fast-label")?.remove();
-    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${state.mode === "longdivision" ? " long-division-mode" : ""}${state.mode === "numbercards" ? " number-card-mode" : ""}${isColumnMode(state.mode) ? " multiplication-mode" : ""}${isColumn2x2Mode(state.mode) ? " multiplication-2x2-mode" : ""}${isCountingMode(state.mode) ? " counting-mode" : ""}${state.mode === "counting1" ? " counting1-mode" : ""}`;
+    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${isLongDivisionMode(state.mode) ? " long-division-mode" : ""}${isNumberCardsMode(state.mode) ? " number-card-mode" : ""}${isColumnMode(state.mode) ? " multiplication-mode" : ""}${isColumn2x2Mode(state.mode) ? " multiplication-2x2-mode" : ""}${isCountingMode(state.mode) ? " counting-mode" : ""}${isCountToFiveMode(state.mode) ? " counting1-mode" : ""}`;
   }
   function setProgress() {
     const isRetry = state.phase === "retry";
@@ -3688,8 +3923,8 @@
       if (runId !== state.runId || state.current !== question) return;
       $("problem-card").textContent = question.kind === "numbercards" || (question.kind === "multiplication" || question.kind === "subtraction" || question.kind === "addition" || question.kind === "basic-subtraction") || question.kind === "multiplication2x2" || question.kind === "counting" ? "" : `${question.dividend} ÷ ${question.divisor}`;
       resetAnswerCard(); setProgress();
-      if (state.mode === "longdivision") setupLongDivision(question);
-      if (state.mode === "numbercards") setupNumberCards(question);
+      if (isLongDivisionMode(state.mode)) setupLongDivision(question);
+      if (isNumberCardsMode(state.mode)) setupNumberCards(question);
       if (isColumnMode(state.mode)) setupMultiplication(question);
       if (isColumn2x2Mode(state.mode)) setupTwoDigitMultiplication(question);
       if (isCountingMode(state.mode)) setupCounting(question);
@@ -3715,25 +3950,32 @@
       question.timeBonusStartedAt = performance.now();
       // Number cards are initially rendered while the next-question transition is
       // locked. Reflect the unlock immediately, independently of hint rendering.
-      if (state.mode === "numbercards") renderNumberCards();
+      if (isNumberCardsMode(state.mode)) renderNumberCards();
       if (isCountingMode(state.mode)) renderCounting();
       updateAssistButton();
       resumeGameTimer();
       resetIdleGuideTimer();
     });
   }
-  function beginRound(mode = state.mode || "normal") {
+  function makeModeQuestions(modeId) {
+    const mode = modeDefinitionById.get(modeId);
+    return mode.questions(mode);
+  }
+  function beginRound(mode = state.mode || defaultGameModeId) {
     stopResultTimer();
     cancelWrongAnswerReview();
     pendingIncorrectNextVehicleVisuals = null;
     $("incorrect-next-vehicle-notice").hidden = true;
+    discardRoundTransaction();
+    retryUnsavedRound();
+    takeSavedProgress();
     beginRoundTransaction();
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : isHorizontalArithmeticMode(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : isColumn2x2Mode(state.mode) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = makeModeQuestions(state.mode); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
-    state.finalElapsedMs = 0; state.confirmingAnswer = false;
+    state.finalElapsedMs = 0; state.confirmingAnswer = false; state.roundStartedAt = Math.floor(Date.now() / 1000);
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
     // A display-only baseline for the result screen. It never feeds back into
     // reward decisions or persisted progress.
@@ -3819,6 +4061,7 @@
   // The completion dialog must not be clipped or obscured by the iPad-scaled mode canvas.
   $("mode-select-screen").append($("mode-select-mission-complete"));
   function renderModeSelectMission() {
+    retryUnsavedRound(); // First, so that the counts below include it.
     // Single source of truth for parent settings and child mode-select labels.
     const modeById = new Map(parentModeDefinitions.map(mode => [mode.id, mode]));
     const overview = missionOverview();
@@ -3912,11 +4155,20 @@
     return items.every((entry) => entry.id === completedMode ? entry.remaining === 1 : entry.remaining === 0);
   }
   function completeDailyMissionRound(mode) {
-    const overview = missionOverview();
-    const item = overview.items.find((entry) => entry.id === mode);
     const attempt = activeMissionAttempt;
     activeMissionAttempt = null;
     lastDailyMissionCompletion = null;
+    try {
+      return countDailyMission(mode, attempt);
+    } catch (error) {
+      console.error("Daily mission completion could not be saved", error);
+      if (attempt) keepUnsaved({ missions:[attempt] });
+      return false;
+    }
+  }
+  function countDailyMission(mode, attempt) {
+    const overview = missionOverview();
+    const item = overview.items.find((entry) => entry.id === mode);
     if (!attempt || attempt.mode !== mode || attempt.date !== japanDateKey()
       || attempt.profileId !== profileStore.getActiveProfileId()
       || !item || overview.allComplete || item.remaining <= 0) return false;
@@ -3924,12 +4176,7 @@
     const mission = overview.mission;
     mission.completedCounts[mode] = item.completed + 1;
     if (isFinal && !mission.questRewardLevel) mission.questRewardLevel = levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
-    try {
-      profileStore.setDailyMission(mission);
-    } catch (error) {
-      console.error("Daily mission completion could not be saved", error);
-      return false;
-    }
+    profileStore.setDailyMission(mission);
     if (isFinal) lastDailyMissionCompletion = { date: attempt.date, profileId: attempt.profileId, mode };
     return isFinal;
   }
@@ -3968,15 +4215,19 @@
   }
 
   function openModeSelect() {
+    if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], resumeVehicleRequest);
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
   }
   function beginDailyBonusFlow() {
+    if (!windowStaysOpen()) return;
     if (dailyBonusFlow || (qaProgressModeEnabled() && !qaDailyBonusScenario()) || !missionOverview().allComplete) return;
+    // The time bonus is saved only on top of saved progress.
+    retryUnsavedRound();
     const time = profileStore.getTimeEnergy();
     if (!time.allocation && time.balance <= 0 && !questBonusAvailable()) return;
     dailyBonusFlow = true;
@@ -4002,7 +4253,7 @@
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
     primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); resumeAudioContext(); preloadFanfareSounds();
-    if (mode === "numbercards") window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
+    if (isNumberCardsMode(mode)) window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
     beginRound(mode);
   }
   // How a tap on a mode-select button starts each kind of mode. Every launcher
@@ -4010,14 +4261,14 @@
   const modeLaunchers = Object.freeze({
     "game": (mode) => startGameFromGesture(mode.id),
     "phonics-video": (mode) => showPhonicsIntro(mode.phonicsLesson, mode.id),
-    "phonics-words": () => startPhonicsWordMode(),
+    "phonics-words": (mode) => startPhonicsWordMode(mode.id),
     "word-lesson": (mode) => startWordLessonMode(mode.id),
-    "english-talk": () => startEnglishTalkMode()
+    "english-talk": (mode) => startEnglishTalkMode(mode.id)
   });
   function formatAnswer(answer) { return answer.usedRemainder ? `${answer.quotient}…${answer.remainder}` : String(answer.quotient); }
   function setKeypadDisabled(disabled) { $("keypad").setAttribute("aria-busy", disabled ? "true" : "false"); }
   function updateAssistButton() {
-    if (state.mode === "numbercards" || isCountingMode(state.mode)) {
+    if (isNumberPickMode(state.mode)) {
       $("assist-button").textContent = "ヒントを見る";
       $("assist-button").classList.remove("is-answer");
       $("assist-button").disabled = state.transitioning || state.confirmingAnswer;
@@ -4046,10 +4297,10 @@
   }
   function renderInput() {
     if (isCountingMode(state.mode)) return;
-    if (state.mode === "numbercards") { renderNumberCards(); return; }
+    if (isNumberCardsMode(state.mode)) { renderNumberCards(); return; }
     if (isColumnMode(state.mode)) { renderMultiplication(); return; }
     if (isColumn2x2Mode(state.mode)) { renderTwoDigitMultiplication(); return; }
-    if (state.mode === "longdivision") { renderLongDivision(); return; }
+    if (isLongDivisionMode(state.mode)) { renderLongDivision(); return; }
     if (!state.quotientInput) { $("answer-text").textContent = ""; return; }
     $("answer-text").textContent = state.inputMode === "remainder" ? `${state.quotientInput}…${state.remainderInput || "_"}` : state.quotientInput;
   }
@@ -4081,6 +4332,7 @@
       return;
     }
     state.transitioning = true;
+    recordMathAnswer("x", String(value));
     state.current.resultType = "self_wrong";
     state.current.hadWrong = true;
     setQuestionCardState("wrong");
@@ -4181,6 +4433,7 @@
     if (!model || state.transitioning || number < model.nextNumber) return;
     noteQuestionActivity();
     if (number !== model.nextNumber) {
+      recordMathAnswer("x", String(number), model.nextNumber);
       state.current.hadWrong = true;
       playWrongSound();
       model.wrongNumber = number;
@@ -4203,6 +4456,7 @@
     if (state.transitioning || !state.current) return;
     state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
+    recordMathAnswer("o");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
     let reward = null, progression = null;
     state.current.resultType = assistedCorrect ? "hint_correct" : "self_correct";
@@ -4353,7 +4607,8 @@
     const partial1Text = String(question.partial1);
     const partial2Text = String(question.partial2);
     const totalText = String(question.product);
-    const specialZero = state.mode === "multiplication2x2-zero" && question.multiplier % 10 === 0;
+    const specialZero = modeDefinitionById.get(state.mode)?.zeroInOneRow === true && question.multiplier % 10 === 0;
+    const threeDigits = question.multiplicand >= 100;
     const rows = [
       { key: "partial1", value: specialZero ? totalText : partial1Text, holder: $("multiplication-2x2-partial-1"), order: specialZero ? [totalText.length - 1, ...twoDigitRowOrder(question.multiplicand, question.partial2)] : twoDigitRowOrder(question.multiplicand, question.partial1) },
       { key: "partial2", value: partial2Text, holder: $("multiplication-2x2-partial-2"), order: twoDigitRowOrder(question.multiplicand, question.partial2) },
@@ -4362,10 +4617,10 @@
     rows.forEach((row) => makeTwoDigitSlots(row.holder, row.value.length));
     makeMultiplicationDigits($("multiplication-2x2-multiplicand"), question.multiplicand);
     makeMultiplicationDigits($("multiplication-2x2-multiplier"), question.multiplier);
-    $("multiplication-2x2-panel").classList.toggle("is-three-digit", state.mode === "multiplication3x2");
+    $("multiplication-2x2-panel").classList.toggle("is-three-digit", threeDigits);
     $("multiplication-2x2-panel").classList.toggle("is-zero-single-row", specialZero);
     $("multiplication-2x2-multiplier").lastElementChild?.classList.toggle("is-special-zero", specialZero);
-    const columnEnd = state.mode === "multiplication3x2" ? 6 : 5;
+    const columnEnd = threeDigits ? 6 : 5;
     $("multiplication-2x2-partial-1").style.gridColumn = `${columnEnd - (specialZero ? totalText.length : partial1Text.length)} / ${columnEnd}`;
     $("multiplication-2x2-partial-2").style.gridColumn = `${columnEnd - 1 - partial2Text.length} / ${columnEnd - 1}`;
     $("multiplication-2x2-total").style.gridColumn = `${columnEnd - totalText.length} / ${columnEnd}`;
@@ -4402,7 +4657,7 @@
       });
     });
     const operationGuide = $("multiplication-2x2-operation-guide");
-    const unguided = state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero";
+    const unguided = modeDefinitionById.get(state.mode)?.guides === false;
     const isGuidedMultiplicationRow = (model.specialZero && model.inputStep > 0) || (!unguided && (model.guideStage === 1 || model.guideStage === 2 || model.guideStage === 3));
     operationGuide.hidden = !isGuidedMultiplicationRow;
     operationGuide.dataset.stage = model.specialZero ? "tens" : (model.guideStage === 1 ? "ones" : model.guideStage === 3 ? "between" : "tens");
@@ -4483,6 +4738,7 @@
     }
     row.feedback = "wrong";
     row.wrongIndexes = wrongIndexes;
+    recordMathAnswer("x", row.cells.join(""), rowIndex + 1);
     if (state.current) {
       state.current.stepCorrectionUsed = true;
       state.current.progressPenalty = true;
@@ -4506,6 +4762,7 @@
     const row = model.rows[step.rowIndex];
     if (model.specialZero && step.rowIndex === 0 && step.cellIndex === row.value.length - 1 && String(number) !== "0") {
       row.wrongIndexes.add(step.cellIndex);
+      recordMathAnswer("x", String(number), 0);
       if (state.current) { state.current.stepCorrectionUsed = true; state.current.progressPenalty = true; }
       renderTwoDigitMultiplication();
       playWrongSound();
@@ -4604,14 +4861,14 @@
   function updateAnswerAssistanceHighlight() {
     const isAssisted = Boolean(state.current && (state.current.hintUsed || state.current.answerRevealed));
     $("answer-card").classList.toggle("is-assisted", isAssisted);
-    $("long-division-panel").classList.toggle("is-assisted", state.mode === "longdivision" && isAssisted);
+    $("long-division-panel").classList.toggle("is-assisted", isLongDivisionMode(state.mode) && isAssisted);
   }
   function inputNumber(number) {
     if (state.transitioning) return;
     noteQuestionActivity();
     if (isColumnMode(state.mode)) { inputMultiplicationNumber(number); return; }
     if (isColumn2x2Mode(state.mode)) { inputTwoDigitMultiplicationNumber(number); return; }
-    if (state.mode === "longdivision") { inputLongDivisionNumber(number); return; }
+    if (isLongDivisionMode(state.mode)) { inputLongDivisionNumber(number); return; }
     if (state.current.hintUsed && state.inputMode === "quotient") {
       state.inputMode = "remainder"; state.remainderInput = number;
       renderInput();
@@ -4630,13 +4887,13 @@
   function chooseRemainder() {
     if (!state.quotientInput || state.transitioning) return;
     noteQuestionActivity();
-    if (state.mode === "longdivision") { if (!longDivisionCompleteQuotient()) return; state.longDivision.phase="remainder"; state.remainderInput=""; renderLongDivision(); return; }
+    if (isLongDivisionMode(state.mode)) { if (!longDivisionCompleteQuotient()) return; state.longDivision.phase="remainder"; state.remainderInput=""; renderLongDivision(); return; }
     state.inputMode = "remainder"; state.remainderInput = ""; renderInput();
   }
   function chooseNoRemainder() {
     if (!state.quotientInput || state.transitioning) return;
     noteQuestionActivity();
-    if (state.mode === "longdivision" && !longDivisionCompleteQuotient()) return;
+    if (isLongDivisionMode(state.mode) && !longDivisionCompleteQuotient()) return;
     judge({ quotient: Number(state.quotientInput), remainder: 0, usedRemainder: false });
   }
   function clearInput() {
@@ -4644,7 +4901,7 @@
     noteQuestionActivity();
     if (isColumnMode(state.mode)) { clearMultiplicationInput(); return; }
     if (isColumn2x2Mode(state.mode)) { clearTwoDigitMultiplicationInput(); return; }
-    if (state.mode === "longdivision") { clearLongDivisionInput(); return; }
+    if (isLongDivisionMode(state.mode)) { clearLongDivisionInput(); return; }
     state.inputMode = "quotient"; state.quotientInput = state.current.hintUsed ? String(state.current.quotient) : ""; state.remainderInput = "";
     renderInput();
   }
@@ -4675,7 +4932,7 @@
       renderCounting();
       return;
     }
-    if (state.mode === "numbercards") {
+    if (isNumberCardsMode(state.mode)) {
       state.current.hintUsed = true;
       state.numberCards.hinted = true;
       renderNumberCards();
@@ -4720,7 +4977,7 @@
     state.current.hintUsed = true;
     $("answer-bubble").hidden = true;
     if (state.phase === "initial") enqueueReview(state.missed, state.current);
-    if (state.mode === "longdivision") { fillLongDivisionQuotient(state.current); state.remainderInput=""; }
+    if (isLongDivisionMode(state.mode)) { fillLongDivisionQuotient(state.current); state.remainderInput=""; }
     else { state.quotientInput = String(state.current.quotient); state.remainderInput = ""; state.inputMode = "quotient"; }
     renderInput(); updateAnswerAssistanceHighlight(); updateAssistButton();
   }
@@ -4755,6 +5012,7 @@
     if (!state.confirmingQuit) return;
     state.confirmingQuit = false;
     $("quit-confirm").hidden = true;
+    recordMathQuit();
     endToModeSelect();
   }
   function formatRevealedAnswer(question) {
@@ -4771,7 +5029,7 @@
       }
       return;
     }
-    if (state.mode === "longdivision") {
+    if (isLongDivisionMode(state.mode)) {
       fillLongDivisionQuotient(question);
       state.remainderInput = question.remainder ? String(question.remainder) : "";
       state.longDivision.remainderUnused = question.remainder === 0;
@@ -4792,6 +5050,7 @@
     const question = state.current, isReview = question.isReview || state.phase === "retry";
     state.confirmingAnswer = false; $("answer-confirm").hidden = true;
     question.answerRevealed = true; question.resultType = "answer_revealed"; state.transitioning = true;
+    recordMathAnswer("a");
     state.quotientInput = String(question.quotient); state.remainderInput = String(question.remainder);
     setQuestionCardState();
     $("answer-card").className = "answer-card";
@@ -4807,7 +5066,7 @@
   function useAssist() {
     if (state.transitioning || state.confirmingAnswer || !state.current) return;
     noteQuestionActivity();
-    if (state.mode === "numbercards" || isCountingMode(state.mode) || isColumnMode(state.mode) || isColumn2x2Mode(state.mode)) { useHint(); return; }
+    if (isNumberPickMode(state.mode) || isColumnMode(state.mode) || isColumn2x2Mode(state.mode)) { useHint(); return; }
     if (!state.current.hintUsed) { useHint(); return; }
     if (state.current.isReview || state.phase === "retry") revealAnswer(); else openAnswerConfirmation();
   }
@@ -5130,7 +5389,7 @@
   }
   function getTimeBonusForCorrect(question = state.current) {
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
-    if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
+    if (!isCalculationMode(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
     if (!progress.friendly || isBeastEnergyFull(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
@@ -5238,14 +5497,25 @@
   function saveEggAcquisition(vehicleIndex) {
     // Checkpoint only this vehicle. The rest of an unfinished round still rolls back.
     if (roundTransaction && !roundTransaction.deferEggCheckpoint) {
-      if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
+      takeSavedProgress();
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
       const incubatorCheckpoint = window.MQIncubator.unlock(incubatorState(), checkpoint, true);
-      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
-      else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
-      incubatorPending = null;
+      try {
+        if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
+        else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
+        noteSavedProgress(checkpoint);
+        incubatorPending = null;
+        noteProgressSaved();
+      } catch (error) {
+        // MQ-174: the answer has been counted, so the round goes on. The egg is
+        // saved with the round, or, if the child quits, at the next calm moment.
+        console.error("Egg could not be saved yet", error);
+        incubatorPending = incubatorCheckpoint;
+        keepUnsaved({ progress:true });
+      }
       roundTransaction.rewardProgress = checkpoint;
+      roundTransaction.incubatorPending = incubatorPending;
     } else saveCollectionProgress();
     const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
     addCompletedRewardToSession(reward);
@@ -5365,7 +5635,7 @@
       return;
     }
     if (!finalQuestion && challengeEnds) {
-      if (state.current?.hadWrong && state.mode !== "numbercards" && !isCountingMode(state.mode)) { showIncorrectNextVehicleNotice(); return; }
+      if (state.current?.hadWrong && !isNumberPickMode(state.mode)) { showIncorrectNextVehicleNotice(); return; }
       if (state.vehicleChallengeQuestionCount >= 5) { showFiveQuestionClearTransition(); return; }
       startNextVehicleChallenge();
     }
@@ -5554,7 +5824,7 @@
     review.markTimeout = window.setTimeout(() => {
       if (wrongAnswerReview !== review) return;
       $("question-answer-card").classList.add("wrong-mark-hidden");
-      if (state.mode === "subtraction") showSubtractionBorrowHint(state.current);
+      showSubtractionBorrowHint(state.current); // Only for the questions of ひき算ひっ算.
       button.hidden = false;
       if (state.phase === "initial" && !isFinalInitialQuestion()) {
         $("incorrect-next-vehicle-notice").hidden = false;
@@ -5566,7 +5836,7 @@
   }
   function showWrongDigitCorrections() {
     const question = state.current;
-    if (!question || (state.mode === "numbercards" || isCountingMode(state.mode))) return;
+    if (!question || isNumberPickMode(state.mode)) return;
     const markDigit = (slot, expected, placement) => {
       if (!slot || slot.textContent.trim() === String(expected)) return;
       const original = document.createElement("span");
@@ -5607,7 +5877,7 @@
         });
       });
       if (additionHintIndex >= 0) showMultiplicationAdditionHint(multiplicationModel);
-    } else if (state.mode === "longdivision" && state.longDivision) {
+    } else if (isLongDivisionMode(state.mode) && state.longDivision) {
       const slots = Array.from($("long-division-slots").children);
       const expected = String(question.quotient).padStart(slots.length, " ");
       slots.forEach((slot, i) => {
@@ -5615,7 +5885,7 @@
       });
       if (Number(state.remainderInput || 0) !== question.remainder)
         markDigit($("long-division-remainder-slot"), question.remainder, "above");
-    } else if (state.mode === "normal") {
+    } else if (modePlayOf(state.mode) === "division") {
       const holder = $("answer-text");
       const entered = holder.textContent;
       const parts = entered.split("…");
@@ -5643,15 +5913,67 @@
       holder.replaceChildren(digits);
     }
   }
+  // MQ-109: keeps every answer as given, so that weak points can be sorted out
+  // later at any level of detail. Saved at once: unlike rewards, an answer
+  // stays true even if the round is quit. Never stops the child from playing.
+  // outcome … "o" correct, "x" wrong, "a" the answer was shown.
+  // step … the part of the question, when a mistake is caught on the way.
+  const mathOperators = { addition:"+", subtraction:"-", "basic-subtraction":"-", multiplication:"*", multiplication2x2:"*" };
+  function mathProblemText(question) {
+    if (question.kind === "numbercards") return `1~${question.range}`;
+    if (question.kind === "counting") return String(question.value);
+    if (mathOperators[question.kind]) return `${question.multiplicand}${mathOperators[question.kind]}${question.multiplier}`;
+    return `${question.dividend}/${question.divisor}`;
+  }
+  function mathAnswerText(answer) {
+    // The boxes, not answer.quotient: judge gets a made-up total when a row is wrong.
+    if (isColumn2x2Mode(state.mode) && state.multiplication2x2) {
+      const { rows, specialZero } = state.multiplication2x2;
+      return (specialZero ? [rows[0]] : rows).map((row) => row.cells.join("")).join("/");
+    }
+    return `${answer.quotient}${answer.usedRemainder ? `r${answer.remainder}` : ""}`;
+  }
+  function recordMathAnswer(outcome, answer = "", step = null) {
+    const question = state.current;
+    if (!question || qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.add(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, problem:mathProblemText(question), step, answer, outcome,
+        seconds:(performance.now() - question.timeBonusStartedAt) / 1000,
+        hint:question.hintUsed, corrected:question.stepCorrectionUsed, review:state.phase === "retry"
+      });
+    } catch (error) { console.error("Math answer was not recorded", error); }
+  }
+  // The round as a whole: how many of its questions were right at the first try
+  // without help, and how long it took. A round that is quit gets no result.
+  function recordMathRound() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.finish(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, total:state.questions.length,
+        correct:state.questions.filter((question) => question.resultType === "self_correct" && !question.hadWrong).length,
+        seconds:state.initialElapsedMs / 1000, totalSeconds:state.finalElapsedMs / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
+  function recordMathQuit() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.quit(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, seconds:getElapsedTime() / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
   function judge(answer) {
     if (state.transitioning) return;
     state.transitioning = true;
     try {
     if (state.current.answerRevealed) { state.transitioning = false; return; }
-    stopQuestionTimeout(); setKeypadDisabled(true); if (state.mode === "longdivision") renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
+    stopQuestionTimeout(); setKeypadDisabled(true); if (isLongDivisionMode(state.mode)) renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
     const hintInputTypeMatches = !state.current.hintUsed || Boolean(answer.usedRemainder) === (state.current.remainder !== 0);
     const correct = answer.quotient === state.current.quotient && answer.remainder === state.current.remainder && hintInputTypeMatches;
     const assistedCorrect = correct && state.phase === "initial" && (state.current.hintUsed || state.current.stepCorrectionUsed);
+    recordMathAnswer(correct ? "o" : "x", mathAnswerText(answer));
     let reward = null, progression = null;
     if (correct) {
       setQuestionCardState("correct");
@@ -5726,7 +6048,7 @@
         } else advance();
       });
     });
-    if (!correct && !(state.mode === "numbercards" || isCountingMode(state.mode))) {
+    if (!correct && !isNumberPickMode(state.mode)) {
       startWrongAnswerReview(next);
     } else {
       window.setTimeout(next, correct ? Math.max(
@@ -5789,7 +6111,17 @@
       if (run === state.runId && onDone) onDone();
     }
   }
-  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
+  // The pictures for AcquisitionMovie, in the order it numbers them.
+  function acquisitionMoviePaths(vehicleIndex) {
+    return [...[playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
+      superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+      masterMedalArtworkPath].map(path => path(vehicleIndex)),
+      collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
+      collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
+      "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp"];
+  }
+  // onShown: called when the acquisition covers the screen, so the picture before it can go.
+  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null, onShown = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
     const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
@@ -5872,12 +6204,7 @@
     }
     if (useMovie) {
       const k = stage === 1 && kind === "discovery" ? 0 : stage;
-      const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
-        superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
-        masterMedalArtworkPath].map(path => path(vehicleIndex));
-      paths.push(collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
-        collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
-        "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp");
+      const paths = acquisitionMoviePaths(vehicleIndex);
       pauseGameTimer();
       setBackgroundMusicDucked(true);
       $("reward-backplate").hidden = true;
@@ -5887,7 +6214,7 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, onShown, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
           if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;
@@ -6053,7 +6380,8 @@
       if (state.initialIndex < state.questions.length) {
         displayQuestion(state.questions[state.initialIndex]); return;
       }
-      if (state.mode === "numbercards" || isCountingMode(state.mode)) { finishRound(); return; }
+      state.initialElapsedMs = getElapsedTime(); // Before the review questions.
+      if (isNumberPickMode(state.mode)) { finishRound(); return; }
       if (state.missed.length === 0) { finishRound(); return; }
       state.phase = "retry"; state.queue = [...state.missed]; state.retrySetPosition = 1; state.retrySetTotal = state.queue.length;
       $("retry-count").textContent = `あと${state.queue.length}問！`;
@@ -6087,12 +6415,23 @@
     if (!panel.hidden) resultTimerId = window.setInterval(tick, 200);
   }
   function finishRound() {
-    const incubatorRewards = commitRoundTransaction() || [];
+    let incubatorRewards = [], sameChild = true;
+    try {
+      incubatorRewards = commitRoundTransaction() || [];
+    } catch (error) {
+      // MQ-174: the child always gets to the result screen.
+      console.error("Round could not be saved yet", error);
+      sameChild = roundTransaction !== null; // The round is dropped when another player was chosen meanwhile.
+      incubatorRewards = closeRoundUnsaved();
+    }
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
+    if (sameChild) recordMathRound();
     const previousBest = getBestTime();
-    if (previousBest === null) {
+    if (!sameChild) {
+      // Not this player's time.
+    } else if (previousBest === null) {
       saveBestTime(state.finalElapsedMs);
     } else if (state.finalElapsedMs < previousBest) {
       saveBestTime(state.finalElapsedMs);
@@ -6226,7 +6565,7 @@
     state.idleGuideTimer = null;
     if (!state.current || state.transitioning || state.confirmingAnswer || !$("play-screen").classList.contains("active")) return;
     const stage = $("play-stage");
-    const target = state.mode === "numbercards"
+    const target = isNumberCardsMode(state.mode)
       ? $("number-card-grid").querySelector(`.number-card[data-number="${state.numberCards?.nextNumber}"]`)
       : isCountingMode(state.mode)
         ? $("counting-keypad-grid").querySelector(`.counting-key[data-counting-number="${state.current?.value}"]`)
@@ -6379,17 +6718,17 @@
     progress.friendly = false;
     progress.energy = 0;
     progress.masterMedal = false;
-    saveCollectionProgress();
-    try {
-      profileStore.appendAcquisitionHistory({
-        vehicleId: vehicles[0].stem,
-        mode: "phonics",
-        source: "phonics_fallback",
-        acquisitionType: "vehicle_discovered",
-        displayForm: "vehicle",
-        displayStage: 2
-      });
-    } catch (_) {}
+    try { saveCollectionProgress(); }
+    catch (error) { console.error("First vehicle could not be saved yet", error); keepUnsaved({ progress:true }); }
+    const acquisition = {
+      vehicleId: vehicles[0].stem,
+      mode: "phonics",
+      source: "phonics_fallback",
+      acquisitionType: "vehicle_discovered",
+      displayForm: "vehicle",
+      displayStage: 2
+    };
+    try { profileStore.appendAcquisitionHistory(acquisition); } catch (_) { keepUnsaved({ acquisitions:[acquisition] }); }
   }
 
   // Pick from all discovered vehicles, regardless of rarity.
@@ -6586,7 +6925,7 @@
     video.preload = "auto";
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"contain",objectPosition:"center",pointerEvents:"none"});
     if(protectUnlock){
       // Cover the garage even before the first decoded video frame. Keep the
       // video hidden until it is ready so the browser cannot expose the grid.
@@ -6636,6 +6975,7 @@
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
             video.style.visibility="visible";
+            layer.style.background = "#000"; // Beside the 4:3 movie in a wide or tall window.
             layer.style.opacity = "1";
             // Safari can composite the transparent video layer one frame late.
             // Keep the outgoing scene mounted through the first visible paint.
@@ -6766,13 +7106,7 @@
           }
           updateEgg(card, "card-egg", idx, progress.egg);
           updateCardMode(card, progress);
-          const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
-          if (Number(card.dataset.stage) !== correctStage) {
-            card.dataset.stage = String(correctStage);
-            const art = card.querySelector(".card-vehicle");
-            if (art) art.src = answerArtworkPath(idx,correctStage);
-          }
-          card.querySelector(".card-vehicle")?.classList.toggle("is-pre-friendship",!progress.friendly && correctStage === 2);
+          updateCardArtwork(card, idx, progress);
         }
       });
       sizeCollectionStage();
@@ -6793,6 +7127,7 @@
   }
   function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => openNormalCollectionAfterPhonicsReward()) {
     if (!Number.isInteger(vehicleIndex)) return;
+    takeSavedProgress();
     const progress = vehicleProgress(vehicleIndex);
     if (!progress.discovered) return;
     state.collectionClosing = true;
@@ -6813,7 +7148,7 @@
         return;
       }
       if (!questBonusSelectionDate || questBonusSelectionProfileId !== profileStore.getActiveProfileId()
-        || questBonusClaimedDate() === questBonusSelectionDate) return;
+        || questBonusClaimedDate() === questBonusSelectionDate) { leaveUnsavedBonus(); return; } // MQ-186: taken in another window
       questBonusClaimPendingDate = questBonusSelectionDate;
     }
     // The normal reward, incubator gains and quest claim share one progress commit.
@@ -6831,7 +7166,14 @@
       reward = gain.reward;
       roundTransaction.incubatorEarned = amounts.energy;
     }
-    incubatorRewards = commitRoundTransaction() || [];
+    try {
+      incubatorRewards = commitRoundTransaction() || [];
+    } catch (error) {
+      console.error("Reward could not be saved yet", error);
+      // A quest bonus can be taken again, so it is given back. Other rewards wait like a round.
+      if (questBonusSelecting || !roundTransaction) { leaveUnsavedBonus(); return; }
+      incubatorRewards = closeRoundUnsaved();
+    }
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
@@ -6866,6 +7208,7 @@
     stopCollectionTimer();
     state.collectionClosing = false;
     state.collectionUsed = true;
+    takeSavedProgress();
     seedPatrolCarForPhonicsRewardIfNeeded();
     state.collectionNewVehicleIndexes = new Set();
     state.resultStartProgress = state.rewardProgress.map((progress) => ({ ...progress }));
@@ -6896,6 +7239,7 @@
   let capsuleChoiceDeadline = 0;
   let capsuleCollectionRemainingMs = 0;
   let capsuleToastTimer = null;
+  let capsuleChargeEffect = null;
   function capsuleEligibleIndexes() {
     return collectionDisplayOrder.filter((index) => {
       const progress = vehicleProgress(index);
@@ -7005,7 +7349,7 @@
     return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function mountFusionScene(options, parent = $("app")) {
-    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, playerName:profileStore.getActiveProfile()?.displayName || "", doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
   }
   async function runFusionScene(scene) {
     setBackgroundMusicDucked(true);
@@ -7296,8 +7640,15 @@
     $("collection-item-count").textContent = String(count);
     $("collection-item-count").setAttribute("data-empty", String(count === 0));
     $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
-    $("collection-item-owned").textContent = "× " + count;
+    $("collection-item-owned").textContent = String(count);
+    // MQ-170: the numbers on the page are always what the capsule would give right now.
+    const level = currentPlayerLevel();
+    document.querySelectorAll("[data-capsule-amount]").forEach((node) => { node.textContent = String(window.MQEnergyCapsule.amount(level)); });
+    $("collection-item-rule").innerHTML = window.MQEnergyCapsule.ruleHtml(level);
     $("collection-item-use").disabled = !count || !capsuleEligibleIndexes().length;
+  }
+  function currentPlayerLevel() {
+    return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function clearCapsuleChoiceTimer() {
     if (capsuleChoiceTimer !== null) window.clearInterval(capsuleChoiceTimer);
@@ -7307,6 +7658,8 @@
     clearCapsuleChoiceTimer();
     if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
     capsuleToastTimer = null;
+    capsuleChargeEffect?.remove();
+    capsuleChargeEffect = null;
     $("collection-item-toast").hidden = true;
     capsuleSelecting = false;
     $("collection-screen").classList.remove("is-capsule-select");
@@ -7356,6 +7709,7 @@
   }
   function useCapsuleOnVehicle(index) {
     if (!capsuleSelecting) return;
+    takeSavedProgress();
     const eligible = capsuleEligibleIndexes();
     if (!eligible.length) { cancelCapsuleSelection(); return; }
     const chosen = index === null ? eligible[Math.floor(Math.random() * eligible.length)] : index;
@@ -7363,73 +7717,121 @@
     // Lock input before storage and progression updates, including timer callbacks.
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
+    const progressBefore = state.rewardProgress.map((entry) => ({ ...entry })), incubatorBefore = incubatorPending;
+    const from = document.querySelector("#collection-capsule-tray img").getBoundingClientRect();
+    const amount = window.MQEnergyCapsule.amount(currentPlayerLevel());
+    let result = null;
     try {
       if (!availableEnergyCapsuleCount()) throw new Error("capsule inventory empty");
       capsuleSpendPending = true;
       const progress = vehicleProgress(chosen);
-      const result = applyEnergyGain(progress, chosen, 20, { source: "energy_capsule" });
-      if (!result.reward) saveCollectionProgress();
+      const gain = applyEnergyGain(progress, chosen, amount, { source: "energy_capsule" });
+      if (!gain.reward) saveCollectionProgress();
       if (capsuleSpendPending) throw new Error("capsule change was not saved");
-      const toast = $("collection-item-toast");
-      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを20チャージ！";
-      toast.hidden = false;
+      result = gain;
       $("collection-item-dialog").hidden = true;
-      if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
-      capsuleToastTimer = window.setTimeout(() => {
-        toast.hidden = true;
-        capsuleToastTimer = null;
-        if (result.reward) {
-          // ShowReward already invokes playFanfareSound() for newly earned evolutions.
-          // Await the actual MP3 decoding so it cannot fall back to the short tone.
-          preloadFanfareSounds().then(() => showReward(result.reward, false, () => {
-            showScreen("collection-screen");
-            updateCapsuleHeader();
-            resumeCapsuleCollectionClock();
-          }));
-        } else {
-          resumeCapsuleCollectionClock();
-        }
-      }, 2000);
     } catch (error) {
       capsuleSpendPending = false;
       // Reload persistent progress if a write failed before it committed.
-      loadRewardProgress();
+      // MQ-174: a round that is not saved yet exists only in memory, so go back to that instead.
+      if (unsavedRound?.progress) {
+        state.rewardProgress = progressBefore;
+        incubatorPending = incubatorBefore;
+        syncCollectionFromRewardProgress();
+      } else loadRewardProgress();
       console.error("Energy capsule use failed", error);
       $("collection-item-status").textContent = "うまくつかえなかったよ。おうちの人にみせてね";
     } finally {
       finishCapsuleSelectionUi();
       $("collection-item-panel").hidden = false;
       updateCapsuleHeader();
-      // The normal clock resumes after the acquisition popup, not behind it.
-      // Refresh only the target's visible energy meter; other names never remount.
-      const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
-      if (chargedCard) {
-        const current = vehicleProgress(chosen);
-        const formStage = current.masterMedal ? 5 : Math.max(2, Math.min(5, current.stage));
-        chargedCard.dataset.stage = String(formStage);
-        const image = chargedCard.querySelector(".card-vehicle");
-        if (image) {
-          image.src = answerArtworkPath(chosen, formStage);
-          image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
-          image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
-        }
-        if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
-        updateCardMode(chargedCard, current);
-        const meter = chargedCard.querySelector(".collection-card-energy");
-        if (meter) {
-          const maxEnergy = requiredEnergyForProgress(current);
-          const fill = meter.querySelector("i");
-          meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
-          if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
-        }
+    }
+    if (result) playCapsuleCharge(chosen, amount, result.reward, from, progressBefore[chosen]);
+    else { refreshChargedCard(chosen); resumeCapsuleCollectionClock(); }
+  }
+  // MQ-170: the charge is already saved here. The capsule flies from the tray into the card, the
+  // meter fills, and only then an evolution is shown. The normal clock resumes after all of it.
+  function playCapsuleCharge(chosen, amount, reward, from, before) {
+    const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`), toast = $("collection-item-toast");
+    const { playCharge, burstMs, endMs } = window.MQEnergyCapsule, after = vehicleProgress(chosen);
+    const filled = (progress) => Math.min(1, activeEnergy(progress) / requiredEnergyForProgress(progress));
+    const movie = Boolean(reward) && reward.stage <= 5 && Boolean(window.AcquisitionMovie); // Later stages: egg, buddy and fusion.
+    const removeEffect = () => { capsuleChargeEffect?.remove(); capsuleChargeEffect = null; };
+    const glow = () => {
+      document.querySelectorAll("#collection-grid .is-capsule-charged").forEach((each) => each.classList.remove("is-capsule-charged"));
+      if (!card) return;
+      void card.offsetWidth;
+      card.classList.add("is-capsule-charged");
+    };
+    const later = (step, ms) => { capsuleToastTimer = window.setTimeout(() => { capsuleToastTimer = null; step(); }, ms); };
+    const finish = () => {
+      if (reward) {
+        // ShowReward already invokes playFanfareSound() for newly earned evolutions.
+        // Await the actual MP3 decoding so it cannot fall back to the short tone.
+        // The charge stays until the movie covers it, so the garage does not flash by in between.
+        // The other acquisitions put up their own full screen at once.
+        preloadFanfareSounds().then(() => {
+          showReward(reward, false, () => {
+            removeEffect();
+            refreshChargedCard(chosen);
+            showScreen("collection-screen");
+            updateCapsuleHeader();
+            resumeCapsuleCollectionClock();
+          }, removeEffect);
+          if (!movie) removeEffect();
+        });
+        return;
       }
-      if (chargedCard) {
-        chargedCard.classList.remove("is-capsule-charged");
-        void chargedCard.offsetWidth;
-        chargedCard.classList.add("is-capsule-charged");
-        window.setTimeout(() => chargedCard.classList.remove("is-capsule-charged"), 2000);
-      }
-      if (!capsuleToastTimer) resumeCapsuleCollectionClock();
+      removeEffect();
+      resumeCapsuleCollectionClock();
+    };
+    if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
+    capsuleChargeEffect = playCharge(from, {
+      amount, name:vehicles[chosen].nameJa,
+      // The same picture as the card: the egg or buddy, the new equipment over its shadowy robot, or the vehicle.
+      art:[[".card-egg"], [".card-super-robot-ghost", ".card-equipment-feature"], [".card-vehicle"]]
+        .map((names) => names.map((each) => card?.querySelector(each)?.src).filter(Boolean)).find((found) => found.length) || [],
+      gauge:{ from:filled(before), to:reward ? 1 : filled(after) }
+    });
+    if (!capsuleChargeEffect) {
+      // Reduced motion: the card glows and a message says what happened.
+      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
+      // Keep the message off the card: below it for the upper two rows, above it for the lower two.
+      toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
+      toast.hidden = false;
+      glow();
+      if (!reward) refreshChargedCard(chosen);
+      later(() => { toast.hidden = true; card?.classList.remove("is-capsule-charged"); finish(); }, 2000);
+      return;
+    }
+    if (movie) window.AcquisitionMovie.preload({ k:reward.stage, paths:acquisitionMoviePaths(chosen), index:chosen, context:audioContext, decode:decodeAudio });
+    playCapsuleChargeSound(false);
+    later(() => {
+      playCapsuleChargeSound(true);
+      // The charge ends with a cut straight back to the garage, where the charged card glows once.
+      later(() => { if (!reward) { refreshChargedCard(chosen); glow(); } finish(); }, endMs - burstMs);
+    }, burstMs);
+  }
+  function playCapsuleChargeSound(landed) {
+    try {
+      const ctx = audioContext();
+      window.MQEnergyCapsule.playSound(ctx, ctx.mqOutput, landed);
+    } catch (_) { /* Audio failure must never interrupt the charge. */ }
+  }
+  // Refresh only the charged card; the other names never remount.
+  function refreshChargedCard(chosen) {
+    const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
+    if (!chargedCard) return;
+    const current = vehicleProgress(chosen);
+    updateCardArtwork(chargedCard, chosen, current);
+    if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+    updateCardMode(chargedCard, current);
+    const meter = chargedCard.querySelector(".collection-card-energy");
+    if (meter) {
+      const maxEnergy = requiredEnergyForProgress(current);
+      const fill = meter.querySelector("i");
+      meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
+      if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
     }
   }
   let capsulePreviousCategory = "summary";
@@ -7443,11 +7845,13 @@
     // card needs a fresh render, avoiding a 20-card typography relayout.
     document.querySelectorAll("#collection-grid .collection-card").forEach((card) => {
       card.classList.remove("is-capsule-disabled");
+      card.querySelector(".card-bonus-remaining")?.remove();
       card.disabled = false;
       card.removeAttribute("aria-disabled");
     });
   }
   function startCapsuleSelection() {
+    window.MQEnergyCapsule.preload();
     if (capsuleSelecting || !state.collectionUsed || state.collectionClosing
       || state.collectionMode !== "browse"
       || !availableEnergyCapsuleCount()) return;
@@ -7486,6 +7890,7 @@
 
   async function openCollection({ showSessionMarkers = true, durationMs = normalCollectionDurationMs } = {}) {
     if (state.collectionUsed || state.collectionClosing) return;
+    takeSavedProgress();
     stopResultTimer();
     setCollectionPresentationMode("browse");
     state.collectionUsed = true;
@@ -7826,14 +8231,11 @@
     drag.ghost.style.top = y + "px";
   }
   function collectionDragPageDirection(x, y) {
-    const scene = $("collection-category-scene").getBoundingClientRect();
+    const element = $("collection-category-scene"), scene = element.getBoundingClientRect();
     if (y < scene.top || y > scene.bottom || x < scene.left || x > scene.right) return 0;
-    for (const [id, direction] of [["collection-series-prev", -1], ["collection-series-next", 1]]) {
-      const button = $(id);
-      if (button.hidden) continue;
-      const rect = button.getBoundingClientRect();
-      if (direction < 0 ? x <= rect.right : x >= rect.left) return direction;
-    }
+    const edge = parseFloat(getComputedStyle(element).getPropertyValue("--collection-drag-edge-width")) * scene.width / element.offsetWidth;
+    if (!$("collection-series-prev").hidden && x <= scene.left + edge) return -1;
+    if (!$("collection-series-next").hidden && x >= scene.right - edge) return 1;
     return 0;
   }
   function clearCollectionDropTarget(drag) {
@@ -8397,11 +8799,13 @@
     showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
-    if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
+    // MQ-170: choosing a vehicle for an energy capsule shows the same badge.
+    const capsule = capsuleSelecting && progress.friendly;
+    if (!progress.discovered || !(capsule || ((questBonusSelecting || timeEnergySelecting) && state.collectionMode === "phonics-reward-select"))) return "";
     const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
-    const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
+    const available = capsule ? window.MQEnergyCapsule.amount(currentPlayerLevel()) : timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
   }
   // One small medal per mode reached after the master medal, stacked from the top left.
@@ -8425,6 +8829,32 @@
     card.querySelector(".card-mode-medals")?.remove();
     card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
   }
+  function cardFormStage(progress) { return progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage)); }
+  // The picture on a garage card. Each form has its own images and scale, so a card that evolves needs all of this again,
+  // not only a new image address (MQ-188).
+  function cardArtwork(index, progress) {
+    const { discovered, masterMedal:complete } = progress, formStage = cardFormStage(progress);
+    if (!discovered) return `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
+    // Stage 5 summary: standalone equipment in front, with a transparent bust
+    // of its unequipped super robot behind. Master-medal cards keep their
+    // equipped robot and medal composition instead.
+    if (formStage === 5 && !complete) return `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(index)}" alt="" decoding="async">`;
+    const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
+    const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
+    const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(index)}" alt="" decoding="async">` : "";
+    return `${medal}<img class="card-vehicle ${formClass}${grayscaleClass}" src="${answerArtworkPath(index, formStage)}" alt="" decoding="async">`;
+  }
+  // Brings one mounted card to the vehicle's current form, exactly as a fresh render would draw it.
+  function updateCardArtwork(card, index, progress) {
+    const area = card.querySelector(".vehicle-area"), fresh = document.createElement("span");
+    fresh.innerHTML = cardArtwork(index, progress);
+    card.dataset.stage = String(cardFormStage(progress));
+    card.classList.toggle("complete", Boolean(progress.masterMedal));
+    card.setAttribute("aria-label", `${vehicles[index].nameJa}、進捗${cardFormStage(progress)}`);
+    // Unchanged pictures stay mounted, so they never blink.
+    const same = (image, other) => image.getAttribute("src") === other?.getAttribute("src") && image.className === other.className;
+    if (area && !(area.children.length === fresh.children.length && [...fresh.children].every((image, n) => same(image, area.children[n])))) area.replaceChildren(...fresh.children);
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -8432,22 +8862,10 @@
       const vehicle = vehicles[vehicleIndex];
       const progress = vehicleProgress(vehicle.index);
       const discovered = progress.discovered, complete = progress.masterMedal;
-      const formStage = complete ? 5 : Math.max(2, Math.min(5, progress.stage));
+      const formStage = cardFormStage(progress);
       const status = !discovered ? "" : !progress.friendly
         ? `<span class="collection-card-status collection-card-hearts" aria-label="なかよし ${progress.friendship} / 5">${[5,4,3,2,1].map((level) => `<i class="${level <= progress.friendship ? "is-earned" : ""}">♥</i>`).join("")}</span>`
         : `<span class="collection-card-status collection-card-energy" aria-label="エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}"><i style="height:${Math.min(100, activeEnergy(progress) / (requiredEnergyForProgress(progress)) * 100)}%"></i></span>`;
-      const artPath = discovered ? answerArtworkPath(vehicle.index, formStage) : vehicleArtworkPath(0);
-      const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
-      const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
-      const artwork = discovered ? `<img class="card-vehicle ${formClass}${grayscaleClass}" src="${artPath}" alt="" decoding="async">`
-        : `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
-      // Stage 5 summary: standalone equipment in front, with a transparent bust
-      // of its unequipped super robot behind. Master-medal cards keep their
-      // equipped robot and medal composition instead.
-      const equipmentComposition = discovered && formStage === 5 && !complete
-        ? `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(vehicle.index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(vehicle.index)}" alt="" decoding="async">`
-        : "";
-      const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(vehicle.index)}" alt="" decoding="async">` : "";
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
@@ -8456,7 +8874,7 @@
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
-        <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
+        <span class="card-garage"></span><span class="vehicle-area">${cardArtwork(vehicle.index, progress)}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
@@ -8663,8 +9081,8 @@
 
   // Opt-in BGM loss diagnostics. Only snapshots are recorded; playback behavior
   // is never modified. Entries survive a PWA refresh for later inspection.
-  const bgmDiagnosticPreferenceKey = "mq:bgm-loss-diagnostics-enabled-v1";
-  const bgmDiagnosticStorageKey = "mq:bgm-loss-diagnostics-log-v1";
+  const bgmDiagnosticPreferenceKey = window.MQStorageKeys.key.bgmDiagnosticsEnabled;
+  const bgmDiagnosticStorageKey = window.MQStorageKeys.key.bgmDiagnostics;
   let bgmDiagnosticsEnabled = false;
   let bgmDiagnostics = [];
   let bgmDiagnosticButton = null;
@@ -8947,7 +9365,7 @@
   }
   function backgroundMusicVolume(group = state.bgmGroup || state.desiredBgmGroup) {
     const track = bgmTrack(group);
-    if (!track) return 0;
+    if (!track || state.bgmSilent) return 0;
     return track.normalVolume * (state.bgmDucked ? bgmConfig.rewardDuckMultiplier : 1);
   }
   function bgmLoopBounds(buffer, group) {
@@ -9045,7 +9463,8 @@
     const gain = ensureBgmGain();
     cancelBgmGainAutomation(ctx, gain);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group), ctx.currentTime + bgmConfig.transitionDurationSeconds);
+    const opening = bgmTrack(group).opening || [[bgmConfig.transitionDurationSeconds, 1]];
+    for (const [seconds, level] of opening) gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group) * level, ctx.currentTime + seconds);
     const source = ctx.createBufferSource();
     const bounds = bgmLoopBounds(buffer, group);
     source.buffer = buffer;
@@ -9104,13 +9523,21 @@
       if (nextGroup && state.desiredBgmGroup === nextGroup && state.bgmEnabled) startBackgroundMusic(nextGroup);
     }, bgmConfig.transitionDurationSeconds * 1000);
   }
+  function glideBackgroundMusicVolume(timeConstant = 0.025) {
+    if (!state.bgmGain) return;
+    const ctx = audioContext();
+    state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+    state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, timeConstant);
+  }
   function setBackgroundMusicDucked(ducked) {
     state.bgmDucked = Boolean(ducked);
-    if (state.bgmGain) {
-      const ctx = audioContext();
-      state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
-      state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, 0.025);
-    }
+    glideBackgroundMusicVolume();
+  }
+  // The level-up music plays alone. The BGM keeps running at volume 0 and swells back afterwards.
+  function setBackgroundMusicSilent(silent) {
+    if (state.bgmSilent === silent) return;
+    state.bgmSilent = silent;
+    glideBackgroundMusicVolume(silent ? 0.025 : 0.5);
   }
   function canPlayBackgroundMusic(group = state.desiredBgmGroup) {
     if (document.getElementById("beast-fusion")) return false;
@@ -9183,6 +9610,15 @@
     })).then((buffers) => { state.fanfareSoundBuffers = buffers; return buffers; }).catch(() => { state.fanfareSoundsLoading = null; return []; });
     return state.fanfareSoundsLoading;
   }
+  let levelUpSound = null;
+  function loadLevelUpSound() {
+    levelUpSound ||= (async () => {
+      const response = await fetch("./assets/audio/level-up.mp3");
+      if (!response.ok) throw new Error("level-up.mp3");
+      return decodeAudio(audioContext(), await response.arrayBuffer());
+    })().catch(() => { levelUpSound = null; return null; });
+    return levelUpSound;
+  }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
   function playStartSound() { if (!state.startSound) preloadStartSound(); state.startSound.currentTime = 0; state.startSound.play().catch(() => {}); }
   function playIncubatorAchievementSound() {
@@ -9250,6 +9686,7 @@
     element.hidden = !message;
   }
   const levelSystem = window.MiqueLevelSystem;
+  const levelUpCelebration = window.MQLevelUpCelebration.create({ $, title: levelSystem.titleHtml });
   let pendingLevelCelebration = null;
   let levelFanfareDeferred = false;
   const showTopAvatar = window.MQPlayerAvatar.createView($("top-player-avatar"), window.MQAvatarBlink.createBlinker($("top-player-avatar-blink")));
@@ -9279,53 +9716,128 @@
     const awardNoticeCount = capsulesAdded || previousAward;
     const awardLabel = $("level-up-capsule-award");
     awardLabel.hidden = !awardNoticeCount;
-    awardLabel.textContent = awardNoticeCount ? "エネルギーカプセル +" + awardNoticeCount + " ゲット！" : "";
+    awardLabel.textContent = awardNoticeCount ? window.MQEnergyCapsule.awardText(awardNoticeCount) : "";
     if (previous === null) {
       profileStore.setLevelAcknowledged(current); // First install: existing points are baseline, not a new level-up.
       return;
     }
     if (current <= previous) return;
     pendingLevelCelebration = { previous, current, points: ledger.total, awardedCapsules: awardNoticeCount };
-    $("level-up-from").textContent = `レベル${previous}`;
-    $("level-up-to").textContent = `レベル${current}`;
-    $("level-up-old-title").innerHTML = levelSystem.titleHtml(previous);
-    $("level-up-new-title").innerHTML = levelSystem.titleHtml(current);
-    $("level-up-points-value").textContent = levelSystem.formatPoints(ledger.total);
+    levelUpCelebration.prepare({ previous, current, points: levelSystem.requiredPoints(current), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
-    if (!pendingLevelCelebration || qaProgressModeEnabled() || !$("level-up-overlay").hidden) return;
-    $("level-up-overlay").hidden = false;
+    if (!pendingLevelCelebration) return;
+    if ((qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
+    const celebration = pendingLevelCelebration, moving = levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
     levelFanfareDeferred = true;
-    preloadFanfareSounds().then(() => {
-      if (!pendingLevelCelebration || $("level-up-overlay").hidden) return;
-      try {
-        const context = audioContext();
-        if (context.state === "running") {
-          playFanfareSound();
-          levelFanfareDeferred = false;
-        } else {
-          context.resume().then(() => {
-            if (context.state === "running" && pendingLevelCelebration && !$("level-up-overlay").hidden && levelFanfareDeferred) {
-              playFanfareSound();
-              levelFanfareDeferred = false;
-            }
-          }).catch(() => {});
-        }
-      } catch (_) {}
-    });
+    setBackgroundMusicSilent(true);
+    playLevelCelebrationSounds(celebration, moving).catch(() => {});
+  }
+  // MQ-184: the special music follows the picture, and the fanfare greets the capsule.
+  async function playLevelCelebrationSounds(celebration, moving) {
+    const watching = () => pendingLevelCelebration === celebration && !$("level-up-overlay").hidden;
+    await moving;
+    const began = Date.now(), passed = () => Date.now() - began;
+    const buffer = await loadLevelUpSound(), context = audioContext();
+    if (context.state !== "running") await context.resume();
+    if (context.state !== "running" || !watching()) return;
+    levelFanfareDeferred = false;
+    // The BGM comes back once the music and the fanfare (up to 2.4 seconds) are over.
+    const fanfareMs = 2400, returnBgmAt = (ms) => window.setTimeout(() => { if (watching()) setBackgroundMusicSilent(false); }, Math.max(0, ms - passed()));
+    if (!buffer) { playFanfareSound(); returnBgmAt(passed() + fanfareMs); return; }
+    // When the sound could only start late, join the music where the picture is now.
+    const late = passed() / 1000;
+    if (late < buffer.duration) {
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = buffer; gain.gain.value = 0.32;
+      source.connect(gain).connect(context.mqOutput); source.start(0, late);
+      celebration.stopSound = () => source.stop();
+    }
+    const musicEnd = buffer.duration * 1000;
+    if (!celebration.awardedCapsules) { returnBgmAt(musicEnd); return; }
+    returnBgmAt(Math.max(musicEnd, Math.max(window.MQLevelUpCelebration.capsuleAt, passed()) + fanfareMs));
+    preloadFanfareSounds();
+    window.setTimeout(() => { if (watching()) playFanfareSound(); }, Math.max(0, window.MQLevelUpCelebration.capsuleAt - passed()));
+  }
+  // 開発者ツールの再生。画面と音は本番と同じで、レベル、ポイント、カプセルは記録しない。
+  function playLevelUpSample(level) {
+    if (pendingLevelCelebration) return;
+    closeAdminPanel();
+    $("level-up-capsule-award").hidden = false;
+    $("level-up-capsule-award").textContent = window.MQEnergyCapsule.awardText(1);
+    pendingLevelCelebration = { sample: true, current: level, awardedCapsules: 1 };
+    levelUpCelebration.prepare({ previous: level - 1, current: level, points: levelSystem.requiredPoints(level), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    openPendingLevelCelebration();
   }
   function closeLevelCelebration() {
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
+    const { sample, current, stopSound } = pendingLevelCelebration;
+    try { stopSound?.(); setBackgroundMusicSilent(false); } catch (_) {}
     try {
-      profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
+      // Another window may already have shown a higher level.
+      if (!sample && current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
-      $("level-up-overlay").hidden = true;
+      levelUpCelebration.close();
+      if (!sample) showCapsulePowerUp();
+      else if (current === window.MQEnergyCapsule.powerUpLevel) showCapsulePowerUp({ sampleLevel: current });
     } catch (error) { console.error("Level notice save failed",error); }
+  }
+  // MQ-170: from level 5 the energy capsule grows with the level. Each player is told
+  // once: on the top screen right after the level-up picture, or else on mode select
+  // after はじめる. Both follow a tap, so an iPad can already play the sounds.
+  // sampleLevel … a replay for developers. It is never written to the child's record.
+  function capsulePowerUpAllowed(sampleLevel, screen) {
+    if (activeScreenId() !== screen || !$("startup-loader")?.hidden || pendingLevelCelebration) return false;
+    if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden) || document.querySelector("dialog[open]")) return false;
+    if (sampleLevel) return true;
+    return Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
+      && currentPlayerLevel() >= window.MQEnergyCapsule.powerUpLevel && !profileStore.getCapsulePowerUpShownJst();
+  }
+  // One page of the notice: its parts come in one at a time with their sounds, the button last.
+  async function showCapsuleNewsPage(dialog, page) {
+    dialog.innerHTML = `${page.html}<button type="button" style="--at:${page.buttonAt}ms">${page.button}</button>`;
+    if (!dialog.open) dialog.showModal();
+    const button = dialog.querySelector("button"), calm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    button.focus();
+    // A hidden button cannot take the focus until it has come in.
+    button.onanimationend = () => button.focus();
+    const timers = calm ? [] : page.sounds.map(([at, kind, step]) => window.setTimeout(() => {
+      try {
+        const context = audioContext();
+        if (context.state === "running") window.MQEnergyCapsule.playNewsSound(context, context.mqOutput, kind, step);
+      } catch (_) { /* Audio failure must never interrupt the notice. */ }
+    }, at));
+    await waitIncubatorDialog(dialog);
+    timers.forEach((timer) => window.clearTimeout(timer));
+  }
+  async function showCapsulePowerUp({ sampleLevel = null, screen = "start-screen" } = {}) {
+    if (!capsulePowerUpAllowed(sampleLevel, screen)) return;
+    const profileId = profileStore.getActiveProfileId();
+    const dialog = document.createElement("dialog");
+    dialog.className = "collection-guide capsule-news";
+    dialog.setAttribute("aria-labelledby", "capsule-news-title");
+    document.body.append(dialog);
+    try {
+      const level = sampleLevel || currentPlayerLevel(), capsule = window.MQEnergyCapsule;
+      if (level >= capsule.giftLevel) { capsule.preload(); preloadFanfareSounds(); }
+      for (const page of capsule.newsPages(level)) await showCapsuleNewsPage(dialog, page);
+      // Closing the app halfway leaves it unread, so it comes again.
+      if (sampleLevel || profileId !== profileStore.getActiveProfileId()) return;
+      // Players already past level 5 also get one capsule, saved together with the read mark.
+      const gift = level >= capsule.giftLevel ? 1 : 0;
+      if (!profileStore.finishCapsulePowerUp(japanDateKey(), gift)) return;
+      if (audioContext().state === "running") playFanfareSound();
+      await showCapsuleNewsPage(dialog, capsule.giftPage);
+    } catch (error) { console.error("Capsule notice failed", error); }
+    finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
   }
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {
@@ -9364,6 +9876,7 @@
       button.setAttribute("aria-current", profile.profileId === activeId ? "true" : "false");
       button.addEventListener("click", () => {
         if (profile.profileId === activeId) { $("profile-manager-overlay").hidden = true; return; }
+        retryUnsavedRound();
         profileStore.setActiveProfile(profile.profileId);
         window.location.reload();
       });
@@ -9371,6 +9884,7 @@
     });
   }
   function openProfileManager() {
+    if (!windowStaysOpen()) return;
     renderProfileList();
     setProfileError($("profile-manager-error"), "");
     $("profile-manager-overlay").hidden = false;
@@ -9401,7 +9915,9 @@
     const rawTarget = Number(settings.dailyTargetCounts?.[settingsKey]);
     const hasStoredTarget = Number.isInteger(rawTarget);
     // Newly introduced modes must not silently add a daily requirement to existing children.
-    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test" || modeId === "english-talk-part1")
+    // (The two ids are modes that were merged into others: see mergedModeIds.)
+    const offUntilChosen = modeDefinitionById.has(modeId) ? modeDefinitionById.get(modeId).onFor !== "everyone" : ["dolch-part2-test", "dolch-part3-test"].includes(modeId);
+    const newModeUnconfigured = offUntilChosen
       && settings.enabledModes?.[settingsKey] === undefined;
     const target = hasStoredTarget
       ? Math.max(0, Math.min(9, rawTarget))
@@ -9413,11 +9929,13 @@
     return JSON.parse(JSON.stringify(settings || { enabledModes:{}, energyMultipliers:{}, dailyTargetCounts:{} }));
   }
 
+  let parentSettingsOpened = new Map(); // The text of each player's settings when the screen was opened.
   function initializeParentSettingsDrafts() {
     parentSettingsDrafts = new Map();
     profileStore.listProfiles().forEach((profile) => {
       parentSettingsDrafts.set(profile.profileId, cloneParentSettings(profileStore.getProfileLearningSettings(profile.profileId)));
     });
+    parentSettingsOpened = new Map([...parentSettingsDrafts].map(([profileId, settings]) => [profileId, JSON.stringify(settings)]));
   }
 
   function parentDraftForProfile(profileId) {
@@ -9583,7 +10101,10 @@
   }
 
   function saveParentSettings() {
+    // Only what was changed here: another window may have changed or deleted the other players.
+    const players = new Set(profileStore.listProfiles().map((profile) => profile.profileId));
     parentSettingsDrafts.forEach((settings, profileId) => {
+      if (!players.has(profileId) || JSON.stringify(settings) === parentSettingsOpened.get(profileId)) return;
       profileStore.setProfileLearningSettings(profileId, settings);
     });
     closeParentSettings();
@@ -9760,6 +10281,7 @@
   function initializeGameForActiveProfile() {
     if (gameInitialized) return;
     gameInitialized = true;
+    profileStore.bindActiveProfile();
     updateActiveProfileUi();
     const previewQaInitialVehicleIndex = seedPreviewQaProgressPreset();
     loadRewardProgress();
@@ -9834,6 +10356,7 @@
     phonicsYoutube.activeModeId = null;
     clearPhonicsIntroTimer();
     clearPhonicsCountdown();
+    if (activeScreenId() === "play-screen") recordMathQuit();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     endToStart();
@@ -9858,6 +10381,13 @@
     scheduleViewportOrientationRecovery("pageshow");
   });
   window.addEventListener("pageshow", scheduleCollectionStageSize);
+  // MQ-186: another window saved, or this one comes back (a sleeping page gets no "storage" event).
+  window.addEventListener("storage", (event) => {
+    if ([null, profileStore.keys.profiles, profileStore.keys.activeProfileId, profileStore.keys.qaState].includes(event.key)) followOtherWindows();
+  });
+  window.addEventListener("pageshow", followOtherWindows);
+  document.addEventListener("visibilitychange", followOtherWindows);
+  window.addEventListener("mique-startup-finished", followOtherWindows);
   window.addEventListener("pagehide", (event) => {
     recordViewportDiagnostic("pagehide", { persisted: Boolean(event.persisted) });
     // Do not stop/disconnect the BufferSource during iOS app handoff.
@@ -9896,12 +10426,12 @@
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
   $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen"));
-  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => modeLaunchers[mode.start](mode)));
+  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => { if (windowStaysOpen()) modeLaunchers[mode.start](mode); }));
   $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
   $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
   $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();
-    const mode = state.mode || "normal";
+    const mode = state.mode || defaultGameModeId;
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
     primeBackgroundMusicFromGesture("game"); beginRound(mode);
   });
@@ -9987,11 +10517,14 @@
       $("profile-manager-overlay").hidden = true;
     });
   });
-  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+  // Every mode, once a day (docs/master/learning/学習モード.md).
+  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.map(mode => mode.id) });
   window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
   window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();
+    // MQ-186: the first player was already made in another window.
+    if (profileStore.listProfiles().length) { window.location.reload(); return; }
     const name = $("profile-setup-name").value;
     try {
       if (profileStore.hasLegacyChildData()) profileStore.migrateLegacyProfile(name);
@@ -10007,6 +10540,7 @@
   $("profile-add-form").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
+      retryUnsavedRound();
       createNewPlayer($("profile-add-name").value);
       window.location.reload();
     } catch (error) {
@@ -10092,6 +10626,8 @@
   });
   document.addEventListener("visibilitychange", () => {
     recordViewportDiagnostic("visibilitychange", { hidden: document.hidden });
+    if (document.hidden) studyLog?.pause("hidden");
+    else studyLog?.resume("hidden");
     if (document.hidden) {
       suspendAudioForBackground("visibilitychange:hidden");
       pausePhonicsYoutubeForLifecycle();

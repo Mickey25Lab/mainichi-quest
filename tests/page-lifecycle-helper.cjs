@@ -17,7 +17,7 @@ function makeDevice({ now = START_TIME, store = {} } = {}) {
   const listeners = { window:new Map(), visualViewport:new Map() };
   const storage = new Map(Object.entries(store));
   const media = {};
-  let timerId = 0;
+  let timerId = 0, frameId = 0;
   const listen = (map) => (type, handler, options) => { if (!map.has(type)) map.set(type, []); map.get(type).push({ handler, options }); };
   const reload = spy();
   const window = {
@@ -29,9 +29,10 @@ function makeDevice({ now = START_TIME, store = {} } = {}) {
     clearTimeout:(id) => { timers.delete(id); },
     setInterval:(callback, delay) => { timers.set(++timerId, { callback, at:clock.now + delay, delay, every:delay }); return timerId; },
     clearInterval:(id) => { timers.delete(id); },
-    requestAnimationFrame:(callback) => { frames.push(callback); return frames.length; },
-    cancelAnimationFrame() {},
+    requestAnimationFrame:(callback) => { frames.push({ id:++frameId, callback }); return frameId; },
+    cancelAnimationFrame:(id) => { const at = frames.findIndex((entry) => entry.id === id); if (at >= 0) frames.splice(at, 1); },
     addEventListener:listen(listeners.window),
+    removeEventListener:(type, handler) => { listeners.window.set(type, (listeners.window.get(type) || []).filter((entry) => entry.handler !== handler)); },
     location:{ reload }
   };
   class HandDate extends Date {
@@ -51,14 +52,15 @@ function makeDevice({ now = START_TIME, store = {} } = {}) {
       const next = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
       if (!next) break;
       const [id, timer] = next;
-      clock.now = timer.at;
+      // A timer that is already late (the test held the page up) runs now, not in the past.
+      clock.now = Math.max(clock.now, timer.at);
       if (timer.every) timer.at += timer.every; else timers.delete(id);
       timer.callback();
     }
     clock.now = end;
   };
   // The browser paints one frame: what was asked for with requestAnimationFrame runs.
-  const frame = () => { const due = frames.splice(0); due.forEach((callback) => callback(clock.now)); return due.length; };
+  const frame = () => { const due = frames.splice(0); due.forEach((entry) => entry.callback(clock.now)); return due.length; };
   // The browser sends an event to the window (or to window.visualViewport).
   const send = (map) => (type, event = {}) => { const found = [...(map.get(type) || [])]; found.forEach(({ handler }) => handler({ type, ...event })); return found.length; };
   return {
@@ -89,6 +91,8 @@ function loadPageLifecycle({ entries, stop = [], spies = [], spyResult = () => u
   const take = namesReachedFrom(entries, [...stop, ...spies]);
   const make = () => {
     const device = makeDevice({ now, store });
+    device.window.MQVehicleMaster = require("../dist/scripts/vehicle-master.js"); // MQ-165: plain data app.js reads while it starts.
+    device.window.MQStorageKeys = require("../dist/scripts/storage-keys.js"); // MQ-176: the same.
     const recorders = Object.fromEntries(spies.map((name) => [name, spy(spyResult(name))]));
     return { window:device.window, Date:device.Date, localStorage:device.localStorage, navigator:{}, ...recorders, ...globals(device), __test:{ device, recorders } };
   };

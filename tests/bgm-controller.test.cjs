@@ -5,7 +5,6 @@ const path = require("node:path");
 const { loadBgm } = require("./bgm-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 
 // MQ-155: the real music code from app.js runs with a stand-in sound output
@@ -34,10 +33,11 @@ test("screen groups select the intended BGM through one controller", async () =>
 
 test("same-group transitions keep the active source and track changes crossfade it", async () => {
   await loadBgm({}, async (page) => {
-    // The first track fades in from silence over half a second and loops.
+    // MQ-187: the top music starts at half its level, and its quiet first 3 seconds are lifted before it settles at its normal level.
     const first = page.sources()[0];
     assert.equal(first.loop, true);
-    assert.deepEqual(page.gain().gain.changes.filter((change) => change[0] !== "cancel").slice(-2), [["set", 0.0001, page.in(0)], ["ramp", page.volume("heroic"), page.in(0.5)]]);
+    assert.deepEqual(page.gain().gain.changes.filter((change) => change[0] !== "cancel").slice(-5), [["set", 0.0001, page.in(0)], ["ramp", page.volume("heroic") * 0.5, page.in(0.005)],
+      ["ramp", page.volume("heroic") * 1.4, page.in(0.5)], ["ramp", page.volume("heroic") * 1.4, page.in(3)], ["ramp", page.volume("heroic"), page.in(4)]]);
     // Screens of the same group: the same source goes on, untouched.
     const fades = page.fades().length;
     await page.show("mode-select-screen");
@@ -59,6 +59,8 @@ test("same-group transitions keep the active source and track changes crossfade 
     assert.equal(first.stopped, true);
     assert.deepEqual(page.playing(), [page.file("collection")]);
     assert.equal(page.sources()[1].loop, true);
+    // The other tracks fade in from silence over half a second.
+    assert.deepEqual(page.gain().gain.changes.slice(-2), [["set", 0.0001, page.in(0)], ["ramp", page.volume("collection"), page.in(0.5)]]);
     assert.deepEqual(page.lastFade(), ["ramp", page.volume("collection"), page.in(0.5)]);
   });
 });
@@ -183,9 +185,21 @@ test("pagehide fades and suspends audio instead of abruptly stopping the BGM sou
   });
 });
 
-test("top screen has no BGM toggle and developer credit remains removed", () => {
-  assert.doesNotMatch(html, /id="top-bgm-toggle-button"/);
-  assert.doesNotMatch(html, /開発者: Papa, Chuppy and Minato/);
+test("top screen has no BGM toggle and developer credit remains removed", async () => {
+  // MQ-155: app.js wires its BGM switch at startup. The one on the play screen works; nothing
+  // that can be tapped on the top screen does the same.
+  await loadBgm({}, async (page) => {
+    const on = () => page.get("state").bgmEnabled, top = page.document.getElementById("start-screen");
+    page.document.getElementById("bgm-toggle-button").click();
+    assert.equal(on(), false);
+    page.document.getElementById("bgm-toggle-button").click();
+    assert.equal(on(), true);
+    const buttons = top.querySelectorAll("button");
+    assert.ok(buttons.length > 3);
+    for (const button of buttons) { button.click(); assert.equal(on(), true, button.id); }
+    assert.equal(/開発者|Chuppy|Minato/.test(top.textContent), false, "no credit line");
+  });
+  // Kept as text: a CSS rule for every button would restyle the whole app.
   assert.doesNotMatch(css, /(^|\n)button\s*\{/);
 });
 

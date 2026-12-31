@@ -42,32 +42,33 @@ test("the five-word mode uses fixed pitch 1.2 and has no selector", () => {
   assert.equal(page.has("phonics-words-pitch-control"), false);
 });
 
-test("all 52 alphabet letters use Andika except uppercase Q and lowercase t/y in Jost", () => {
+test("all 52 alphabet letters are drawn in one font that ships with the app", () => {
   const page = loadWordPage();
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   // The letters as the scripts put them on the page, one element per letter.
   const line = page.document.createElement("div");
   page.words.appendSpelledWord(line, letters, "phonics-words-glyph");
   assert.equal(line.children.map((glyph) => glyph.textContent).join(""), letters);
-  const exceptions = new Set(["Q", "t", "y"]);
-  let jost = 0, andika = 0;
-  for (const actual of line.children) {
-    const letter = actual.textContent;
-    if (exceptions.has(letter)) {
-      assert.match(actual.className, /is-jost$/, letter);
-      jost++;
-    } else {
-      assert.doesNotMatch(actual.className, /is-jost/, letter);
-      andika++;
-    }
-  }
-  assert.equal(jost, 3);
-  assert.equal(andika, 49);
-  // Both fonts are asked for by the one stylesheet the script adds to the page.
-  const stylesheets = page.document.head.children.filter((node) => node.tagName === "LINK").map((link) => link.href);
-  assert.equal(stylesheets.length, 1);
-  assert.match(stylesheets[0], /family=Andika:wght@700&family=Jost:wght@700/);
-  assert.match(source, /\.phonics-words-letter\.is-jost,\.phonics-words-glyph\.is-jost\{font-family:"Jost"/);
+  // MQ-166: no letter is sent to a second font.
+  assert.deepEqual([...new Set(line.children.map((glyph) => glyph.className))], ["phonics-words-glyph"]);
+  // Nothing is fetched from another site, and the font comes with its licence.
+  assert.equal(page.document.head.children.filter((node) => node.tagName === "LINK").length, 0);
+  const css = page.document.head.children.find((node) => node.tagName === "STYLE").textContent;
+  const file = css.match(/@font-face\{font-family:"Mique English";src:url\("([^"]+)"\)/)[1];
+  const dist = path.resolve(__dirname, "../dist");
+  assert.equal(fs.readFileSync(path.resolve(dist, file)).subarray(0, 4).toString(), "wOF2");
+  assert.match(fs.readFileSync(path.resolve(dist, file.replace(".woff2", "-OFL.txt")), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/);
+});
+
+test("the five-word mode opens only after its letters can be drawn", async () => {
+  const page = loadWordPage({ fonts:"manual" });
+  let ready = false;
+  void page.words.start({ onComplete() {}, onQuit() {} }).then(() => { ready = true; });
+  await page.flush();
+  assert.deepEqual(page.fontLoads.map((load) => load.spec), ['700 128px "Mique English"']);
+  assert.equal(ready, false);
+  await page.releaseFonts();
+  assert.equal(ready, true);
 });
 
 test("five-word mode letters use the shared font mapping", () => {
@@ -83,6 +84,7 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
   assert.equal(top.label, "いちばん上");
   assert.equal(top.meaning, "いちばん<ruby>上<rt>うえ</rt></ruby>");
   assert.doesNotMatch(JSON.stringify(top), /こま/);
+  // Kept as text: what is drawn in the picture file itself.
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/top.svg"), "utf8");
   assert.match(svg, /<svg[\s>]/);
   assert.match(svg, /<title[^>]*>山のてっぺん<\/title>/);
@@ -91,7 +93,6 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
 });
 
 test("mode selection and parent settings share the same definitions, with no duplicate 14-word label", () => {
-  const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
   // MQ-155: turn every mode on and read the names the child really sees. Each
   // button's title and detail must be the table's label and detail, and the
   // buttons carry no name of their own before the table is applied.
@@ -107,10 +108,10 @@ test("mode selection and parent settings share the same definitions, with no dup
   const choiceNames = [...markup.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
   assert.equal(choiceNames.length, definitions.length, "every child mode title should be sourced from parentModeDefinitions");
   assert.ok(choiceNames.every(m => m[1] === ""), "no hardcoded child mode title is permitted");
-  assert.doesNotMatch(html, /14 words/);
 });
 
 test("NEST eggs have strong gray outlines and a gray crack mark", () => {
+  // Kept as text: what is drawn in the picture file itself.
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/nest.svg"), "utf8");
   const eggs = [...svg.matchAll(/<ellipse[^>]*fill="#fcf5db"[^>]*>/g)];
   assert.equal(eggs.length, 3);

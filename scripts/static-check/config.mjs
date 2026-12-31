@@ -13,10 +13,10 @@ export const crossFileGlobals = Object.freeze([
   // dist/index.html のインラインスクリプト
   "__startupStylesReady", "__modeFontStylesReady", "__resolveModeFontStyles",
   // dist/scripts/*.js
-  "AcquisitionMovie", "answerArtMetrics", "MQAvatarBlink", "MQLevelUpNotice", "MQPlayerAvatar", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
-  "MQCharacterInfo", "MQCharge", "MQCollectionPlayer", "MQDolchTest", "MQEnglishTalk", "MQEnglishTalkArt", "MQEnglishVoice",
-  "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQPhonicsWords",
-  "MQProfileStorage", "MQSaveFailureNotice", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",
+  "AcquisitionMovie", "MQAvatarBlink", "MQLevelUpCelebration", "MQLevelUpNotice", "MQPlayerAvatar", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
+  "MQCharacterInfo", "MQCharge", "MQCollectionPlayer", "MQDolchTest", "MQEnergyCapsule", "MQEnglishTalk", "MQEnglishTalkArt", "MQEnglishVoice",
+  "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQLearningRecords", "MQPhonicsWords",
+  "MQProfileStorage", "MQSaveFailureNotice", "MQSaveVersionGuard", "MQStorageKeys", "MQVehicleMaster", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",
   // dist/app.js
   "MQCreatePlayer", "MQRefreshTopPlayer",
   // YouTube IFrame API が呼び出す関数（dist/app.js が定義する）

@@ -5,6 +5,7 @@ const path = require("node:path");
 const { runApp, plain } = require("./app-runtime-helper.cjs");
 const { loadPlayPanel, columnQuestion, twoDigitQuestion, questionMaker, sweepingRandom, standardLayout } = require("./play-panel-helper.cjs");
 
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(__dirname, "../dist/styles.css"), "utf8");
 
 // MQ-155 (step 3): the review of a wrong answer is checked by playing it.
@@ -327,11 +328,11 @@ test("subtraction review explains borrowing across an original zero only", async
     panel.elapse(500);
     assert.deepEqual([bubbles(panel), highlighted(panel)], [[], [false, false]]);
   });
-  // Only subtraction explains borrowing: the same numbers in another column mode get no hint.
+  // Only ひき算ひっ算 explains borrowing: the same numbers in the one-line subtraction get no hint.
   await loadPlayPanel({}, async (panel) => {
     standardLayout(panel);
-    await panel.start("multiplication", [columnQuestion("subtraction", 503, 315, 188, "s1"), columnQuestion("subtraction", 83, 47, 36, "s2")]);
-    panel.press(9, 8, 1);
+    await panel.start("subtraction2", [columnQuestion("basic-subtraction", 503, 315, 188, "s1"), columnQuestion("basic-subtraction", 83, 47, 36, "s2")]);
+    panel.press(1, 8, 9);
     assert.ok(el(panel, "question-answer-card").classList.contains("wrong"));
     panel.elapse(500);
     assert.deepEqual([bubbles(panel), highlighted(panel)], [[], [false, false, false]]);

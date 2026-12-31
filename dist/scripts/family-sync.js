@@ -1,19 +1,14 @@
 /* 子どもの記録をクラウドに控え、新しい端末に引き継ぐ。画面は family-account.js が担当する。
-   子ども1人につき、使える端末は1台。端末の保存を主とし、おかしいときは消さずに止める。 */
+   子ども1人につき、使える端末は1台。端末の保存を主とする。
+   端末とクラウドが食い違ったら、だれにも聞かずに「ポイントが多い方」の記録にする（MQ-167）。負けた方も消さずに控える。 */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.MQFamilySync = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const STATE_KEY = "mq-family:sync-v1";
-  const BACKUP_PREFIX = "mq-family:backup-v1:";
-  const ADOPT_BACKUP_PREFIX = "mq-family:adopt-backup-v1:";
-  const DOLCH_PARTS = ["", ".part2", ".part3"];
-  const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
+  const { WORD_PARTS, key: storageKey } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
   const STOPS = ["save_conflict", "save_decreased"];
-
-  const dolchKey = (profileId, part) => `mq.dolch-test.v1.${encodeURIComponent(profileId)}${part}`;
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   function parse(raw) { try { return JSON.parse(raw); } catch { return null; } }
 
@@ -28,6 +23,24 @@
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
     b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+
+  // MQ-167：どちらの記録を残すかを決める数字。サーバー（saves.mjs の readProfile）と同じ数え方にする。
+  // ポイントは累計で、増える一方。同じなら獲得の件数、それも同じなら育成状況の件数で比べる。
+  const count = (value) => (Array.isArray(value) ? value.length : 0);
+  function amounts(profile) {
+    const total = profile?.pointLedger?.total;
+    return [
+      Number.isSafeInteger(total) && total > 0 ? total : 0,
+      count(profile?.acquisitionHistory),
+      count(profile?.progress?.rewardProgressPhase1) + count(profile?.collection?.stages)
+    ];
+  }
+  // 端末のほうが多いときだけ true。全部同じなら、クラウドを残す。
+  function deviceHasMore(device, cloud) {
+    const mine = amounts(device), theirs = amounts(cloud);
+    const index = mine.findIndex((value, i) => value !== theirs[i]);
+    return index >= 0 && mine[index] > theirs[index];
   }
 
   // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
@@ -45,44 +58,61 @@
     return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: (key) => map.delete(key) };
   }
 
-  function createFamilySync({ storage, createStore, readLinks, api, now = Date.now }) {
+  function createFamilySync({ storage, createStore, readLinks, api: request, now = Date.now, onNewerSave = () => {} }) {
     const store = createStore(storage);
     let running = null;
 
+    // MQ-168：クラウドの記録が、この版より新しい版のアプリで書かれていたら、受け取らず、上書きもしない。
+    // 新しい版は、保存の形を変えたときから deviceRecords.schemaVersion に番号を入れて送る（番号がなければ今の形）。
+    async function api(method, path, body) {
+      const result = await request(method, path, body);
+      const version = result?.save?.profile?.deviceRecords?.schemaVersion;
+      if (Number.isSafeInteger(version) && version > store.schemaVersion) {
+        onNewerSave();
+        throw Object.assign(new Error("cloud save was written by a newer app"), { code: "newer_save" });
+      }
+      return result;
+    }
+
     function readState() {
-      const state = parse(storage.getItem(STATE_KEY));
+      const state = parse(storage.getItem(storageKey.familySync));
       return state?.schemaVersion === 1 && isObject(state.users) ? state.users : {};
     }
     const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, ...readState()[userId] });
     function setUserState(userId, value) {
-      setItem(storage, "setUserState", STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
+      setItem(storage, "setUserState", storageKey.familySync, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
 
-    // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、のりものの希望）も含める。
+    // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、学習の記録、のりものの希望）も含める。
     function snapshot(userId, from = storage, fromStore = store, profileId = readLinks()[userId]) {
       const profile = fromStore.listProfiles().find((item) => item.profileId === profileId);
       if (!profile) return null;
       delete profile.displayName;
       const dolch = {};
-      for (const part of DOLCH_PARTS) {
-        const history = parse(from.getItem(dolchKey(profileId, part)));
+      for (const part of WORD_PARTS) {
+        const history = parse(from.getItem(storageKey.wordHistory(profileId, part)));
         if (isObject(history)) dolch[part || "part1"] = history;
       }
-      const requests = parse(from.getItem(VEHICLE_REQUESTS_KEY));
+      // 記録がないうちは項目を作らない（前から控えてある内容を、変わったとみなさないため）。
+      const learningRecords = parse(from.getItem(storageKey.learningRecords(profileId)));
+      const requests = parse(from.getItem(storageKey.vehicleRequests));
       const vehicleRequests = Array.isArray(requests) ? requests.filter((row) => row?.profileId === profileId) : [];
-      return { ...profile, deviceRecords: { dolch, vehicleRequests } };
+      // 今の形（1）では番号を送らない。送る内容を変えず、前から控えてある内容を「変わった」とみなさないため。
+      const version = store.schemaVersion > 1 ? { schemaVersion: store.schemaVersion } : {};
+      return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(learningRecords) ? { learningRecords } : {}), ...version } };
     }
 
     function restore(profile, to, toStore, displayName) {
       const { deviceRecords, ...rest } = profile;
-      for (const part of DOLCH_PARTS) {
+      for (const part of WORD_PARTS) {
         const history = deviceRecords?.dolch?.[part || "part1"];
-        if (isObject(history)) setItem(to, "restoreDolch", dolchKey(profile.profileId, part), JSON.stringify(history));
+        if (isObject(history)) setItem(to, "restoreDolch", storageKey.wordHistory(profile.profileId, part), JSON.stringify(history));
       }
+      if (isObject(deviceRecords?.learningRecords)) setItem(to, "restoreLearningRecords", storageKey.learningRecords(profile.profileId), JSON.stringify(deviceRecords.learningRecords));
       if (Array.isArray(deviceRecords?.vehicleRequests)) {
-        const rows = parse(to.getItem(VEHICLE_REQUESTS_KEY)) ?? [];
+        const rows = parse(to.getItem(storageKey.vehicleRequests)) ?? [];
         const others = rows.filter((row) => row?.profileId !== profile.profileId);
-        setItem(to, "restoreVehicleRequests", VEHICLE_REQUESTS_KEY, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
+        setItem(to, "restoreVehicleRequests", storageKey.vehicleRequests, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
       }
       toStore.putProfile({ ...rest, displayName });
     }
@@ -100,6 +130,7 @@
       delete copy.progress.recentVehicles;
       delete copy.progress.openingMovieLastPlayedJst;
       delete copy.progress.collectionGuideLastShownJst;
+      delete copy.progress.capsulePowerUpShownJst;
       return { core: digest(JSON.stringify(copy)), mission };
     }
     // 日付が変わって「今日のミッション」が空に戻っただけなら、変わっていない。
@@ -123,15 +154,48 @@
       setUserState(userId, { ...current, version: saved.version, savedAt: saved.savedAt, sent: [], stopped: null, moved: false });
     }
 
-    async function send(userId) {
+    // over は、クラウドの今の版（over.version）に、端末の記録を重ねて保存するときに渡す。
+    async function send(userId, over = null) {
       const profile = snapshot(userId);
       const current = marks(profile);
       const state = userState(userId);
       // 応答が届かなくても、次に「自分が送った版」だと分かるように、送る前に書き留める。
       setUserState(userId, { ...state, sent: [...state.sent, current].slice(-10) });
-      const { save } = await api("PUT", `users/${userId}/save`, { baseVersion: state.version, profile });
+      const { save } = await api("PUT", `users/${userId}/save`, over
+        ? { baseVersion: over.version, acceptDecrease: true, profile }
+        : { baseVersion: state.version, profile });
       accept(userId, save, current);
       return "saved";
+    }
+
+    // サーバーが保存を止めた（code）あと。端末とクラウドを比べ、多い方の記録にする。
+    async function settle(userId, code) {
+      const { save } = await api("GET", `users/${userId}/save`);
+      const latest = userState(userId);
+      const profile = snapshot(userId);
+      const mine = marks(profile);
+      if (save) {
+        const cloud = marksOfSave(userId, save);
+        if (sameMarks(cloud, mine)) { accept(userId, save, mine); return "saved"; }
+        if (code === "save_conflict" && latest.sent.some((item) => sameMarks(item, cloud))) {
+          setUserState(userId, { ...latest, ...cloud, version: save.version, savedAt: save.savedAt, sent: [] });
+          return send(userId);
+        }
+        // クラウドのほうが多い。遊んでいる途中では入れ替えない。トップ画面で takeCloud が入れ替えるまで待つ。
+        if (!deviceHasMore(profile, save.profile)) {
+          if (latest.stopped !== code) setUserState(userId, { ...latest, stopped: code });
+          return "stopped";
+        }
+      }
+      // 端末のほうが多い。クラウドの今の版は履歴に残したまま、端末の記録を新しい版として保存する。
+      try {
+        return await send(userId, { version: save?.version ?? 0 });
+      } catch (error) {
+        if (!STOPS.includes(error.code)) throw error;
+        // 比べてから保存するまでの間にクラウドが変わった。次の機会に比べ直す。
+        setUserState(userId, { ...userState(userId), stopped: error.code });
+        return "stopped";
+      }
     }
 
     async function saveUser(userId) {
@@ -139,26 +203,37 @@
       if (!profile || isPaused(profile.profileId)) return "skipped";
       const state = userState(userId);
       if (state.moved) return "moved";
-      if (state.stopped) return "stopped";
-      if (!isDirty(marks(profile), state)) return "current";
       try {
-        return await send(userId);
+        // 止まっている間は送らずに比べ直す（遊んで端末のほうが多くなっていれば、ここで再開する）。
+        if (state.stopped) return await settle(userId, state.stopped);
+        if (!isDirty(marks(profile), state)) return "current";
+        try {
+          return await send(userId);
+        } catch (error) {
+          if (!STOPS.includes(error.code)) throw error;
+          return await settle(userId, error.code);
+        }
       } catch (error) {
         if (error.code === "moved") { setMoved(userId, true); return "moved"; }
-        if (!STOPS.includes(error.code)) throw error;
-        const { save } = await api("GET", `users/${userId}/save`);
-        const cloud = marksOfSave(userId, save);
-        const latest = userState(userId);
-        const mine = marks(snapshot(userId));
-        if (sameMarks(cloud, mine)) { accept(userId, save, mine); return "saved"; }
-        if (error.code === "save_conflict" && latest.sent.some((item) => sameMarks(item, cloud))) {
-          setUserState(userId, { ...latest, ...cloud, version: save.version, savedAt: save.savedAt, sent: [] });
-          return send(userId);
-        }
-        // 記録が減った、など。どちらの記録も変えずに止め、問い合わせてもらう。
-        setUserState(userId, { ...latest, stopped: error.code });
-        return "stopped";
+        throw error;
       }
+    }
+
+    // 止まっていて、クラウドのほうが多い子の記録を、クラウドの記録に入れ替える。入れ替えたら true。
+    // 画面が古い記録を持ったままにならないよう、呼ぶ側はトップ画面でだけ呼び、true なら読み込み直す。
+    async function takeCloudRecord(userId) {
+      if (!userState(userId).stopped || userState(userId).moved) return false;
+      const before = snapshot(userId);
+      if (!before || isPaused(before.profileId)) return false;
+      const { displayName } = store.listProfiles().find((item) => item.profileId === before.profileId);
+      const { save } = await api("GET", `users/${userId}/save`);
+      // クラウドに記録がない、または端末のほうが多くなった。入れ替えず、次の保存で端末の記録を送る。
+      if (!save || deviceHasMore(before, save.profile)) return false;
+      // 端末の記録は、入れ替える前に控える。控えられなければ、入れ替えない。
+      setItem(storage, "takeCloudBackup", storageKey.familyBackup(userId), JSON.stringify({ savedAt: now(), profile: before }));
+      restore(save.profile, storage, store, displayName);
+      accept(userId, save, marks(snapshot(userId)));
+      return true;
     }
 
     function setMoved(userId, moved) {
@@ -179,7 +254,7 @@
       const profile = snapshot(userId, storage, store, profileId);
       if (!profile) throw new Error("profile not found");
       if (isPaused(profileId)) throw Object.assign(new Error("paused"), { code: "paused" });
-      const backupKey = ADOPT_BACKUP_PREFIX + profileId;
+      const backupKey = storageKey.familyAdoptBackup(profileId);
       if (storage.getItem(backupKey) === null) {
         const stored = parse(storage.getItem(store.keys.profiles)).profiles.find((item) => item?.profileId === profileId);
         setItem(storage, "adoptBackup", backupKey, JSON.stringify({ savedAt: now(), profile: { ...stored, deviceRecords: profile.deviceRecords } }));
@@ -201,6 +276,7 @@
     return {
       adopt: (userId, profileId, link) => exclusive(() => adoptProfile(userId, profileId, link)),
       save: (userId) => exclusive(() => saveUser(userId)),
+      takeCloud: (userId) => exclusive(() => takeCloudRecord(userId)),
       setMoved,
       status(userId) {
         const { savedAt, stopped, moved } = userState(userId);
@@ -209,7 +285,8 @@
       hasChanges(userId) {
         const profile = snapshot(userId);
         const state = userState(userId);
-        return Boolean(profile) && !isPaused(profile.profileId) && !state.stopped && !state.moved && isDirty(marks(profile), state);
+        // 止まっている間も「することがある」と答える（比べ直して、多い方で再開するため）。
+        return Boolean(profile) && !isPaused(profile.profileId) && !state.moved && (Boolean(state.stopped) || isDirty(marks(profile), state));
       },
 
       // この端末で遊ぶようにする。クラウドに記録があればその続きから、なければ新しい記録を先に控えてから始める。
@@ -230,7 +307,7 @@
           return;
         }
         // 前にこの端末で遊んでいた記録は、置き換える前に控える。
-        if (before) setItem(storage, "moveHereBackup", BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile: before }));
+        if (before) setItem(storage, "moveHereBackup", storageKey.familyBackup(userId), JSON.stringify({ savedAt: now(), profile: before }));
         restore(save.profile, storage, store, nickname);
         link(save.profile.profileId);
         accept(userId, save, marks(snapshot(userId)));

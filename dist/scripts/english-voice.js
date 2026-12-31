@@ -102,7 +102,7 @@
     utterance.volume = 1;
     const voice = window.speechSynthesis.getVoices().find(v => v.lang.toLowerCase().replace("_", "-") === lang.toLowerCase());
     if (voice) utterance.voice = voice;
-    utterance.onstart = onstart || null;
+    utterance.onstart = onstart ? () => onstart() : null;
     utterance.onend = onend || null;
     utterance.onerror = onerror || null;
     window.speechSynthesis.speak(utterance);
@@ -123,8 +123,9 @@
     node.start();
     // iPadで再生の終わりが通知されなくても、ボタンが押せないまま止まらないようにする。
     timer = window.setTimeout(finish, buffer.duration * 1000 + 3000);
-    onstart?.();
+    onstart?.(buffer.duration * 1000);
   }
+  // 収録した音声なら、onstart に音の長さ（ミリ秒）を渡す。端末の読み上げでは長さが分からない。
   // japanese に意味の文字を渡すと、その言葉の日本語を読む。clip を渡すと、その場所の音声を鳴らす。
   // 1回だけ読み上げる。前の読み上げは止める。stop() の後は、どの通知も呼ばない。
   function speak(text, handlers = {}) {

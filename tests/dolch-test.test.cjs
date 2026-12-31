@@ -4,7 +4,6 @@ const { startOf, loadModeSelect, tapStarts, shownModes } = require("./mode-selec
 const { loadWordPage, WORD_SCRIPTS } = require("./word-page-helper.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const html = fs.readFileSync(path.resolve(__dirname,"../dist/index.html"),"utf8");
 const css = fs.readFileSync(path.resolve(__dirname,"../dist/scripts/dolch-test.css"),"utf8");
 
 // MQ-155 (step 4): what the test does is checked by running the real scripts on a stand-in page
@@ -21,7 +20,6 @@ test("reading and test are one mode per part, with no separate test entry",async
   assert.deepEqual(tapStarts("dolch-basic"), ["startWordLessonMode", "dolch-basic"], "must pass mode ID, not PointerEvent");
   assert.deepEqual(loadModeSelect().definitions.map(mode => mode.id).filter(id => /^dolch-[a-z0-9]+-test$/.test(id)), []);
   assert.deepEqual(loadModeSelect().buttons.map(button => button.mode).filter(id => /^dolch-[a-z0-9]+-test$/.test(id)), []);
-  assert.doesNotMatch(html,/data-mode="dolch-[a-z0-9]+-test"/);
   // The page's own scripts, run in the page's order, give a lesson that hands over to the test.
   const h = loadWordPage({ scripts:[...WORD_SCRIPTS, "scripts/word-lesson.js"], fonts:"manual" }), shownScreens = [];
   void h.lesson.start({ part:"part1", profileId:"kid", today:"2026-01-05", show:screen => shownScreens.push(screen), onComplete(){}, onQuit(){}, sample:{ rounds:3, testFirstOn:"sample" } });
@@ -241,8 +239,8 @@ test("the cards and the word in focus are built letter by letter; the screen has
   // Spelling card: small letters above capitals.
   const cat = h.card("CAT");
   assert.deepEqual(cat.children.map(node => [node.className,texts(node)]),[["dt-lower","cat"],["dt-upper","CAT"]]);
-  // Q, t and y are drawn in the second alphabet font.
-  assert.deepEqual(cat.children[0].children.map(glyph => glyph.className),["dt-glyph","dt-glyph","dt-glyph dt-jost"]);
+  // MQ-166: every letter is drawn in the same font.
+  assert.deepEqual(cat.children[0].children.map(glyph => glyph.className),["dt-glyph","dt-glyph","dt-glyph"]);
   assert.deepEqual(cat.children[1].children.map(glyph => glyph.className),["dt-glyph","dt-glyph","dt-glyph"]);
   const first = h.asked();
   h.answer(first);await h.advance();
@@ -263,7 +261,7 @@ test("the cards and the word in focus are built letter by letter; the screen has
 
 test("Part 1 and Part 3 wait for exact fonts and complete meaning artwork before displaying",async()=>{
   for (const part of ["part1","part3"]) {
-    const h = loadWordPage({ fonts:"manual", stylesheet:"manual", pictures:"manual" }), list = h.vocabulary(part);
+    const h = loadWordPage({ fonts:"manual", pictures:"manual" }), list = h.vocabulary(part);
     let ready = false;
     void h.start("fonts",part).then(() => { ready = true; });
     await h.flush();
@@ -271,12 +269,9 @@ test("Part 1 and Part 3 wait for exact fonts and complete meaning artwork before
     const japanese = h.fontLoads.filter(load => load.spec.includes("Noto Sans JP"));
     assert.deepEqual(japanese.map(load => load.spec),['800 29px "Noto Sans JP"','600 11px "Noto Sans JP"']);
     for (const load of japanese) for (const item of list) assert.ok(load.text.includes(item.meaning.replace(/<[^>]*>/g,"")),item.word);
-    assert.equal(h.fontLoads.length,2,"the alphabet fonts wait for their stylesheet");
-    await h.loadStylesheets();
-    const alphabet = h.fontLoads.slice(2);
-    assert.deepEqual(alphabet.map(load => load.spec),['700 60px "Andika"','700 26px "Andika"','700 56px "Andika"','700 60px "Jost"','700 26px "Jost"']);
-    for (const load of alphabet.slice(0,3)) for (const item of list) assert.ok(load.text.includes(item.word) && load.text.includes(item.word.toLowerCase()),item.word);
-    assert.deepEqual(alphabet.slice(3).map(load => load.text),["Q t y","Q t y"]);
+    const alphabet = h.fontLoads.filter(load => !japanese.includes(load));
+    assert.deepEqual(alphabet.map(load => load.spec),['700 128px "Mique English"']);
+    for (const load of alphabet) for (const item of list) assert.ok(load.text.includes(item.word) && load.text.includes(item.word.toLowerCase()),item.word);
     assert.equal(ready,false,"start() is not ready before the fonts are");
     // One picture per word is fetched and decoded ahead of the meaning step.
     assert.deepEqual(sorted(h.images.map(image => image.src)),sorted(list.map(item => "./assets/ui/phonics-words/"+item.word.toLowerCase()+".svg")));

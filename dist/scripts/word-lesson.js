@@ -1,16 +1,18 @@
 // えいごのことば（MQ-77）：お手本を聞いてまねする練習と、テストを1つのモードにまとめる。
-// 1〜3回目：全部の言葉を3回ずつまねする。
+// 1〜3回目：全部の言葉を3回ずつまねし、最後に日本語の意味を聞く。
 // 4回目から：1回ずつまねしてテストし、間違えた言葉だけをもう一度まねする。その次は、前のテストで間違えた言葉を3回にする。
 // 英語も意味も間違い1つ以内が2日続いた後：テストから始め、その後で全部を発音する。全問正解が2日続いたら卒業（Kimi決定、2026-12-29）。
 // 回は、最後まで終えた回数で数える。1日に2回すれば、2日目にテストが始まる。
-// 記録は、テスト履歴（mq.dolch-test.v1.…）に追記する。過去の記録は変更しない。
+// 記録は、テスト履歴（MQDolchTest.historyKey）に追記する。過去の記録は変更しない。
 (() => {
   "use strict";
   const imitationRounds = 3, fullRepeats = 3, lightRepeats = 1;
   // テストから始める段階に進める間違いの数（英語・意味それぞれ）と、卒業できる間違いの数。
   const advanceMistakes = 1, graduateMistakes = 0;
   // 声の間は英会話モード（MQ-22、Kimi決定）に合わせる。最初の声は、端末の音声出力が起きるまで待つ。
-  const wakeMs = 1200, leadMs = 600, meaningMs = 500, repeatMs = 600, imitateMs = 2000;
+  const wakeMs = 1200, leadMs = 600, imitateMs = 2000;
+  // まねし終えてから日本語の声までと、日本語の後に次の言葉へ移るまで。日本語をまねしても、次の英語と重ならない（MQ-192）。
+  const meaningMs = 500, afterMeaningMs = 900;
   // 押されなくても先へ進むまでの時間（Kimi決定、2026-12-29）。
   const testAutoMs = 5000, practiceAutoMs = 10000;
   const get = id => document.getElementById(id);
@@ -27,7 +29,7 @@
     const testFirst = Boolean(history.lesson?.testFirstOn);
     const testing = testFirst || (history.lesson?.rounds || 0) >= imitationRounds;
     const missed = new Set(testing && !testFirst ? missedWords(lessonRuns(history).at(-1)) : []);
-    return { testing, testFirst, step:word => !testing ? { repeats:fullRepeats, intro:true }
+    return { testing, testFirst, step:word => !testing ? { repeats:fullRepeats, japanese:true }
       : missed.has(word) ? { repeats:fullRepeats, note:"まえに まちがえたよ" } : { repeats:lightRepeats } };
   }
   // 同じ段階のテストで、基準を満たした日が何日続いたか（最大2）。同じ日に何回しても1日と数える。
@@ -79,12 +81,9 @@
     window.MQPhonicsWords.appendSpelledWord(node, word, "phonics-words-glyph");
     return node;
   }
-  // 「まねしてね」は、最初の英語と日本語が終わり、1回目の声が始まるときに出す（Kimi決定、2026-12-29）。
-  // 次の言葉に移るまでは出したままにする。最初の英語と日本語がない言葉では、ずっと出す。
-  // 子どもの番だけ、しゃべっている顔の口が動く。
-  function showGuide(on) { get("word-lesson-guide").className = "word-lesson-guide" + (on ? "" : " is-waiting"); }
-  // 日本語の意味は、日本語の声が始まるときに出す。日本語の声がない言葉では、最初から出す（MQ-138）。
+  // 日本語の意味は、最後に日本語の声が始まるときに出す。日本語の声がない言葉では、最初から出す（MQ-138、MQ-192）。
   function showMeaning(on) { get("word-lesson-meaning").className = on ? "" : "is-waiting"; }
+  // 「まねしてね」は出したままにし、子どもの番だけ、しゃべっている顔の口が動く。
   function childTurn(on) { get("word-lesson-cue").className = "word-lesson-cue" + (on ? " is-turn" : ""); }
   function showAction(label) {
     get("word-lesson-action").textContent = label || "";
@@ -108,7 +107,7 @@
   function showWord(delay = leadMs) {
     const { word, meaning, label } = round.words[round.index];
     round.done = 0;
-    Object.assign(round, { intro:false, note:"" }, round.step(word));
+    Object.assign(round, { japanese:false, note:"" }, round.step(word));
     get("word-lesson-note").textContent = round.note;
     get("word-lesson-note").hidden = !round.note;
     get("word-lesson-count").textContent = (round.index + 1) + " / " + round.words.length;
@@ -143,26 +142,33 @@
       });
     }, delay);
   }
-  // まず英語、日本語の意味の順に聞かせる。その後、英語をまねする時間をくり返す。
-  // 4回目からは意味を覚えているので、すぐにまねする。テストから始める段階で間違えた言葉だけ、また聞かせる（Kimi決定、2026-12-29）。
+  // 英語を聞くとすぐにまねするので、最初の英語から子どもの番を続け、日本語の声と文字は最後に1回だけ出す（Kimi決定、2026-12-31）。
+  // 4回目からは意味を覚えているので、日本語の声はない。テストから始める段階で間違えた言葉だけ、また最後に聞かせる。
   function present(delay) {
     round.done = 0;
     renderDots();
-    showGuide(!round.intro);
-    showMeaning(!round.intro);
-    if (!round.intro) { repeat(delay, 1); return; }
-    say(delay, present, null, {}, () =>
-      say(meaningMs, present, () => showMeaning(true), { japanese:round.words[round.index].label }, () => repeat(repeatMs, 1)));
+    showMeaning(!round.japanese);
+    repeat(delay, 1);
   }
   function repeat(delay, count) {
-    say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); showGuide(true); }, {}, () => {
+    say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); }, {}, () => {
       childTurn(true);
       later(() => {
-        if (count < round.repeats) repeat(0, count + 1);
-        else if (++round.index < round.words.length) showWord();
-        else finishRound();
+        if (count < round.repeats) { repeat(0, count + 1); return; }
+        // MQ-109：まねした言葉と回数。
+        lesson.log?.note({ problem:round.words[round.index].word, answer:count, outcome:"p" });
+        if (round.japanese) tellMeaning(meaningMs);
+        else nextWord();
       }, imitateMs);
     });
+  }
+  function tellMeaning(delay) {
+    say(delay, tellMeaning, () => showMeaning(true), { japanese:round.words[round.index].label }, () => later(nextWord, afterMeaningMs));
+  }
+  function nextWord() {
+    lesson.log?.mark();
+    if (++round.index < round.words.length) showWord();
+    else finishRound();
   }
   function hold() {
     if (round?.state !== "playing") return;
@@ -187,6 +193,7 @@
     round = { words, step, onFinish, index:0, done:0, repeats:0, state:"playing", images:lesson.images };
     prepareVoice(words);
     keepAwake(true);
+    lesson.log?.mark();
     showWord(wakeMs);
   }
   function offerTest() {
@@ -210,9 +217,11 @@
     const mine = lesson, { testFirst } = mine.plan;
     mine.stage = "test";
     const ready = window.MQDolchTest.start({
-      part:mine.part, profileId:mine.profileId, day:mine.record ? mine.today : undefined, record:mine.record, testFirst, leadMs:wait,
+      part:mine.part, profileId:mine.profileId, day:mine.record ? mine.today : undefined, record:mine.record, testFirst, leadMs:wait, log:mine.log,
       onResult(run) {
         mine.missed = missedWords(run);
+        // 英語と意味を合わせた、1回で正解した数。
+        mine.result = { correct:run.english + run.meaning, total:mine.words.length * 2, seconds:run.seconds };
         const days = clearedDays(mine.record ? window.MQDolchTest.readHistory(mine.profileId, mine.part) : { runs:[] }, run);
         if (days === 2) updateLesson(saved => { const key = testFirst ? "graduatedOn" : "testFirstOn"; saved[key] = saved[key] || mine.today; });
         const graduated = testFirst && (days === 2 || (mine.record && isGraduated(mine.profileId, mine.part)));
@@ -235,7 +244,7 @@
         mine.stage = "imitate";
         mine.show("word-lesson-screen");
         imitate(testFirst ? mine.words : mine.words.filter(item => again(item.word)),
-          word => again(word) ? { repeats:fullRepeats, intro:testFirst, note:"さっき まちがえたよ" } : { repeats:lightRepeats }, complete);
+          word => again(word) ? { repeats:fullRepeats, japanese:testFirst, note:"さっき まちがえたよ" } : { repeats:lightRepeats }, complete);
       },
       onQuitRequest:mine.onQuitRequest,
       onQuit:quit
@@ -245,9 +254,9 @@
   function complete() {
     updateLesson(saved => { saved.rounds++; });
     window.MQEnglishVoice.keepOpen(false);
-    const { onComplete } = lesson;
+    const { onComplete, result } = lesson;
     lesson = null;
-    onComplete();
+    onComplete(result);
   }
   function quit() {
     if (!lesson) return;
@@ -287,7 +296,7 @@
   }
   // sample は確認用の進み具合（{ rounds, testFirstOn }）。指定すると記録を残さない。
   // show(id) は画面の切り替え。開始は begin() まで待ち、背景と絵がそろってから声を出す。
-  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, sample = null, onJump = null }) {
+  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, sample = null, onJump = null, log = null }) {
     silence();
     round = null;
     const words = window.MQPhonicsWords.shuffle(vocabularyFor(part));
@@ -299,7 +308,7 @@
       image.src = "./assets/ui/phonics-words/" + word.toLowerCase() + ".svg";
       return [word, image];
     }));
-    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, onJump, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
+    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, onJump, log, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
     prepareVoice(words);
     window.MQEnglishVoice.keepOpen(true);
     return prepareArtwork(words);

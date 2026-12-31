@@ -5,26 +5,27 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  const { key: storageKey } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
   const SCHEMA_VERSION = 1;
   const MIGRATION_VERSION = 1;
   const keys = Object.freeze({
-    profiles: "warizan-robot:profiles-v1",
-    activeProfileId: "warizan-robot:active-profile-id-v1",
-    migration: "warizan-robot:profile-migration-v1",
-    qaState: "warizan-robot:profile-qa-state-v1"
+    profiles: storageKey.profiles,
+    activeProfileId: storageKey.activeProfileId,
+    migration: storageKey.migration,
+    qaState: storageKey.qaState
   });
   const legacyKeys = Object.freeze({
-    bestTime: "warizan-robot:best-time-ms",
-    collection: "warizan-robot:vehicle-collection-v1",
-    recentVehicles: "warizan-robot:recent-vehicles-v1",
-    history: "warizan-robot:history",
-    ranking: "warizan-robot:ranking",
-    topCollectionLastUsedJst: "warizan-robot:top-collection-last-used-jst",
-    rewardProgressPhase1: "warizan-robot:reward-progress-phase1-v1"
+    bestTime: storageKey.legacyBestTime,
+    collection: storageKey.legacyCollection,
+    recentVehicles: storageKey.legacyRecentVehicles,
+    history: storageKey.legacyHistory,
+    ranking: storageKey.legacyRanking,
+    topCollectionLastUsedJst: storageKey.legacyTopCollectionLastUsedJst,
+    rewardProgressPhase1: storageKey.legacyRewardProgressPhase1
   });
 
   // MQ-154：保存の失敗を記録する。画面には何も出さず、子どもの名前・学習の内容は書かない。
-  const SAVE_FAILURE_STORAGE_KEY = "mq-001:save-failure-diagnostics-v1";
+  const SAVE_FAILURE_STORAGE_KEY = storageKey.saveFailures;
   const SAVE_FAILURE_LIMIT = 20;
   let saveFailureDiagnostics = [];
   function keepLastSaveFailures(list) {
@@ -202,6 +203,7 @@
         topCollectionLastUsedJst: null,
         openingMovieLastPlayedJst: null,
         collectionGuideLastShownJst: null,
+        capsulePowerUpShownJst: null,
         dailyMission: { date: null, completedCounts: {} },
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
@@ -283,6 +285,7 @@
     profile.progress.topCollectionLastUsedJst = typeof value.progress?.topCollectionLastUsedJst === "string" ? value.progress.topCollectionLastUsedJst : null;
     profile.progress.openingMovieLastPlayedJst = typeof value.progress?.openingMovieLastPlayedJst === "string" ? value.progress.openingMovieLastPlayedJst : null;
     profile.progress.collectionGuideLastShownJst = typeof value.progress?.collectionGuideLastShownJst === "string" ? value.progress.collectionGuideLastShownJst : null;
+    profile.progress.capsulePowerUpShownJst = typeof value.progress?.capsulePowerUpShownJst === "string" ? value.progress.capsulePowerUpShownJst : null;
     profile.progress.questBonusClaimDate = typeof value.progress?.questBonusClaimDate === "string" ? value.progress.questBonusClaimDate : null;
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
@@ -313,6 +316,14 @@
     keepUnknownFields(value.progress, profile.progress);
     keepUnknownFields(value.bestRecords, profile.bestRecords);
     return keepUnknownFields(value, profile);
+  }
+
+  // MQ-168：保存が、この版より新しい版のアプリで書かれたものかどうか。
+  // 新しい版が保存の形を変えたあと、端末に残っていた古い版が読み違えたまま保存し直して、記録を壊すのを防ぐ。
+  // 新しければ、この版は保存に書き込まない。番号のない保存・今の番号の保存・壊れた保存は、これまでどおり扱う。
+  function isNewerSave(storage) {
+    const version = parseJson(storage.getItem(keys.profiles), {})?.schemaVersion;
+    return Number.isSafeInteger(version) && version > SCHEMA_VERSION;
   }
 
   function createProfileStorage(storage, options = {}) {
@@ -364,6 +375,8 @@
     }
 
     function writeRegistry(registry) {
+      // MQ-168：新しい版の保存には書き込まない（失敗の記録にも残さない。保存領域の問題ではないため）。
+      if (isNewerSave(storage)) throw Object.assign(new Error("save was written by a newer app"), { code: "newer_save" });
       setStoredItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
     }
 
@@ -371,14 +384,27 @@
       return clone(readRegistry().profiles);
     }
 
+    // MQ-186：この画面（タブ・ウィンドウ）で遊んでいるプレイヤー。決めた後は、別の画面がプレイヤーを
+    // 切り替えても、この部品の「選択中」は変わらない。画面が覚えている記録を、別の子に保存しないため。
+    let boundProfileId = null;
+    function bindActiveProfile() {
+      boundProfileId = null;
+      boundProfileId = ensureActiveProfile();
+      return boundProfileId;
+    }
+    // 端末で選ばれているプレイヤーが、この画面のプレイヤーのままか。別の画面で切り替えた・消したときは false。
+    function isBoundProfileSelected() {
+      return boundProfileId === null || storage.getItem(keys.activeProfileId) === boundProfileId;
+    }
+
     function getActiveProfileId() {
-      const id = storage.getItem(keys.activeProfileId);
+      const id = boundProfileId ?? storage.getItem(keys.activeProfileId);
       return id && readRegistry().profiles.some((profile) => profile.profileId === id) ? id : null;
     }
 
     function ensureActiveProfile() {
       const existing = getActiveProfileId();
-      if (existing) return existing;
+      if (existing || boundProfileId) return existing;
       const first = readRegistry().profiles[0];
       if (!first) return null;
       setStoredItem(keys.activeProfileId, first.profileId);
@@ -752,6 +778,19 @@
     function setOpeningMovieLastPlayedJst(value) { return mutateActiveProfile((profile) => { profile.progress.openingMovieLastPlayedJst = value ? String(value) : null; }); }
     function getCollectionGuideLastShownJst() { return getActiveProfile()?.progress.collectionGuideLastShownJst ?? null; }
     function setCollectionGuideLastShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.collectionGuideLastShownJst = value ? String(value) : null; }); }
+    function getCapsulePowerUpShownJst() { return getActiveProfile()?.progress.capsulePowerUpShownJst ?? null; }
+    // お知らせを見た印と、プレゼントのカプセルを、いっしょに1回だけ保存する。ふえた数を返す。
+    function finishCapsulePowerUp(date, gift) {
+      let added = 0;
+      mutateActiveProfile((profile) => {
+        if (profile.progress.capsulePowerUpShownJst) return;
+        profile.progress.capsulePowerUpShownJst = String(date);
+        added = Math.min(99 - profile.energyCapsuleCount, gift);
+        profile.energyCapsuleCount += added;
+      });
+      return added;
+    }
+    function setCapsulePowerUpShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.capsulePowerUpShownJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
     function getDailyMission() {
       const mission = getActiveProfile()?.progress.dailyMission;
@@ -858,7 +897,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, capsulePowerUpShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -887,8 +926,8 @@
     }
 
     const api = withSaveOperationNames({
-      keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
-      listProfiles, getActiveProfileId, ensureActiveProfile, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
+      keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION, isNewerSave: () => isNewerSave(storage),
+      listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
@@ -899,6 +938,7 @@
       getProgressSnapshot, restoreProgressSnapshot,
       getRecentVehicles, setRecentVehicles, getBestTime, setBestTime,
       getTopCollectionLastUsedJst, setTopCollectionLastUsedJst, getCollectionGuideLastShownJst, setCollectionGuideLastShownJst,
+      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst, finishCapsulePowerUp,
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,
@@ -912,5 +952,5 @@
     return api;
   }
 
-  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
+  return { createProfileStorage, isNewerSave, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });

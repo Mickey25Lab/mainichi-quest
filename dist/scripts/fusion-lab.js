@@ -1,4 +1,5 @@
-// MQ-80: rules for the fusion lab crystal. One light a day, seven days in a row.
+// MQ-80: rules for the fusion lab crystal. Five quest days in a row: one colour a day,
+// and the fifth day lights the three that are left, so "lights" goes 0, 1, 2, 3, 4, 7.
 // This file only calculates; saving and drawing live in app.js and fusion-lab-scene.js.
 (function (root, factory) {
   const api = factory();
@@ -8,6 +9,7 @@
   "use strict";
   const REQUIRED_LEVEL = 10;
   const FULL = 7;
+  const DAYS = 5;
 
   const isDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
   function previousDate(date) {
@@ -15,10 +17,12 @@
     day.setUTCDate(day.getUTCDate() - 1);
     return day.toISOString().slice(0, 10);
   }
+  // Five or more quest days make a full crystal (saves from the seven-day rule may hold 5 or 6).
+  const filled = (lights) => lights >= DAYS ? FULL : Math.max(0, lights);
   // Saves from before this feature have no value, and read as "not invited yet".
   function normalize(value) {
     const invited = value?.invited === true;
-    const lights = invited && Number.isInteger(value.lights) ? Math.max(0, Math.min(FULL, value.lights)) : 0;
+    const lights = invited && Number.isInteger(value.lights) ? filled(value.lights) : 0;
     const lastLightDate = lights > 0 && isDate(value.lastLightDate) ? value.lastLightDate : null;
     return { invited, lights: lastLightDate ? lights : 0, lastLightDate };
   }
@@ -40,7 +44,8 @@
     if (!state.invited || !isDate(today) || state.lights === FULL) return null;
     if (state.lastLightDate && state.lastLightDate >= today) return null;
     const from = view(state, today).lights;
-    return { from, to: from + 1, state: { invited: true, lights: from + 1, lastLightDate: today } };
+    const to = filled(from + 1);
+    return { from, to, state: { invited: true, lights: to, lastLightDate: today } };
   }
   // The professor has told the child about the lost lights; do not repeat it next time.
   function acknowledgeLoss(value, today) {
@@ -49,9 +54,9 @@
   function qaScenario(key, today) {
     if (key === "fusion-lab-invite") return normalize(null);
     if (key === "fusion-lab-lost") return { invited: true, lights: 4, lastLightDate: previousDate(previousDate(today)) };
-    const lights = Number(/^fusion-lab-([0-7])$/.exec(key)?.[1] ?? NaN);
+    const lights = Number(/^fusion-lab-([0-47])$/.exec(key)?.[1] ?? NaN);
     if (Number.isNaN(lights)) throw new Error("unknown fusion lab QA scenario");
     return { invited: true, lights, lastLightDate: lights ? previousDate(today) : null };
   }
-  return { REQUIRED_LEVEL, FULL, normalize, canInvite, invite, view, light, acknowledgeLoss, qaScenario };
+  return { REQUIRED_LEVEL, FULL, DAYS, normalize, canInvite, invite, view, light, acknowledgeLoss, qaScenario };
 });

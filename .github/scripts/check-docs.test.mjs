@@ -62,18 +62,31 @@ test("進化に必要なエネルギーが、アプリと同じ", () => {
 
 test("車種とレア度と抽選の重みが、アプリと同じ", () => {
   const rarity = constant("rarityConfig", "{", "}");
-  const vehicles = evaluate(`([${between(app, "const vehicles = [", "].map(", "vehicles")}])`);
-  const order = constant("collectionDisplayOrder", "[", "]");
+  // 車種の正本は dist/scripts/vehicle-master.js（MQ-165）。
+  const { vehicles, displayOrder: order } = require(path.join(root, "dist/scripts/vehicle-master.js"));
   const doc = master("game/車種マスタ.md");
   assert.deepEqual(table(doc, "内部キー", "表示名", "車種数").map((row) => [row[0].replaceAll("`", ""), row[1], row[2], ...row.slice(3).map(Number)]),
-    Object.entries(rarity).map(([key, value]) => [key, value.label, value.stars, vehicles.filter((vehicle) => vehicle[5] === key).length, value.weight, value.fivePlusWeight]));
+    Object.entries(rarity).map(([key, value]) => [key, value.label, value.stars, vehicles.filter((vehicle) => vehicle.rarity === key).length, value.weight, value.fivePlusWeight]));
   assert.deepEqual(table(doc, "車種ID", "表示順", "日本語名").map((row) => row.slice(0, 7)),
     vehicles.map((vehicle, index) => {
-      const { label, stars, weight, fivePlusWeight } = rarity[vehicle[5]];
-      return [String(index + 1).padStart(2, "0"), String(order.indexOf(index) + 1), vehicle[0], vehicle[1], label, stars, `${weight}／${fivePlusWeight}`];
+      const { label, stars, weight, fivePlusWeight } = rarity[vehicle.rarity];
+      return [vehicle.number, String(order.indexOf(index) + 1), vehicle.nameEn, vehicle.nameJa, label, stars, `${weight}／${fivePlusWeight}`];
     }));
   assert.deepEqual(table(master("game/報酬体系.md"), "レアリティ", "車種数").map((row) => row.slice(2).map(Number)),
     Object.values(rarity).map((value) => [value.weight, value.fivePlusWeight]));
+});
+
+test("車種マスタ.md のスペシャル装備名と画像の名前が、アプリと同じ", () => {
+  const { vehicles } = require(path.join(root, "dist/scripts/vehicle-master.js"));
+  const doc = master("game/車種マスタ.md");
+  // 装備名は、子どもに見せるキャラクター紹介の題名（dist/scripts/character-info.js）が動作上の正本。
+  const info = {};
+  vm.runInNewContext(read("dist/scripts/character-info.js"), { window: info, Object });
+  assert.deepEqual(table(doc, "車種ID", "表示順", "日本語名").map((row) => row[7]),
+    vehicles.map((vehicle) => info.MQCharacterInfo[`${vehicle.index}:equipment`].title));
+  const title = (vehicle) => `${vehicle.number}_${vehicle.nameEn.replaceAll(" ", "_")}`;
+  assert.deepEqual(table(doc, "ID", "slug", "Title basename").map((row) => row.map((cell) => cell.replaceAll("`", ""))),
+    vehicles.map((vehicle) => [vehicle.number, vehicle.stem, title(vehicle)]));
 });
 
 test("レベルと称号が、アプリと同じ", () => {
@@ -98,8 +111,8 @@ test("ボーナスの量と時間が、アプリと同じ", () => {
   const phonics = master("learning/フォニックス.md");
   for (const value of [normal, low]) assert.ok(phonics.includes(`「なかよし +${value.friendship}」または「エネルギー +${value.energy}」`), "フォニックス.md の成長量");
 
-  const capsule = app.match(/applyEnergyGain\(progress, chosen, (\d+), \{ source: "energy_capsule" \}\)/)?.[1];
-  assert.ok(capsule && master("game/アイテム.md").includes(`エネルギーを **${capsule}** 加える`), "エネルギーカプセルの量");
+  const capsule = require(path.join(root, "dist/scripts/energy-capsule.js"));
+  assert.deepEqual(table(master("game/アイテム.md"), "使った時のレベル", "たまるエネルギー").map((row) => row.map(number)), [1, 4, 5, 14, 30, 50].map((level) => [level, capsule.amount(level)]), "エネルギーカプセルの量");
 });
 
 test("インキュベーターの条件が、アプリと同じ", () => {
