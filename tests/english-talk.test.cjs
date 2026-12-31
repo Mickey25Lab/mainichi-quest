@@ -102,7 +102,7 @@ test("Japanese never starts right after English, so it cannot cover a child who 
 test("the child is told to answer by voice twice, and by the same chime every time", () => {
   const h = harness(), steps = [...h.api.build("talk")], turns = steps.filter(x => x.label === "きみの ばん！");
   assert.deepEqual(turns.map(x => x.chime), Array(4).fill("talk/your-turn"));
-  assert.deepEqual(steps.filter(x => x.label && x.label !== "きみの ばん！").map(x => x.chime), Array(4).fill(undefined), "the chime means only: your turn to answer");
+  assert.deepEqual(steps.filter(x => x.label && x.label !== "きみの ばん！").map(x => x.chime), Array(6).fill(undefined), "the chime means only: your turn to answer");
   assert.deepEqual(steps.filter(x => x.clip === "talk/n-answer").map(x => x.on), [0, 1]);
   h.control.lengths = { "talk/your-turn":600, "talk/n-answer":1000, "english/hello":800 };
   h.begin();
@@ -147,6 +147,32 @@ test("the check-only button appears only when asked for, and goes straight to th
   assert.deepEqual([h.counts.complete, notes.length], [1, 0]);
 });
 
+test("the check-only arrow moves one place forward at a time, works with the back arrow, and leaves no record", () => {
+  const h = harness(), notes = [], log = { note:x => notes.push(x), mark() {} }, skip = () => h.get("english-talk-skip");
+  h.begin({ log });
+  h.run(5100);
+  assert.equal(skip().hidden, true, "never shown to children");
+  h.api.quit();
+  h.begin({ log, canJump:true });
+  assert.equal(skip().hidden, false);
+  const heard = [];
+  skip().click(); h.run(1300); heard.push(h.clips().at(-1));
+  for (let i = 0; i < 15; i++) { skip().click(); h.run(600); heard.push(h.clips().at(-1)); }
+  assert.deepEqual(heard, ["talk/hello", "talk/hello-boy", "talk/good-morning", "talk/good-morning-boy", "talk/how-are-you", "talk/im-great-boy", "talk/n-all",
+    "talk/nice-to-meet-you", "talk/nice-to-meet-you-too-boy", "talk/n-talk", "english/hello", "english/good-morning", "english/how-are-you", "talk/n-more", "english/nice-to-meet-you", heard.at(-1)]);
+  assert.match(heard.at(-1), /^english\/(good-job|great|you-did-it|nice-work)$/);
+  assert.equal(skip().hidden, true, "nothing after the last screen");
+  h.get("english-talk-back").click(); h.run(100);
+  assert.deepEqual([h.clips().at(-1), skip().hidden], ["english/nice-to-meet-you", false]);
+  // 止まっているときは音の準備を待ってから鳴らす。やめる確認中は動かない。
+  h.listeners.blur(); skip().click(); h.run(1300);
+  assert.match(h.clips().at(-1), /^english\/(good-job|great|you-did-it|nice-work)$/);
+  h.get("english-talk-back").click(); h.run(100); h.get("english-talk-quit").click(); skip().click(); h.run(60000);
+  assert.equal(h.clips().at(-1), "english/nice-to-meet-you");
+  h.api.resume(); h.run(600000);
+  assert.deepEqual([h.counts.complete, notes.length], [1, 0]);
+});
+
 test("the app offers the check-only button only in the preview", () => {
   for (const preview of [false, true]) {
     const starts = [], lesson = { start(options) { starts.push(options); return Promise.resolve(); }, begin() {}, quit() {} };
@@ -178,11 +204,12 @@ test("in the conversation the child answers, hears the right pronunciation and s
   const { api } = harness();
   const steps = api.build("talk", 0, [0, 0, 2]), names = kinds(steps);
   assert.deepEqual(names.slice(0, 10), ["talk/n-talk", 800, "english/hello", 2100, "talk/n-answer", 300, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
-  assert.equal(names.filter(x => x === "まねしてみよう！").length, 4);
+  assert.equal(names.filter(x => x === "まねしてみよう！").length, 6);
   assert.deepEqual(Array.from(steps.filter(x => x.label).slice(0, 2), x => x.ms), [4000, 2500]);
   const from = names.indexOf("english/how-are-you"), to = names.indexOf("english/nice-to-meet-you");
   assert.deepEqual(names.slice(from + 3, to), ["english/not-so-good-boy", "まねしてみよう！", 800, "talk/n-more",
-    800, "talk/im-great-boy", 2100, "english/im-great-boy", 2000, "talk/im-good-boy", 2100, "english/im-good-boy", 3500]);
+    800, "talk/im-great-boy", 2100, "english/im-great-boy", "まねしてみよう！", 800, "talk/im-good-boy", 2100, "english/im-good-boy", "まねしてみよう！", 1000]);
+  assert.deepEqual(Array.from(steps.filter(x => x.stage === "all" && x.label), x => [x.card, x.ms]), [[0, 2500], [1, 2500]], "each other answer lights its own card while the child repeats it");
 });
 
 test("without any tap the lesson starts, picks the leftmost answer, and completes once", () => {

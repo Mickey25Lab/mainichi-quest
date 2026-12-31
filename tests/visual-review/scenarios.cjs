@@ -992,6 +992,7 @@ module.exports = [
     await until("まねしてみよう！","talk-imitate");
     await until("talk/n-more","talk-card");
     await until("talk/im-good-boy","talk-other-answers");
+    await until("まねしてみよう！","talk-other-imitate");
     await finish();
     await snap("done-first-vehicles");
     await page.locator("#english-talk-action").click();

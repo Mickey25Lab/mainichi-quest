@@ -27,7 +27,7 @@
 
   /* ---- 間の長さ（ミリ秒）と回数 ---- */
   const waits = {
-    ask:800, card:800, after:3500,
+    ask:800, card:800,
     pick:500,    // カードを押してから、男の子の声まで
     echo:2000,   // 英語を聞いた子どもが、すぐ声に出せる間。次の日本語と重ねない
     wait:2500,   // まねする時間
@@ -73,8 +73,10 @@
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
       order(q, picked).slice(1).map((card, at) => {
         const more = { stage:"all", card };
-        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), mimic(i, more), boy(q.answers[card], i, more)];
-      }), gap("after", i, { stage:"all" })];
+        // ほかの答えも、1つずつまねする番を出す。出さないと、ただ聞くだけになる（Kimi決定、2026-12-31）。
+        return [at ? [] : gap("card", i, { stage:"all" }), boyJa(q.answers[card], i, more), mimic(i, more), boy(q.answers[card], i, more),
+          child(i, { label:"まねしてみよう！", ...more }), gap(at ? "breath" : "card", i, { stage:"all" })];
+      })];
   }
   function build(screen, index = 0, picks = [], praise = praises[0]) {
     const q = lesson[index], picked = picks[index] || 0;
@@ -184,6 +186,19 @@
     else if (run.screen === "talk" && on > 0) enter("talk", { from:on - 1 });
     else enter("choose", { index:run.screen === "talk" ? last : run.screen === "choose" ? Math.max(0, run.index - 1) : run.index });
   }
+  // 確認用。Previewだけに出す。1つ先の問いかけや「ほかの答え」へ飛ばす。練習を飛ばすので、学習の記録は残さない。
+  function skip() {
+    const { screen, index, steps, at } = run;
+    run.log = null;
+    if (screen === "home") { startLesson(); return; }
+    if (screen === "choose") { pick(0); return; }
+    const next = steps.findIndex((step, i) => i > at && (step.kind === "teacher" || ["talk/n-all", "talk/n-more"].includes(step.clip)));
+    if (next < 0) { if (screen === "talk") enter("done"); else if (index < lesson.length - 1) enter("choose", { index:index + 1 }); else enter("talk"); return; }
+    silence();
+    run.at = next;
+    show(null);
+    play();
+  }
   function stopHere(state) {
     silence();
     if (run.state === "playing") { run.state = state; show(null); showButtons(); }
@@ -277,6 +292,7 @@
     get("english-talk-track").hidden = screen === "home";
     get("english-talk-quit").hidden = screen === "done";
     get("english-talk-back").hidden = screen === "home" || (screen === "choose" && !run.index);
+    get("english-talk-skip").hidden = !run.canJump || screen === "done";
     get("english-talk-action").hidden = !held && screen !== "done";
     get("english-talk-action").textContent = held && screen !== "done" ? "つづける" : "おわる";
     get("english-talk-action").classList.toggle("is-low", screen !== "done");
@@ -369,11 +385,16 @@
     <div id="english-talk-cue" hidden><u id="english-talk-cue-fill"></u>${speaking}<span id="english-talk-cue-label"></span></div>
     <div id="english-talk-track" role="progressbar" aria-label="進みぐあい" aria-valuemin="0" aria-valuemax="100" hidden><b id="english-talk-track-fill"></b></div>
     <button id="english-talk-back" type="button" aria-label="まえに もどる" hidden>${backArrow}</button>
+    <button id="english-talk-skip" type="button" aria-label="つぎへ すすむ（確認用）" hidden>${backArrow}</button>
     <button id="english-talk-quit" class="lesson-close collection-close-icon" type="button" aria-label="やめる"><span aria-hidden="true"></span></button>
     <button id="english-talk-action" class="phonics-youtube-end" type="button" hidden></button>
   </div>`;
   get("app").append(screen);
-  get("english-talk-back").addEventListener("click", () => { if (run && run.state !== "paused") { run.wakeAt = Math.max(run.wakeAt, run.state === "held" ? Date.now() + wakeMs : 0); back(); } });
+  for (const [id, move] of [["english-talk-back", back], ["english-talk-skip", skip]]) get(id).addEventListener("click", () => {
+    if (!run || run.state === "paused") return;
+    run.wakeAt = Math.max(run.wakeAt, run.state === "held" ? Date.now() + wakeMs : 0);
+    move();
+  });
   get("english-talk-quit").addEventListener("click", () => { if (run) (run.onQuitRequest || quit)(); });
   get("english-talk-action").addEventListener("click", () => { if (run?.screen === "done") complete(); else if (run?.state === "held") goOn(); });
   window.addEventListener("blur", hold);
