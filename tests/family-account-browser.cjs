@@ -476,8 +476,15 @@ test("別の家庭の記録がある端末では、混ざらないように止�
   await press(page, "次へ");
   await title(page, "この端末には学習の記録があります");
   await press(page, "この端末をログアウト");
-  await page.locator("#family-overlay").waitFor({ state: "hidden" });
-  assert.deepEqual(await records(page), before);
+  // ログインがなくなったので、端末に残る記録では遊べない（MQ-197）。変わるのは、その印だけ。
+  await title(page, "そらさんは、いま遊べません");
+  const after = await records(page);
+  for (const data of [before, after]) {
+    const { closed, ...state } = Object.values(JSON.parse(data["mq-family:sync-v1"]).users)[0];
+    assert.equal(Boolean(closed), data === after);
+    data["mq-family:sync-v1"] = Object.fromEntries(Object.entries(state).sort());
+  }
+  assert.deepEqual(after, before);
 });
 
 test("通信できないときも、記録のある端末は遊べて、画面で分かる", async (t) => {
@@ -591,6 +598,126 @@ test("新しい端末に移ると続きから始まり、古い端末では遊�
   assert.equal(await points(first), earned);
   assert.equal(await first.locator("#family-overlay").isVisible(), false);
   assert.deepEqual([...first.errors, ...second.errors], []);
+});
+
+// MQ-197：使えなくなった家庭・お子さまは、端末に記録が残っていても、トップ画面で止める。
+test("利用停止・ログイン切れ・データを消した家庭は、トップ画面で止まる。再開すると戻る (MQ-197)", async (t) => {
+  const home = await newFamily();
+  const page = await openDevice(t);
+  await join(page, home.invite);
+  await play(page);
+  await earn(page, 2);
+  await boot(page);
+  const earned = await points(page);
+  await waitCloud(home, earned);
+  const stopped = () => title(page, "そらさんは、いま遊べません");
+  const playable = async () => { await ready(page); await page.waitForTimeout(1500); assert.equal(await page.locator("#family-overlay").isVisible(), false); };
+
+  // 遊んでいる途中では止めず、トップ画面に戻ったときに止める。
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  await operator.setAccountStatus(home.id, "suspended");
+  const checked = page.waitForResponse((response) => response.url().endsWith("/api/v1/account"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  assert.equal((await checked).status(), 403);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator("#family-overlay").isVisible(), false);
+  await page.locator("#mode-select-back").click();
+  await stopped();
+  await ready(page);
+  await shot(page, "14");
+  // 閉じて抜けることも、通信を切って開き直すこともできない。
+  await press(page, "コードを入れて、この端末で遊ぶ");
+  await press(page, "もどる");
+  await press(page, "もどる");
+  await stopped();
+  apiDown = true;
+  t.after(() => { apiDown = false; });
+  await boot(page);
+  await stopped();
+  apiDown = false;
+  assert.equal(await points(page), earned, "端末の記録は消さない");
+
+  // 間違えて止めたときは、再開すれば、コードを入れずに続きから遊べる。
+  await operator.setAccountStatus(home.id, "active");
+  await boot(page);
+  await playable();
+  await earn(page, 3);
+  await boot(page);
+  const more = await points(page);
+  assert.ok(more > earned);
+  await waitCloud(home, more);
+
+  // 通信できないときと、サーバーの不調では止めない。
+  apiDown = true;
+  await boot(page);
+  await playable();
+  apiDown = false;
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 500, json: { error: "internal" } }));
+  await boot(page);
+  await playable();
+  await page.unroute("**/api/v1/**");
+
+  // ログインの期限が切れたら止まる。コードを入れると、続きから遊べる。
+  serverDb.sqlite.prepare("UPDATE sessions SET expires_at = 1 WHERE account_id = ?").run(home.id);
+  await boot(page);
+  await stopped();
+  const again = await operator.createInvite(home.id);
+  await press(page, "コードを入れて、この端末で遊ぶ");
+  await press(page, "もどる");
+  await page.fill("#family-code", again.code);
+  await page.fill("#family-passphrase", again.passphrase);
+  await press(page, "次へ");
+  await title(page, "復旧コードをメモしてください");
+  await press(page, "次へ");
+  await title(page, "この端末で遊ぶお子さま");
+  await Promise.all([page.waitForEvent("load"), press(page, "この端末で遊ぶ")]);
+  await page.locator("#start-screen.active").waitFor();
+  await playable();
+  assert.equal(await points(page), more);
+
+  // 家庭のデータを消した後（MQ-105 の手順）。
+  await operator.revokeAllSessions(home.id);
+  await operator.setAccountStatus(home.id, "suspended");
+  const { checkStatement, deletePlan } = await import("../scripts/family-delete/run.mjs");
+  const { sql, params } = checkStatement(home.number);
+  const { batch } = deletePlan(home.number, await serverDb.prepare(sql).bind(...params).first(), { immediate: true });
+  await serverDb.batch(batch.map((item) => serverDb.prepare(item.sql).bind(...item.params)));
+  await boot(page);
+  await stopped();
+  assert.equal(await points(page), more);
+  assert.deepEqual(page.errors, []);
+});
+
+test("1人だけ止めたり、登録を消したりしたら、その子だけが遊べない。きょうだいは遊べて、保存も続く (MQ-197)", async (t) => {
+  for (const way of ["suspended", "deleted"]) {
+    const home = await newFamily();
+    const page = await openDevice(t);
+    await join(page, home.invite);
+    await press(page, "＋ もう1人登録する");
+    await addChild(page, "うみ");
+    await title(page, "登録できました");
+    await play(page);
+    const [sora, umi] = (await family.getAccount(home.id)).users;
+    if (way === "suspended") await operator.setUserStatus(home.id, sora.id, "suspended");
+    else for (const table of ["held_saves", "saves", "save_links", "user_devices", "user_numbers", "users"]) {
+      serverDb.sqlite.prepare(`DELETE FROM ${table} WHERE ${table === "users" ? "id" : "user_id"} = ?`).run(sora.id);
+    }
+    await boot(page);
+    await title(page, "そらさんは、いま遊べません");
+    await Promise.all([page.waitForEvent("load"), press(page, "うみさんで遊ぶ")]);
+    await page.locator("#start-screen.active").waitFor();
+    await ready(page);
+    await earn(page, 2);
+    await boot(page);
+    for (let i = 0; i < 50 && !((await saves.getSave(home.id, umi.id))?.points > 0); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok((await saves.getSave(home.id, umi.id)).points > 0, way);
+    assert.equal(await page.locator("#family-overlay").isVisible(), false);
+    await openManager(page);
+    await title(page, "おうちのアカウント");
+    assert.equal(players(await storage(page)).length, 2, "端末の記録は消さない");
+    assert.deepEqual(page.errors, []);
+  }
 });
 
 // MQ-160：プレイヤーを消す。名前を入力して確かめ、クラウド→端末の順に消し、勝手に戻らない。

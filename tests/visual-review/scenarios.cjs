@@ -20,13 +20,14 @@ async function start(page, url) {
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
     // 架空の家庭の応答を返す。サーバーの動作は tests/family-account-browser.cjs で確かめる。
-    let users = [], signedIn = false, save = null;
+    let users = [], signedIn = false, suspended = false, save = null;
     await page.route("**/api/v1/**", async route => {
       const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
       const method = route.request().method();
       const reply = (status, body) => route.fulfill({status, contentType:"application/json", body:JSON.stringify(body)});
       if (path === "session") { signedIn = true; return reply(201, {recoveryCode:"9DWP-3HVE-K6N2-YB8M"}); }
       if (!signedIn) return reply(401, {error:"unauthenticated"});
+      if (suspended) return reply(403, {error:"account_suspended"});
       if (path.endsWith("/device")) return reply(200, {save});
       if (path.endsWith("/save")) {
         if (method === "GET") return reply(200, {save});
@@ -74,6 +75,15 @@ module.exports = [
     await page.locator("#family-device-code").waitFor();
     await snap("device-code");
     if (!save) return; // 変更前の版
+    if (await page.evaluate(async () => (await (await fetch("scripts/family-sync.js")).text()).includes("setClosed"))) {
+      // 利用停止した家庭（MQ-197）。端末に記録が残っていても、トップ画面で止まる。
+      suspended = true;
+      await page.reload();
+      await page.getByRole("heading", {name:"そらさんは、いま遊べません"}).waitFor();
+      await page.locator("#startup-loader").waitFor({state:"hidden", timeout:20000});
+      await snap("closed");
+      suspended = false;
+    }
     // 新しい端末に移ったことにして、古い端末の画面と、選び直す画面を出す。
     users = [...users, {...users[0], id:"u1", number:"H7K-3QD-2", nickname:"うみ"}].map(user => ({...user, device:"other"}));
     await page.reload();
