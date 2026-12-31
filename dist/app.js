@@ -7401,7 +7401,7 @@
     $("collection-item-count").textContent = String(count);
     $("collection-item-count").setAttribute("data-empty", String(count === 0));
     $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
-    $("collection-item-owned").innerHTML = count + "<ruby>個<rt>こ</rt></ruby>";
+    $("collection-item-owned").textContent = String(count);
     // MQ-170: the numbers on the page are always what the capsule would give right now.
     const level = currentPlayerLevel();
     document.querySelectorAll("[data-capsule-amount]").forEach((node) => { node.textContent = String(window.MQEnergyCapsule.amount(level)); });

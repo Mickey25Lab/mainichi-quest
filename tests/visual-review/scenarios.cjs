@@ -1580,6 +1580,9 @@ module.exports = [
       await snap("news-level-"+level+"-page-1");
       await news.getByRole("button",{name:"つぎへ"}).click();await still();
       assert.deepEqual(await news.locator("small").allTextContents(),bars);
+      // 「いまの きみ」は、今のレベルの棒のすぐ上だけに付く。
+      assert.deepEqual(await news.locator(".capsule-news-chart div").evaluateAll(all=>all.filter(e=>e.querySelector("span")).map(e=>e.textContent)),["いまの きみ"+amount+"レベル "+level]);
+      assert.ok(await news.locator(".capsule-news-panel").evaluate(e=>e.querySelector("span").getBoundingClientRect().top>=e.getBoundingClientRect().top+4),"いまの きみ が切れる");
       assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
       await snap("news-level-"+level+"-page-2");
       assert.equal((await saved()).told,false,"最後まで見るまでは、見たことにしない");
@@ -1601,18 +1604,20 @@ module.exports = [
     assert.equal(await news.count(),0);
     await page.waitForFunction(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).every(a=>a.effect.getTiming().iterations===Infinity||a.playState==="finished"));
     await page.locator("#level-up-close").click();
-    await readNews(5,25,["いまの きみ 5","レベル 10","レベル 20","レベル 30"]);
+    await readNews(5,25,["レベル 5","レベル 10","レベル 20","レベル 30"]);
     // すでにレベル5をこえている子には、開いた時に自分のレベルの数字で出る。見た後は出ない。
     await open(50);
-    await readNews(50,250,["レベル 20","レベル 30","レベル 40","いまの きみ 50"]);
+    await readNews(50,250,["レベル 20","レベル 30","レベル 40","レベル 50"]);
     await open(14);
-    await readNews(14,70,["いまの きみ 14","レベル 20","レベル 30","レベル 40"]);
+    await readNews(14,70,["レベル 14","レベル 20","レベル 30","レベル 40"]);
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});await page.waitForTimeout(300);
     assert.equal(await news.count(),0,"同じ子には1回だけ");
     await garage();
-    assert.equal(await page.locator("#collection-item-panel h4").textContent(),"エネルギーカプセル 10個こ");
-    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    // 個数は、カプセルの絵のすぐ右に大きく出す。
+    assert.equal(await page.locator(".collection-item-stock strong").innerText(),"10こ");
+    assert.ok(await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),art=r(".collection-item-stock img"),count=r(".collection-item-stock strong");return count.left>=art.right&&count.top>=art.top&&count.bottom<=art.bottom;}));
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,h4,p,button"),[]);
     await snap("item-level-14");
     await page.locator("#collection-item-use").click();
     assert.deepEqual(await fits("#collection-item-target-panel","h2,p"),[]);
@@ -1630,10 +1635,10 @@ module.exports = [
     await open(4);
     assert.equal(await news.count(),0);
     await garage();
-    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,h4,p,button"),[]);
     await snap("item-level-4");
     await open(50,{told:true});await garage();
-    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,h4,p,button"),[]);
     await snap("item-level-50");
   }},
   // MQ-142：コレクション上部のプレートとアバター、押すと開くプレイヤー詳細。

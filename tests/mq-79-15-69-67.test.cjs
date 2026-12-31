@@ -11,7 +11,7 @@ test("MQ-67: one live count used for visual, accessible and dialog display",()=>
       assert.equal($("collection-item-count").textContent,String(count));
       assert.equal($("collection-item-count").getAttribute("data-empty"),String(count===0));
       assert.equal($("collection-item-button").getAttribute("aria-label"),"アイテム（"+count+"個）");
-      assert.equal($("collection-item-owned").textContent,count+"個こ","数のうしろに「個」と読みを付ける。「×」はレベルの計算とまぎれるため使わない（MQ-170）");
+      assert.equal($("collection-item-owned").textContent,String(count),"「×」はレベルの計算とまぎれるため使わない（MQ-170）");
       assert.equal($("collection-item-use").disabled,count===0||friends.length===0);
     });
   }
