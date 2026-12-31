@@ -903,6 +903,34 @@ module.exports = [
     await snap("note");
   }},
 
+  // MQ-166: 「フォニックスでよんでみよう」の文字と、英語の学習画面で使う全部の字。どの字も、アプリに入れた1つの書体で出す。
+  {id:"english-letters", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();
+    await page.locator("#mode-select-phonics-words").click();
+    await page.locator("#phonics-words-screen.active").waitFor({timeout:30000});
+    await snap("letters");
+    await page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){on.onstart?.();}};});
+    while(await page.locator("#phonics-words-action").textContent()!=="いえたよ")await page.locator("#phonics-words-action").click();
+    await page.locator(".phonics-words-pictogram").waitFor();
+    await snap("word");
+    // 端末の書体に頼る字がないこと。書体に字がなければ、代わりの書体で幅が変わる。
+    const missing=await page.evaluate(()=>{
+      const canvas=document.createElement("canvas").getContext("2d"),width=(font,char)=>{canvas.font="700 200px "+font;return canvas.measureText(char).width;};
+      return Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,!?'’").filter(char=>width('"Mique English",monospace',char)===width("monospace",char)||width('"Mique English",monospace',char)!==width('"Mique English",serif',char));
+    });
+    assert.deepEqual(missing,[]);
+    await page.evaluate(()=>{
+      const sheet=document.createElement("div");sheet.id="review-letters";
+      sheet.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#fff;color:#132b50;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 5.2vw/1.6 'Mique English'";
+      for(const line of ["ABCDEFGHIJKLM","NOPQRSTUVWXYZ","abcdefghijklm","nopqrstuvwxyz","toy  city  yet  Quit"]){const row=document.createElement("div");row.textContent=line;row.style.whiteSpace="pre";sheet.append(row);}
+      document.body.append(sheet);
+    });
+    await snap("alphabet");
+  }},
+
   // MQ-22: 英会話モード「えいごで おはなし」。声は鳴らさず、決めた音や子どもの番で止めて撮る。
   {id:"english-talk", async run({page,url,snap}) {
     await start(page,url);

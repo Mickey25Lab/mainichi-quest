@@ -75,10 +75,10 @@
   };
   let session = null, pictureTimer = 0;
   const get = id => document.getElementById(id);
-  // Shared font map for the five-word mode and えいごのことば: 49 Andika glyphs + Q/t/y in Jost.
+  // One element per letter, shared by the five-word mode and えいごのことば.
   function wordLetter(char, className) {
     const letter = document.createElement("span");
-    letter.className = className + (char === "Q" || char === "t" || char === "y" ? " is-jost" : "");
+    letter.className = className;
     letter.textContent = char;
     return letter;
   }
@@ -179,15 +179,8 @@
   async function prepareReadingFonts(words) {
     try {
       if (!document.fonts) return;
-      await alphabetFontsReady;
       const alphabet = words.map(item => item.word + " " + item.word.toLowerCase()).join(" ");
-      await Promise.all([
-        document.fonts.load('700 128px "Andika"', alphabet),
-        document.fonts.load('700 55px "Andika"', alphabet),
-        document.fonts.load('700 128px "Jost"', "Q t y"),
-        document.fonts.load('700 55px "Jost"', "Q t y")
-      ]);
-      await document.fonts.ready;
+      await document.fonts.load('700 128px "Mique English"', alphabet);
     } catch (error) { console.warn("Reading alphabet font preparation failed", error); }
   }
   function start({onComplete,onQuit,onQuitRequest,log=null}) {
@@ -197,10 +190,12 @@
     window.MQEnglishVoice.prepare(words.map(item => item.word));
     session = { words, index:0, step:0, heard:false,onComplete,onQuit,onQuitRequest,log };
     render();
-    return Promise.resolve();
+    return prepareReadingFonts(words);
   }
   const css = document.createElement("style");
+  // 英語の学習画面の書体（MQ-166）。作り方は scripts/english-font/build.py。
   css.textContent = `
+    @font-face{font-family:"Mique English";src:url("./assets/ui/english/mique-english.woff2") format("woff2");font-weight:700;font-display:block}
     #phonics-words-screen{position:absolute;inset:0;z-index:2;overflow:hidden}
     #phonics-words-screen:not(.active){display:none!important}
     .phonics-words-stage{position:absolute;left:50%;top:50%;width:1400px;height:1050px;transform:translate(-50%,-50%) scale(var(--stage-scale,1));transform-origin:center;overflow:hidden;font-family:"Noto Sans JP",sans-serif}
@@ -210,8 +205,7 @@
     .phonics-words-stage .phonics-intro-card{display:flex;align-items:center;justify-content:center;top:145px;transform:translateX(-50%);min-height:0;height:calc(var(--phonics-video-bottom) - 145px);box-sizing:border-box}
     .phonics-words-main{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0}
     #phonics-words-letters{display:inline-flex;align-items:stretch;gap:8px;max-width:100%;border-radius:18px}
-    .phonics-words-letter{display:flex;align-items:center;justify-content:center;width:112px;height:160px;box-sizing:border-box;border-radius:18px;font:700 106px/1 "Andika",sans-serif;color:#132b50}
-    .phonics-words-letter.is-jost,.phonics-words-glyph.is-jost{font-family:"Jost",sans-serif}
+    .phonics-words-letter{display:flex;align-items:center;justify-content:center;width:112px;height:160px;box-sizing:border-box;border-radius:18px;font:700 106px/1 "Mique English",sans-serif;color:#132b50}
     .phonics-words-letter.is-selected,#phonics-words-letters.is-combined{background:#adf0ff}
     #phonics-words-letters.is-combined .phonics-words-letter{border-radius:0}
     #phonics-words-picture{position:absolute;right:35px;top:170px;bottom:145px;width:250px;display:flex;align-items:center;justify-content:center}
@@ -222,23 +216,13 @@
     #phonics-words-screen #phonics-words-action:active:disabled{transform:translateX(-50%);box-shadow:0 6px 0 #4f79a2,0 12px 22px rgba(3,52,109,.18)}
     #phonics-words-screen #phonics-words-action:disabled{opacity:.52;filter:saturate(.45);cursor:default;pointer-events:none;-webkit-tap-highlight-color:transparent}
     .phonics-words-word-pair{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-width:450px}
-    .phonics-words-primary{font:700 128px/1.1 "Andika",sans-serif;color:#132b50;letter-spacing:3px;white-space:nowrap}
-    .phonics-words-secondary{font:700 55px/1.1 "Andika",sans-serif;color:#60758f;letter-spacing:3px;white-space:nowrap}
-    .phonics-words-glyph{display:inline-block;font-family:"Andika",sans-serif}
+    .phonics-words-primary{font:700 128px/1.1 "Mique English",sans-serif;color:#132b50;letter-spacing:3px;white-space:nowrap}
+    .phonics-words-secondary{font:700 55px/1.1 "Mique English",sans-serif;color:#60758f;letter-spacing:3px;white-space:nowrap}
+    .phonics-words-glyph{display:inline-block;font-family:"Mique English",sans-serif}
     
     #phonics-words-back{z-index:7}
   `;
   document.head.append(css);
-  // Noto Sans JP remains the common UI/Japanese-label font; only alphabet glyphs use these.
-  const alphabetFontStylesheet = document.createElement("link");
-  alphabetFontStylesheet.rel = "stylesheet";
-  alphabetFontStylesheet.href = "https://fonts.googleapis.com/css2?family=Andika:wght@700&family=Jost:wght@700&display=swap";
-  // Allow the test mode to wait for the same font stylesheet before its first frame.
-  const alphabetFontsReady = new Promise((resolve) => {
-    alphabetFontStylesheet.addEventListener("load", resolve, { once:true });
-    alphabetFontStylesheet.addEventListener("error", resolve, { once:true });
-  });
-  document.head.append(alphabetFontStylesheet);
   const screen = document.createElement("section");
   screen.id = "phonics-words-screen";
   screen.className = "screen phonics-intro-screen phonics-words-screen";
@@ -253,5 +237,5 @@
   get("app").append(screen);
   get("phonics-words-action").addEventListener("click", next);
   get("phonics-words-back").addEventListener("click",requestQuit);
-  window.MQPhonicsWords = Object.freeze({start,quit,alphabetFontsReady,prepareReadingFonts,appendSpelledWord,shuffle,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
+  window.MQPhonicsWords = Object.freeze({start,quit,prepareReadingFonts,appendSpelledWord,shuffle,getBasicVocabulary: () => basicVocabulary.map(w => ({...w})),getPart2Vocabulary: () => part2Vocabulary.map(w => ({...w})),getPart3Vocabulary: () => part3Vocabulary.map(w => ({...w}))});
 })();

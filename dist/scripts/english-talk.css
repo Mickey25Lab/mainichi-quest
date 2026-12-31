@@ -27,8 +27,7 @@
 #english-talk-cue .is-shut{opacity:0;animation:et-shut .5s steps(1) infinite}
 
 /* 文字と人物 */
-.et-en{font-family:"Andika","Noto Sans JP",sans-serif;font-weight:700;color:#132b50;line-height:1.15}
-.et-en i{font-family:"Jost",sans-serif;font-style:normal}
+.et-en{font-family:"Mique English","Noto Sans JP",sans-serif;font-weight:700;color:#132b50;line-height:1.15}
 .et-ja{color:#48617f}
 .et-face{display:block;overflow:visible}
 .et-line{fill:none;stroke:#2b1d1a;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
