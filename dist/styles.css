@@ -4850,7 +4850,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-dialog[hidden],.collection-item-panel[hidden]{display:none!important}
 .collection-item-panel{position:relative;display:flex;flex-direction:column;align-items:center;gap:15px;width:min(88%,960px);max-height:90%;overflow:auto;box-sizing:border-box;padding:34px 42px;border:4px solid #56dcff;border-radius:28px;background:linear-gradient(155deg,#123979,#091a4a);box-shadow:0 0 38px #27bbff77;text-align:center}
 .collection-item-panel h3{margin:0;font-size:42px;color:#fff0ac}
-.collection-item-panel h4{margin:0;font-size:30px}
 .collection-item-panel p{margin:0;font-size:24px;font-weight:900}
 .collection-item-panel button{padding:13px 36px;border:3px solid #d5eaff;border-radius:17px;background:linear-gradient(#247bd2,#134484);color:#fff;font-size:26px;font-weight:900;cursor:pointer}
 .collection-item-panel button:disabled{opacity:.5;cursor:default}
@@ -4909,13 +4908,12 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-symbol img{width:34px;height:34px;display:block;object-fit:contain}
 
 /* MQ-170: like the other dialogs of the scaled 1400x1050 garage, the item window needs larger logical sizes. */
-.collection-item-panel{width:1180px;max-width:94%;gap:18px;padding-top:26px;padding-bottom:30px}
-.collection-item-panel h3{font-size:58px;line-height:1.2}
+.collection-item-panel{width:1180px;max-width:94%;gap:22px;padding-top:34px;padding-bottom:38px}
+.collection-item-panel h3{font-size:64px;line-height:1.2;color:#ffe76d}
 .collection-item-stock{display:flex;align-items:center;justify-content:center;gap:26px}
 .collection-item-panel .collection-item-stock img{width:180px;height:180px;max-width:none}
 .collection-item-stock strong{color:#ffe76d;font-size:64px;line-height:1;text-shadow:0 5px 0 #061c4e,0 0 18px rgba(71,208,255,.55)}
 .collection-item-stock span{margin-right:6px;font-size:124px}
-.collection-item-panel h4{font-size:46px;line-height:1.3}
 .collection-item-panel p{font-size:39px;line-height:1.42}
 .collection-item-panel .collection-item-effect{font-size:46px;white-space:nowrap}
 .collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
@@ -7427,7 +7425,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-screen.is-capsule-select .collection-capsule-tray{display:flex}
 .collection-capsule-tray img{width:92px;height:92px;filter:drop-shadow(0 0 10px #47d0ff)}
 .collection-capsule-tray b{color:#ffe76d;font-size:1.4em;line-height:1}
-.collection-screen.is-capsule-select .card-bonus-remaining{top:7px;right:7px;padding:3px 10px;border-radius:9px;font-size:30px}
 .collection-card.is-capsule-charged .collection-card-energy i{transition:height .8s ease-out}
 /* The capsule flies into the chosen card and bursts. Sizes follow the card (--u is 1% of its width). */
 .capsule-charge{position:fixed;z-index:2000;inset:0;overflow:hidden}

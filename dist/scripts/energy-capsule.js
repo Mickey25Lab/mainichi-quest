@@ -17,23 +17,21 @@
       ? "レベルが あがると、もっと ふえるよ！<br>" + keepHtml
       : "いちばん つよい カプセルだよ！");
   }
-  // グラフに並べる4つのレベル。今のレベルと、これから届く10ごとのレベル。上が足りない分は、下から足す。
+  // グラフに並べる4つのレベル。今、次、その次と、その先のきりのよい10ごとのレベル。レベル47からは最後の4つ。
   function chartLevels(level) {
-    const tens = [10, 20, 30, 40, 50].filter((ten) => ten !== level);
-    const above = tens.filter((ten) => ten > level).slice(0, 3);
-    const below = tens.filter((ten) => ten < level).slice(above.length - 3);
-    return [...(above.length < 3 ? below : []), level, ...above];
+    const first = Math.min(level, maxLevel - 3);
+    return [first, first + 1, first + 2, Math.min(maxLevel, (Math.floor((first + 2) / 10) + 1) * 10)];
   }
   // お知らせの2ページ。1ページ目は前と今の量、2ページ目はレベルごとの量。
   function newsPages(level) {
     const image = '<img src="./assets/ui/items/energy-capsule.webp" width="160" height="160" alt="">';
-    const levels = chartLevels(level), top = amount(levels[levels.length - 1]);
+    const levels = chartLevels(level), low = amount(levels[0]), top = amount(levels[levels.length - 1]);
     return [
       { button:"つぎへ", html:`<h2 id="capsule-news-title">エネルギーカプセルが <b>パワーアップ！</b></h2><div class="capsule-news-panel">
         <div class="capsule-news-change"><div class="is-before">${image}<small>いままで</small><strong>${baseAmount}</strong></div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 13h18V3l18 17-18 17V27H2z"/></svg><div class="is-after">${image}<small>いまの きみは</small><strong>${amount(level)}</strong></div></div>
         <p>レベル × 5（レベルの すうじの 5ばい）の<br>エネルギーが たまるよ！</p></div>` },
       { button:"わかった！", html:`<h2 id="capsule-news-title">レベルが あがると <b>カプセルも つよくなる！</b></h2><div class="capsule-news-panel">
-        <div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${(amount(each) / top * 11.8 + 4.6).toFixed(1)}em"><b>${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
+        <div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${((amount(each) - low) / (top - low) * 9.4 + 7).toFixed(1)}em"><b>${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
         <p>${level < maxLevel ? keepHtml : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
     ];
   }

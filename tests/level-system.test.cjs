@@ -182,7 +182,7 @@ test("カプセルは、レベル4まで20、レベル5からレベルの5倍",(
     assert.ok(shown.length===4&&shown.includes(level)&&new Set(shown).size===4,`level ${level}: ${shown}`);
     assert.deepEqual(shown,[...shown].sort((a,b)=>a-b));
   }
-  assert.deepEqual([5,10,14,45,50].map(capsule.chartLevels),[[5,10,20,30],[10,20,30,40],[14,20,30,40],[30,40,45,50],[20,30,40,50]]);
+  assert.deepEqual([5,6,8,15,18,46,47,50].map(capsule.chartLevels),[[5,6,7,10],[6,7,8,10],[8,9,10,20],[15,16,17,20],[18,19,20,30],[46,47,48,50],[47,48,49,50],[47,48,49,50]]);
 });
 test("使った時のレベルの量がたまり、画面の数字と一致する",async()=>{
   // カプセルは低いレベルの時に手に入れた。使う時はもっと高い。
