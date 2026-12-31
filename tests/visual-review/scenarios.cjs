@@ -1630,6 +1630,52 @@ module.exports = [
     assert.match(await page.locator("#player-detail-front").getAttribute("src"),/Sumire-Lv50-front/);
     await snap("detail-lv50");
   }},
+  {id:"collection-nav-hit", async run({page,url,snap}) {
+    // MQ-185：左右ボタンのタッチ範囲（横90・縦300）と、長押し中にページを送る端の帯が同じ幅であること。
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,fused:true,beast:true,energy:300,fusionEnergy:300})));
+      store.setTopCollectionLastUsedJst(null);
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    const stage=await page.locator("#collection-stage").boundingBox(),k=stage.width/1400;
+    const at=(x,y)=>[stage.x+x*k,stage.y+y*k];
+    const settled=()=>page.locator("#collection-category-scene:not(.is-page-sliding) #collection-category-items:not(.is-art-loading)").waitFor();
+    const current=()=>page.locator("#collection-page-indicator .selected").getAttribute("data-collection-page").then(Number);
+    const hit=(x,y)=>page.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y);return e?.closest(".collection-nav-chevron")?.id||(e?.closest(".collection-super-hit,.collection-scene-item")?"item":"none");},at(x,y));
+    for(const c of ["robot","super-robot","equipment","buddy","beast"]){
+      await page.locator('.screen.active .category-button[data-category="'+c+'"]').click();
+      await settled();
+      for(const y of [380,525,670]){
+        assert.equal(await hit(85,y),"collection-series-prev",c);assert.equal(await hit(1315,y),"collection-series-next",c);
+        for(const x of [95,1305])assert.doesNotMatch(await hit(x,y),/series/,c);
+      }
+      for(const y of [370,680])for(const x of [45,1355])assert.doesNotMatch(await hit(x,y),/series/,c);
+      await snap(c);
+    }
+    await page.locator('.screen.active .category-button[data-category="super-robot"]').click();
+    await settled();
+    for(const [x,y] of [[1130,450],[1290,450],[130,600]])assert.equal(await hit(x,y),"item","robot beside the button");
+    await page.mouse.click(...at(1385,665));await page.waitForTimeout(500);await settled();
+    assert.equal(await current(),1);
+    await page.mouse.click(...at(15,385));await page.waitForTimeout(500);await settled();
+    assert.equal(await current(),0);
+    // 長押しで動かす：帯のすぐ内側ではページが変わらず、帯の中ではボタンの上下の外でも変わる。
+    await page.mouse.move(...at(870,560));await page.mouse.down();await page.waitForTimeout(550);
+    await page.mouse.move(...at(1300,560));await page.waitForTimeout(900);
+    assert.equal(await current(),0,"outside the edge band");
+    await page.mouse.move(...at(1330,850));
+    await page.locator(".collection-category-scene.is-drag-edge-right").waitFor();
+    await snap("drag-edge");
+    await page.locator('#collection-page-indicator .selected[data-collection-page="1"]').waitFor({timeout:4000});
+    await page.mouse.move(...at(700,950));await page.mouse.up();
+  }},
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
