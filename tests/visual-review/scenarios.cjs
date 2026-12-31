@@ -1644,7 +1644,6 @@ module.exports = [
     assert.deepEqual(await effect.locator(".is-hero img").evaluateAll(all=>all.map(e=>e.src)),await page.locator('#collection-grid .collection-card[data-vehicle="2"] .card-vehicle').evaluateAll(all=>all.map(e=>e.src)));
     await page.waitForFunction(()=>document.querySelector(".capsule-charge b")?.textContent==="+70");
     assert.ok(await effect.evaluate(e=>[...e.querySelectorAll("p,.is-gauge")].every(part=>{const r=part.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})),"文字とゲージが画面からはみ出す");
-    await snap("item-level-14-charging");
     assert.match(await page.locator("#collection-item-toast").textContent(),/エネルギーを70チャージ！$/);
     await page.locator("#collection-item-toast").waitFor();
     const after=await saved();
