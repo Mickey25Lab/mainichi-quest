@@ -25,7 +25,7 @@ async function visit({ plays = "well", artwork = 0, saved = {}, audio = null, be
     return { connect:(to) => { sound.to = to; }, start:(_, from) => { sound.from = from; }, stop:() => { sound.stops += 1; } };
   } };
   return loadRewardFlow({
-    saved:{ 0:friendVehicle(2), ...saved }, startup:["openCollection", "loadGarageEntrySound"], entries:["openCollection", "openNormalCollectionAfterPhonicsReward", "openPhonicsRewardSelection"],
+    saved:{ 0:friendVehicle(2), ...saved }, startup:["openCollection", "loadGarageEntrySound"], entries:["openCollection", "openIncubatorRoom", "closeIncubatorRoom", "openNormalCollectionAfterPhonicsReward", "openPhonicsRewardSelection"],
     spies:[...garageParts, "preloadCollectionVehicleArtwork", "audioContext"], spyResult:(name) => name === "audioContext" ? () => context : undefined,
     globals:(device) => {
       device.window.MQGarageEntrySound = createDoorSound({ fetch:(url) => audio && url === "./assets/audio/garage-entry.mp3" ? Promise.resolve({ ok:true, arrayBuffer:() => Promise.resolve("file") }) : Promise.reject(new Error(url)) });
@@ -285,4 +285,40 @@ test("MQ-56: result collection handoff keeps the outgoing button unchanged and g
     await garage.pass(500);
     assert.deepEqual([garage.videos.length, garage.state.collectionUsed], [0, false]);
   });
+});
+
+// MQ-200: the incubator room has the same movie in purple, at every visit.
+test("every visit to the incubator room plays the garage's own movie in purple, and takes no time to look around", async () => {
+  for (const plays of ["well", "refused", "error", "silent"]) {
+    const eggs = Object.fromEntries([0, 1].map((index) => [index, { ...friendVehicle(5), masterMedal:true, egg:true }]));
+    await visit({ saved:eggs, plays, before:(garage) => garage.store.setIncubator({ unlocked:1, announced:1, targets:[] }) }, async (garage) => {
+      garage.open();
+      await garage.passUntil(() => garage.deadline() > 0, 9000, "the garage");
+      assert.equal(garage.videos[0].element.style.filter, undefined, "the garage keeps its colour");
+      const stopped = garage.spies.stopBackgroundMusic.calls.length;
+      for (const visitNumber of [1, 2]) {
+        await garage.pass(5000);
+        const left = garage.deadline() - garage.clock.now;
+        const room = garage.el("incubator-room");
+        const entered = garage.get("openIncubatorRoom")();
+        void garage.get("openIncubatorRoom")(); // a second tap
+        await garage.settle();
+        assert.equal(garage.videos.length, visitNumber + 1);
+        const video = garage.videos[visitNumber].element;
+        assert.equal(video.src, garage.videos[0].element.src);
+        assert.match(video.style.filter, /^hue-rotate\(/);
+        // A refused movie leads straight into the room.
+        if (plays !== "refused") assert.deepEqual([room.hidden, garage.tapIsBlocked(), garage.state.collectionTimerId, garage.state.bgmSilent], [true, true, null, true], plays);
+        await garage.passUntil(() => garage.layer() === null, 4500, `${plays}: the room`);
+        await entered;
+        assert.deepEqual([room.hidden, garage.tapIsBlocked(), garage.active()], [false, false, ["collection-screen"]], plays);
+        assert.ok(Math.abs(garage.deadline() - garage.clock.now - left) <= 20, `${plays}: the time left is the same`);
+        assert.notEqual(garage.state.collectionTimerId, null, "the clock runs again");
+        assert.equal(garage.state.bgmSilent, false);
+        garage.get("closeIncubatorRoom")();
+        assert.equal(garage.videos.length, visitNumber + 1, "no movie on the way back");
+      }
+      assert.equal(garage.spies.stopBackgroundMusic.calls.length, stopped, "the garage's music does not start over");
+    });
+  }
 });
