@@ -28,6 +28,16 @@ test("式・答え・正誤・秒・ヒントなどが、そのまま読み出�
   assert.deepEqual([third.answers[0].problem, third.answers[0].step, third.answers[0].answer], ["1~10", 4, "6"]);
 });
 
+test("最後まで終えた回だけに、何問中何問と時間が付く", () => {
+  const storage = memory();
+  records.add(storage, "kid", one());
+  assert.equal(records.read(storage, "kid")[0].result, null);
+  records.finish(storage, "kid", { mode:"subtraction2", startedAt:1798676254, correct:9, total:10, seconds:94.6, totalSeconds:132.2 });
+  const [round] = records.read(storage, "kid");
+  assert.deepEqual(round.result, { correct:9, total:10, seconds:94, totalSeconds:132 });
+  assert.equal(round.answers.length, 1);
+});
+
 test("子どもごとに分かれ、ほかの保存には触れない", () => {
   const storage = memory();
   storage.setItem("warizan-robot:profiles-v1", "そのまま");
@@ -94,6 +104,7 @@ function play(options, body) {
     storage.map.clear();
     panel.set("state.roundStartedAt", 1000);
     return body({ ...panel, answers:() => records.read(storage, "profile-1").flatMap((round) => round.answers),
+      results:() => records.read(storage, "profile-1").map((round) => round.result),
       lines:() => JSON.parse(storage.getItem(key) ?? '{"rounds":[]}').rounds });
   });
 }
@@ -153,6 +164,22 @@ test("かずかぞえ・すうじあつめ：まちがえて選んだ数字が�
   panel.get("chooseNumberCard(2)"); panel.get("chooseNumberCard(1)"); panel.get("chooseNumberCard(2)");
   assert.deepEqual(panel.answers().map(({ problem, step, answer, outcome }) => [problem, step, answer, outcome]),
     [["7", null, "6", "x"], ["7", null, "7", "o"], ["1~2", 1, "2", "x"], ["1~2", null, "", "o"]]);
+}));
+
+test("1回を終えると、1回で自力正解した数と、復習の前まで・復習も含めた時間が残る", () => play({ real:["advance", "recordMathRound", "getElapsedTime"], spies:["finishRound", "showFixedScreenWhenReady", "scheduleRetryAutoStart"] }, async (panel) => {
+  standardLayout(panel);
+  await panel.start("subtraction2", [columnQuestion("basic-subtraction", 13, 7, 6), columnQuestion("basic-subtraction", 8, 7, 1), columnQuestion("basic-subtraction", 9, 7, 2), columnQuestion("basic-subtraction", 9, 5, 4)], { index:3 });
+  panel.get("Object.assign(state.questions[0], { resultType:'self_correct' }); Object.assign(state.questions[1], { resultType:'hint_correct' }); Object.assign(state.questions[2], { resultType:'self_correct', hadWrong:true })");
+  panel.get("state.startedAt = performance.now() || 1; state.pausedTimerMs = 0; state.timerPaused = false; state.missed = [state.questions[3]]");
+  panel.press(3);
+  panel.elapse(60000);
+  assert.equal(panel.state("phase"), "retry", "the wrong answer is reviewed before the round ends");
+  const first = panel.state("initialElapsedMs");
+  assert.ok(first >= 9900 && first <= 60000, String(first));
+  panel.set("state.finalElapsedMs", first + 25000);
+  panel.get("recordMathRound()");
+  const { correct, total, seconds, totalSeconds } = panel.results()[0];
+  assert.deepEqual([correct, total, totalSeconds - seconds], [1, 4, 25]);
 }));
 
 test("QAモードの間は残さない", () => play({}, async (panel) => {

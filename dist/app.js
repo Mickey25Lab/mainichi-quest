@@ -5768,6 +5768,18 @@
       });
     } catch (error) { console.error("Math answer was not recorded", error); }
   }
+  // The round as a whole: how many of its questions were right at the first try
+  // without help, and how long it took. A round that is quit gets no result.
+  function recordMathRound() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQMathRecords.finish(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, total:state.questions.length,
+        correct:state.questions.filter((question) => question.resultType === "self_correct" && !question.hadWrong).length,
+        seconds:state.initialElapsedMs / 1000, totalSeconds:state.finalElapsedMs / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
   function judge(answer) {
     if (state.transitioning) return;
     state.transitioning = true;
@@ -6179,6 +6191,7 @@
       if (state.initialIndex < state.questions.length) {
         displayQuestion(state.questions[state.initialIndex]); return;
       }
+      state.initialElapsedMs = getElapsedTime(); // Before the review questions.
       if (state.mode === "numbercards" || isCountingMode(state.mode)) { finishRound(); return; }
       if (state.missed.length === 0) { finishRound(); return; }
       state.phase = "retry"; state.queue = [...state.missed]; state.retrySetPosition = 1; state.retrySetTotal = state.queue.length;
@@ -6225,6 +6238,7 @@
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
+    if (sameChild) recordMathRound();
     const previousBest = getBestTime();
     if (!sameChild) {
       // Not this player's time.
