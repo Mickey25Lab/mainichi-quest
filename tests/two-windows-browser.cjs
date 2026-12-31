@@ -26,8 +26,10 @@ test.before(async () => {
 test.after(async () => { await browser?.close(); server?.closeAllConnections(); server?.close(); });
 
 // 1つのページを開く。loads は、ページを開いた回数。
-async function openPage(context) {
+// draw は、乗り物のくじの始まり。渡すと、くじの 15% の範囲からだけ選ぶ（0 と 0.85 なら、直前の3台をどう除いても重ならない）。1台目は開いたときに決まるので、開く前に入れる。
+async function openPage(context, draw = null) {
   const page = await context.newPage();
+  if (draw !== null) await page.addInitScript((start) => { const random = Math.random; Math.random = () => start + random() * 0.15; }, draw);
   page.loads = 0;
   page.errors = [];
   page.on("domcontentloaded", () => { page.loads += 1; });
@@ -37,11 +39,12 @@ async function openPage(context) {
 }
 const started = (page) => page.locator("#startup-loader").waitFor({ state:"hidden", timeout:30000 });
 // ふたりの子がいる端末で、アプリを2つ開く。どちらも「そら」の画面。asleep は、別の画面の保存が知らされない（眠っていたタブと同じ）。
-async function openTwo(t, { asleep = false } = {}) {
+// apart は、2つの画面に同じ乗り物を出さない。
+async function openTwo(t, { asleep = false, apart = false } = {}) {
   const context = await browser.newContext({ viewport:{ width:1194, height:834 } });
   t.after(() => context.close());
   if (asleep) await context.addInitScript(() => window.addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
-  const here = await openPage(context);
+  const here = await openPage(context, apart ? 0.85 : null);
   await here.locator("#profile-setup-name").fill("そら");
   await here.locator("#profile-setup-form button[type=submit]").click();
   await here.locator("#profile-setup-overlay").waitFor({ state:"hidden" });
@@ -58,7 +61,7 @@ async function openTwo(t, { asleep = false } = {}) {
   });
   await here.reload();
   await started(here);
-  const there = await openPage(context);
+  const there = await openPage(context, apart ? 0 : null);
   await started(there);
   here.loads = there.loads = 0;
   return { here, there, ...ids };
@@ -141,7 +144,9 @@ test("眠っていたタブは、戻ったときか次に押したときに開�
 });
 
 test("同じ子を2つの画面で遊んでも、どちらで得たものも残る", { timeout:240000 }, async (t) => {
-  const { here, there, sora, umi } = await openTwo(t);
+  // MQ-195：別々の乗り物を育てたとき。乗り物はくじ引きなので、たまたま同じになると、決まりどおり
+  // 先に保存された分だけが残り、合計が減る（同じ乗り物のときは tests/two-windows.test.cjs で確かめる）。
+  const { here, there, sora, umi } = await openTwo(t, { apart:true });
   const other = await record(here, umi);
   // もう一方のプレイは、こちらのプレイの途中で終わって保存される。
   await choose(there, "counting-1");
