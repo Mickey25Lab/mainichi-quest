@@ -1631,7 +1631,7 @@ module.exports = [
     await snap("detail-lv50");
   }},
   {id:"collection-nav-hit", async run({page,url,snap}) {
-    // MQ-185：左右ボタンのタッチ範囲（横90・縦300）と、長押し中にページを送る端の帯が同じ幅であること。
+    // MQ-185：左右ボタンのタッチ範囲（横90・縦300）と、長押し中にページを送る端の帯（横160・上下全域）。
     const assert=require("node:assert/strict");
     await start(page,url);
     await page.evaluate(()=>{
@@ -1666,15 +1666,25 @@ module.exports = [
     assert.equal(await current(),1);
     await page.mouse.click(...at(15,385));await page.waitForTimeout(500);await settled();
     assert.equal(await current(),0);
+    const before=await page.locator("#collection-category-items .collection-scene-item").evaluateAll(items=>items.map(e=>e.dataset.vehicle));
     // 長押しで動かす：帯のすぐ内側ではページが変わらず、帯の中ではボタンの上下の外でも変わる。
     await page.mouse.move(...at(870,560));await page.mouse.down();await page.waitForTimeout(550);
-    await page.mouse.move(...at(1300,560));await page.waitForTimeout(900);
+    await page.mouse.move(...at(1235,560));await page.waitForTimeout(900);
     assert.equal(await current(),0,"outside the edge band");
-    await page.mouse.move(...at(1330,850));
+    await page.mouse.move(...at(1245,850));
     await page.locator(".collection-category-scene.is-drag-edge-right").waitFor();
     await snap("drag-edge");
     await page.locator('#collection-page-indicator .selected[data-collection-page="1"]').waitFor({timeout:4000});
-    await page.mouse.move(...at(700,950));await page.mouse.up();
+    await page.mouse.move(...at(165,850));await page.waitForTimeout(2200);
+    assert.equal(await current(),1,"outside the left edge band");
+    await page.mouse.move(...at(155,100));
+    await page.locator('#collection-page-indicator .selected[data-collection-page="0"]').waitFor({timeout:4000});await settled();
+    // 右奥のロボットの真ん中に重ねて離すと、ページを送らずに入れ替わる。
+    const order=()=>page.locator("#collection-category-items .collection-scene-item").evaluateAll(items=>items.map(e=>e.dataset.vehicle));
+    await page.mouse.move(...at(1180,400));await page.waitForTimeout(100);await page.mouse.up();
+    await page.waitForTimeout(300);await settled();
+    const [,front,,rear]=before;
+    assert.deepEqual(await order(),[before[0],rear,before[2],front]);
   }},
   {id:"collection-controls", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
