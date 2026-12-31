@@ -59,7 +59,9 @@
   const gap = (key, on, more) => ({ kind:"gap", ms:waits[key], on, ...more });
   // ms はゲージの計算に使うおよその長さ。実際の長さは、直前の声を鳴らした時間で決まる。
   const mimic = (on, more) => ({ kind:"gap", mimic:true, ms:voiceMs + mimicMs, on, ...more });
-  const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"きみの ばん！", on, ...more });
+  // 子どもの番は2種類。まねする番は黄色の「まねしてみよう！」、自分で考えて答える番は水色の「きみの ばん！」とピコン。文字を読めなくても分かるようにする（Kimi決定、2026-12-31）。
+  const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"まねしてみよう！", on, ...more });
+  const answerTurn = (on, more) => ({ ...child(on, more), ms:waits.think, label:"きみの ばん！", chime });
   // 英語の後は、いつも子どもが声に出す番。日本語は先に1回だけ聞かせる（Kimi決定、2026-12-30）。
   const practice = (a, on) => [boyJa(a, on), mimic(on),
     Array.from({ length:repeats }, () => [boy(a, on), child(on), gap("repeat", on)])];
@@ -72,15 +74,15 @@
   function conversation(q, i, picked) {
     const a = q.answers[picked];
     const cue = i < spokenCues ? [mimic(i, { stage:"teacher" }), guide("n-answer", i, { stage:"ask", light:"a" }), gap("repeat", i, { stage:"ask" })] : gap("ask", i, { stage:"teacher" });
-    const own = [teacher(q, i, { stage:"teacher" }), cue, child(i, { ms:waits.think, stage:"ask", chime }), boy(a, i, { stage:"said", card:picked }),
-      child(i, { label:"まねしてみよう！", stage:"said", card:picked })];
+    const own = [teacher(q, i, { stage:"teacher" }), cue, answerTurn(i, { stage:"ask" }), boy(a, i, { stage:"said", card:picked }),
+      child(i, { stage:"said", card:picked })];
     if (q.answers.length === 1) return [own, gap("breath", i, { stage:"said" })];
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
       order(q, picked).slice(1).map((card, at) => {
         const more = { stage:"all", card };
         // ほかの答えも、1つずつまねする番を出す。出さないと、ただ聞くだけになる（Kimi決定、2026-12-31）。
         return [at ? [] : gap("card", i, { stage:"all" }), boyJa(q.answers[card], i, more), mimic(i, more), boy(q.answers[card], i, more),
-          child(i, { label:"まねしてみよう！", ...more }), gap(at ? "breath" : "card", i, { stage:"all" })];
+          child(i, more), gap(at ? "breath" : "card", i, { stage:"all" })];
       })];
   }
   function build(screen, index = 0, picks = [], praise = praises[0]) {
@@ -303,7 +305,7 @@
     get("english-talk-action").textContent = held && screen !== "done" ? "つづける" : "おわる";
     get("english-talk-action").classList.toggle("is-low", screen !== "done");
   }
-  // 今の音に合わせて、光る場所・口・「きみの ばん！」を変える。null はどこも光らせない。
+  // 今の音に合わせて、光る場所・口・子どもの番の表示を変える。null はどこも光らせない。
   // ms は、鳴らし始めた声の長さ。分からないときは渡さない。
   function show(step, ms) {
     showGauge();
@@ -348,6 +350,7 @@
     const cue = get("english-talk-cue"), turn = kind === "child";
     cue.hidden = !turn;
     if (turn) {
+      cue.classList.toggle("is-answer", Boolean(step.chime));
       get("english-talk-cue-label").textContent = step.label;
       get("english-talk-cue-fill").animate?.([{ transform:"scaleX(1)" }, { transform:"scaleX(0)" }], { duration:step.ms, fill:"forwards" });
     }

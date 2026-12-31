@@ -75,7 +75,7 @@ const kinds = steps => Array.from(steps, step => step.clip || step.label || step
 
 test("each answer is heard once in Japanese, then in English and imitated three times; other answers get the same practice", () => {
   const { api } = harness();
-  const once = ["english/hello-boy", "きみの ばん！", 300];
+  const once = ["english/hello-boy", "まねしてみよう！", 300];
   assert.deepEqual(kinds(api.build("answer", 0, [0])), ["talk/hello-boy", 2100, ...once, ...once, ...once, 800]);
   const steps = kinds(api.build("answer", 2, [0, 0, 1]));
   for (const [clip, times] of [["im-good", 3], ["im-great", 3], ["not-so-good", 3]]) assert.equal(steps.filter(x => x === "english/" + clip + "-boy").length, times, clip);
@@ -114,8 +114,12 @@ test("the child is told to answer by voice twice, and by the same chime every ti
   h.until("talk/your-turn");
   assert.equal(at("talk/your-turn") - at("talk/n-answer"), 1300);
   assert.equal(h.get("english-talk-cue").hidden, false, "the chime and the gauge start together");
+  const blue = () => h.get("english-talk-cue").classList.contains("is-answer");
+  assert.equal(blue(), true, "the answer turn has its own color");
   h.until("english/hello-boy");
   assert.equal(at("english/hello-boy") - at("talk/your-turn"), 4000, "the chime takes no time from the child");
+  h.run(1100);
+  assert.deepEqual([h.get("english-talk-cue-label").textContent, blue()], ["まねしてみよう！", false], "imitating stays yellow");
   h.until("english/how-are-you"); h.until("talk/your-turn");
   assert.equal(at("talk/your-turn") - at("english/how-are-you"), 1000 + 800, "from the third question, only the chime");
 });

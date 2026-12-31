@@ -998,7 +998,7 @@ module.exports = [
     await snap("home");
     await begin();
     await snap("question");
-    await until("きみの ばん！","imitate");await speaking();
+    await until("まねしてみよう！","imitate");await speaking();
     await choose(2,"choose");
     await until("talk/im-good-boy","other-answers");
     await until("english/nice-to-meet-you","long-question");
