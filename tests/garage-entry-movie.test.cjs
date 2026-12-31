@@ -157,8 +157,8 @@ test("the door sound is the movie's own sound, taken out of the file", () => {
 test("approved video is deployed byte-for-byte",()=>{
   const a=fs.readFileSync(path.join(__dirname,"../asset-source/movies/garage/garage_entry.mp4"));
   const b=fs.readFileSync(path.join(__dirname,"../dist/assets/movies/garage/garage_entry.mp4"));
-  // 映像は承認済みのまま（再圧縮なし）。音だけ15dB下げた版（Kimi決定、2026-12-30、MQ-156）。
-  assert.equal(a.length,532272);
+  // 映像は承認済みのまま（再圧縮なし）。音だけ21dB下げた版（15dBはMQ-156、さらに6dBはMQ-200。Kimi決定、2027-01-01）。
+  assert.equal(a.length,532559);
   assert.deepEqual(a,b);
 });
 
