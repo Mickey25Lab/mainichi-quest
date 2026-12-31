@@ -37,7 +37,7 @@ function harness({ friends = ["a.webp"] } = {}) {
         this.stop();
         spoken.push([on.clip, now]);
         if (control.fail) { control.fail--; on.onerror(); return; }
-        on.onstart?.();
+        on.onstart?.(control.unknown ? undefined : control.lengths[on.clip] || 1000);
         voice = window.setTimeout(() => { voice = null; on.onend?.(); }, control.lengths[on.clip] || 1000);
       }
     }
@@ -129,8 +129,8 @@ test("the boy's mouth moves while the child speaks, and rests before and after s
   const times = (moving, ms) => { const list = [[0, moving()]]; for (let t = 100; t <= ms; t += 100) { h.run(100); if (moving() !== list.at(-1)[1]) list.push([t, moving()]); } return list; };
   h.begin(); h.run(5100);
   h.until("english/hello-boy");
-  // 声1.0秒 → 閉じる0.5 → 動く1.8 → 閉じる0.2＋0.3 → 次の声
-  const turn = [[0, true], [1000, false], [1500, true], [3300, false], [3800, true]];
+  // 声1.0秒（口は0.8秒まで） → 閉じる0.5 → 動く2.0 → 閉じる0.2＋0.3 → 次の声
+  const turn = [[0, true], [800, false], [1300, true], [3300, false], [3800, true]];
   assert.deepEqual(times(practice, 4000), turn, "practice");
   h.until("talk/n-answer"); h.until("talk/your-turn");
   assert.deepEqual(times(talk, 4000), [[0, false], [500, true], [3500, false], [4000, true]], "answering");
@@ -139,6 +139,13 @@ test("the boy's mouth moves while the child speaks, and rests before and after s
   h.until("talk/your-turn"); h.run(100);
   h.listeners.blur(); h.run(5000);
   assert.equal(talk(), false);
+  // 声の長さが分からないときは、声の終わりで閉じる。閉じている長さは変えない。
+  const other = harness(), face = other.get("english-talk-screen").querySelectorAll(".et-answer")[0].querySelector(".et-boy");
+  other.get("english-talk-screen").querySelectorAll(".et-face").push(face);
+  other.control.unknown = true;
+  other.begin(); other.run(5100); other.until("english/hello-boy");
+  const open = [900, 200, 300, 200].map(ms => { other.run(ms); return face.classList.contains("is-talking"); });
+  assert.deepEqual(open, [true, false, false, true]);
 });
 
 test("leaving during the child's turn stops it, and つづける gives the chime and the whole turn again", () => {

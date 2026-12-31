@@ -46,7 +46,8 @@
   const mimicMs = 700, longestVoiceMs = 3000;
 
   // 子どもの番の口は、お手本の声の前後に0.5秒ずつ閉じる（Kimi決定、2026-12-31）。まねした後は次の声まで0.3秒空くので、番の終わりは0.2秒だけ閉じる。
-  const mouthRest = { before:500, after:200, answer:500 };
+  // 音声の終わりには声の余韻があるので、お手本の口は0.2秒早く閉じ、その分、子どもの番の口も早く動かす（early）。
+  const mouthRest = { before:500, after:200, answer:500, early:200 };
 
   /* ---- 音と場面の並び ---- */
   // kind：teacher＝先生の英語、boy＝男の子の英語、teacher-ja／boy-ja＝日本語、child＝子どもの番、gap＝間。on は光らせる場所。
@@ -134,7 +135,7 @@
     later(() => {
       window.MQEnglishVoice.speak(step.text || step.japanese, {
         clip:step.clip, japanese:step.japanese,
-        onstart() { began = Date.now(); if (run === mine) show(step); },
+        onstart(ms) { began = Date.now(); if (run === mine) show(step, ms); },
         onend() { mine.voice = began ? Math.min(Math.max(Date.now() - began, 0), longestVoiceMs) : voiceMs; next(); },
         // 音が出なかったときは、タップで鳴らし直す。同じ所でもう一度だめなら、止まらずに進む。
         onerror() {
@@ -303,7 +304,8 @@
     get("english-talk-action").classList.toggle("is-low", screen !== "done");
   }
   // 今の音に合わせて、光る場所・口・「きみの ばん！」を変える。null はどこも光らせない。
-  function show(step) {
+  // ms は、鳴らし始めた声の長さ。分からないときは渡さない。
+  function show(step, ms) {
     showGauge();
     const { screen } = run, kind = step?.kind, talk = screen === "talk";
     if (talk) {
@@ -330,11 +332,18 @@
     if (["boy", "boy-ja", "child"].includes(kind)) {
       const place = talk ? all(".et-who.et-right")[0] || all(".et-option.is-lit")[0] : all(".et-answer")[step.on];
       const mouth = place?.querySelector(".et-boy")?.classList;
-      if (kind !== "child") mouth?.add("is-talking");
-      else mouthTimer = window.setTimeout(() => {
+      if (kind !== "child") {
         mouth?.add("is-talking");
-        mouthTimer = window.setTimeout(() => mouth?.remove("is-talking"), step.ms - mouthRest.before - (step.chime ? mouthRest.answer : mouthRest.after));
-      }, mouthRest.before);
+        run.closedEarly = kind === "boy" && ms > mouthRest.early ? mouthRest.early : 0;
+        if (run.closedEarly) mouthTimer = window.setTimeout(() => mouth?.remove("is-talking"), ms - mouthRest.early);
+      } else {
+        // 答える番の前は、お手本が話していないので早めない。
+        const before = mouthRest.before - (step.chime ? 0 : run.closedEarly), after = step.chime ? mouthRest.answer : mouthRest.after;
+        mouthTimer = window.setTimeout(() => {
+          mouth?.add("is-talking");
+          mouthTimer = window.setTimeout(() => mouth?.remove("is-talking"), step.ms - before - after);
+        }, before);
+      }
     }
     const cue = get("english-talk-cue"), turn = kind === "child";
     cue.hidden = !turn;
@@ -373,7 +382,7 @@
     lastPraise = other(praises, lastPraise);
     lastFriend = other(friends, lastFriend);
     run = { show:showScreen, onComplete, onQuit, onQuitRequest, log, canJump, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
-      screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", voice:voiceMs, wakeAt:Date.now() + wakeMs };
+      screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", closedEarly:0, voice:voiceMs, wakeAt:Date.now() + wakeMs };
     const clips = [...lesson.flatMap((_, i) => [...build("choose", i), ...build("answer", i)]), ...build("talk"), ...build("done", 0, [], lastPraise)];
     window.MQEnglishVoice.keepOpen(true);
     window.MQEnglishVoice.prepare(new Set(clips.flatMap(step => [step.clip, step.chime].filter(Boolean))), { clip:true });
