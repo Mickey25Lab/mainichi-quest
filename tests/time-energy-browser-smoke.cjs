@@ -333,7 +333,7 @@ test("a correct answer starts the shared robot flash on the egg after progress r
   await page.locator("#play-stage .play-egg").waitFor();
   await page.evaluate(() => {
     document.addEventListener("animationstart", event => {
-      if (event.animationName === "ws2-blue-absorb") window.flashOnEgg = event.target.matches(".play-egg");
+      if (event.animationName === "play-blue-absorb") window.flashOnEgg = event.target.matches(".play-egg");
     });
   });
   const clickDigits=async value=>{

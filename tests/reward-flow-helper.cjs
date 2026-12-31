@@ -46,7 +46,7 @@ const medalVehicle = (energy = 0) => ({ ...friendVehicle(5, energy), masterMedal
 function loadRewardFlow({ saved = {}, storage = null, entries = [], spies = [], spyResult = () => undefined, globals = () => ({}), startup = [] } = {}, body) {
   const allSpies = [...new Set([...instant, ...silent, ...spies])].filter((name) => !entries.includes(name));
   return loadPageLifecycle({
-    entries:["beginRound", "judge", "completeNumberCardQuestion", "finishRound", "advance", "endToModeSelect", "loadRewardProgress", "loadCollection", "loadRecentVehicles", "showScreen", ...entries],
+    entries:["beginRound", "judge", "completeNumberCardQuestion", "finishRound", "advance", "endToModeSelect", "loadRewardProgress", "loadRecentVehicles", "showScreen", ...entries],
     // Built from their own scripts, which have their own tests.
     stop:["saveFailureNotice", "collectionPlayer", "levelSystem"],
     spies:allSpies,
@@ -169,7 +169,7 @@ function loadRewardFlow({ saved = {}, storage = null, entries = [], spies = [], 
       for (let waited = 0; still(); waited += 20) { assert.ok(waited <= limit, `${what}: still so after ${limit} ms`); check(); await pass(20); }
     };
     // --- the round --------------------------------------------------------
-    app("loadRewardProgress")(); app("loadCollection")(); app("loadRecentVehicles")();
+    app("loadRewardProgress")(); app("loadRecentVehicles")();
     events.length = 0;
     const state = app("state");
     const ready = () => !state.transitioning && state.current !== null && document.getElementById("play-screen").classList.contains("active");

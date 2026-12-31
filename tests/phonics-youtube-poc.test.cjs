@@ -224,8 +224,6 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /autoplay; encrypted-media; picture-in-picture/);
   assert.match(app, /function leavePhonicsYoutube\(\)[\s\S]*preparePhonicsYoutubePlayback\(\)/);
   assert.match(app, /pausePhonicsYoutubeForLifecycle/);
-  assert.match(app, /parent-energy-unavailable/);
-  assert.match(app, /energy\.className = "mode-select-energy energy-disabled"/);
   // MQ-155: the names the child really sees on the quest list (table → screen).
   const shownPhonics = Object.fromEntries(Object.entries(shownModes({ dailyTargetCounts:{ phonics:1 } })).map(([id, shown]) => [id, { title:shown.title, detail:shown.detail }]));
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-1" data-phonics-lesson="part-1"/);
@@ -346,11 +344,8 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.play-screen \.quit-button,\s*\.phonics-intro-screen \.quit-button,\s*\.phonics-youtube-screen \.quit-button,\s*\.play-screen \.assist-button \{[\s\S]*width: var\(--play-corner-control-width\);[\s\S]*height: var\(--play-corner-control-height\);/);
   assert.match(css, /\.phonics-youtube-end \{[\s\S]*width:var\(--phonics-cta-width\);[\s\S]*height:var\(--phonics-cta-height\);[\s\S]*border-radius:var\(--play-corner-radius\);[\s\S]*font-size:34px/);
   assert.match(css, /\.play-screen \.quit-button,[\s\S]*\.phonics-youtube-screen \.quit-button/);
-  assert.match(app, /energy\.classList\.toggle\("disabled", Boolean\(mode\.energyDisabled\)\)/);
   assert.match(css, /\.phonics-youtube-status \{ display:none; \}/);
   assert.match(css, /\.phonics-youtube-end\.is-pending/);
-  assert.match(css, /\.parent-energy-unavailable/);
-  assert.match(css, /\.mode-select-energy\.energy-disabled/);
   const pocSection = app.slice(app.indexOf("const phonicsYoutube ="), app.indexOf("function stageScaleFor"));
   const prepareSection = app.slice(app.indexOf("function preparePhonicsYoutubePlayback"), app.indexOf("function beginPhonicsYoutubePlayback"));
   assert.doesNotMatch(prepareSection, /data-phonics-lesson/);

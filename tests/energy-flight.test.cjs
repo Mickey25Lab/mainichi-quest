@@ -15,8 +15,8 @@ const has = (name) => (element) => element.classList.contains(name);
 const colour = (flight) => ["pink", "blue"].find((name) => has(name)(flight.element)) || (has("is-heart")(flight.element) ? "heart" : flight.element.className);
 const flown = (flow) => flow.flights.filter((flight) => has("progress-gain-fly")(flight.element));
 // The count beside the hourglass; "" while there is none.
-const hourglass = (flow) => flow.el("ws2-time-hourglass").querySelector(".time-energy-count").textContent;
-const absorbed = (flow, id) => flow.el(id).classList.contains("ws2-energy-absorbed");
+const hourglass = (flow) => flow.el("play-time-hourglass").querySelector(".time-energy-count").textContent;
+const absorbed = (flow, id) => flow.el(id).classList.contains("play-energy-absorbed");
 const saves = (flow) => flow.names().filter((name) => /Reward|Energy|Acquisition|Collection/.test(name));
 // A fixed picture of the play screen at full size, so that distances on the page and on the stage are the same.
 const layout = (flow) => {
@@ -24,7 +24,7 @@ const layout = (flow) => {
   flow.place((element) => has("question-answer-card")(element) || has("answer-mark")(element), { left:900, top:100, width:300, height:200 });
   flow.place("answer-character", { left:200, top:300, width:400, height:500 });
   flow.place("friendship-progress", { left:20, top:140, width:100, height:300 });
-  flow.place("ws2-time-hourglass", { left:30, top:10, width:80, height:60 });
+  flow.place("play-time-hourglass", { left:30, top:10, width:80, height:60 });
   flow.place(has("play-egg"), { left:600, top:700, width:100, height:120 });
 };
 // Where a flight ends: where it was put plus its last movement.
@@ -42,9 +42,9 @@ test("WS2 reward qualification credits pink once, before visual arrival", async 
     // Won with the answer; the hourglass shows it when the pink sparkles get there.
     assert.deepEqual([pending(), hourglass(flow)], [1, ""]);
     await flow.pass(1600);
-    assert.deepEqual([pending(), hourglass(flow), absorbed(flow, "ws2-time-hourglass")], [1, "", false]);
+    assert.deepEqual([pending(), hourglass(flow), absorbed(flow, "play-time-hourglass")], [1, "", false]);
     await flow.pass(200);
-    assert.deepEqual([pending(), hourglass(flow), absorbed(flow, "ws2-time-hourglass")], [1, "1", true]);
+    assert.deepEqual([pending(), hourglass(flow), absorbed(flow, "play-time-hourglass")], [1, "1", true]);
     await nextIs(1);
     flow.answer();
     assert.deepEqual([pending(), hourglass(flow)], [2, "1"]);
@@ -112,7 +112,7 @@ test("WS2 visual flight guards stale callbacks and next question has bounded tim
     const begun = flown(flow).length;
     flown(flow).forEach((flight) => flight.finish());
     await flow.pass(400);
-    assert.deepEqual([absorbed(flow, "answer-character"), absorbed(flow, "ws2-time-hourglass"), flow.el("energy-current").textContent, flow.document.querySelectorAll(".reward-sparkle-only").length], [false, false, energy, 0]);
+    assert.deepEqual([absorbed(flow, "answer-character"), absorbed(flow, "play-time-hourglass"), flow.el("energy-current").textContent, flow.document.querySelectorAll(".reward-sparkle-only").length], [false, false, energy, 0]);
     await flow.pass(1500);
     assert.equal(flown(flow).length, begun, "nothing sets off afterwards");
     return flown(flow).map(colour);

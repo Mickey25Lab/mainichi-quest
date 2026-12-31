@@ -748,10 +748,10 @@ module.exports = [
     await page.locator("#mode-select-normal").click();
     await page.locator("#play-screen.active").waitFor();
     const revised=await page.evaluate(async()=> (await (await fetch("./app.js")).text()).includes("MQ-66: companion and medal"));
-    await page.locator("#ws2-time-hourglass").waitFor();
+    await page.locator("#play-time-hourglass").waitFor();
     await snap("time-bonus");
     const badge=await page.locator("#progress-badge").boundingBox();
-    const bonus=await page.locator("#ws2-time-hourglass").boundingBox();
+    const bonus=await page.locator("#play-time-hourglass").boundingBox();
     assert.ok(badge.x+badge.width < bonus.x || badge.y+badge.height < bonus.y, "問題数とタイムボーナスが重複");
     await page.locator(".play-egg.is-buddy").waitFor();
     await snap("buddy-initial");

@@ -260,7 +260,7 @@ test("only the voice plays at full level; every other sound goes through the sha
 });
 
 test("the music and every sound effect of the app come out at 0.32 of their level, the voice at full level", async () => {
-  const effects = ["playSimpleCorrectSound", "playWrongSound", "playNumberCardCorrectSound", "playFinishSound", "playCollectionEndSound", "playIncubatorAchievementSound", "playTimeEnergyPulseSound", "playFanfareSound"];
+  const effects = ["playSimpleCorrectSound", "playWrongSound", "playNumberCardCorrectSound", "playFinishSound", "playCollectionEndSound", "playIncubatorAchievementSound", "playFanfareSound"];
   await loadBgm({ voice:true, entries:effects }, async (page) => {
     // Every way a sound takes from where it starts to the speakers: the nodes it passes.
     const speakers = page.output().destination;
