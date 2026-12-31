@@ -266,3 +266,53 @@ test("MQ-92: leaving the app silences BGM and effects before page timers slow do
     await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqMaster.gain.value === 1 && window.testPeak() > 0.002, null, { timeout: 5000 });
   }
 });
+
+test("MQ-205: after five idle minutes the real sound sinks for three seconds, then a touch brings it back", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}), args: ["--autoplay-policy=no-user-gesture-required"] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1050 } });
+  await page.addInitScript(() => {
+    // Follows the volume the browser really gives the music.
+    const start = AudioBufferSourceNode.prototype.start, connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...args) {
+      if (this instanceof AudioBufferSourceNode && target instanceof GainNode) this.testTarget = target;
+      return connect.call(this, target, ...args);
+    };
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop && this.testTarget) {
+        window.testMusic = this;
+        this.addEventListener("ended", () => { window.testMusicEnded = performance.now(); });
+      }
+      return start.apply(this, args);
+    };
+    window.testLevel = () => window.testMusic.testTarget.gain.value;
+    const now = Date.now.bind(Date);
+    window.testSkip = 0;
+    Date.now = () => now() + window.testSkip;
+  });
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("しずか");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await waitForBgmGroup(page, "heroic");
+  await page.locator("#startup-loader").waitFor({ state:"hidden", timeout:20000 });
+  await page.waitForTimeout(4500); // The opening of the top music has settled.
+  const levels = await page.evaluate(async () => {
+    const usual = window.testLevel(), seen = [];
+    window.testSkip = 5 * 60 * 1000;
+    const from = performance.now();
+    while (!window.testMusicEnded && performance.now() - from < 8000) {
+      seen.push([performance.now(), window.testLevel()]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const sinking = seen.filter(([, level]) => level < usual * 0.99);
+    return { usual, seconds:(window.testMusicEnded - sinking[0][0]) / 1000, half:sinking.filter(([, level]) => level > usual * 0.4 && level < usual * 0.6).length, lastLevel:seen.at(-1)[1],
+      largestStep:Math.max(...seen.slice(1).map(([, level], index) => seen[index][1] - level)) };
+  });
+  assert.ok(levels.usual > 0, JSON.stringify(levels));
+  assert.ok(levels.seconds > 2.5 && levels.seconds < 3.5, JSON.stringify(levels));
+  assert.ok(levels.half >= 3 && levels.largestStep < levels.usual * 0.3, "it sinks step by step: " + JSON.stringify(levels));
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "");
+  t.diagnostic(JSON.stringify(levels));
+  await page.locator("#start-title").click({ position: { x: 20, y: 20 } });
+  await waitForBgmGroup(page, "heroic");
+});

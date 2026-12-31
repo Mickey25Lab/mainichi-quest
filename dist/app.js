@@ -290,6 +290,7 @@
   ));
   const questionTimeoutMs = 5 * 60 * 1000;
   const idleBgmTimeoutMs = 5 * 60 * 1000;
+  const idleBgmFadeSeconds = 3;
   const rarityConfig = Object.freeze({
     normal: { label: "ノーマル", stars: "★", weight: 100, fivePlusWeight: 50 },
     special: { label: "スペシャル", stars: "★★", weight: 30, fivePlusWeight: 100 },
@@ -9219,6 +9220,8 @@
   // gain restoration as soon as Web Audio actually becomes running.
   function restoreForegroundBackgroundMusic() {
     if (audioHandoffActive) return;
+    // The app was left during the idle fade. Stop that music before the output is audible again.
+    if (idleBgmSilenced && state.bgmSource) stopBackgroundMusic({ clearDesired: false });
     restoreAudioGainAfterVisibility();
     if (!document.hidden) syncBackgroundMusicForActiveScreen();
   }
@@ -9295,14 +9298,19 @@
   function silenceBackgroundMusicForIdle() {
     if (idleBgmSilenced) return;
     idleBgmSilenced = true;
-    stopBackgroundMusic({ clearDesired: false });
     recordBgmDiagnostic("idle-bgm-silenced");
+    if (!state.bgmSource || audioMutedForBackground) { stopBackgroundMusic({ clearDesired: false }); return; }
+    // MQ-205: music that is cut off startles the listener. Fade it out first.
+    cancelBgmTransitionForLifecycle();
+    rampAudioParam(audioContext(), ensureBgmGain().gain, 0, idleBgmFadeSeconds);
+    state.bgmFadeTimer = window.setTimeout(() => stopBackgroundMusic({ clearDesired: false }), idleBgmFadeSeconds * 1000);
   }
   function recordIdleBgmInteraction() {
     lastIdleInteractionAt = Date.now();
     if (!idleBgmSilenced) return;
     idleBgmSilenced = false;
     recordBgmDiagnostic("idle-bgm-resume");
+    if (state.bgmFadeTimer !== null) syncBackgroundMusicForActiveScreen(); // Touched during the fade: swell back.
     if (state.bgmEnabled && isIdleBgmScreen()) primeBackgroundMusicFromGesture(activeBgmGroup());
   }
   function checkIdleBgmTimeout() {
@@ -9481,7 +9489,7 @@
     }, bgmConfig.transitionDurationSeconds * 1000);
   }
   function glideBackgroundMusicVolume(timeConstant = 0.025) {
-    if (!state.bgmGain) return;
+    if (!state.bgmGain || idleBgmSilenced) return; // Never lift the idle fade.
     const ctx = audioContext();
     state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
     state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, timeConstant);
@@ -9517,6 +9525,7 @@
     const normalized = bgmTrack(group) && !(garageEntryBgmBlocked && group === "collection") ? group : null;
     state.desiredBgmGroup = normalized;
     document.documentElement.dataset.bgmDesiredGroup = normalized || "";
+    if (idleBgmSilenced) return; // A timeout also changes the screen. The idle fade goes on; the next touch starts the music.
     if (state.bgmSource && state.bgmGroup === normalized && state.bgmFadeTimer !== null) {
       invalidateBgmFadeTransition();
       const ctx = audioContext();
@@ -9526,7 +9535,7 @@
       return;
     }
     if (state.bgmSource && state.bgmGroup !== normalized) { transitionBackgroundMusic(normalized); return; }
-    if (!normalized || !state.bgmEnabled || idleBgmSilenced) return;
+    if (!normalized || !state.bgmEnabled) return;
     startBackgroundMusic(normalized);
   }
   function syncBackgroundMusicForActiveScreen() {
