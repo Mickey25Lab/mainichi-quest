@@ -261,7 +261,7 @@ dialog::backdrop{background:#17324a88} dialog h2{font-size:20px;margin-bottom:10
     const change = (body, to = path) => async () => drawDetail(await api("PATCH", to, body));
     const suspended = account.status !== "active";
     const stop = (name, active, to) => active
-      ? button("利用を止める", () => ask({ title: `${name}の利用を止めますか？`, text: "クラウドへの保存が止まります。端末に入っている分は、そのまま遊べます。\n記録は消えません。いつでも再開できます。", ok: "利用を止める", red: true, action: change({ status: "suspended" }, to) }), "red")
+      ? button("利用を止める", () => ask({ title: `${name}の利用を止めますか？`, text: "トップ画面で止まり、遊べなくなります。\n遊んでいる途中なら、トップ画面に戻ると止まります。\n記録は消えません。いつでも再開できます。", ok: "利用を止める", red: true, action: change({ status: "suspended" }, to) }), "red")
       : button("再開する", change({ status: "active" }, to));
     show(
       back(),
