@@ -28,13 +28,11 @@
     "eggColor": "blue",
     "nameEn": "Patrol Car",
     "nameJa": "パトカー",
-    "image": "./assets/collection/09_complete/detail/01_Patrol_Car.webp",
     "stem": "01_patrol_car",
     "color": "#28aaff",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "オオカミ",
@@ -84,13 +82,11 @@
     "eggColor": "red",
     "nameEn": "Fire Engine",
     "nameJa": "消防車",
-    "image": "./assets/collection/09_complete/detail/02_Fire_Engine.webp",
     "stem": "02_fire_engine",
     "color": "#ff453a",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "ライオン",
@@ -140,13 +136,11 @@
     "eggColor": "red",
     "nameEn": "Ambulance",
     "nameJa": "救急車",
-    "image": "./assets/collection/09_complete/detail/03_Ambulance.webp",
     "stem": "03_ambulance",
     "color": "#ff6b6b",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "イルカ",
@@ -196,13 +190,11 @@
     "eggColor": "green",
     "nameEn": "Delivery Truck",
     "nameJa": "宅配車",
-    "image": "./assets/collection/09_complete/detail/04_Delivery_Truck.webp",
     "stem": "04_delivery_truck",
     "color": "#35d471",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "クマ",
@@ -252,13 +244,11 @@
     "eggColor": "red",
     "nameEn": "Mail Van",
     "nameJa": "郵便車",
-    "image": "./assets/collection/09_complete/detail/05_Mail_Van.webp",
     "stem": "05_mail_van",
     "color": "#ef4450",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "ハト",
@@ -308,13 +298,11 @@
     "eggColor": "blue",
     "nameEn": "Garbage Truck",
     "nameJa": "ごみ収集車",
-    "image": "./assets/collection/09_complete/detail/06_Garbage_Truck.webp",
     "stem": "06_garbage_truck",
     "color": "#168fe5",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "アライグマ",
@@ -364,13 +352,11 @@
     "eggColor": "blue",
     "nameEn": "Tow Truck",
     "nameJa": "レッカー車",
-    "image": "./assets/collection/09_complete/detail/07_Tow_Truck.webp",
     "stem": "07_tow_truck",
     "color": "#ffd42a",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "サイ",
@@ -420,13 +406,11 @@
     "eggColor": "green",
     "nameEn": "Crane Truck",
     "nameJa": "クレーン車",
-    "image": "./assets/collection/09_complete/detail/08_Crane_Truck.webp",
     "stem": "08_crane_truck",
     "color": "#41d66c",
     "rarity": "special",
     "rarityLabel": "スペシャル",
-    "rarityStars": "★★",
-    "weight": 30
+    "rarityStars": "★★"
    },
    "buddy": {
     "animal": "キリン",
@@ -476,13 +460,11 @@
     "eggColor": "orange",
     "nameEn": "Concrete Mixer",
     "nameJa": "ミキサー車",
-    "image": "./assets/collection/09_complete/detail/09_Concrete_Mixer.webp",
     "stem": "09_concrete_mixer",
     "color": "#27de75",
     "rarity": "special",
     "rarityLabel": "スペシャル",
-    "rarityStars": "★★",
-    "weight": 30
+    "rarityStars": "★★"
    },
    "buddy": {
     "animal": "アルマジロ",
@@ -532,13 +514,11 @@
     "eggColor": "orange",
     "nameEn": "Bulldozer",
     "nameJa": "ブルドーザー",
-    "image": "./assets/collection/09_complete/detail/10_Bulldozer.webp",
     "stem": "10_bulldozer",
     "color": "#f4b21b",
     "rarity": "special",
     "rarityLabel": "スペシャル",
-    "rarityStars": "★★",
-    "weight": 30
+    "rarityStars": "★★"
    },
    "buddy": {
     "animal": "カブトムシ",
@@ -588,13 +568,11 @@
     "eggColor": "orange",
     "nameEn": "Road Roller",
     "nameJa": "ロードローラー",
-    "image": "./assets/collection/09_complete/detail/11_Road_Roller.webp",
     "stem": "11_road_roller",
     "color": "#f0a515",
     "rarity": "special",
     "rarityLabel": "スペシャル",
-    "rarityStars": "★★",
-    "weight": 30
+    "rarityStars": "★★"
    },
    "buddy": {
     "animal": "ゾウ",
@@ -644,13 +622,11 @@
     "eggColor": "orange",
     "nameEn": "Tank Lorry",
     "nameJa": "タンクローリー",
-    "image": "./assets/collection/09_complete/detail/12_Tank_Lorry.webp",
     "stem": "12_tank_lorry",
     "color": "#ff8c22",
     "rarity": "special",
     "rarityLabel": "スペシャル",
-    "rarityStars": "★★",
-    "weight": 30
+    "rarityStars": "★★"
    },
    "buddy": {
     "animal": "クジラ",
@@ -700,13 +676,11 @@
     "eggColor": "blue",
     "nameEn": "Watering Truck",
     "nameJa": "散水車",
-    "image": "./assets/collection/09_complete/detail/13_Watering_Truck.webp",
     "stem": "13_watering_truck",
     "color": "#27afff",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "カエル",
@@ -756,13 +730,11 @@
     "eggColor": "orange",
     "nameEn": "Kindergarten Bus",
     "nameJa": "幼稚園バス",
-    "image": "./assets/collection/09_complete/detail/14_Kindergarten_Bus.webp",
     "stem": "14_kindergarten_bus",
     "color": "#ffd322",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "パンダ",
@@ -812,13 +784,11 @@
     "eggColor": "red",
     "nameEn": "Sightseeing Bus",
     "nameJa": "観光バス",
-    "image": "./assets/collection/09_complete/detail/15_Sightseeing_Bus.webp",
     "stem": "15_sightseeing_bus",
     "color": "#f04b42",
     "rarity": "normal",
     "rarityLabel": "ノーマル",
-    "rarityStars": "★",
-    "weight": 100
+    "rarityStars": "★"
    },
    "buddy": {
     "animal": "クジャク",
@@ -868,13 +838,11 @@
     "eggColor": "black",
     "nameEn": "Formula Racer",
     "nameJa": "フォーミュラカー",
-    "image": "./assets/collection/09_complete/detail/16_Formula_Racer.webp",
     "stem": "16_formula_racer",
     "color": "#ca54ff",
     "rarity": "super-rare",
     "rarityLabel": "スーパーレア",
-    "rarityStars": "★★★★",
-    "weight": 1
+    "rarityStars": "★★★★"
    },
    "buddy": {
     "animal": "チーター",
@@ -924,13 +892,11 @@
     "eggColor": "gold",
     "nameEn": "Racing Bike",
     "nameJa": "レーシングバイク",
-    "image": "./assets/collection/09_complete/detail/17_Racing_Bike.webp",
     "stem": "17_racing_bike",
     "color": "#ffd524",
     "rarity": "rare",
     "rarityLabel": "レア",
-    "rarityStars": "★★★",
-    "weight": 5
+    "rarityStars": "★★★"
    },
    "buddy": {
     "animal": "ハヤブサ",
@@ -980,13 +946,11 @@
     "eggColor": "gold",
     "nameEn": "Snowmobile",
     "nameJa": "スノーモービル",
-    "image": "./assets/collection/09_complete/detail/18_Snowmobile.webp",
     "stem": "18_snowmobile",
     "color": "#63cfff",
     "rarity": "rare",
     "rarityLabel": "レア",
-    "rarityStars": "★★★",
-    "weight": 5
+    "rarityStars": "★★★"
    },
    "buddy": {
     "animal": "ホッキョクグマ",
@@ -1036,13 +1000,11 @@
     "eggColor": "black",
     "nameEn": "Helicopter",
     "nameJa": "ヘリコプター",
-    "image": "./assets/collection/09_complete/detail/19_Helicopter.webp",
     "stem": "19_helicopter",
     "color": "#f44943",
     "rarity": "rare",
     "rarityLabel": "レア",
-    "rarityStars": "★★★",
-    "weight": 5
+    "rarityStars": "★★★"
    },
    "buddy": {
     "animal": "トンボ",
@@ -1092,13 +1054,11 @@
     "eggColor": "gold",
     "nameEn": "Airplane",
     "nameJa": "ジェット機",
-    "image": "./assets/collection/09_complete/detail/20_Airplane.webp",
     "stem": "20_airplane",
     "color": "#44a9ff",
     "rarity": "super-rare",
     "rarityLabel": "スーパーレア",
-    "rarityStars": "★★★★",
-    "weight": 1
+    "rarityStars": "★★★★"
    },
    "buddy": {
     "animal": "ワシ",

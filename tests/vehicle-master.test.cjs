@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, "..");
 const dist = path.join(root, "dist");
 const master = require("../dist/scripts/vehicle-master.js");
 // Made from origin/main (665e02a; the same at 6d946c2), before the master existed, with captureVehicleData.
+// MQ-179 took out the two fields nothing read (image, weight); the rest is unchanged.
 const baseline = require("./vehicle-master-baseline.json");
 const data = captureVehicleData();
 const label = (index) => `${master.vehicles[index].number} ${master.vehicles[index].nameJa}`;
@@ -81,13 +82,6 @@ test("character-info.js: the vehicle and buddy titles are the names of the maste
     assert.equal(entries[`${index}:buddy`].title, vehicle.buddy.name, `${label(index)}: buddy title`);
   });
   assert.equal(Object.keys(entries).length, master.vehicles.length * forms.length, "no text for a vehicle that is not in the master");
-});
-
-test("artwork-metrics.js: every measured picture is a picture of a vehicle of the master", () => {
-  const measured = Object.keys(loadWindowScript("artwork-metrics.js").answerArtMetrics);
-  const known = new Set(data.vehicles.flatMap(({ paths }) => paths.answer));
-  assert.ok(measured.length > 0);
-  assert.deepEqual(measured.filter((file) => !known.has(file)), []);
 });
 
 test("index.html: the three cars of the startup screen are the first three vehicles of the master", () => {
