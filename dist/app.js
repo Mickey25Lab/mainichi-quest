@@ -305,11 +305,10 @@
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
   let capsuleSpendPending = false;
   // MQ-165: every vehicle is written once, in scripts/vehicle-master.js. This list adds what app.js shows.
-  const vehicles = window.MQVehicleMaster.vehicles.map(({ index, eggColor, nameEn, nameJa, number, slug, stem, color, rarity }) => ({
+  const vehicles = window.MQVehicleMaster.vehicles.map(({ index, eggColor, nameEn, nameJa, stem, color, rarity }) => ({
     index, eggColor, nameEn, nameJa,
-    image: `./assets/collection/09_complete/detail/${number}_${slug.replace(/(^|_)[a-z]/g, (letter) => letter.toUpperCase())}.webp`,
     stem, color, rarity,
-    rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars, weight: rarityConfig[rarity].weight
+    rarityLabel: rarityConfig[rarity].label, rarityStars: rarityConfig[rarity].stars
   }));
   // Keep stable vehicle IDs for saved progress.  The garage uses this explicit
   // display order instead of reordering the persistent vehicles array.
