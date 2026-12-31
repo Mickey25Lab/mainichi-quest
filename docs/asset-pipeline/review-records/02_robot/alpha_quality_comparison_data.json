@@ -29,7 +29,7 @@
         480,
         480
       ],
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\02_robot\\png\\01_patrol_car_robot.png",
+      "source_png": "asset-source\\collection\\02_robot\\png\\01_patrol_car_robot.png",
       "source_sha256": "b4a52e2fe9ab0d8763f8d3088f44a9be4b90a1b3d3dd74924518f3cd3498c7b9",
       "display_canvas_css_px": 457
     },
@@ -43,7 +43,7 @@
         480,
         480
       ],
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\02_robot\\png\\01_patrol_car_robot.png",
+      "source_png": "asset-source\\collection\\02_robot\\png\\01_patrol_car_robot.png",
       "source_sha256": "b4a52e2fe9ab0d8763f8d3088f44a9be4b90a1b3d3dd74924518f3cd3498c7b9",
       "display_canvas_css_px": 457
     },
@@ -57,7 +57,7 @@
         480,
         480
       ],
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\02_robot\\png\\19_helicopter_robot.png",
+      "source_png": "asset-source\\collection\\02_robot\\png\\19_helicopter_robot.png",
       "source_sha256": "3de215225c80ec14c24b23425270a62a51b41b0b46003b6de3da3cfe0b7173f1",
       "display_canvas_css_px": 439
     },
@@ -71,7 +71,7 @@
         480,
         480
       ],
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\02_robot\\png\\19_helicopter_robot.png",
+      "source_png": "asset-source\\collection\\02_robot\\png\\19_helicopter_robot.png",
       "source_sha256": "3de215225c80ec14c24b23425270a62a51b41b0b46003b6de3da3cfe0b7173f1",
       "display_canvas_css_px": 439
     }

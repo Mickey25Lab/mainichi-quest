@@ -32,7 +32,7 @@
       "rgb_quality": 30,
       "alpha_quality": 20,
       "bytes": 31282,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -44,7 +44,7 @@
       "rgb_quality": 30,
       "alpha_quality": 60,
       "bytes": 34112,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -56,7 +56,7 @@
       "rgb_quality": 30,
       "alpha_quality": 100,
       "bytes": 48924,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -68,7 +68,7 @@
       "rgb_quality": 50,
       "alpha_quality": 20,
       "bytes": 40966,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -80,7 +80,7 @@
       "rgb_quality": 50,
       "alpha_quality": 60,
       "bytes": 43796,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -92,7 +92,7 @@
       "rgb_quality": 50,
       "alpha_quality": 100,
       "bytes": 58608,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -104,7 +104,7 @@
       "rgb_quality": 70,
       "alpha_quality": 20,
       "bytes": 48628,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -116,7 +116,7 @@
       "rgb_quality": 70,
       "alpha_quality": 60,
       "bytes": 51458,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -128,7 +128,7 @@
       "rgb_quality": 70,
       "alpha_quality": 100,
       "bytes": 66270,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\01_patrol_car_super_robot.png",
       "source_sha256": "034b83c673c9f4bf077a671934dc6547afbe4d98f2fef88a1553b9839d244a43",
       "mode": "RGBA",
       "has_alpha": true
@@ -140,7 +140,7 @@
       "rgb_quality": 30,
       "alpha_quality": 20,
       "bytes": 39710,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -152,7 +152,7 @@
       "rgb_quality": 30,
       "alpha_quality": 60,
       "bytes": 42454,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -164,7 +164,7 @@
       "rgb_quality": 30,
       "alpha_quality": 100,
       "bytes": 59806,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -176,7 +176,7 @@
       "rgb_quality": 50,
       "alpha_quality": 20,
       "bytes": 52382,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -188,7 +188,7 @@
       "rgb_quality": 50,
       "alpha_quality": 60,
       "bytes": 55126,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -200,7 +200,7 @@
       "rgb_quality": 50,
       "alpha_quality": 100,
       "bytes": 72478,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -212,7 +212,7 @@
       "rgb_quality": 70,
       "alpha_quality": 20,
       "bytes": 62478,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -224,7 +224,7 @@
       "rgb_quality": 70,
       "alpha_quality": 60,
       "bytes": 65222,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -236,7 +236,7 @@
       "rgb_quality": 70,
       "alpha_quality": 100,
       "bytes": 82574,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\16_formula_racer_super_robot.png",
       "source_sha256": "8385e4c6023f3841677725e7903c36080d49985fa3e8ca3c018c811d52e76af2",
       "mode": "RGBA",
       "has_alpha": true
@@ -248,7 +248,7 @@
       "rgb_quality": 30,
       "alpha_quality": 20,
       "bytes": 41790,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -260,7 +260,7 @@
       "rgb_quality": 30,
       "alpha_quality": 60,
       "bytes": 46710,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -272,7 +272,7 @@
       "rgb_quality": 30,
       "alpha_quality": 100,
       "bytes": 65406,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -284,7 +284,7 @@
       "rgb_quality": 50,
       "alpha_quality": 20,
       "bytes": 54526,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -296,7 +296,7 @@
       "rgb_quality": 50,
       "alpha_quality": 60,
       "bytes": 59446,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -308,7 +308,7 @@
       "rgb_quality": 50,
       "alpha_quality": 100,
       "bytes": 78142,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -320,7 +320,7 @@
       "rgb_quality": 70,
       "alpha_quality": 20,
       "bytes": 64620,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -332,7 +332,7 @@
       "rgb_quality": 70,
       "alpha_quality": 60,
       "bytes": 69540,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
@@ -344,7 +344,7 @@
       "rgb_quality": 70,
       "alpha_quality": 100,
       "bytes": 88236,
-      "source_png": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
+      "source_png": "asset-source\\collection\\03_super_robot\\png\\19_helicopter_super_robot.png",
       "source_sha256": "9e23eb071a310417c27c54ef91b267f358a97224985e9748c024aef95ba35ca4",
       "mode": "RGBA",
       "has_alpha": true
