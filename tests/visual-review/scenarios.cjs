@@ -838,7 +838,7 @@ module.exports = [
     await start(page,url);
     if(!await page.locator("#word-lesson-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
-      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold||(window.reviewNote&&!document.querySelector('#word-lesson-note').hidden)?1e8:5):[1200,600,500].includes(ms)?5:ms,...rest);});
+      window.setTimeout=(fn,ms,...rest)=>ms===2000&&window.reviewHold?(window.reviewNext=fn,0):wait(fn,ms===2000?(window.reviewNote&&!document.querySelector('#word-lesson-note').hidden?1e8:5):[1200,900,600,500].includes(ms)?5:ms,...rest);});
     const open=async({rounds,hold,part="part3",testFirst=false})=>{
       await page.evaluate(({rounds,part,testFirst})=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
@@ -857,17 +857,17 @@ module.exports = [
     };
     for(const part of ["part3","part1"]){
       await open({rounds:0,hold:true,part});
-      // 英語 → 日本語 → 1回目のまね、の順に進める。
+      // （英語 → まね）を3回 → 日本語、の順に進める（MQ-192）。
+      await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
       await page.waitForFunction(()=>window.reviewSaid===1);
       await snap(part+"-listen");
-      for(const said of [2,3]){
-        await page.evaluate(()=>window.reviewEnd());await page.waitForFunction(n=>window.reviewSaid===n,said);
-        if(said===2)await snap(part+"-meaning");
+      for(const said of [2,3,4]){
+        await page.evaluate(()=>window.reviewEnd());
+        await page.locator(".word-lesson-cue.is-turn").waitFor();
+        if(said===2)await snap(part+"-imitate");
+        await page.evaluate(()=>window.reviewNext());await page.waitForFunction(n=>window.reviewSaid===n,said);
       }
-      await page.evaluate(()=>window.reviewEnd());
-      await page.locator(".word-lesson-cue.is-turn").waitFor();
-      await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
-      await snap(part+"-imitate");
+      await snap(part+"-meaning");
     }
     // Previewだけに出る確認用のボタン。押すと、4回目の最初から始まる。
     if(await page.locator("#word-lesson-jump").count()){
@@ -951,12 +951,13 @@ module.exports = [
     if(!await page.locator("#english-talk-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
       window.setTimeout=(fn,ms,...rest)=>{
+        if(ms===1800||ms===3000)return 0; // 口は開いたまま撮る
         if(ms===2500||ms===4000){
           const label=document.querySelector("#english-talk-cue-label").textContent;
           if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
           return wait(fn,5);
         }
-        return wait(fn,[300,500,600,800,1000,2000,3500].includes(ms)?5:ms,...rest);
+        return wait(fn,[300,500,800,1000,2000,3500].includes(ms)||(ms>=700&&ms<800)?5:ms,...rest);
       };});
     const open=async rewards=>{
       await page.evaluate(rewards=>{
@@ -967,7 +968,7 @@ module.exports = [
       await page.reload();
       await page.evaluate(()=>{
         window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();
-          if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(on.onend,5);}};
+          if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(()=>on.onend?.(),5);}};
       });
       await page.locator("#start-button").click();
       const button=page.locator("#mode-select-english-talk-part1");
@@ -982,6 +983,8 @@ module.exports = [
       await page.waitForFunction(target=>window.reviewStopped===target,target,{timeout:30000});
       if(name)await snap(name);
     };
+    // 子どもの番は、男の子の口が動いている（MQ-194）。
+    const speaking=async()=>{await page.locator(".et-boy.is-talking").first().waitFor({timeout:5000});};
     const begin=async()=>{await page.evaluate(()=>{window.reviewStop="english/hello";});await page.locator("#english-talk-start").click();
       await page.waitForFunction(()=>window.reviewStopped==="english/hello");};
     const choose=async(card,name)=>{
@@ -995,16 +998,18 @@ module.exports = [
     await snap("home");
     await begin();
     await snap("question");
-    await until("きみの ばん！","imitate");
+    await until("まねしてみよう！","imitate");await speaking();
     await choose(2,"choose");
     await until("talk/im-good-boy","other-answers");
     await until("english/nice-to-meet-you","long-question");
     await until("talk/n-talk","talk-guide");
     await until("english/hello","talk-question");
-    await until("きみの ばん！","talk-answer");
-    await until("まねしてみよう！","talk-imitate");
+    await until("talk/n-answer","talk-answer-voice");
+    await until("きみの ばん！","talk-answer");await speaking();
+    await until("まねしてみよう！","talk-imitate");await speaking();
     await until("talk/n-more","talk-card");
     await until("talk/im-good-boy","talk-other-answers");
+    await until("まねしてみよう！","talk-other-imitate");await speaking();
     await finish();
     await snap("done-first-vehicles");
     await page.locator("#english-talk-action").click();

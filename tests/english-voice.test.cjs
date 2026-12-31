@@ -98,10 +98,10 @@ test("a prepared word plays its recording at once and never uses device speech",
   h.voice.prepare(["CAT"]);
   await flush();
   assert.deepEqual(h.fetched, ["./assets/audio/english/cat.mp3"]);
-  h.voice.speak("CAT", { onstart: () => events.push("start"), onend: () => events.push("end") });
+  h.voice.speak("CAT", { onstart: (ms) => events.push("start", ms), onend: () => events.push("end") });
   assert.equal(h.played.length, 1, "starts synchronously");
   h.played[0].onended();
-  assert.deepEqual(events, ["start", "end"]);
+  assert.deepEqual(events, ["start", 1000, "end"], "the length of the recording is told, so the mouth can close just before the end");
   assert.equal(h.spoken.length, 0);
   h.voice.speak("CAT");
   assert.equal(h.fetched.length, 1, "the recording is reused");

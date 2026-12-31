@@ -12,12 +12,18 @@
 #english-talk-screen #english-talk-back{color:#1b4a72}
 #english-talk-back svg{width:50px;height:50px}
 #english-talk-back:active{transform:translateY(4px)}
+/* 確認用。Previewだけに出す。 */
+#english-talk-skip{position:absolute;z-index:8;right:74px;bottom:62px;width:84px;height:84px;padding:0;display:grid;place-items:center;border:2px dashed #7f9db9;border-radius:14px;background:#fff}
+#english-talk-screen #english-talk-skip{color:#1b4a72}
+#english-talk-skip svg{width:50px;height:50px;transform:scaleX(-1)}
 #english-talk-screen #english-talk-action{z-index:8;bottom:62px;width:420px;height:88px;color:#fff}
 #english-talk-screen #english-talk-action.is-low{bottom:56px}
 
-/* 子どもの番。黄色が左へ縮んで、残りの時間を見せる。 */
+/* 子どもの番。色が左へ縮んで、残りの時間を見せる。まねする番は黄色、自分で考えて答える番（is-answer）は水色。 */
 #english-talk-cue{position:absolute;z-index:8;left:50%;bottom:59px;width:520px;height:88px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:16px;border-radius:44px;background:#fff0b8;box-shadow:0 0 0 6px #ffc21f;font:900 42px/1 "Noto Sans JP",sans-serif;white-space:nowrap;overflow:hidden}
 #english-talk-cue-fill{position:absolute;inset:0;background:#ffc21f;transform:scaleX(0);transform-origin:0 50%}
+#english-talk-cue.is-answer{background:#dff6ff;box-shadow:0 0 0 6px #1fb4ea}
+#english-talk-cue.is-answer #english-talk-cue-fill{background:#5fd2fa}
 #english-talk-cue>:not(u){position:relative}
 #english-talk-cue svg{flex:none;width:84px;height:60px}
 #english-talk-cue :is(.is-open,.is-shut){fill:#fff;stroke:#0f2952;stroke-width:1.7;stroke-linejoin:round}
@@ -60,6 +66,8 @@
 #english-talk-start img{width:92px;height:92px;padding:12px;border-radius:50%;background:#fff}
 #english-talk-start:active{transform:translateY(7px)}
 
+#english-talk-jump{position:absolute;right:28px;top:24px;width:240px;height:60px;padding:0;border:2px dashed #7f9db9;border-radius:12px;background:#fff;font:800 20px/1 "Noto Sans JP",sans-serif}
+
 /* 問いかけと、答えのカード */
 .et-asker{position:absolute;left:52px;top:26px;width:296px}
 .et-side{left:392px;right:48px;top:36px;height:262px}
@@ -87,7 +95,7 @@
 .et-bubble.et-right.is-lit{background:#fff3d6;border-color:#ff9d3c}
 .et-is-talk .et-bubble .et-en{font-size:72px}
 .et-is-talk .et-bubble .et-en.is-long{font-size:52px}
-.et-question{font-size:104px;line-height:1;color:#ffb35c}
+.et-question{margin-bottom:14px;font-size:68px;font-weight:900;line-height:1.2;white-space:nowrap;color:#e4572e;animation:et-nudge 1.6s .5s infinite}
 .et-who{position:absolute;bottom:132px;width:400px}
 .et-who.et-left{left:140px}
 .et-who.et-right{right:140px}
