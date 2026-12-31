@@ -1,7 +1,7 @@
 {
   "category": "07_vehicle_logo_title",
   "created_on": "2026-10-18",
-  "source": "C:\\Users\\Kimihiko Sato\\mainichi-quest\\asset-source\\collection\\07_vehicle_logo_title\\png",
+  "source": "asset-source\\collection\\07_vehicle_logo_title\\png",
   "source_rule": "Every candidate is generated directly from the formal PNG.",
   "canvas": [
     640,
