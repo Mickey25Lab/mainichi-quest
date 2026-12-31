@@ -313,8 +313,6 @@
   // Keep stable vehicle IDs for saved progress.  The garage uses this explicit
   // display order instead of reordering the persistent vehicles array.
   const collectionDisplayOrder = window.MQVehicleMaster.displayOrder;
-  const rewardTitles = ["", "のりもの発見！", "ロボットに進化！", "スーパーロボット！", "スペシャル装備をゲット！", "マスターメダルをゲット！"];
-  const rewardLabels = ["", "のりもの", "ロボット", "スーパーロボット", "スペシャル装備", "マスターメダル"];
   const rewardBackplates = [null, "reward_stage01_vehicle.webp", "reward_stage02_robot.webp", "reward_stage03_super_robot.webp", "reward_stage04_special_equipment.webp"];
   const rewardArtwork = [null, "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/05_equipment"];
   const rewardArtworkSuffix = [null, "vehicle", "robot", "super_robot", "equipment"];
@@ -895,7 +893,6 @@
         rarity: vehicleRarityBadge(index),
         urls: [equippedSuperRobotArtworkPath(index), window.BuddyHatch.get(index).src,
           beastPath(index), vehicleLogoTitlePath(index)],
-        options: vehicles[index].fusionOptions,
         audioContext, decodeAudio, retainFrame
       });
     } finally {
@@ -1179,12 +1176,6 @@
     const threshold = Math.floor(required * 0.8);
     if (!required || stage < 2 || stage > 5 || energy < threshold) return null;
     return { stage, energy, required, threshold, path: `./assets/ui/speech_bubble/${answerBubbleFiles[stage]}` };
-  }
-  function loadCollection() {
-    try {
-      const saved = profileStore.getCollectionStages();
-      if (isSavedVehicleList(saved)) state.collection = fitSavedVehicleList(saved, (value) => Math.max(0, Math.min(5, Number(value) || 0)));
-    } catch (_) {}
   }
   function saveCollection() {
     if (roundTransaction) return;
@@ -1681,9 +1672,6 @@
       if (!seen.includes(frame.letter)) seen.push(frame.letter);
     });
     return seen;
-  }
-  function phonicsLessonLettersText() {
-    return phonicsLessonLetters().join("、");
   }
   function renderPhonicsIntroLetters() {
     const container = $("phonics-intro-letters");
@@ -2561,7 +2549,6 @@
     await readAheadQuestionBackgrounds();
     await loadCharacterInfoEntries().catch((error) => recordVisualError("character-info-data", error));
   }
-  let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
   let scaleUpdateRequest = 0;
   const viewportDiagnosticsPreferenceKey = window.MQStorageKeys.key.viewportDiagnosticsEnabled;
@@ -2906,8 +2893,7 @@
     if (snapshot.innerWidth > snapshot.innerHeight && physicalLandscapeSignal()) {
       lastStableLandscapeViewport = { width: snapshot.innerWidth, height: snapshot.innerHeight };
     }
-    const scale = sizeStages({ width: snapshot.innerWidth, height: snapshot.innerHeight, includePlay: true, includeCollection: true });
-    lastStableAppScale = scale;
+    sizeStages({ width: snapshot.innerWidth, height: snapshot.innerHeight, includePlay: true, includeCollection: true });
     return true;
   }
   function schedulePlayStageSize(reason) {
@@ -3973,7 +3959,7 @@
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = makeModeQuestions(state.mode); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".play-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = makeModeQuestions(state.mode); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
     state.finalElapsedMs = 0; state.confirmingAnswer = false; state.roundStartedAt = Math.floor(Date.now() / 1000);
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
@@ -4091,16 +4077,10 @@
         ? '<strong class="mode-select-done-text">できた！</strong>'
         : `<span class="mode-select-remaining-prefix">あと</span><strong class="mode-select-remaining-number">${item.remaining}</strong><span class="mode-select-remaining-suffix">回</span>`;
       const energy = button.querySelector(".mode-select-energy");
-      if (item.energyDisabled) {
-        energy.className = "mode-select-energy energy-disabled";
-        energy.innerHTML = "<span>なし</span>";
-        energy.setAttribute("aria-label", "エネルギーのたまりやすさ なし");
-      } else {
-        const presentation = childEnergyPresentation[freePlayActive && overview.freePlayEnergyMode === "almost-zero" ? "almost-zero" : item.energyId];
-        energy.className = `mode-select-energy energy-level-${presentation.level}`;
-        energy.innerHTML = `<i aria-hidden="true"></i><span>${presentation.label}</span>`;
-        energy.setAttribute("aria-label", `エネルギーのたまりやすさ ${presentation.label}`);
-      }
+      const presentation = childEnergyPresentation[freePlayActive && overview.freePlayEnergyMode === "almost-zero" ? "almost-zero" : item.energyId];
+      energy.className = `mode-select-energy energy-level-${presentation.level}`;
+      energy.innerHTML = `<i aria-hidden="true"></i><span>${presentation.label}</span>`;
+      energy.setAttribute("aria-label", `エネルギーのたまりやすさ ${presentation.label}`);
     });
     const banner = $("mode-select-mission-complete");
     banner.hidden = !overview.allComplete;
@@ -5088,7 +5068,7 @@
       playMedal.alt = `${vehicles[vehicleIndex].nameJa}のマスターメダル`;
     }
     root.hidden = !progress.discovered;
-    const hourglass = $("ws2-time-hourglass");
+    const hourglass = $("play-time-hourglass");
     if (hourglass) hourglass.hidden = root.hidden;
     const showHearts = !progress.friendly
       || (state.energyDisplayOverride?.vehicleIndex === vehicleIndex && Boolean(state.energyDisplayOverride.friendshipComplete));
@@ -5273,10 +5253,10 @@
       if (sparkleOnly && kind === "energy") {
         // Only ordinary energy can trigger the character flash. Clear it
         // after its animation so later hourglass layout changes cannot replay it.
-        target.classList.remove("ws2-energy-absorbed");
+        target.classList.remove("play-energy-absorbed");
         void target.offsetWidth;
-        target.classList.add("ws2-energy-absorbed");
-        window.setTimeout(() => target.classList.remove("ws2-energy-absorbed"), 400);
+        target.classList.add("play-energy-absorbed");
+        window.setTimeout(() => target.classList.remove("play-energy-absorbed"), 400);
       }
       if (onArrive) onArrive();
       else renderVehicleProgressUi();
@@ -5318,7 +5298,7 @@
   function characterAbsorptionY(stage) { return Number(stage) <= 2 ? .5 : .36; }
   function makeTimeEnergyHourglass() {
     const node = document.createElement("div");
-    node.className = "ws2-time-hourglass";
+    node.className = "play-time-hourglass";
     const icon = document.createElement("span");
     icon.className = "time-energy-icon";
     icon.textContent = "⌛";
@@ -5333,10 +5313,10 @@
     node.setAttribute("aria-label", "タイムボーナス " + amount);
   }
   function ensureTimeEnergyHourglass() {
-    let node = $("ws2-time-hourglass");
+    let node = $("play-time-hourglass");
     if (!node) {
       node = makeTimeEnergyHourglass();
-      node.id = "ws2-time-hourglass";
+      node.id = "play-time-hourglass";
       $("play-stage").appendChild(node);
     }
     const panel = $("vehicle-progress-ui");
@@ -5354,9 +5334,9 @@
     const balance = profileStore.getTimeEnergy().balance || 0;
     setTimeEnergyCount(node, Math.max(0, balance + (roundTransaction?.timeEnergyAmount || 0) - pendingVisual));
     if (pulse) {
-      node.classList.remove("ws2-energy-absorbed");
+      node.classList.remove("play-energy-absorbed");
       void node.offsetWidth;
-      node.classList.add("ws2-energy-absorbed");
+      node.classList.add("play-energy-absorbed");
     }
     return node;
   }
@@ -8757,14 +8737,6 @@
       activate();
     });
   }
-  function detailCategoryForVehicle(index) {
-    const progress = vehicleProgress(index);
-    if (progress.masterMedal) return "medal";
-    if (progress.stage >= 5) return "equipment";
-    if (progress.stage >= 4) return "super-robot";
-    if (progress.stage >= 3) return "robot";
-    return "vehicle";
-  }
   // The exit confirmation is one shared element. It moves to the visible surface
   // and must return to the collection stage before a temporary surface is removed.
   function restoreCollectionExitDialog() {
@@ -9649,34 +9621,6 @@
     source.buffer = buffers[index]; gain.gain.value = 0.20; compressor.threshold.value = -10; compressor.ratio.value = 4;
     source.connect(gain).connect(compressor).connect(ctx.mqOutput); source.start();
   }
-  // Original C-style hybrid pulse: a falling fundamental, a softer
-  // second harmonic and a short high-frequency accent. One pulse per orb.
-  function playTimeEnergyPulseSound(index) {
-    try {
-      const ctx = audioContext();
-      if (ctx.state !== "running") return;
-      const now = ctx.currentTime;
-      const shift = 1 + ((index % 5) - 2) * .012;
-      const layers = [
-        {start:1100*shift,end:760*shift,volume:.13,decay:.09},
-        {start:2200*shift,end:1520*shift,volume:.046,decay:.09},
-        {start:1600*shift,end:1600*shift,volume:.035,decay:.055}
-      ];
-      for (const layer of layers) {
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(layer.start,now);
-        osc.frequency.linearRampToValueAtTime(layer.end,now+.11);
-        gain.gain.setValueAtTime(.0001,now);
-        gain.gain.linearRampToValueAtTime(layer.volume,now+.004);
-        gain.gain.exponentialRampToValueAtTime(.001,now+layer.decay);
-        gain.gain.linearRampToValueAtTime(0,now+.12);
-        osc.connect(gain).connect(ctx.mqOutput);
-        osc.onended=()=>{osc.disconnect();gain.disconnect();};
-        osc.start(now); osc.stop(now+.12);
-      }
-    } catch (_) { /* Audio failure must never interrupt reward delivery. */ }
-  }
   function playSimpleCorrectSound() { tone(880, 0, .12, "sine", .234); tone(1320, .14, .18, "sine", .234); }
   function playWrongSound() { tone(170, 0, .42, "sawtooth", .143); }
   // 数字カード専用の、各カードを押した瞬間の軽い入力フィードバック。
@@ -10023,27 +9967,19 @@
 
       const energy = document.createElement("div");
       energy.className = "parent-energy-options";
-      energy.classList.toggle("disabled", Boolean(mode.energyDisabled));
       energy.setAttribute("aria-label", mode.label + "のエネルギー");
-      if (mode.energyDisabled) {
-        const unavailable = document.createElement("span");
-        unavailable.className = "parent-energy-unavailable";
-        unavailable.textContent = "なし";
-        energy.append(unavailable);
-      } else {
-        parentEnergyLevels.forEach((level) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.textContent = level.label;
-          button.dataset.energy = level.id;
-          button.disabled = !current.enabled;
-          const selected = current.energy === level.id;
-          button.classList.toggle("selected", selected);
-          button.setAttribute("aria-pressed", String(selected));
-          button.addEventListener("click", () => setParentEnergy(mode.id, level.id));
-          energy.append(button);
-        });
-      }
+      parentEnergyLevels.forEach((level) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = level.label;
+        button.dataset.energy = level.id;
+        button.disabled = !current.enabled;
+        const selected = current.energy === level.id;
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+        button.addEventListener("click", () => setParentEnergy(mode.id, level.id));
+        energy.append(button);
+      });
 
       row.append(name, target, energy);
       container.append(row);

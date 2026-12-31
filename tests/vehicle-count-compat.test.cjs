@@ -40,7 +40,7 @@ function openApp(storage, vehicleCount) {
     window: { MQProfileStorage: profileStorage },
     qaProgressModeEnabled: () => false, roundTransaction: null
   };
-  const app = runApp({ take:namesReachedFrom(["loadRewardProgress", "loadCollection"], Object.keys(supplied)), globals:() => supplied, page:false });
+  const app = runApp({ take:namesReachedFrom(["loadRewardProgress"], Object.keys(supplied)), globals:() => supplied, page:false });
   assert.deepEqual(app.autoNames, [], "nothing of the loading is left out");
   app.get("loadRewardProgress")();
   return { store, state, run: app.get };
