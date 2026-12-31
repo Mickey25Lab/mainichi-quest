@@ -16,7 +16,7 @@ async function setup() {
     const account = await operator.createAccount({ label, userLimit: 3 });
     const session = await signIn(store, account.id);
     const ids = [];
-    for (const nickname of ["ひみつのなまえ", "きょうだい"]) {
+    for (const nickname of ["ひみつのなま", "きょうだい"]) {
       const user = await store.family.addUser(account.id, session, { nickname, gender: "no_answer", birthYear: 2020, birthMonth: 4 });
       ids.push(user.id);
       const insert = (sql, ...values) => db.sqlite.prepare(sql).run(...values);
@@ -50,7 +50,7 @@ test("利用停止から30日たった家庭を、ほかの家庭を変えずに
   const before = s.snapshot(s.staying.id);
   for (const table of FAMILY_TABLES) assert.ok(s.rows(table, s.leaving.id).length > 0, `${table} に消す行がある`);
   const row = await s.check();
-  assert.doesNotMatch(JSON.stringify(row), /ひみつのなまえ|2020/);
+  assert.doesNotMatch(JSON.stringify(row), /ひみつのなま|2020/);
   s.clock.now += 30 * DAY;
   const plan = deletePlan(s.leaving.number, row, { now: s.clock.now });
   assert.match(plan.text, /お子さま：2人、保存した記録：4件、預かった記録：2件/);
@@ -62,7 +62,7 @@ test("利用停止から30日たった家庭を、ほかの家庭を変えずに
   const log = s.rows("audit_log", s.leaving.id);
   assert.equal(log.at(-1).action, "account.delete");
   assert.deepEqual(JSON.parse(log.at(-1).detail), { users: 2, versions: 4, held: 2, immediate: false });
-  assert.doesNotMatch(JSON.stringify(log), /ひみつのなまえ|家庭01/);
+  assert.doesNotMatch(JSON.stringify(log), /ひみつのなま|家庭01/);
   await assert.rejects(s.send(plan), /NOT NULL/); // 2回送っても、何も起きない。
 });
 

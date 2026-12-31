@@ -38,9 +38,10 @@
 .friend-news-box:not(.is-many) .friend-news-name { max-width:500px; font-size:46px; }
 .friend-news-box:not(.is-many) .friend-news-name::after { content:" が"; color:#10194c; font-size:29px; white-space:pre; }
 .friend-news-box:not(.is-many) .friend-news-message { grid-column:2; }
-/* 2〜4人：顔と名前を2人ずつ並べ、いちばん下に文。3人から3行になる。 */
+/* 2〜4人：顔と名前を並べ、いちばん下に文。4人のとき（3人でも入りきらないとき）は、下に伸びて3行になる。 */
 .is-many { flex-direction:column; gap:4px; padding-block:9px; }
 .is-many .friend-news-people { flex-wrap:wrap; justify-content:center; gap:4px 30px; max-width:100%; }
+.is-many .friend-news-people:has(:nth-child(4)) { display:grid; grid-template-columns:auto auto; }
 .is-many .friend-news-person { gap:10px; max-width:312px; font-size:39px; }
 .is-many .friend-news-face { width:64px; height:64px; border-width:3px; }
 .is-many .friend-news-message { font-size:33px; }
