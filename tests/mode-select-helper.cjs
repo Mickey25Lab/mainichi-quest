@@ -42,7 +42,7 @@ function loadModeKinds(modeIds) {
 // ---------------------------------------------------------------------------
 
 const modeCore = [
-  "$", "parentModeDefinitions", "modeSelectButtonsMarkup", ...modeLookups, "parentEnergyLevels", "childEnergyPresentation", "mergedModeIds",
+  "$", "parentModeDefinitions", "modeSelectButtonsMarkup", ...modeLookups, "mergedModeIds",
   "activeLearningSettings", "normalizedMissionTarget", "dailyMissionState", "missionOverview", "renderModeSelectMission", "isModeAvailableForMission",
   "activeMissionAttempt", "lastDailyMissionCompletion", "beginDailyMissionAttempt", "cancelDailyMissionAttempt", "dailyMissionCompletionTransition", "completeDailyMissionRound", "countDailyMission",
   "questStartTimer", "endQuestStart", "acceptQuestStart", "modeLaunchers",
@@ -143,7 +143,7 @@ function tapStarts(modeId) {
 }
 
 // What the child sees on each mode-select button with the given parent
-// settings: { [modeId]: { title, detail, hidden, energyClass } }.
+// settings: { [modeId]: { title, detail, hidden } }.
 function shownModes(settings = {}) {
   return loadModeRuntime({ settings }, (runtime) => {
     runtime.get("renderModeSelectMission")();
@@ -154,8 +154,7 @@ function shownModes(settings = {}) {
         title:name.querySelector("b")?.textContent ?? null,
         detail:name.querySelector("small")?.textContent ?? "",
         nameText:name.textContent,
-        hidden:element.hidden,
-        energyClass:element.querySelector(".mode-select-energy").className
+        hidden:element.hidden
       }];
     }));
   });

@@ -236,7 +236,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.deepEqual(shownPhonics["phonics-part-4"], { title:"フォニックス", detail:"パート4　Q〜U" });
   assert.match(loadModeSelect().markup, /data-mode="phonics-part-5" data-phonics-lesson="part-5"/);
   assert.deepEqual(shownPhonics["phonics-part-5"], { title:"フォニックス", detail:"パート5　V〜Z" });
-  assert.match(loadModeSelect().markup, /id="mode-select-phonics-part-2"[^<]*>\s*<span class="mode-select-name"><\/span><span class="mode-select-remaining"><\/span><span class="mode-select-energy"><\/span>/);
+  assert.match(loadModeSelect().markup, /id="mode-select-phonics-part-2"[^<]*>\s*<span class="mode-select-name"><\/span><span class="mode-select-remaining"><\/span>/);
   assert.match(html, /id="phonics-intro-screen"/);
   assert.match(html, /3分の<ruby>動画<rt>どうが<\/rt><\/ruby>を見ながら、<\/span><br>[\s\S]*いっしょに<ruby>声<rt>こえ<\/rt><\/ruby>に出そう！/);
   assert.match(html, /id="phonics-intro-letters"/);
@@ -287,9 +287,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(css, /\.phonics-reward-intro \.quit-confirm-continue[\s\S]*color:#fff[\s\S]*background:linear-gradient\(#59d7ff,#159bd8\)/);
   assert.match(app, /function startPhonicsRewardVehicleSelection\(\)[\s\S]*runPhonicsCrossScan\(\)/);
   assert.match(app, /function openPhonicsRewardSelection\([^)]*\)[\s\S]*collectionDeadline = 0[\s\S]*phonics-reward-intro/);
-  assert.match(app, /rewardAlmostZero: false/);
-  assert.match(app, /const missionAtStart = missionOverview\(\)[\s\S]*rewardAlmostZero = missionAtStart\.allComplete[\s\S]*freePlayEnergyMode === "almost-zero"/);
-  assert.match(app, /function phonicsGrowthAmounts\(\)[\s\S]*friendship:1, energy:5[\s\S]*friendship:5, energy:15/);
+  assert.match(app, /function phonicsGrowthAmounts\(\)[\s\S]*friendship:5, energy:15/);
   assert.match(app, /progress\.friendship \+ amounts\.friendship/);
   assert.match(app, /applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
   assert.match(css, /\.collection-screen\.is-phonics-reward-select \.collection-categories[\s\S]*display:none/);
@@ -320,11 +318,6 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.equal(targetsOf({ enabledModes:{ phonics:false } })["phonics-review"], 1);
   assert.deepEqual(modeEntry("phonics-part-1"), { id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1", onFor:"everyone" });
   assert.deepEqual(modeEntry("phonics-part-5"), { id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5", onFor:"everyone" });
-  // Phonics parts show an energy level on the quest list, not "なし".
-  const shownEnergy = shownModes({ dailyTargetCounts:{ phonics:1 }, energyMultipliers:{ "phonics-part-1":"large", "phonics-part-5":"small" } });
-  assert.match(shownEnergy["phonics-part-1"].energyClass, /^mode-select-energy energy-level-\d$/);
-  assert.match(shownEnergy["phonics-part-5"].energyClass, /^mode-select-energy energy-level-\d$/);
-  assert.notEqual(shownEnergy["phonics-part-1"].energyClass, shownEnergy["phonics-part-5"].energyClass);
   assert.doesNotMatch(html, /ためしてみる/);
   assert.match(html, /class="quit-button" id="phonics-youtube-back"[^>]*>やめる<\/button>/);
   assert.match(html, /class="phonics-youtube-end is-pending"[^>]*>動画を見たよ<\/button>/);
@@ -350,7 +343,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   const prepareSection = app.slice(app.indexOf("function preparePhonicsYoutubePlayback"), app.indexOf("function beginPhonicsYoutubePlayback"));
   assert.doesNotMatch(prepareSection, /data-phonics-lesson/);
   assert.doesNotMatch(pocSection, /setVolume\?\.\(40\)/);
-  assert.doesNotMatch(pocSection, /setReward|scaledEnergyGain/);
+  assert.doesNotMatch(pocSection, /setReward/);
   // MQ-155: the video remembers which mode opened it, counts that mode when
   // the child finishes, then opens the reward selection and forgets the mode.
   loadModeRuntime({ real:["phonicsYoutube", "showPhonicsIntro", "completePhonicsYoutubeAndLeave"], spies:["openPhonicsRewardSelection", "stopAndDestroyPhonicsYoutube"], settings:{ dailyTargetCounts:{ "phonics-part-3":1 } } }, (runtime) => {

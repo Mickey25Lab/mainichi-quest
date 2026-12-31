@@ -267,7 +267,7 @@ html.mq-viewport-landscape-pinned body {
   overflow:auto;
 }
 .parent-settings-card {
-  width:min(1040px,calc(100vw - 48px));
+  width:min(680px,calc(100vw - 48px));
   max-height:calc(100vh - 48px);
   overflow:auto;
   padding:26px 28px 24px;
@@ -349,7 +349,7 @@ html.mq-viewport-landscape-pinned body {
 .parent-settings-table-head,
 .parent-mode-row {
   display:grid;
-  grid-template-columns:minmax(190px,1.05fr) 190px minmax(360px,1.6fr);
+  grid-template-columns:minmax(0,1fr) 220px;
   align-items:center;
   column-gap:34px;
 }
@@ -410,57 +410,26 @@ html.mq-viewport-landscape-pinned body {
   opacity:.45;
 }
 .parent-mode-row.is-off .parent-mode-name { opacity:.55; }
-.parent-energy-options {
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:8px;
-}
-.profile-card .parent-energy-options button {
-  min-width:0;
-  min-height:40px;
-  padding:6px 5px;
-  border:2px solid #c6d9e7;
-  border-radius:11px;
-  color:#48667d;
-  background:#f7fbfd;
-  font-size:13px;
-  white-space:nowrap;
-}
-.profile-card .parent-energy-options button.selected {
-  border-color:#167bd6;
-  color:#fff;
-  background:#167bd6;
-  box-shadow:0 3px 9px rgba(22,123,214,.22);
-}
-.profile-card .parent-energy-options button[data-energy="almost-zero"].selected {
-  border-color:#6fa7c8;
-  background:#6fa7c8;
-}
-.profile-card .parent-energy-options button[data-energy="small"].selected {
-  border-color:#3d9fce;
-  background:#3d9fce;
-}
-.profile-card .parent-energy-options button[data-energy="medium"].selected {
-  border-color:#168650;
-  background:#168650;
-}
-.profile-card .parent-energy-options button[data-energy="large"].selected {
-  border-color:#ef8b22;
-  background:#ef8b22;
-}
 .parent-settings-card .parent-settings-note {
   margin:14px 0 0;
   color:#657f92;
   font-size:13px;
   font-weight:700;
 }
-.parent-settings-actions {
+.parent-settings-actions,
+.parent-settings-quick-actions {
   display:flex;
   justify-content:center;
   gap:14px;
   margin-top:16px;
 }
-.profile-card .parent-settings-actions button {
+/* What a parent uses most, reachable without scrolling. */
+.parent-settings-quick { margin-bottom:20px; }
+.parent-settings-quick .parent-all-modes-off { margin:0; max-width:none; }
+.parent-settings-quick #parent-collection-reset-status { margin:0; color:#168650; font-weight:800; }
+.parent-settings-quick #parent-collection-reset-status:not(:empty) { margin-top:10px; }
+.profile-card .parent-settings-actions button,
+.profile-card .parent-settings-quick-actions button {
   min-width:220px;
   min-height:52px;
   font-size:17px;
@@ -477,11 +446,11 @@ html.mq-viewport-landscape-pinned body {
   background:linear-gradient(#2c95ed,#167bd6);
   box-shadow:0 4px 0 #0c5da5,0 8px 18px rgba(22,123,214,.2);
 }
-.profile-card .parent-settings-actions button:active { transform:translateY(3px); }
+.profile-card .parent-settings-actions button:active,
+.profile-card .parent-settings-quick-actions button:active { transform:translateY(3px); }
 @media (max-width: 840px) {
   .parent-settings-table-head,
   .parent-mode-row {
-    grid-template-columns:minmax(150px,.9fr) 160px minmax(300px,1.5fr);
     column-gap:24px;
   }
   .parent-settings-card { padding-inline:18px; }
@@ -519,8 +488,8 @@ html.mq-viewport-landscape-pinned body {
 .mode-select-list {
   position:absolute;
   z-index:3;
-  left:15%;
-  right:15%;
+  left:340px;
+  right:340px;
   top:calc(14.5% + 48px);
   bottom:8%;
   display:flex;
@@ -528,21 +497,23 @@ html.mq-viewport-landscape-pinned body {
   justify-content:flex-start;
   gap:6px;
   overflow-y:auto;
-  /* Symmetric gutters keep the blue cards centered in the 1400px stage. */
   padding:2px 6px;
 }
 .mode-select-choice {
   position:relative;
   flex-shrink:0;
   display:grid;
-  grid-template-columns:minmax(0,1fr) 120px 230px;
+  /* The longest name (13 letters) stays on one line; a longer one wraps. */
+  grid-template-columns:minmax(0,1fr) 124px;
+  column-gap:12px;
   align-items:center;
-  /* Reduce the card width by 80px and center the whole card, not just its text. */
+  /* Clear of the helicopter, plane, police car and bulldozer in the background
+     (x 370-1030 of 1400). A fixed width, so that a scroll bar does not narrow it. */
   box-sizing:border-box;
-  width:calc(100% - 80px);
+  width:660px;
   margin-inline:auto;
   min-height:86.4px;
-  padding:8.4px 20px 8.4px 26px;
+  padding:8.4px 20px 8.4px 24px;
   border:3px solid rgba(214,246,255,.92);
   border-radius:24px;
   color:#fff;
@@ -626,90 +597,7 @@ html.mq-viewport-landscape-pinned body {
 }
 .mode-select-choice.is-complete .mode-select-remaining { color:#d8ffe6; }
 
-.mode-select-energy {
-  position:relative;
-  display:grid;
-  grid-template-columns:74px minmax(0,1fr);
-  align-items:center;
-  min-height:56px;
-  min-width:0;
-  padding-left:6px;
-  color:#f7fdff;
-  font-size:21px;
-  text-align:left;
-  white-space:nowrap;
-}
-.mode-select-energy span {
-  min-width:max-content;
-  white-space:nowrap;
-}
-.mode-select-energy i {
-  position:relative;
-  display:block;
-  justify-self:center;
-  width:22px;
-  height:22px;
-  border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#fff 0 12%,#fff96b 22%,#27e7ff 54%,#1375ff 78%,rgba(19,117,255,.18) 100%);
-  box-shadow:0 0 5px #fff,0 0 13px #3ee8ff,0 0 24px rgba(41,119,255,.9);
-}
-.mode-select-energy i::before,
-.mode-select-energy i::after {
-  content:"";
-  position:absolute;
-  left:50%;
-  top:50%;
-  border-radius:50%;
-  transform:translate(-50%,-50%);
-  border:2px solid rgba(134,241,255,.58);
-}
-.mode-select-energy i::before { width:145%; height:145%; }
-.mode-select-energy i::after { width:190%; height:190%; opacity:.45; }
-.mode-select-energy.energy-level-1 i { transform:scale(.58); opacity:.78; }
-.mode-select-energy.energy-level-2 i { transform:scale(.82); }
-.mode-select-energy.energy-level-3 i { transform:scale(1.12); }
-.mode-select-energy.energy-level-4 i {
-  transform:scale(1.48);
-  box-shadow:0 0 7px #fff,0 0 18px #fff96b,0 0 32px #3ee8ff,0 0 48px rgba(41,119,255,.95);
-}
-.mode-select-energy.energy-level-1 span { font-size:16px; }
-.mode-select-energy.energy-level-2 span { font-size:20px; }
-.mode-select-energy.energy-level-3 span { font-size:26px; }
-.mode-select-energy.energy-level-4 span { font-size:36px; font-weight:1000; }
-
-.mode-select-energy-guide {
-  position:absolute;
-  z-index:4;
-  /* Same horizontal bounds as the centered card: 15% stage inset + 6px gutter + 40px. */
-  left:calc(15% + 46px);
-  right:calc(15% + 46px);
-  top:calc(14.5% - 13px);
-  display:grid;
-  grid-template-columns:minmax(0,1fr) 120px 230px;
-  align-items:end;
-  min-height:42px;
-  /* Match the narrower cards so the guide stays aligned with the energy column. */
-  padding:0 20px 2px 26px;
-  border:0;
-  border-radius:0;
-  color:#fff;
-  background:transparent;
-  box-shadow:none;
-  font:1000 26px/1.08 "Noto Sans JP",sans-serif;
-  text-align:left;
-  -webkit-text-stroke:3px #163a70;
-  paint-order:stroke fill;
-  text-shadow:0 2px 4px rgba(11,31,58,.5);
-  pointer-events:none;
-}
-.mode-select-energy-guide span {
-  grid-column:3;
-  justify-self:start;
-  padding-left:32px;
-  white-space:nowrap;
-}
-
-/* Mission-complete celebration: covers the underlying mode/energy controls. */
+/* Mission-complete celebration: covers the underlying mode controls. */
 .mode-select-mission-complete {
   position:absolute;
   z-index:20;
@@ -4454,9 +4342,7 @@ html.mq-viewport-landscape-pinned body {
 .mode-select-choice.is-free-play .mode-select-name,
 .mode-select-choice.is-free-play .mode-select-name *,
 .mode-select-choice.is-free-play .mode-select-remaining,
-.mode-select-choice.is-free-play .mode-select-remaining *,
-.mode-select-choice.is-free-play .mode-select-energy,
-.mode-select-choice.is-free-play .mode-select-energy * {color:#ead78e;}
+.mode-select-choice.is-free-play .mode-select-remaining * {color:#ead78e;}
 /* Corner controls keep their dimensions; only text shrinks to 70%. */
 .play-screen #quit-button,
 .phonics-intro-screen #phonics-intro-back,
