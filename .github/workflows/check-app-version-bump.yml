@@ -31,7 +31,7 @@ jobs:
           node-version: '22'
 
       - name: Test Cloudflare release metadata generation
-        run: node --test .github/scripts/prepare-cloudflare-release.test.mjs .github/scripts/version-app-files.test.mjs
+        run: node --test .github/scripts/prepare-cloudflare-release.test.mjs .github/scripts/version-app-files.test.mjs .github/scripts/preview-tab-name.test.mjs
 
       - name: Check app.js syntax
         run: node --check dist/app.js
