@@ -15,7 +15,7 @@ export const crossFileGlobals = Object.freeze([
   // dist/scripts/*.js
   "AcquisitionMovie", "answerArtMetrics", "MQAvatarBlink", "MQLevelUpCelebration", "MQLevelUpNotice", "MQPlayerAvatar", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
   "MQCharacterInfo", "MQCharge", "MQCollectionPlayer", "MQDolchTest", "MQEnglishTalk", "MQEnglishTalkArt", "MQEnglishVoice",
-  "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQPhonicsWords",
+  "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQMathRecords", "MQPhonicsWords",
   "MQProfileStorage", "MQSaveFailureNotice", "MQVehicleMaster", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",
   // dist/app.js
   "MQCreatePlayer", "MQRefreshTopPlayer",

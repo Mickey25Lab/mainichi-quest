@@ -3804,7 +3804,7 @@
     state.preparedNextQuestionVisual = null;
     setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : isHorizontalArithmeticMode(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : isColumn2x2Mode(state.mode) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
-    state.finalElapsedMs = 0; state.confirmingAnswer = false;
+    state.finalElapsedMs = 0; state.confirmingAnswer = false; state.roundStartedAt = Math.floor(Date.now() / 1000);
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
     // A display-only baseline for the result screen. It never feeds back into
     // reward decisions or persisted progress.
@@ -4159,6 +4159,7 @@
       return;
     }
     state.transitioning = true;
+    recordMathAnswer("x", String(value));
     state.current.resultType = "self_wrong";
     state.current.hadWrong = true;
     setQuestionCardState("wrong");
@@ -4259,6 +4260,7 @@
     if (!model || state.transitioning || number < model.nextNumber) return;
     noteQuestionActivity();
     if (number !== model.nextNumber) {
+      recordMathAnswer("x", String(number), model.nextNumber);
       state.current.hadWrong = true;
       playWrongSound();
       model.wrongNumber = number;
@@ -4281,6 +4283,7 @@
     if (state.transitioning || !state.current) return;
     state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
+    recordMathAnswer("o");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
     let reward = null, progression = null;
     state.current.resultType = assistedCorrect ? "hint_correct" : "self_correct";
@@ -4561,6 +4564,7 @@
     }
     row.feedback = "wrong";
     row.wrongIndexes = wrongIndexes;
+    recordMathAnswer("x", row.cells.join(""), rowIndex + 1);
     if (state.current) {
       state.current.stepCorrectionUsed = true;
       state.current.progressPenalty = true;
@@ -4584,6 +4588,7 @@
     const row = model.rows[step.rowIndex];
     if (model.specialZero && step.rowIndex === 0 && step.cellIndex === row.value.length - 1 && String(number) !== "0") {
       row.wrongIndexes.add(step.cellIndex);
+      recordMathAnswer("x", String(number), 0);
       if (state.current) { state.current.stepCorrectionUsed = true; state.current.progressPenalty = true; }
       renderTwoDigitMultiplication();
       playWrongSound();
@@ -4870,6 +4875,7 @@
     const question = state.current, isReview = question.isReview || state.phase === "retry";
     state.confirmingAnswer = false; $("answer-confirm").hidden = true;
     question.answerRevealed = true; question.resultType = "answer_revealed"; state.transitioning = true;
+    recordMathAnswer("a");
     state.quotientInput = String(question.quotient); state.remainderInput = String(question.remainder);
     setQuestionCardState();
     $("answer-card").className = "answer-card";
@@ -5731,6 +5737,37 @@
       holder.replaceChildren(digits);
     }
   }
+  // MQ-109: keeps every answer as given, so that weak points can be sorted out
+  // later at any level of detail. Saved at once: unlike rewards, an answer
+  // stays true even if the round is quit. Never stops the child from playing.
+  // outcome … "o" correct, "x" wrong, "a" the answer was shown.
+  // step … the part of the question, when a mistake is caught on the way.
+  const mathOperators = { addition:"+", subtraction:"-", "basic-subtraction":"-", multiplication:"*", multiplication2x2:"*" };
+  function mathProblemText(question) {
+    if (question.kind === "numbercards") return `1~${question.range}`;
+    if (question.kind === "counting") return String(question.value);
+    if (mathOperators[question.kind]) return `${question.multiplicand}${mathOperators[question.kind]}${question.multiplier}`;
+    return `${question.dividend}/${question.divisor}`;
+  }
+  function mathAnswerText(answer) {
+    // The boxes, not answer.quotient: judge gets a made-up total when a row is wrong.
+    if (isColumn2x2Mode(state.mode) && state.multiplication2x2) {
+      const { rows, specialZero } = state.multiplication2x2;
+      return (specialZero ? [rows[0]] : rows).map((row) => row.cells.join("")).join("/");
+    }
+    return `${answer.quotient}${answer.usedRemainder ? `r${answer.remainder}` : ""}`;
+  }
+  function recordMathAnswer(outcome, answer = "", step = null) {
+    const question = state.current;
+    if (!question || qaProgressModeEnabled()) return;
+    try {
+      window.MQMathRecords.add(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, problem:mathProblemText(question), step, answer, outcome,
+        seconds:(performance.now() - question.timeBonusStartedAt) / 1000,
+        hint:question.hintUsed, corrected:question.stepCorrectionUsed, review:state.phase === "retry"
+      });
+    } catch (error) { console.error("Math answer was not recorded", error); }
+  }
   function judge(answer) {
     if (state.transitioning) return;
     state.transitioning = true;
@@ -5740,6 +5777,7 @@
     const hintInputTypeMatches = !state.current.hintUsed || Boolean(answer.usedRemainder) === (state.current.remainder !== 0);
     const correct = answer.quotient === state.current.quotient && answer.remainder === state.current.remainder && hintInputTypeMatches;
     const assistedCorrect = correct && state.phase === "initial" && (state.current.hintUsed || state.current.stepCorrectionUsed);
+    recordMathAnswer(correct ? "o" : "x", mathAnswerText(answer));
     let reward = null, progression = null;
     if (correct) {
       setQuestionCardState("correct");
