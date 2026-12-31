@@ -7937,14 +7937,11 @@
     drag.ghost.style.top = y + "px";
   }
   function collectionDragPageDirection(x, y) {
-    const scene = $("collection-category-scene").getBoundingClientRect();
+    const element = $("collection-category-scene"), scene = element.getBoundingClientRect();
     if (y < scene.top || y > scene.bottom || x < scene.left || x > scene.right) return 0;
-    for (const [id, direction] of [["collection-series-prev", -1], ["collection-series-next", 1]]) {
-      const button = $(id);
-      if (button.hidden) continue;
-      const rect = button.getBoundingClientRect();
-      if (direction < 0 ? x <= rect.right : x >= rect.left) return direction;
-    }
+    const edge = parseFloat(getComputedStyle(element).getPropertyValue("--collection-drag-edge-width")) * scene.width / element.offsetWidth;
+    if (!$("collection-series-prev").hidden && x <= scene.left + edge) return -1;
+    if (!$("collection-series-next").hidden && x >= scene.right - edge) return 1;
     return 0;
   }
   function clearCollectionDropTarget(drag) {
