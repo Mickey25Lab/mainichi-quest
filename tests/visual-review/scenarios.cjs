@@ -1669,6 +1669,8 @@ module.exports = [
       await news.waitFor({state:"detached"});
       assert.equal((await saved()).told,true);
     };
+    // すでにレベル5をこえている子には、「はじめる」を押した後に出す。トップ画面では出さない。
+    const begin=async()=>{await page.waitForTimeout(300);assert.equal(await news.count(),0,"トップ画面では出さない");await page.locator("#start-button").click();await page.locator("#mode-select-screen.active").waitFor();};
     const garage=async()=>{
       await page.locator("#top-collection-button").click();
       await page.locator("#collection-screen.active").waitFor({timeout:45000});
@@ -1684,14 +1686,16 @@ module.exports = [
     await page.waitForFunction(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).every(a=>a.effect.getTiming().iterations===Infinity||a.playState==="finished"));
     await page.locator("#level-up-close").click();
     await readNews(5,25,["レベル 5","レベル 6","レベル 7","レベル 10"]);
-    // すでにレベル5をこえている子には、開いた時に自分のレベルの数字で出る。見た後は出ない。
-    await open(50);
+    // 自分のレベルの数字で出る。見た後は出ない。
+    await open(50);await begin();
     await readNews(50,250,["レベル 47","レベル 48","レベル 49","レベル 50"]);
-    await open(14);
+    await open(14);await begin();
     await readNews(14,70,["レベル 14","レベル 15","レベル 16","レベル 20"]);
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});await page.waitForTimeout(300);
+    await begin();await page.waitForTimeout(300);
     assert.equal(await news.count(),0,"同じ子には1回だけ");
+    await page.locator("#mode-select-back").click();await page.locator("#start-screen.active").waitFor();
     await garage();
     // 個数は、カプセルの絵のすぐ右に大きく出す。
     assert.equal(await page.locator(".collection-item-stock strong").innerText(),"11こ");
@@ -1743,8 +1747,9 @@ module.exports = [
     await page.locator("#reward-screen.active").waitFor({timeout:15000});
     assert.equal((await saved()).count,9);
     // レベル4までは今までと同じ20。お知らせは出ない。
-    await open(4);
+    await open(4);await begin();await page.waitForTimeout(300);
     assert.equal(await news.count(),0);
+    await page.locator("#mode-select-back").click();await page.locator("#start-screen.active").waitFor();
     await garage();
     assert.deepEqual(await fits("#collection-item-panel","h3,.collection-item-stock strong,p,button"),[]);
     await snap("item-level-4");

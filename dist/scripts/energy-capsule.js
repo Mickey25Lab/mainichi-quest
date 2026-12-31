@@ -6,7 +6,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const powerUpLevel = 5, maxLevel = 50, baseAmount = 20;
-  const keepHtml = "いますぐ つかわずに レベルが あがるまで<br>とっておくのも いいかもしれないよ！";
+  const keepHtml = "すぐつかわないでレベルが あがるまで<br>とっておくのも いいかもしれないよ！";
   // ヒントの文。左に電球を付けて、字を読む前にヒントだと分かるようにする。
   const tipHtml = (text) => `<i class="capsule-tip"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="is-shine" d="M32 2v7M9.5 11.500l5 5M54.500 11.500l-5 5M1.500 33h7M55.500 33h7"/><path class="is-bulb" d="M32 13a18 18 0 0 0-11 32.300c2.200 1.800 3 3.700 3 5.700h16c0-2 .8-3.900 3-5.700A18 18 0 0 0 32 13z"/><path class="is-base" d="M25 55h14M28 60h8"/></svg>${text}</i>`;
   // 使った時のプレイヤーのレベルで決まる。レベル4までは20、レベル5からレベルの5倍。

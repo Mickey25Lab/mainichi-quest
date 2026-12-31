@@ -273,15 +273,16 @@ test("次のレベルまでの残りと進みは、到達ポイントの定義�
   for(const broken of [()=>undefined,()=>NaN,()=>500,(level)=>-level])assert.equal(levels.progress(20850,broken).next,null);
 });
 
-// MQ-170：レベル5からのカプセルのお知らせ。トップ画面で、1人に1回だけ出す。
-const newsFlow=(options,body)=>loadRewardFlow({entries:["initializeGameForActiveProfile","openPendingLevelCelebration","closeLevelCelebration","gameInitialized","playLevelUpSample"],startup:["openPendingLevelCelebration","closeLevelCelebration"],
-  spies:["levelUpCelebration","audioContext","seedPreviewQaProgressPreset","schedulePlayStageSize","closeAdminPanel"],spyResult:name=>name==="audioContext"?{state:"running"}:undefined,
+// MQ-170：レベル5からのカプセルのお知らせ。レベルアップの画面の後か、「はじめる」の後のモード選択で、1人に1回だけ出す。
+const newsFlow=(options,body)=>loadRewardFlow({entries:["initializeGameForActiveProfile","openPendingLevelCelebration","closeLevelCelebration","gameInitialized","playLevelUpSample","openModeSelect"],startup:["openPendingLevelCelebration","closeLevelCelebration"],
+  spies:["levelUpCelebration","audioContext","seedPreviewQaProgressPreset","schedulePlayStageSize","closeAdminPanel","renderModeSelectMission","preparePhonicsYoutubePlayback"],spyResult:name=>name==="audioContext"?{state:"running"}:undefined,
   globals:({window})=>{const overlay=()=>window.document.getElementById("level-up-overlay");return {levelUpCelebration:{prepare(){},open:()=>{overlay().hidden=false;},close:()=>{overlay().hidden=true;}}};},...options},async flow=>{
   const {document,store,el}=flow,make=document.createElement;
   document.createElement=tag=>{const e=make(tag);if(tag==="dialog"){e.open=false;e.showModal=()=>{e.open=true;};e.close=()=>{e.open=false;};}return e;};
   const news=()=>document.querySelector(".capsule-news");
   return body({...flow,news,level:levels.levelAt(store.getPointLedger().total),
     async launch(){el("startup-loader").hidden=false;flow.get("showScreen")("start-screen");flow.get("initializeGameForActiveProfile")();el("startup-loader").hidden=true;flow.fire("mique-startup-finished");await flow.settle();},
+    async begin(){assert.equal(news(),null,"トップ画面では出さない");flow.get("openModeSelect")();await flow.settle();assert.ok(el("mode-select-screen").classList.contains("active"));},
     async press(){const button=news().querySelector("button");button.onclick();await flow.settle();}});
 });
 const strongPlayer=Object.fromEntries(Array.from({length:12},(_,index)=>[index,medalVehicle()]));
@@ -305,18 +306,18 @@ test("カプセルのお知らせは、レベルアップの画面の後に出�
     assert.deepEqual([news(),store.getEnergyCapsuleCount()],[null,count+1]);
   });
   // 1ページ目だけ見て閉じた次の起動。レベルアップがなくても出る。見終えたら、もどって来ても出ない。
-  await newsFlow({storage:texts},async({get,settle,news,launch,press})=>{
-    await launch();
+  await newsFlow({storage:texts},async({news,launch,begin,press,get,settle})=>{
+    await launch();await begin();
     assert.ok(news().open);
     await press();await press();await press();
-    get("showScreen")("mode-select-screen");get("showScreen")("start-screen");await settle();
+    get("showScreen")("start-screen");await settle();await begin();
     assert.equal(news(),null);
   });
 });
 test("カプセルのお知らせは、レベル4まで・QAモード・ほかのダイアログの間は出ない。再生は記録しない",async()=>{
-  await newsFlow({saved:{0:friendVehicle(3,5)}},async({level,news,launch})=>{assert.ok(level<5);await launch();assert.equal(news(),null);});
-  await newsFlow({saved:strongPlayer},async({store,news,launch})=>{store.setActiveQaState({qaEnabled:true});await launch();assert.equal(news(),null);});
-  await newsFlow({saved:strongPlayer},async({el,news,launch})=>{el("save-failure-notice").hidden=false;await launch();assert.equal(news(),null);});
+  await newsFlow({saved:{0:friendVehicle(3,5)}},async({level,news,launch,begin})=>{assert.ok(level<5);await launch();await begin();assert.equal(news(),null);});
+  await newsFlow({saved:strongPlayer},async({store,news,launch,begin})=>{store.setActiveQaState({qaEnabled:true});await launch();await begin();assert.equal(news(),null);});
+  await newsFlow({saved:strongPlayer},async({el,news,launch,begin})=>{el("save-failure-notice").hidden=false;await launch();await begin();assert.equal(news(),null);});
   await newsFlow({saved:strongPlayer},async({el,get,store,news,launch,press})=>{
     store.setActiveQaState({qaEnabled:true});await launch();
     get("playLevelUpSample")(9);el("level-up-close").click();assert.equal(news(),null);

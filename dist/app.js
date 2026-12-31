@@ -4218,7 +4218,7 @@
     if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], resumeVehicleRequest);
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -9675,7 +9675,7 @@
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
-    if (!pendingLevelCelebration) { showCapsulePowerUp(); return; }
+    if (!pendingLevelCelebration) return;
     if ((qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
     const celebration = pendingLevelCelebration, moving = levelUpCelebration.open();
     $("level-up-close").focus();
@@ -9736,11 +9736,11 @@
     } catch (error) { console.error("Level notice save failed",error); }
   }
   // MQ-170: from level 5 the energy capsule grows with the level. Each player is told
-  // once on the top screen: right after the level-up picture, or, for a player who is
-  // already past level 5, the next time the top screen is calm.
+  // once: on the top screen right after the level-up picture, or else on mode select
+  // after はじめる. Both follow a tap, so an iPad can already play the sounds.
   // sampleLevel … a replay for developers. It is never written to the child's record.
-  function capsulePowerUpAllowed(sampleLevel) {
-    if (activeScreenId() !== "start-screen" || !$("startup-loader")?.hidden || pendingLevelCelebration) return false;
+  function capsulePowerUpAllowed(sampleLevel, screen) {
+    if (activeScreenId() !== screen || !$("startup-loader")?.hidden || pendingLevelCelebration) return false;
     if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden) || document.querySelector("dialog[open]")) return false;
     if (sampleLevel) return true;
     return Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
@@ -9763,8 +9763,8 @@
     await waitIncubatorDialog(dialog);
     timers.forEach((timer) => window.clearTimeout(timer));
   }
-  async function showCapsulePowerUp({ sampleLevel = null } = {}) {
-    if (!capsulePowerUpAllowed(sampleLevel)) return;
+  async function showCapsulePowerUp({ sampleLevel = null, screen = "start-screen" } = {}) {
+    if (!capsulePowerUpAllowed(sampleLevel, screen)) return;
     const profileId = profileStore.getActiveProfileId();
     const dialog = document.createElement("dialog");
     dialog.className = "collection-guide capsule-news";
