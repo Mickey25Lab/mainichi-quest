@@ -87,6 +87,13 @@ test("drag page cooldown applies to repeated paging and switching edges", async 
     assert.deepEqual(garage.pages(), { count:3, current:0 });
     return body(garage, turn);
   });
+  // The page turns in a band of 160 at either edge, wider than the arrow itself (MQ-185).
+  for (const [inside, outside, page] of [[1245, 1235, 1], [155, 165, 2]]) await drag(async (garage, turn) => {
+    garage.touch("pointermove", { x:outside, y:20 });
+    await garage.pass(3000);
+    assert.equal(garage.pages().current, 0, `x=${outside}`);
+    assert.deepEqual(await turn({ x:inside, y:20 }), [page, 550], `x=${inside}`);
+  });
   await drag(async (garage, turn) => {
     assert.deepEqual(await turn(right), [1, 550]);
     assert.deepEqual(await turn(), [2, 1850], "staying at the edge");

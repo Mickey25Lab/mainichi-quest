@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const { loadRewardFlow, newVehicle, metVehicle, friendVehicle, medalVehicle, plain } = require("./reward-flow-helper.cjs");
 const { loadVehicleScripts } = require("./vehicle-data-helper.cjs");
+const styles = require("node:fs").readFileSync(require("node:path").join(__dirname, "../dist/styles.css"), "utf8");
 const fusionLab = require("../dist/scripts/fusion-lab.js");
 
 // Where the child's touches enter app.js. Everything these use runs for real.
@@ -43,7 +44,14 @@ function loadGarage({ events = [], before = () => {}, closed = false, entries = 
     spies:["playGarageEntryTransition", ...spies],
     spyResult:(name) => spyResult(name) ?? (name === "playGarageEntryTransition" ? (prepare) => prepare() : undefined),
     // The real names and pictures of the buddies.
-    globals:(device) => { device.window.BuddyHatch = loadVehicleScripts().BuddyHatch; return globals(device); }
+    globals:(device) => {
+      device.window.BuddyHatch = loadVehicleScripts().BuddyHatch;
+      // A size the garage reads from the style sheet ("--name:160px") is the one written there.
+      const plainStyle = device.window.getComputedStyle;
+      const getComputedStyle = (element) => ({ ...plainStyle(element), getPropertyValue:(name) => element.style?.getPropertyValue(name) || new RegExp(`${name}:([^;}]+)`).exec(styles)?.[1] || "" });
+      device.window.getComputedStyle = getComputedStyle;
+      return { getComputedStyle, ...globals(device) };
+    }
   }, async (flow) => {
     const { document, clock, el } = flow;
     const vehicles = plain(flow.get("vehicles"));
@@ -58,6 +66,7 @@ function loadGarage({ events = [], before = () => {}, closed = false, entries = 
     const boxOf = (item) => { const size = px(item, "--item-size"); return { left:px(item, "--item-x") - size / 2, top:px(item, "--item-y"), width:size, height:size }; };
     // The scene fills the page at its own size, with the page arrows at its two edges.
     flow.place("collection-category-scene", { width:1400, height:1050 });
+    scene.offsetWidth = 1400;
     flow.place("collection-series-prev", { left:0, top:450, width:60, height:150 });
     flow.place("collection-series-next", { left:1340, top:450, width:60, height:150 });
     // What lies under a point: the vehicles there, the front one first, then the scene.
