@@ -37,6 +37,7 @@
   };
   const repeats = 3;
   // 「おはなし」で自分が答える番の合図（Kimi決定、2026-12-31）。最初の2問は「こたえてみよう！」の声の後に鳴らし、合図の意味を覚えてもらう。後の問いは合図だけ。
+  // 「自分で考えて話す」の合図なので、まねする番には鳴らさない。
   const chime = "talk/your-turn", spokenCues = 2;
   const wakeMs = 1200;                          // 端末の音声出力が起きるまで、最初の声を待たせる
   const auto = { home:5000, choose:10000, done:10000 }; // 押されなくても進むまでの時間
@@ -320,7 +321,8 @@
     if (step?.others) all(".et-answer.is-mine").forEach(node => node.classList.add("is-spent"));
     all(".et-face").forEach(node => node.classList.remove("is-talking"));
     if (kind === "teacher" || kind === "teacher-ja") all(".et-teacher").forEach(node => node.classList.add("is-talking"));
-    if (kind === "boy" || kind === "boy-ja") {
+    // 子どもの番も、男の子の口を動かす。止まっていると、子どもも黙ってしまうため（Kimi決定、2026-12-31）。
+    if (["boy", "boy-ja", "child"].includes(kind)) {
       const place = talk ? all(".et-who.et-right")[0] || all(".et-option.is-lit")[0] : all(".et-answer")[step.on];
       place?.querySelector(".et-boy")?.classList.add("is-talking");
     }

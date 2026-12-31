@@ -968,6 +968,8 @@ module.exports = [
       await page.waitForFunction(target=>window.reviewStopped===target,target,{timeout:30000});
       if(name)await snap(name);
     };
+    // 子どもの番は、男の子の口が動いている（MQ-194）。
+    const speaking=async()=>{if(!await page.locator(".et-boy.is-talking").count())throw Error("the boy's mouth is still during the child's turn");};
     const begin=async()=>{await page.evaluate(()=>{window.reviewStop="english/hello";});await page.locator("#english-talk-start").click();
       await page.waitForFunction(()=>window.reviewStopped==="english/hello");};
     const choose=async(card,name)=>{
@@ -981,18 +983,18 @@ module.exports = [
     await snap("home");
     await begin();
     await snap("question");
-    await until("きみの ばん！","imitate");
+    await until("きみの ばん！","imitate");await speaking();
     await choose(2,"choose");
     await until("talk/im-good-boy","other-answers");
     await until("english/nice-to-meet-you","long-question");
     await until("talk/n-talk","talk-guide");
     await until("english/hello","talk-question");
     await until("talk/n-answer","talk-answer-voice");
-    await until("きみの ばん！","talk-answer");
-    await until("まねしてみよう！","talk-imitate");
+    await until("きみの ばん！","talk-answer");await speaking();
+    await until("まねしてみよう！","talk-imitate");await speaking();
     await until("talk/n-more","talk-card");
     await until("talk/im-good-boy","talk-other-answers");
-    await until("まねしてみよう！","talk-other-imitate");
+    await until("まねしてみよう！","talk-other-imitate");await speaking();
     await finish();
     await snap("done-first-vehicles");
     await page.locator("#english-talk-action").click();

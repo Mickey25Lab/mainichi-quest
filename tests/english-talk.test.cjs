@@ -23,7 +23,7 @@ function harness({ friends = ["a.webp"] } = {}) {
     set innerHTML(markup) { this.markup = markup; for (const [, name] of markup.matchAll(/src="\.\/assets\/ui\/english-talk\/([^"]+)"/g)) pictures.shown.add(name); }
     get src() { return this.file; }
     set src(file) { this.file = file; if (file.startsWith("./assets/ui/english-talk/")) pictures.fetched.add(file.split("/").at(-1)); }
-    append() {} querySelectorAll(selector) { return this.found?.[selector] || ((this.found ||= {})[selector] = [new El(), new El(), new El()]); } querySelector() { return null; }
+    append() {} querySelectorAll(selector) { return this.found?.[selector] || ((this.found ||= {})[selector] = [new El(), new El(), new El()]); } querySelector(selector) { return (this.inner ||= {})[selector] ||= new El(); }
     setAttribute() {} addEventListener(name, fn) { this.handlers[name] = fn; } decode() { return Promise.resolve(); }
     click() { this.handlers.click?.(); }
   }
@@ -102,7 +102,7 @@ test("Japanese never starts right after English, so it cannot cover a child who 
 test("the child is told to answer by voice twice, and by the same chime every time", () => {
   const h = harness(), steps = [...h.api.build("talk")], turns = steps.filter(x => x.label === "きみの ばん！");
   assert.deepEqual(turns.map(x => x.chime), Array(4).fill("talk/your-turn"));
-  assert.deepEqual(steps.filter(x => x.label && x.label !== "きみの ばん！").map(x => x.chime), Array(6).fill(undefined), "the chime means only: your turn to answer");
+  assert.deepEqual(steps.filter(x => x.label && x.label !== "きみの ばん！").map(x => x.chime), Array(6).fill(undefined), "the chime means only: think and answer by yourself");
   assert.deepEqual(steps.filter(x => x.clip === "talk/n-answer").map(x => x.on), [0, 1]);
   h.control.lengths = { "talk/your-turn":600, "talk/n-answer":1000, "english/hello":800 };
   h.begin();
@@ -118,6 +118,18 @@ test("the child is told to answer by voice twice, and by the same chime every ti
   assert.equal(at("english/hello-boy") - at("talk/your-turn"), 4000, "the chime takes no time from the child");
   h.until("english/how-are-you"); h.until("talk/your-turn");
   assert.equal(at("talk/your-turn") - at("english/how-are-you"), 1000 + 800, "from the third question, only the chime");
+});
+
+test("the boy's mouth moves while the child imitates and answers", () => {
+  const h = harness(), screen = h.get("english-talk-screen"), step = clip => { h.until(clip); h.run(1000); };
+  const talking = selector => screen.querySelectorAll(selector).map(x => x.querySelector(".et-boy").classList.contains("is-talking"));
+  h.begin(); h.run(5100);
+  step("english/hello-boy");
+  assert.deepEqual([h.get("english-talk-cue").hidden, talking(".et-answer")[0]], [false, true], "practice");
+  h.until("talk/n-answer");
+  for (const list of [".et-answer", ".et-who.et-right"]) screen.querySelectorAll(list).forEach(x => x.querySelector(".et-boy").classList.remove("is-talking"));
+  h.until("talk/your-turn");
+  assert.equal(talking(".et-who.et-right")[0], true, "answering");
 });
 
 test("leaving during the child's turn stops it, and つづける gives the chime and the whole turn again", () => {
