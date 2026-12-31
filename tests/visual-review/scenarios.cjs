@@ -556,6 +556,14 @@ module.exports = [
     await page.locator("#start-button").click();
     await page.locator("#mode-select-screen.active").waitFor();
     await snap("quest-list");
+    // The cards stay clear of the characters painted on the background (x 370-1030 of 1400), and every name fits.
+    const cards=await page.evaluate(()=>{const stage=document.querySelector(".mode-select-stage").getBoundingClientRect(),scale=stage.width/1400;
+      return [...document.querySelectorAll(".mode-select-choice:not([hidden])")].map(card=>{const r=card.getBoundingClientRect(),name=card.querySelector(".mode-select-name");
+        return {id:card.dataset.mode,left:(r.left-stage.left)/scale,right:(r.right-stage.left)/scale,height:r.height/scale,fits:name.scrollWidth<=name.clientWidth};});});
+    const bad=cards.filter(card=>card.left<369||card.right>1031||card.height>92||!card.fits);
+    if(!cards.length||bad.length)throw Error("mode cards: "+JSON.stringify(bad));
+    await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();
+    await snap("quest-list-longest");
     // One quest left, then everything finished with free play on.
     const finish=left=>page.evaluate(left=>{const store=window.MQProfileStorage.createProfileStorage(localStorage),mission=store.getDailyMission();
       const ids=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
@@ -568,6 +576,7 @@ module.exports = [
       await page.locator("#start-button").click();
       await page.locator("#mode-select-screen.active").waitFor();
       await snap(name);
+      if(left===1){await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();await snap("quest-list-longest-done");}
     }
   }},
   // MQ-86: a tapped quest must respond at once, also after leaving a quest.

@@ -267,7 +267,7 @@ html.mq-viewport-landscape-pinned body {
   overflow:auto;
 }
 .parent-settings-card {
-  width:min(1040px,calc(100vw - 48px));
+  width:min(680px,calc(100vw - 48px));
   max-height:calc(100vh - 48px);
   overflow:auto;
   padding:26px 28px 24px;
@@ -480,8 +480,8 @@ html.mq-viewport-landscape-pinned body {
 .mode-select-list {
   position:absolute;
   z-index:3;
-  left:15%;
-  right:15%;
+  left:340px;
+  right:340px;
   top:calc(14.5% + 48px);
   bottom:8%;
   display:flex;
@@ -489,21 +489,23 @@ html.mq-viewport-landscape-pinned body {
   justify-content:flex-start;
   gap:6px;
   overflow-y:auto;
-  /* Symmetric gutters keep the blue cards centered in the 1400px stage. */
   padding:2px 6px;
 }
 .mode-select-choice {
   position:relative;
   flex-shrink:0;
   display:grid;
-  grid-template-columns:minmax(0,1fr) 230px;
+  /* The longest name (13 letters) stays on one line; a longer one wraps. */
+  grid-template-columns:minmax(0,1fr) 124px;
+  column-gap:12px;
   align-items:center;
-  /* Reduce the card width by 80px and center the whole card, not just its text. */
+  /* Clear of the helicopter, plane, police car and bulldozer in the background
+     (x 370-1030 of 1400). A fixed width, so that a scroll bar does not narrow it. */
   box-sizing:border-box;
-  width:calc(100% - 80px);
+  width:660px;
   margin-inline:auto;
   min-height:86.4px;
-  padding:8.4px 20px 8.4px 26px;
+  padding:8.4px 20px 8.4px 24px;
   border:3px solid rgba(214,246,255,.92);
   border-radius:24px;
   color:#fff;
