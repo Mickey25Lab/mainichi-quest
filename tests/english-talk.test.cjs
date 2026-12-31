@@ -37,8 +37,8 @@ function harness({ friends = ["a.webp"] } = {}) {
         this.stop();
         spoken.push([on.clip, now]);
         if (control.fail) { control.fail--; on.onerror(); return; }
-        on.onstart();
-        voice = window.setTimeout(() => { voice = null; on.onend(); }, control.lengths[on.clip] || 1000);
+        on.onstart?.();
+        voice = window.setTimeout(() => { voice = null; on.onend?.(); }, control.lengths[on.clip] || 1000);
       }
     }
   };
@@ -99,6 +99,67 @@ test("Japanese never starts right after English, so it cannot cover a child who 
   }
 });
 
+test("the child is told to answer by voice twice, and by the same chime every time", () => {
+  const h = harness(), steps = [...h.api.build("talk")], turns = steps.filter(x => x.label === "きみの ばん！");
+  assert.deepEqual(turns.map(x => x.chime), Array(4).fill("talk/your-turn"));
+  assert.deepEqual(steps.filter(x => x.label && x.label !== "きみの ばん！").map(x => x.chime), Array(4).fill(undefined), "the chime means only: your turn to answer");
+  assert.deepEqual(steps.filter(x => x.clip === "talk/n-answer").map(x => x.on), [0, 1]);
+  h.control.lengths = { "talk/your-turn":600, "talk/n-answer":1000, "english/hello":800 };
+  h.begin();
+  h.run(5100);
+  h.until("talk/n-talk"); h.until("english/hello");
+  const at = clip => h.spoken.findLast(x => x[0] === clip)[1];
+  h.until("talk/n-answer");
+  assert.equal(at("talk/n-answer") - at("english/hello"), 800 + 1500, "a child who answers at once is not covered");
+  h.until("talk/your-turn");
+  assert.equal(at("talk/your-turn") - at("talk/n-answer"), 1300);
+  assert.equal(h.get("english-talk-cue").hidden, false, "the chime and the gauge start together");
+  h.until("english/hello-boy");
+  assert.equal(at("english/hello-boy") - at("talk/your-turn"), 4000, "the chime takes no time from the child");
+  h.until("english/how-are-you"); h.until("talk/your-turn");
+  assert.equal(at("talk/your-turn") - at("english/how-are-you"), 1000 + 800, "from the third question, only the chime");
+});
+
+test("leaving during the child's turn stops it, and つづける gives the chime and the whole turn again", () => {
+  const h = harness();
+  h.begin(); h.run(5100);
+  h.until("talk/your-turn");
+  h.listeners.blur(); h.run(60000);
+  assert.equal(h.clips().at(-1), "talk/your-turn");
+  const heard = h.spoken.length;
+  h.get("english-talk-action").click(); h.run(1300);
+  assert.deepEqual([h.spoken.length, h.clips().at(-1)], [heard + 1, "talk/your-turn"]);
+  h.until("english/hello-boy");
+  assert.equal(h.spoken.at(-1)[1] - h.spoken.at(-2)[1], 4000);
+});
+
+test("the check-only button appears only when asked for, and goes straight to the conversation without a record", () => {
+  const h = harness(), notes = [], log = { note:x => notes.push(x), mark() {} }, home = () => h.get("english-talk-body").innerHTML;
+  h.begin({ log });
+  assert.doesNotMatch(home(), /english-talk-jump/);
+  h.api.quit();
+  h.begin({ log, canJump:true });
+  assert.match(home(), /おはなしから始める/);
+  h.get("english-talk-jump").click();
+  h.run(1300);
+  assert.equal(h.clips().at(-1), "talk/n-talk");
+  h.run(600000);
+  assert.deepEqual([h.counts.complete, notes.length], [1, 0]);
+});
+
+test("the app offers the check-only button only in the preview", () => {
+  for (const preview of [false, true]) {
+    const starts = [], lesson = { start(options) { starts.push(options); return Promise.resolve(); }, begin() {}, quit() {} };
+    loadModeRuntime({ real:["startEnglishTalkMode"], spies:["openPhonicsRewardSelection", "showFixedScreenWhenReady"], settings:{ dailyTargetCounts:{ "english-talk-part1":1 } },
+      globals:() => ({ windowProperties:{ MQEnglishTalk:lesson } }) }, runtime => {
+      starts.length = 0;
+      runtime.document.getElementById("app-version").classList.toggle("is-preview", preview);
+      runtime.tap("english-talk-part1");
+      assert.deepEqual(starts.map(x => x.canJump), [preview]);
+    });
+  }
+});
+
 test("after a phrase the next voice waits as long as the phrase took, plus a moment, so a child who repeats it is not covered", () => {
   const h = harness(), startOf = clip => h.spoken.find(x => x[0] === clip)[1];
   h.control.lengths = { "talk/hello":800, "talk/hello-boy":900, "talk/nice-to-meet-you-too-boy":1700, "talk/how-are-you":60000 };
@@ -116,7 +177,7 @@ test("after a phrase the next voice waits as long as the phrase took, plus a mom
 test("in the conversation the child answers, hears the right pronunciation and says it again", () => {
   const { api } = harness();
   const steps = api.build("talk", 0, [0, 0, 2]), names = kinds(steps);
-  assert.deepEqual(names.slice(0, 8), ["talk/n-talk", 800, "english/hello", 800, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
+  assert.deepEqual(names.slice(0, 10), ["talk/n-talk", 800, "english/hello", 2100, "talk/n-answer", 300, "きみの ばん！", "english/hello-boy", "まねしてみよう！", 1000]);
   assert.equal(names.filter(x => x === "まねしてみよう！").length, 4);
   assert.deepEqual(Array.from(steps.filter(x => x.label).slice(0, 2), x => x.ms), [4000, 2500]);
   const from = names.indexOf("english/how-are-you"), to = names.indexOf("english/nice-to-meet-you");
@@ -185,13 +246,20 @@ test("in the conversation speech bubbles appear one after another", () => {
   assert.deepEqual(bubbles(), [false, false]);
   h.until("english/hello");
   assert.deepEqual(bubbles(), [true, false]);
-  h.run(1700);
+  h.run(2500);
   assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, false], true], "time to take in the question");
-  h.run(200);
-  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, true], false], "the bubble and the child's turn start together");
-  assert.match(duel(), /？/);
+  h.until("talk/n-answer");
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, true], true], "the bubble comes with the voice");
+  assert.match(duel(), /こたえてみよう！/);
+  h.until("talk/your-turn");
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, true], false]);
   h.until("english/good-morning");
   assert.deepEqual(bubbles(), [true, false], "the next question starts with the teacher again");
+  // 3問目からは声がない。先生が言い終えて0.8秒後に、吹き出しと番を同時に出す。
+  h.until("english/how-are-you"); h.run(1700);
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, false], true]);
+  h.run(200);
+  assert.deepEqual([bubbles(), h.get("english-talk-cue").hidden], [[true, true], false], "the bubble and the child's turn start together");
 });
 
 test("the first sound waits for the audio output to wake even when start is tapped at once", () => {
@@ -275,10 +343,10 @@ test("every sound and picture is shipped, prepared in advance, and none is unuse
   const h = harness(), used = new Set();
   h.begin();
   const praises = ["good-job", "great", "you-did-it", "nice-work"].map(p => [p, "", ""]);
-  for (let q = 0; q < 4; q++) for (const screen of ["choose", "answer"]) h.api.build(screen, q).forEach(s => s.clip && used.add(s.clip));
-  h.api.build("talk").forEach(s => s.clip && used.add(s.clip));
+  for (let q = 0; q < 4; q++) for (const screen of ["choose", "answer"]) h.api.build(screen, q).forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
+  h.api.build("talk").forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
   for (const clip of used) assert.ok(h.prepared().includes(clip), clip);
-  for (const praise of praises) h.api.build("done", 0, [], praise).forEach(s => s.clip && used.add(s.clip));
+  for (const praise of praises) h.api.build("done", 0, [], praise).forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
   for (const clip of used) assert.ok(fs.statSync(path.join(root, "assets/audio", clip + ".mp3")).size > 3000, clip);
   assert.deepEqual(fs.readdirSync(path.join(root, "assets/audio/talk")).map(f => "talk/" + f.replace(".mp3", "")).sort(), [...used].filter(x => x.startsWith("talk/")).sort());
   // 最後まで進めて、画面に出た絵と、先に読み込んだ絵を見る。

@@ -953,7 +953,7 @@ module.exports = [
       await page.reload();
       await page.evaluate(()=>{
         window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();
-          if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(on.onend,5);}};
+          if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(()=>on.onend?.(),5);}};
       });
       await page.locator("#start-button").click();
       const button=page.locator("#mode-select-english-talk-part1");
@@ -987,6 +987,7 @@ module.exports = [
     await until("english/nice-to-meet-you","long-question");
     await until("talk/n-talk","talk-guide");
     await until("english/hello","talk-question");
+    await until("talk/n-answer","talk-answer-voice");
     await until("きみの ばん！","talk-answer");
     await until("まねしてみよう！","talk-imitate");
     await until("talk/n-more","talk-card");

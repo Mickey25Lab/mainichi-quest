@@ -2013,6 +2013,7 @@
     const artworkReady = window.MQEnglishTalk.start({
       log:studyLog,
       friends:englishTalkFriends(),
+      canJump:$("app-version").classList.contains("is-preview"),
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);

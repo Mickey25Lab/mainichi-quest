@@ -60,6 +60,8 @@
 #english-talk-start img{width:92px;height:92px;padding:12px;border-radius:50%;background:#fff}
 #english-talk-start:active{transform:translateY(7px)}
 
+#english-talk-jump{position:absolute;right:28px;top:24px;width:240px;height:60px;padding:0;border:2px dashed #7f9db9;border-radius:12px;background:#fff;font:800 20px/1 "Noto Sans JP",sans-serif}
+
 /* 問いかけと、答えのカード */
 .et-asker{position:absolute;left:52px;top:26px;width:296px}
 .et-side{left:392px;right:48px;top:36px;height:262px}
@@ -87,7 +89,7 @@
 .et-bubble.et-right.is-lit{background:#fff3d6;border-color:#ff9d3c}
 .et-is-talk .et-bubble .et-en{font-size:72px}
 .et-is-talk .et-bubble .et-en.is-long{font-size:52px}
-.et-question{font-size:104px;line-height:1;color:#ffb35c}
+.et-question{margin-bottom:14px;font-size:68px;font-weight:900;line-height:1.2;white-space:nowrap;color:#e4572e;animation:et-nudge 1.6s .5s infinite}
 .et-who{position:absolute;bottom:132px;width:400px}
 .et-who.et-left{left:140px}
 .et-who.et-right{right:140px}
