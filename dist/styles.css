@@ -84,6 +84,13 @@ button, input { font: inherit; }
   width: var(--mq-locked-viewport-width);
   height: var(--mq-locked-viewport-height);
 }
+/* The 4:3 pictures laid over the app follow the same pinned size and place. */
+:root.mq-viewport-landscape-pinned .level-up-overlay {
+  inset:0 auto auto 0; width:var(--mq-locked-viewport-width); height:var(--mq-locked-viewport-height);
+}
+:root.mq-viewport-landscape-pinned :is(.capsule-charge,#egg-discovery.time-up) {
+  inset:calc((var(--mq-locked-viewport-height) - var(--content-stage-height)) / 2) auto auto calc((var(--mq-locked-viewport-width) - var(--content-stage-width)) / 2); margin:0;
+}
 /* The portrait aspect-ratio media query normally enables document scrolling.
    When orientation APIs still report landscape, that is a false-portrait
    viewport and must not turn a full-screen PWA into a scrolling page.
@@ -2857,7 +2864,7 @@ html.mq-viewport-landscape-pinned body {
 .reward-stage[data-stage="5"] #reward-image { left:calc(12.43% + 7.142857%); top:14.27%; width:68%; height:68%; object-fit:fill; transform:scale(.85); transform-origin:center center; }
 /* MQ-130: last acquisition picture, kept until the next screen is revealed. */
 #reward-curtain { position:fixed; inset:0; z-index:2147483100; overflow:hidden; touch-action:none; }
-#reward-curtain:has(> canvas) { background:#030615; }
+#reward-curtain:has(> canvas) { background:#000; }
 #reward-curtain > .reward-next-vehicle-overlay, #egg-discovery.picked > .reward-next-vehicle-overlay {
   position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:none;
   animation:reward-next-vehicle-in .2s ease-out;
@@ -4431,15 +4438,16 @@ html.mq-viewport-landscape-pinned body {
 #admin-points-reference-note { font-size: .78rem; line-height: 1.45; }
 
 
-/* Level-up screen (MQ-142). Laid out on a 1400x1000 stage, --u = one stage pixel. Base styles are the final picture; every motion only leads up to it. */
+/* Level-up screen (MQ-142). A 1400x1050 picture on black, the same as the fusion movie, whatever the shape of the window (MQ-184).
+   The people and words are laid out on a 1400x1000 stage in it, --u = one stage pixel. Base styles are the final picture; every motion only leads up to it. */
 @font-face { font-family:"Mique Level Up Text"; src:url("./assets/ui/level-up/level-up-text.woff2") format("woff2"); font-display:block; }
 @font-face { font-family:"Mique Level Up Number"; src:url("./assets/ui/level-up/level-up-number.woff2") format("woff2"); font-display:block; }
-.level-up-overlay { --u:min(calc(100vw / 1400),calc(100vh / 1000)); position:fixed; inset:0; z-index:11000; display:grid; place-items:center; overflow:hidden; color:#fff; background:radial-gradient(circle at 60% 52%,#0f55ad 0,#062a66 32%,#020a24 68%); font-family:"Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; font-weight:900; }
-@supports (height:100dvh) { .level-up-overlay { --u:min(calc(100vw / 1400),calc(100dvh / 1000)); } }
+.level-up-overlay { --u:calc(var(--content-stage-width) / 1400); position:fixed; inset:0; z-index:11000; display:grid; place-items:center; overflow:hidden; color:#fff; background:#000; font-family:"Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; font-weight:900; }
+.level-up-frame { position:relative; display:grid; place-items:center; width:calc(var(--u) * 1400); height:calc(var(--u) * 1050); overflow:hidden; background:radial-gradient(circle at 60% 52%,#0f55ad 0,#062a66 32%,#020a24 68%); }
 .level-up-overlay[hidden] { display:none!important; }
-.level-up-rays { position:absolute; left:50%; top:50%; width:200vmax; height:200vmax; margin:-100vmax 0 0 -100vmax; pointer-events:none; background:repeating-conic-gradient(rgba(63,195,255,.2) 0 8deg,transparent 8deg 20deg); -webkit-mask-image:radial-gradient(#000 0,transparent 55%); mask-image:radial-gradient(#000 0,transparent 55%); }
+.level-up-rays { position:absolute; left:50%; top:50%; width:calc(var(--u) * 2800); height:calc(var(--u) * 2800); margin:calc(var(--u) * -1400) 0 0 calc(var(--u) * -1400); pointer-events:none; background:repeating-conic-gradient(rgba(63,195,255,.2) 0 8deg,transparent 8deg 20deg); -webkit-mask-image:radial-gradient(#000 0,transparent 55%); mask-image:radial-gradient(#000 0,transparent 55%); }
 .level-up-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
-.level-up-confetti i { position:absolute; top:-40px; opacity:0; }
+.level-up-confetti i { position:absolute; top:calc(var(--u) * -50); opacity:0; }
 .level-up-stage { position:relative; width:calc(var(--u) * 1400); height:calc(var(--u) * 1000); }
 .level-up-stage > * { position:absolute; margin:0; }
 .level-up-heading { left:0; width:100%; top:calc(var(--u) * 28); text-align:center; font:800 calc(var(--u) * 150)/1 "Mique Level Up Number","Arial Rounded MT Bold",sans-serif; letter-spacing:.02em; color:transparent; background:linear-gradient(#fffbd0 18%,#ffd84a 48%,#ff9b1c 82%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 calc(var(--u) * 5) 0 #8a3c00) drop-shadow(0 0 calc(var(--u) * 26) #ffb52e); }
@@ -4516,7 +4524,7 @@ html.mq-viewport-landscape-pinned body {
   45% { opacity:1; transform:scale(1.1); filter:brightness(2) drop-shadow(0 0 calc(var(--u) * 50) #dffaff); }
   100% { filter:brightness(1) drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); }
 }
-@keyframes level-up-fall { 0% { opacity:.9; transform:none; } 90% { opacity:.9; } 100% { opacity:0; transform:translate(var(--drift),calc(100vh + 60px)) rotate(680deg); } }
+@keyframes level-up-fall { 0% { opacity:.9; transform:none; } 90% { opacity:.9; } 100% { opacity:0; transform:translate(calc(var(--u) * var(--drift)),calc(var(--u) * 1130)) rotate(680deg); } }
 
 /* Version is unobtrusive developer metadata: single baseline and transparent. */
 .start-screen .start-version,.start-screen .start-version.is-preview{position:absolute;left:1.4%;bottom:1px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;white-space:nowrap;color:rgba(255,255,255,.77);font-size:clamp(13.5px,1.425vw,19.5px);font-weight:400;line-height:1.15;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.8)}
@@ -6385,9 +6393,9 @@ html.mq-viewport-landscape-pinned body {
 .card-egg { height:28%; width:auto; aspect-ratio:1; left:4%; bottom:45px; }
 .is-phonics-art-only .card-egg { left:65%; bottom:19%; height:24%; }
 #egg-discovery.time-up {
-  position:fixed; inset:0; margin:0; padding:0; border:0; transform:none;
-  width:100%; height:100%; max-width:none; max-height:none; overflow:hidden;
-  font:inherit; font-size:clamp(17px,min(4vw,6vh),48px); font-weight:1000;
+  position:fixed; inset:0; margin:auto; padding:0; border:0; transform:none;
+  width:var(--content-stage-width); height:var(--content-stage-height); max-width:none; max-height:none; overflow:hidden; box-shadow:0 0 0 100vmax #000;
+  font:inherit; font-size:clamp(17px,calc(var(--content-stage-width) * .045),48px); font-weight:1000;
 }
 #egg-discovery::backdrop { background:transparent; }
 #egg-discovery strong, #egg-discovery p { position:absolute; margin:0; width:96%; }
@@ -6397,7 +6405,7 @@ html.mq-viewport-landscape-pinned body {
   text-shadow:0 2px 3px #031631, 0 0 .5em rgba(255,194,30,.38);
 }
 #egg-discovery img { width:50px; transition:width .65s cubic-bezier(.2,.8,.3,1); }
-#egg-discovery.picked img { width:min(335px,52vh,72vw); }
+#egg-discovery.picked img { width:min(335px,calc(var(--content-stage-width) * .39)); }
 #egg-discovery button {
   position:absolute; top:64%; padding:.5em 1.4em; border:3px solid white;
   border-radius:2em; background:linear-gradient(#20bffe,#0866ce); color:white;
@@ -7452,9 +7460,9 @@ html.mq-viewport-landscape-pinned body {
 .collection-capsule-tray img{width:92px;height:92px;filter:drop-shadow(0 0 10px #47d0ff)}
 .collection-capsule-tray b{color:#ffe76d;font-size:1.4em;line-height:1}
 .collection-card.is-capsule-charged .collection-card-energy i{transition:height .8s ease-out}
-/* Using a capsule fills the whole screen for about five seconds. --v is about 1% of the screen width; every part is placed
-   from the middle of the screen. The white flash happens once, so it never flickers. */
-.capsule-charge{--v:min(1vw,1.44vh);position:fixed;z-index:2000;inset:0;overflow:hidden;font-family:inherit}
+/* Using a capsule shows a 4:3 picture for about five seconds, the same shape as the movies. --v is 1% of its width; every part is
+   placed from its middle. The white flash happens once, so it never flickers. */
+.capsule-charge{--v:calc(var(--content-stage-width) / 100);position:fixed;z-index:2000;inset:0;margin:auto;width:var(--content-stage-width);height:var(--content-stage-height);overflow:hidden;box-shadow:0 0 0 100vmax #000;font-family:inherit}
 .capsule-charge>*,.capsule-charge .is-stage>*{position:absolute;pointer-events:none}
 .capsule-charge .is-night{inset:0;background:radial-gradient(circle,#1746a8 0,#0a1d5c 38%,#030822 78%);animation:capsule-night .35s both}
 .capsule-charge .is-stage{left:50%;top:50%;width:0;height:0;animation:capsule-quake 1.1s calc(var(--burst) - .7s) linear}
@@ -7464,7 +7472,7 @@ html.mq-viewport-landscape-pinned body {
 .capsule-charge .is-glow{left:calc(var(--v)*-38);top:calc(var(--v)*-38);width:calc(var(--v)*76);height:calc(var(--v)*76);border-radius:50%;background:radial-gradient(circle,#fff,#7df1ffcc 24%,#1ea6ff66 48%,transparent 70%);opacity:0;animation:capsule-glow calc(var(--burst)/.6) linear forwards}
 .capsule-charge .is-capsule{left:calc(var(--v)*-23);top:calc(var(--v)*-23);width:calc(var(--v)*46);height:calc(var(--v)*46);animation:capsule-fly var(--burst) both}
 .capsule-charge .is-shine-wheel{left:calc(var(--v)*-90);top:calc(var(--v)*-90);width:calc(var(--v)*180);height:calc(var(--v)*180);border-radius:50%;background:repeating-conic-gradient(#5fe6ff66 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 12%,transparent 66%);mask:radial-gradient(circle,#000 12%,transparent 66%);opacity:0;animation:capsule-wheel calc(var(--end) - var(--burst)) var(--burst) linear forwards}
-.capsule-charge .is-pillar{left:calc(var(--v)*-21);top:-60vh;width:calc(var(--v)*42);height:120vh;background:linear-gradient(90deg,transparent,#36c9ff88 25%,#e9ffff 50%,#36c9ff88 75%,transparent);opacity:0;animation:capsule-pillar calc(var(--end) - var(--burst)) var(--burst) ease-out forwards}
+.capsule-charge .is-pillar{left:calc(var(--v)*-21);top:calc(var(--v)*-45);width:calc(var(--v)*42);height:calc(var(--v)*90);background:linear-gradient(90deg,transparent,#36c9ff88 25%,#e9ffff 50%,#36c9ff88 75%,transparent);opacity:0;animation:capsule-pillar calc(var(--end) - var(--burst)) var(--burst) ease-out forwards}
 .capsule-charge .is-ring{left:calc(var(--v)*-25);top:calc(var(--v)*-25);width:calc(var(--v)*50);height:calc(var(--v)*50);box-sizing:border-box;border:calc(var(--v)*2.4) solid #c6faff;border-radius:50%;box-shadow:0 0 calc(var(--v)*4) #35d3ff,inset 0 0 calc(var(--v)*4) #35d3ff;opacity:0;animation:capsule-ring 1s var(--burst) ease-out}
 .capsule-charge .is-second{animation-delay:calc(var(--burst) + .22s)}
 .capsule-charge .is-third{border-color:#ffe76d;animation-delay:calc(var(--burst) + 1.5s)}

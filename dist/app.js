@@ -6926,7 +6926,7 @@
     video.preload = "auto";
     video.playsInline = true;
     video.setAttribute("playsinline", "");
-    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"cover",objectPosition:"center",pointerEvents:"none"});
+    Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"contain",objectPosition:"center",pointerEvents:"none"});
     if(protectUnlock){
       // Cover the garage even before the first decoded video frame. Keep the
       // video hidden until it is ready so the browser cannot expose the grid.
@@ -6976,6 +6976,7 @@
             if (done || revealed || video.readyState < 2 || document.hidden) return;
             revealed = true;
             video.style.visibility="visible";
+            layer.style.background = "#000"; // Beside the 4:3 movie in a wide or tall window.
             layer.style.opacity = "1";
             // Safari can composite the transparent video layer one frame late.
             // Keep the outgoing scene mounted through the first visible paint.

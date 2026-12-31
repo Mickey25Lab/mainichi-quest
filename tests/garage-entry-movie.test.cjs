@@ -116,7 +116,7 @@ test("approved video is deployed byte-for-byte",()=>{
   assert.deepEqual(a,b);
 });
 
-test("video fills the app viewport without intrinsic grid sizing", async () => {
+test("the video keeps its 4:3 picture on black in any window", async () => {
   await visit({}, async (garage) => {
     garage.open();
     await garage.pass(400);
@@ -126,7 +126,8 @@ test("video fills the app viewport without intrinsic grid sizing", async () => {
     const { position, inset, overflow, display, placeItems } = layer.style;
     assert.deepEqual({ position, inset, overflow, display, placeItems }, { position:"absolute", inset:"0", overflow:"hidden", display:undefined, placeItems:undefined });
     const shown = video.style;
-    assert.deepEqual([shown.position, shown.inset, shown.display, shown.width, shown.height, shown.objectFit, shown.objectPosition], ["absolute", "0", "block", "100%", "100%", "cover", "center"]);
+    assert.deepEqual([shown.position, shown.inset, shown.display, shown.width, shown.height, shown.objectFit, shown.objectPosition], ["absolute", "0", "block", "100%", "100%", "contain", "center"]);
+    assert.equal(layer.style.background, "#000");
   });
 });
 

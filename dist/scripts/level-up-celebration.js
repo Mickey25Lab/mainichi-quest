@@ -19,9 +19,9 @@
     let ready = Promise.resolve(), run = 0;
 
     $("level-up-confetti").replaceChildren(...Array.from({ length: PIECES }, (_, index) => {
-      const piece = document.createElement("i"), wide = 7 + index * 5 % 11;
-      piece.style.cssText = `left:${index * 75.5 % 100}%;width:${wide}px;height:${index % 3 ? wide : wide * 1.8}px;background:${COLORS[index % COLORS.length]};`
-        + `border-radius:${index % 4 ? 2 : 50}${index % 4 ? "px" : "%"};--time:${4.2 + index * 7 % 10 * .35}s;--wait:${index * 57 % 100 / 100 * 3.2}s;--drift:${index * 37 % 120 - 60}px`;
+      const piece = document.createElement("i"), wide = 9 + index * 5 % 11 * 1.3;
+      piece.style.cssText = `left:${index * 75.5 % 100}%;width:calc(var(--u) * ${wide});height:calc(var(--u) * ${index % 3 ? wide : wide * 1.8});background:${COLORS[index % COLORS.length]};`
+        + `border-radius:${index % 4 ? 2 : 50}${index % 4 ? "px" : "%"};--time:${4.2 + index * 7 % 10 * .35}s;--wait:${index * 57 % 100 / 100 * 3.2}s;--drift:${index * 37 % 120 - 60}`;
       return piece;
     }));
 

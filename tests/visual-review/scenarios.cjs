@@ -1,4 +1,7 @@
 // Each scenario runs in a fresh synthetic browser profile.
+// ムービーの画面の形。窓の中に収まる最大の4:3で、真ん中にあること。
+const movieShape=element=>{const r=element.getBoundingClientRect(),near=(a,b)=>Math.abs(a-b)<=1;
+  return {fills:near(r.width,innerWidth)||near(r.height,innerHeight),centred:near(r.left+r.right,innerWidth)&&near(r.top+r.bottom,innerHeight),ratio:Math.round(r.width/r.height*1000)/1000};};
 async function start(page, url) {
   await page.goto(url, {waitUntil:"domcontentloaded"});
   if (await page.locator("#profile-setup-overlay").isVisible()) {
@@ -1547,6 +1550,12 @@ module.exports = [
     }
     await settled("level-15");
     assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
+    // 画面の形が変わっても、ほかのムービーと同じ4:3のまま真ん中に出す。横長の窓でも、伸びない。
+    const window0=page.viewportSize();
+    for(const size of [{width:1900,height:800},window0]){
+      await page.setViewportSize(size);
+      assert.deepEqual(await page.locator(".level-up-frame").evaluate(movieShape),{fills:true,centred:true,ratio:1.333});
+    }
     // カプセルと「エネルギーカプセル ゲット！」は、エンブレムよりはっきり右に置く（MQ-184）。文字は、いちばん長い称号（右端1010）より右で、画面に収まる。
     const column=await page.evaluate(()=>{
       const k=1400/document.querySelector(".level-up-stage").getBoundingClientRect().width,left=document.querySelector(".level-up-stage").getBoundingClientRect().left,award=document.getElementById("level-up-capsule-award"),range=document.createRange();range.selectNodeContents(award);
@@ -1694,8 +1703,8 @@ module.exports = [
     await effect.waitFor();
     const started=Date.now();
     assert.equal(await page.locator("#collection-grid .card-bonus-remaining").count(),0);
-    // 全画面で、カードと同じ乗り物が出て、数字がカプセルの量まで増える。
-    assert.ok(await effect.evaluate(e=>{const r=e.getBoundingClientRect();return r.left<=0&&r.top<=0&&r.right>=innerWidth&&r.bottom>=innerHeight;}));
+    // ほかのムービーと同じ4:3の画面で、カードと同じ乗り物が出て、数字がカプセルの量まで増える。
+    assert.deepEqual(await effect.evaluate(movieShape),{fills:true,centred:true,ratio:1.333});
     assert.deepEqual(await effect.locator(".is-hero img").evaluateAll(all=>all.map(e=>e.src)),await page.locator('#collection-grid .collection-card[data-vehicle="2"] .card-vehicle').evaluateAll(all=>all.map(e=>e.src)));
     await page.waitForFunction(()=>document.querySelector(".capsule-charge b")?.textContent==="+70");
     assert.ok(await effect.evaluate(e=>[...e.querySelectorAll("p,.is-gauge")].every(part=>{const r=part.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})),"文字とゲージが画面からはみ出す");

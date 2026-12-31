@@ -142,7 +142,7 @@ async function play({k,paths,name,rarity,index,context,decode,current,retainFram
   const canvas=document.createElement("canvas");
   canvas.width=960;canvas.height=720;canvas.id="acquisition-movie";
   canvas.setAttribute("aria-label",name+" "+titles[k]);
-  canvas.style.cssText="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#030615;z-index:2147483100;touch-action:none";
+  canvas.style.cssText="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2147483100;touch-action:none";
   const c=canvas.getContext("2d");
   scene(c,A,k,0,name,rarity);
   document.body.append(canvas);
