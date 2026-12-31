@@ -1637,7 +1637,14 @@ module.exports = [
     const effect=page.locator(".capsule-charge");
     await page.locator('#collection-grid .collection-card[data-vehicle="2"]').click();
     await effect.waitFor();
+    const started=Date.now();
     assert.equal(await page.locator("#collection-grid .card-bonus-remaining").count(),0);
+    // 全画面で、カードと同じ乗り物が出て、数字がカプセルの量まで増える。
+    assert.ok(await effect.evaluate(e=>{const r=e.getBoundingClientRect();return r.left<=0&&r.top<=0&&r.right>=innerWidth&&r.bottom>=innerHeight;}));
+    assert.deepEqual(await effect.locator(".is-hero img").evaluateAll(all=>all.map(e=>e.src)),await page.locator('#collection-grid .collection-card[data-vehicle="2"] .card-vehicle').evaluateAll(all=>all.map(e=>e.src)));
+    await page.waitForFunction(()=>document.querySelector(".capsule-charge b")?.textContent==="+70");
+    assert.ok(await effect.evaluate(e=>[...e.querySelectorAll("p,.is-gauge")].every(part=>{const r=part.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})),"文字とゲージが画面からはみ出す");
+    await snap("item-level-14-charging");
     assert.match(await page.locator("#collection-item-toast").textContent(),/エネルギーを70チャージ！$/);
     await page.locator("#collection-item-toast").waitFor();
     const after=await saved();
@@ -1646,6 +1653,7 @@ module.exports = [
     assert.ok(await page.evaluate(()=>{const card=document.querySelector('#collection-grid .collection-card[data-vehicle="2"]').getBoundingClientRect(),toast=document.querySelector("#collection-item-toast").getBoundingClientRect();return toast.top>=card.bottom||toast.bottom<=card.top;}),"知らせがカードにかくれる");
     await snap("item-level-14-charged");
     await effect.waitFor({state:"detached"});
+    assert.ok(Date.now()-started>4000,"動きは約5秒");
     // 進化する乗り物は、カプセルが入って光った後に、いつもの獲得の画面へ進む。
     await page.locator("#collection-item-button").click();await page.locator("#collection-item-use").click();await page.locator("#collection-item-select-start").click();
     await page.locator('#collection-grid .collection-card[data-vehicle="0"]').click();

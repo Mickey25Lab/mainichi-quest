@@ -7621,21 +7621,26 @@
       $("collection-item-panel").hidden = false;
       updateCapsuleHeader();
     }
-    if (result) playCapsuleCharge(chosen, amount, result.reward, from);
+    if (result) playCapsuleCharge(chosen, amount, result.reward, from, progressBefore[chosen]);
     else { refreshChargedCard(chosen); resumeCapsuleCollectionClock(); }
   }
   // MQ-170: the charge is already saved here. The capsule flies from the tray into the card, the
   // meter fills, and only then an evolution is shown. The normal clock resumes after all of it.
-  function playCapsuleCharge(chosen, amount, reward, from) {
+  function playCapsuleCharge(chosen, amount, reward, from, before) {
     const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
-    const toast = $("collection-item-toast");
+    const toast = $("collection-item-toast"), { burstMs, landMs, endMs } = window.MQEnergyCapsule;
     toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
     // Keep the message off the card: below it for the upper two rows, above it for the lower two.
     toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
-    capsuleChargeEffect = window.MQEnergyCapsule.playCharge(card, from, amount);
+    capsuleChargeEffect = window.MQEnergyCapsule.playCharge(card, from, {
+      amount, name:vehicles[chosen].nameJa,
+      // The same picture as the card: the egg or buddy, the new equipment over its shadowy robot, or the vehicle.
+      art:[[".card-egg"], [".card-super-robot-ghost", ".card-equipment-feature"], [".card-vehicle"]]
+        .map((names) => names.map((each) => card?.querySelector(each)?.src).filter(Boolean)).find((found) => found.length) || [],
+      gauge:{ from:Math.min(1, activeEnergy(before) / requiredEnergyForProgress(before)), to:reward ? 1 : Math.min(1, activeEnergy(vehicleProgress(chosen)) / requiredEnergyForProgress(vehicleProgress(chosen))) }
+    });
     const land = () => {
       toast.hidden = false;
-      if (capsuleChargeEffect) playCapsuleChargeSound(true);
       if (card) {
         card.classList.remove("is-capsule-charged");
         void card.offsetWidth;
@@ -7662,18 +7667,24 @@
         } else {
           resumeCapsuleCollectionClock();
         }
-      }, 2000);
+      }, capsuleChargeEffect ? endMs - landMs : 2000);
     };
     if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
     if (!capsuleChargeEffect) { land(); return; }
     playCapsuleChargeSound(false);
-    capsuleToastTimer = window.setTimeout(land, window.MQEnergyCapsule.flightMs);
+    capsuleToastTimer = window.setTimeout(() => {
+      playCapsuleChargeSound(true);
+      capsuleToastTimer = window.setTimeout(land, landMs - burstMs);
+    }, burstMs);
   }
   function playCapsuleChargeSound(landed) {
     try {
-      if (!landed) { [392, 523.25, 659.25, 783.99, 1046.5].forEach((hz, n) => tone(hz, n * .14, .2, "sine", .1)); return; }
-      tone(98, 0, .4, "sine", .26);
-      [1046.5, 1318.5, 1567.98, 2093].forEach((hz, n) => tone(hz, n * .06, .7, "sine", .09));
+      // Before the burst: a rising run that speeds up. After it: a boom, the number counting up, then a bright chord.
+      if (!landed) { [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568].forEach((hz, n) => tone(hz, .1 + 1.7 * (1 - (1 - n / 14) ** 1.6), .22, "triangle", .07 + n * .005)); return; }
+      tone(65, 0, 1.1, "sine", .3); tone(98, 0, .7, "triangle", .2);
+      [1047, 1319, 1568, 2093].forEach((hz, n) => tone(hz, n * .05, .8, "sine", .07));
+      for (let n = 0; n < 12; n += 1) tone(523 * 2 ** (n / 12), .35 + n * .09, .1, "square", .03);
+      [523, 659, 784, 1047, 1319].forEach((hz) => tone(hz, 1.5, 1.4, "triangle", .08));
     } catch (_) { /* Audio failure must never interrupt the charge. */ }
   }
   // Refresh only the charged card; the other names never remount.
