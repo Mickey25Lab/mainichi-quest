@@ -109,7 +109,7 @@ module.exports = [
       await notice.waitFor({state:"hidden"});
     }
   }},
-  {id:"save-version-guard", async run({page,url,snap}) {
+  {id:"save-version-guard", expectedError:/^save was written by a newer app$/, async run({page,url,snap}) {
     // MQ-168：保存が新しい版のアプリで書かれていたときの画面。自動で読み込み直したあとの「ボタンで待つ」画面を撮る。
     const assert=require("node:assert/strict");
     await start(page,url);
