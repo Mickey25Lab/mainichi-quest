@@ -26,7 +26,7 @@
 
   /* ---- 間の長さ（ミリ秒）と回数 ---- */
   const waits = {
-    enja:500, jaen:600, ask:800, card:800, after:3500,
+    ask:800, card:800, after:3500,
     pick:500,    // カードを押してから、男の子の声まで
     echo:2000,   // 英語を聞いた子どもが、すぐ声に出せる間。次の日本語と重ねない
     wait:2500,   // まねする時間
@@ -38,6 +38,8 @@
   const wakeMs = 1200;                          // 端末の音声出力が起きるまで、最初の声を待たせる
   const auto = { home:5000, choose:10000, done:10000 }; // 押されなくても進むまでの時間
   const voiceMs = 1400;                         // ゲージの計算に使う、声1つのおよその長さ
+  // 子どもは日本語やほめ言葉もすぐまねする。言い終わるまで次の声を待つため、直前の声と同じ長さに、まね始めるまでの0.7秒を足す（Kimi決定、2026-12-31）。
+  const mimicMs = 700, longestVoiceMs = 3000;
 
   /* ---- 音と場面の並び ---- */
   // kind：teacher＝先生の英語、boy＝男の子の英語、teacher-ja／boy-ja＝日本語、child＝子どもの番、gap＝間。on は光らせる場所。
@@ -47,9 +49,11 @@
   const boy = (a, on, more) => ({ kind:"boy", clip:"english/" + a.id + "-boy", text:a.en, on, ...more });
   const boyJa = (a, on, more) => ({ kind:"boy-ja", clip:"talk/" + a.id + "-boy", japanese:a.ja, on, ...more });
   const gap = (key, on, more) => ({ kind:"gap", ms:waits[key], on, ...more });
+  // ms はゲージの計算に使うおよその長さ。実際の長さは、直前の声を鳴らした時間で決まる。
+  const mimic = (on, more) => ({ kind:"gap", mimic:true, ms:voiceMs + mimicMs, on, ...more });
   const child = (on, more) => ({ kind:"child", ms:waits.wait, label:"きみの ばん！", on, ...more });
   // 英語の後は、いつも子どもが声に出す番。日本語は先に1回だけ聞かせる（Kimi決定、2026-12-30）。
-  const practice = (a, on) => [boyJa(a, on), gap("jaen", on),
+  const practice = (a, on) => [boyJa(a, on), mimic(on),
     Array.from({ length:repeats }, () => [boy(a, on), child(on), gap("repeat", on)])];
   // 答えがいくつもあるときの、カードの並び。選んだ答えが先。
   const order = (q, picked) => [picked, ...q.answers.keys()].filter((x, i, list) => list.indexOf(x) === i);
@@ -64,19 +68,19 @@
     return [own, gap("card", i, { stage:"said" }), guide("n-more", i, { stage:"said" }),
       order(q, picked).slice(1).map((card, at) => {
         const more = { stage:"all", card };
-        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), gap("jaen", i, more), boy(q.answers[card], i, more)];
+        return [gap(at ? "echo" : "card", i, { stage:"all" }), boyJa(q.answers[card], i, more), mimic(i, more), boy(q.answers[card], i, more)];
       }), gap("after", i, { stage:"all" })];
   }
   function build(screen, index = 0, picks = [], praise = praises[0]) {
     const q = lesson[index], picked = picks[index] || 0;
     const steps = {
       home:() => [],
-      choose:() => [teacherJa(q, "q"), gap("jaen"), teacher(q, "q"), gap("echo"), q.answers.length > 1 ? guide("n-choose") : []],
+      choose:() => [teacherJa(q, "q"), mimic(), teacher(q, "q"), gap("echo"), q.answers.length > 1 ? guide("n-choose") : []],
       answer:() => [q.answers.length > 1 ? gap("pick") : [], practice(q.answers[picked], picked),
         q.answers.length > 1 ? [gap("card"), guide("n-all"), order(q, picked).slice(1).map(i => [gap("card"), practice(q.answers[i], i)])].flat(9).map(step => ({ ...step, others:true })) : [],
         gap("card")],
       talk:() => [guide("n-talk"), gap("card", 0, { stage:"blank" }), lesson.map((item, i) => conversation(item, i, picks[i] || 0))],
-      done:() => [{ kind:"teacher", clip:"english/" + praise[0], text:praise[1] }, gap("enja"), { kind:"teacher-ja", clip:"talk/" + praise[0], japanese:praise[2] }]
+      done:() => [{ kind:"teacher", clip:"english/" + praise[0], text:praise[1] }, mimic(), { kind:"teacher-ja", clip:"talk/" + praise[0], japanese:praise[2] }]
     }[screen]();
     return steps.flat(9);
   }
@@ -111,16 +115,17 @@
     mine.state = "playing";
     showButtons();
     const next = () => { if (run !== mine || mine.steps[mine.at] !== step) return; mine.at++; play(); };
-    if (!step.clip) { show(step); later(next, step.ms); return; }
+    if (!step.clip) { show(step); later(next, step.mimic ? mine.voice + mimicMs : step.ms); return; }
+    let began = 0;
     later(() => {
       window.MQEnglishVoice.speak(step.text || step.japanese, {
         clip:step.clip, japanese:step.japanese,
-        onstart() { if (run === mine) show(step); },
-        onend:next,
+        onstart() { began = Date.now(); if (run === mine) show(step); },
+        onend() { mine.voice = began ? Math.min(Math.max(Date.now() - began, 0), longestVoiceMs) : voiceMs; next(); },
         // 音が出なかったときは、タップで鳴らし直す。同じ所でもう一度だめなら、止まらずに進む。
         onerror() {
           if (run !== mine) return;
-          if (mine.failed === step) { show(step); later(next, voiceMs); return; }
+          if (mine.failed === step) { mine.voice = voiceMs; show(step); later(next, voiceMs); return; }
           mine.failed = step;
           hold();
         }
@@ -331,7 +336,7 @@
     lastPraise = other(praises, lastPraise);
     lastFriend = other(friends, lastFriend);
     run = { show:showScreen, onComplete, onQuit, onQuitRequest, log, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
-      screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", wakeAt:Date.now() + wakeMs };
+      screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", voice:voiceMs, wakeAt:Date.now() + wakeMs };
     const clips = [...lesson.flatMap((_, i) => [...build("choose", i), ...build("answer", i)]), ...build("talk"), ...build("done", 0, [], lastPraise)];
     window.MQEnglishVoice.keepOpen(true);
     window.MQEnglishVoice.prepare(new Set(clips.filter(step => step.clip).map(step => step.clip)), { clip:true });

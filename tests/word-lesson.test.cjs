@@ -104,8 +104,6 @@ function harness({ store = {}, failVoice = false } = {}) {
 }
 const roundsOf = rounds => ({ [KEY]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds } }) });
 const WHOLE_LESSON = 300000;
-// 3回目までは、最初に1回聞かせるお手本と、その後のまねする回数。4回目からはまねする分だけ。
-const heardFor = (word, repeats) => Array(repeats + 1).fill(word);
 const litDots = h => h.get("word-lesson-dots").children.filter(dot => dot.className === "is-done").length;
 
 test("the first three rounds imitate every word three times, with no test", async () => {
@@ -113,7 +111,7 @@ test("the first three rounds imitate every word three times, with no test", asyn
   for (const [index, day] of ["d1", "d1", "d2"].entries()) {
     await h.begin(day);
     await h.run(WHOLE_LESSON);
-    assert.deepEqual([...h.spoken], WORDS.flatMap(word => heardFor(word, 3)));
+    assert.deepEqual([...h.order], WORDS.flatMap(word => [word, word, word, "ja:" + word]));
     assert.equal(h.counts.complete, index + 1);
   }
   assert.ok(!h.shown.includes("dolch-test-screen"));
@@ -129,37 +127,49 @@ test("two rounds a day reach the test on the second day", async () => {
   assert.equal(h.get("word-lesson-action").textContent, "はじめる", "the fourth round has the test");
 });
 
-test("each word is heard in English and Japanese first, and each dot lights as its turn starts", async () => {
+test("each word is imitated from its first English, and the Japanese voice and text come once at the end", async () => {
   const h = harness();
+  const meaning = () => h.get("word-lesson-meaning").className, turn = () => /is-turn/.test(h.get("word-lesson-cue").className);
   await h.begin("d1");
   await h.run(1100);
-  assert.deepEqual([...h.order], [], "waits for the device to open its sound output");
-  assert.equal(h.get("word-lesson-meaning").className, "is-waiting", "the Japanese text is hidden at first");
-  await h.run(1000); // 2.1秒：最初の英語が終わり、日本語はまだ
-  assert.deepEqual([[...h.order], h.get("word-lesson-meaning").className], [["AA"], "is-waiting"]);
-  await h.run(900); // 1.2秒待つ → 英語 → 0.5秒 → 日本語（2.2〜2.7秒）
-  assert.deepEqual([...h.order], ["AA", "ja:AA"]);
-  assert.equal(h.get("word-lesson-meaning").className, "", "the Japanese text appears with its voice");
-  assert.equal(litDots(h), 0);
-  assert.match(h.get("word-lesson-guide").className, /is-waiting/, "まねしてね waits for the first turn");
+  assert.deepEqual([[...h.order], litDots(h)], [[], 0], "waits for the device to open its sound output");
   assert.equal(h.get("word-lesson-count").textContent, "1 / 12");
-  await h.run(400); // 3.3秒：1回目の声が始まったところ
-  assert.deepEqual([h.order.length, litDots(h)], [3, 1]);
-  assert.doesNotMatch(h.get("word-lesson-guide").className, /is-waiting/);
-  assert.doesNotMatch(h.get("word-lesson-cue").className, /is-turn/);
-  await h.run(1000);
-  assert.match(h.get("word-lesson-cue").className, /is-turn/, "the face speaks only on the child's turn");
-  await h.run(1500);
-  assert.deepEqual([h.order.length, litDots(h)], [4, 2]);
-  await h.run(2500);
-  assert.deepEqual([h.order.length, litDots(h)], [5, 3], "the third dot is on through the third turn");
-  await h.run(2000);
-  assert.equal(litDots(h), 3);
-  await h.run(1000);
-  assert.deepEqual([h.order.at(-1), litDots(h)], ["BB", 0]);
-  assert.equal(h.get("word-lesson-meaning").className, "is-waiting", "and is hidden again for the next word");
+  await h.run(200); // 1.3秒：1回目の英語（1.2〜1.7秒）
+  assert.deepEqual([[...h.order], litDots(h), turn()], [["AA"], 1, false]);
+  await h.run(500); // 1.8秒：英語が終わったら、すぐ子どもの番（〜3.7秒）
+  assert.equal(turn(), true, "the child's turn follows the very first English");
+  await h.run(1800); // 3.6秒
+  assert.deepEqual([...h.order], ["AA"], "nothing talks over the child");
+  await h.run(300); // 3.9秒：2回目（3.7〜4.2秒、まねは〜6.2秒）
+  assert.deepEqual([h.order.length, litDots(h)], [2, 2]);
+  await h.run(2400); // 6.3秒：3回目（6.2〜6.7秒、まねは〜8.7秒）
+  assert.deepEqual([h.order.length, litDots(h)], [3, 3]);
+  await h.run(2800); // 9.1秒：日本語はまだ
+  assert.deepEqual([[...h.order], meaning(), turn()], [["AA", "AA", "AA"], "is-waiting", false]);
+  await h.run(200); // 9.3秒：日本語（9.2〜9.7秒）
+  assert.deepEqual([[...h.order], meaning(), turn()], [["AA", "AA", "AA", "ja:AA"], "", false], "the Japanese text appears with its voice");
+  await h.run(1200); // 10.5秒：日本語をまねしても重ならない（0.9秒＋次の言葉の0.6秒）
+  assert.deepEqual([h.order.length, meaning(), h.get("word-lesson-count").textContent], [4, "", "1 / 12"], "the text stays for a while");
+  await h.run(600); // 11.1秒
+  assert.deepEqual([h.order.length, meaning(), h.get("word-lesson-count").textContent], [4, "is-waiting", "2 / 12"], "and is hidden again for the next word");
+  await h.run(200); // 11.3秒
+  assert.deepEqual([h.order.at(-1), litDots(h)], ["BB", 1]);
   assert.ok(h.written.some(text => text.includes("まねしてね")));
   assert.deepEqual(h.written.filter(text => text.includes("きいてね")), [], "the child is never told only to listen");
+});
+
+test("stopping while the Japanese is read says only the Japanese again", async () => {
+  const h = harness();
+  await h.begin("d1");
+  await h.run(9300);
+  h.listeners.blur();
+  await h.run(60000);
+  assert.deepEqual([...h.order], ["AA", "AA", "AA", "ja:AA"]);
+  h.get("word-lesson-action").click();
+  await h.run(1800);
+  assert.deepEqual([...h.order], ["AA", "AA", "AA", "ja:AA", "ja:AA"]);
+  await h.run(1500);
+  assert.equal(h.order.at(-1), "BB");
 });
 
 test("from round four: once each, then the test, then only the missed words; next time those get three", async () => {
@@ -232,9 +242,9 @@ test("the test-first stage: test, then every word once, with the missed ones exp
   assert.equal(h.get("word-lesson-note").hidden, true);
   while (h.order.length < 2) await h.run(100);
   assert.deepEqual([h.get("word-lesson-note").hidden, h.get("word-lesson-note").textContent], [false, "さっき まちがえたよ"]);
-  assert.match(h.get("word-lesson-guide").className, /is-waiting/);
+  assert.equal(h.get("word-lesson-meaning").className, "is-waiting");
   await h.run(WHOLE_LESSON);
-  assert.deepEqual([...h.order], WORDS.flatMap(word => word === "BB" ? ["BB", "ja:BB", "BB", "BB", "BB"] : [word]));
+  assert.deepEqual([...h.order], WORDS.flatMap(word => word === "BB" ? ["BB", "BB", "BB", "ja:BB"] : [word]));
   assert.deepEqual([h.counts.complete, h.history().lesson.rounds, h.history().runs[0].testFirst], [1, 7, true]);
 });
 
@@ -268,7 +278,7 @@ test("old test records stay, and do not skip the first three rounds", async () =
   const h = harness({ store:{ [KEY]:JSON.stringify(old) } });
   await h.begin("d1");
   await h.run(WHOLE_LESSON);
-  assert.equal(h.spoken.length, 48);
+  assert.equal(h.spoken.length, 36);
   assert.deepEqual(h.history(), { ...old, lesson:{ rounds:1 } });
 });
 
@@ -371,11 +381,10 @@ test("the app offers the jump only in the preview, and a jump keeps what the les
   });
 });
 
-test("from round four まねしてね is on from the first moment, with no Japanese", async () => {
+test("from round four there is no Japanese, and the pace stays the same", async () => {
   const h = harness({ store:roundsOf(3) });
   await h.begin("d4");
-  assert.doesNotMatch(h.get("word-lesson-guide").className, /is-waiting/);
-  assert.equal(litDots(h), 0);
+  assert.deepEqual([h.get("word-lesson-meaning").className, litDots(h)], ["", 0]);
   await h.run(1300);
   assert.deepEqual([[...h.order], litDots(h)], [["AA"], 1]);
   await h.run(3200);

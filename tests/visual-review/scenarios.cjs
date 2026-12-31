@@ -824,7 +824,7 @@ module.exports = [
     await start(page,url);
     if(!await page.locator("#word-lesson-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
-      window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===2000?(window.reviewHold||(window.reviewNote&&!document.querySelector('#word-lesson-note').hidden)?1e8:5):[1200,600,500].includes(ms)?5:ms,...rest);});
+      window.setTimeout=(fn,ms,...rest)=>ms===2000&&window.reviewHold?(window.reviewNext=fn,0):wait(fn,ms===2000?(window.reviewNote&&!document.querySelector('#word-lesson-note').hidden?1e8:5):[1200,900,600,500].includes(ms)?5:ms,...rest);});
     const open=async({rounds,hold,part="part3",testFirst=false})=>{
       await page.evaluate(({rounds,part,testFirst})=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
@@ -843,17 +843,17 @@ module.exports = [
     };
     for(const part of ["part3","part1"]){
       await open({rounds:0,hold:true,part});
-      // 英語 → 日本語 → 1回目のまね、の順に進める。
+      // （英語 → まね）を3回 → 日本語、の順に進める（MQ-192）。
+      await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
       await page.waitForFunction(()=>window.reviewSaid===1);
       await snap(part+"-listen");
-      for(const said of [2,3]){
-        await page.evaluate(()=>window.reviewEnd());await page.waitForFunction(n=>window.reviewSaid===n,said);
-        if(said===2)await snap(part+"-meaning");
+      for(const said of [2,3,4]){
+        await page.evaluate(()=>window.reviewEnd());
+        await page.locator(".word-lesson-cue.is-turn").waitFor();
+        if(said===2)await snap(part+"-imitate");
+        await page.evaluate(()=>window.reviewNext());await page.waitForFunction(n=>window.reviewSaid===n,said);
       }
-      await page.evaluate(()=>window.reviewEnd());
-      await page.locator(".word-lesson-cue.is-turn").waitFor();
-      await page.addStyleTag({content:".word-lesson-cue *{animation:none!important}#word-lesson-track b{transition:none!important}"});
-      await snap(part+"-imitate");
+      await snap(part+"-meaning");
     }
     // Previewだけに出る確認用のボタン。押すと、4回目の最初から始まる。
     if(await page.locator("#word-lesson-jump").count()){
@@ -942,7 +942,7 @@ module.exports = [
           if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
           return wait(fn,5);
         }
-        return wait(fn,[300,500,600,800,1000,2000,3500].includes(ms)?5:ms,...rest);
+        return wait(fn,[300,500,800,1000,2000,3500].includes(ms)||(ms>=700&&ms<800)?5:ms,...rest);
       };});
     const open=async rewards=>{
       await page.evaluate(rewards=>{

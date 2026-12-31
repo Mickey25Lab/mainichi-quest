@@ -25,7 +25,6 @@
 #word-lesson-meaning.is-waiting{visibility:hidden}
 #word-lesson-meaning rt{font-size:28px;font-weight:600}
 .word-lesson-guide{grid-column:1 / 3;display:flex;flex-direction:column;align-items:center;gap:22px}
-.word-lesson-guide.is-waiting{visibility:hidden}
 .word-lesson-cue{display:flex;align-items:center;justify-content:center;gap:16px;width:520px;height:92px;border-radius:46px;background:#fff0b8;box-shadow:0 0 0 6px #ffc21f;font:900 42px/1 "Noto Sans JP",sans-serif;color:#0f2952;white-space:nowrap}
 .word-lesson-cue svg{flex:none;width:84px;height:60px}
 .word-lesson-cue :is(.is-open,.is-shut){fill:#fff;stroke:#0f2952;stroke-width:1.7;stroke-linejoin:round}
