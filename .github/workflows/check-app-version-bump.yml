@@ -17,6 +17,10 @@ jobs:
     name: Check unchanged PR version
     runs-on: ubuntu-slim
     steps:
+      - name: Remind that heavy checks need ready_for_review
+        if: github.event.action == 'synchronize' && github.event.pull_request.draft != true
+        run: echo "::warning::レビュー可能なPRへのpushでは、ブラウザ確認・画面配置・撮影は動きません。下書きに戻し、仕上がってからレビュー可能にしてください（docs/変更別テストガイド.md「自動チェックの使用量」）。"
+
       - name: Checkout pull request
         uses: actions/checkout@v6
         with:

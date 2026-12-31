@@ -1,7 +1,7 @@
 name: Visual review evidence
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled, edited]
 permissions:
   contents: read
   pull-requests: read
@@ -40,9 +40,10 @@ jobs:
             if (uiCandidates.length && !scenarios.length && !nonUi) {
               core.setFailed('dist changes require visual-review:<scenario-id> or documented non-UI classification. Add the target scenario before review.');
             }
-            // 本文の編集や関係ないラベルの変更では、同じ画面を撮り直さない。
+            // pushだけでは撮らない。レビュー可能にしたとき、または撮影のラベルを付けたときに撮る（MQ-137）。
+            // 本文の編集や関係ないラベルの変更でも、同じ画面を撮り直さない。
             const { action, label } = context.payload;
-            const planOnly = action === 'edited' ||
+            const planOnly = action === 'edited' || action === 'synchronize' ||
               (label && !label.name.startsWith('visual-review:') && label.name !== 'visual-review-compare');
             // 変更前（base）の撮影は、見比べが必要なPRだけで行う。
             const compare = labels.includes('visual-review-compare');
@@ -95,4 +96,4 @@ jobs:
           name: visual-review-${{ matrix.target }}-${{ github.event.pull_request.head.sha }}
           path: visual-review/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
