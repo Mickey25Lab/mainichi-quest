@@ -2,14 +2,12 @@
    No network calls. The source site's storage is never modified. */
 (() => {
   "use strict";
-  const PREFIX = "warizan-robot:";
-  const PROFILE_KEY = PREFIX + "profiles-v1";
-  const ACTIVE_KEY = PREFIX + "active-profile-id-v1";
+  const { APP_PREFIX, key: { profiles: PROFILE_KEY, activeProfileId: ACTIVE_KEY } } = window.MQStorageKeys;
   const FORMAT = "maique-profile-transfer-v1";
   const ALLOWED = new Set(["https://mickey25lab.github.io", "https://mainichi-quest-63c.pages.dev"]);
   if (!ALLOWED.has(location.origin)) return;
   const $ = (tag, text) => { const el = document.createElement(tag); if (text) el.textContent = text; return el; };
-  const isStoreKey = (key) => key.startsWith(PREFIX);
+  const isStoreKey = (key) => key.startsWith(APP_PREFIX);
   // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま伝える。取り消しと照合の邪魔をしないよう、記録はメモリにだけ残し、保存領域には何も書かない。
   const setItem = (operation, key, value) => {
     try {

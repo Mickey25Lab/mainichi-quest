@@ -6,15 +6,8 @@
   if (root) root.MQFamilySync = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const STATE_KEY = "mq-family:sync-v1";
-  const BACKUP_PREFIX = "mq-family:backup-v1:";
-  const ADOPT_BACKUP_PREFIX = "mq-family:adopt-backup-v1:";
-  const DOLCH_PARTS = ["", ".part2", ".part3"];
-  const learningKey = (profileId) => `warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`;
-  const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
+  const { WORD_PARTS, key: storageKey } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
   const STOPS = ["save_conflict", "save_decreased"];
-
-  const dolchKey = (profileId, part) => `mq.dolch-test.v1.${encodeURIComponent(profileId)}${part}`;
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   function parse(raw) { try { return JSON.parse(raw); } catch { return null; } }
 
@@ -51,12 +44,12 @@
     let running = null;
 
     function readState() {
-      const state = parse(storage.getItem(STATE_KEY));
+      const state = parse(storage.getItem(storageKey.familySync));
       return state?.schemaVersion === 1 && isObject(state.users) ? state.users : {};
     }
     const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, ...readState()[userId] });
     function setUserState(userId, value) {
-      setItem(storage, "setUserState", STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
+      setItem(storage, "setUserState", storageKey.familySync, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
 
     // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、学習の記録、のりものの希望）も含める。
@@ -65,28 +58,28 @@
       if (!profile) return null;
       delete profile.displayName;
       const dolch = {};
-      for (const part of DOLCH_PARTS) {
-        const history = parse(from.getItem(dolchKey(profileId, part)));
+      for (const part of WORD_PARTS) {
+        const history = parse(from.getItem(storageKey.wordHistory(profileId, part)));
         if (isObject(history)) dolch[part || "part1"] = history;
       }
       // 記録がないうちは項目を作らない（前から控えてある内容を、変わったとみなさないため）。
-      const learningRecords = parse(from.getItem(learningKey(profileId)));
-      const requests = parse(from.getItem(VEHICLE_REQUESTS_KEY));
+      const learningRecords = parse(from.getItem(storageKey.learningRecords(profileId)));
+      const requests = parse(from.getItem(storageKey.vehicleRequests));
       const vehicleRequests = Array.isArray(requests) ? requests.filter((row) => row?.profileId === profileId) : [];
       return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(learningRecords) ? { learningRecords } : {}) } };
     }
 
     function restore(profile, to, toStore, displayName) {
       const { deviceRecords, ...rest } = profile;
-      for (const part of DOLCH_PARTS) {
+      for (const part of WORD_PARTS) {
         const history = deviceRecords?.dolch?.[part || "part1"];
-        if (isObject(history)) setItem(to, "restoreDolch", dolchKey(profile.profileId, part), JSON.stringify(history));
+        if (isObject(history)) setItem(to, "restoreDolch", storageKey.wordHistory(profile.profileId, part), JSON.stringify(history));
       }
-      if (isObject(deviceRecords?.learningRecords)) setItem(to, "restoreLearningRecords", learningKey(profile.profileId), JSON.stringify(deviceRecords.learningRecords));
+      if (isObject(deviceRecords?.learningRecords)) setItem(to, "restoreLearningRecords", storageKey.learningRecords(profile.profileId), JSON.stringify(deviceRecords.learningRecords));
       if (Array.isArray(deviceRecords?.vehicleRequests)) {
-        const rows = parse(to.getItem(VEHICLE_REQUESTS_KEY)) ?? [];
+        const rows = parse(to.getItem(storageKey.vehicleRequests)) ?? [];
         const others = rows.filter((row) => row?.profileId !== profile.profileId);
-        setItem(to, "restoreVehicleRequests", VEHICLE_REQUESTS_KEY, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
+        setItem(to, "restoreVehicleRequests", storageKey.vehicleRequests, JSON.stringify([...others, ...deviceRecords.vehicleRequests]));
       }
       toStore.putProfile({ ...rest, displayName });
     }
@@ -183,7 +176,7 @@
       const profile = snapshot(userId, storage, store, profileId);
       if (!profile) throw new Error("profile not found");
       if (isPaused(profileId)) throw Object.assign(new Error("paused"), { code: "paused" });
-      const backupKey = ADOPT_BACKUP_PREFIX + profileId;
+      const backupKey = storageKey.familyAdoptBackup(profileId);
       if (storage.getItem(backupKey) === null) {
         const stored = parse(storage.getItem(store.keys.profiles)).profiles.find((item) => item?.profileId === profileId);
         setItem(storage, "adoptBackup", backupKey, JSON.stringify({ savedAt: now(), profile: { ...stored, deviceRecords: profile.deviceRecords } }));
@@ -234,7 +227,7 @@
           return;
         }
         // 前にこの端末で遊んでいた記録は、置き換える前に控える。
-        if (before) setItem(storage, "moveHereBackup", BACKUP_PREFIX + userId, JSON.stringify({ savedAt: now(), profile: before }));
+        if (before) setItem(storage, "moveHereBackup", storageKey.familyBackup(userId), JSON.stringify({ savedAt: now(), profile: before }));
         restore(save.profile, storage, store, nickname);
         link(save.profile.profileId);
         accept(userId, save, marks(snapshot(userId)));

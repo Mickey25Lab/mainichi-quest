@@ -5,7 +5,7 @@
   root.MQPlayerAvatar = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const GENDERS_KEY = "mq-family:genders-v1";
+  const GENDERS_KEY = (typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys).key.familyGenders;
   const people = Object.freeze(["Minato", "Sumire"]);
   const isPerson = (value) => people.includes(value);
 

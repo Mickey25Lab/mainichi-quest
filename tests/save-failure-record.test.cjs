@@ -153,7 +153,7 @@ test("控えのキーは、プロフィールの保存キーと別で、端末�
   // 端末間の移行は "warizan-robot:" で始まるキーをすべて運ぶ。
   assert.ok(!saveFailureStorageKey.startsWith("warizan-robot:"));
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "dist", "scripts", file), "utf8");
-  assert.match(read("profile-transfer.js"), /const PREFIX = "warizan-robot:";/);
+  assert.equal(require("../dist/scripts/storage-keys.js").APP_PREFIX, "warizan-robot:");
   for (const file of ["family-sync.js", "profile-transfer.js", "family-account.js"]) {
     assert.ok(!read(file).includes("save-failure"), `${file} は控えを扱わない`);
   }
