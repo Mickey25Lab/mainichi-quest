@@ -42,7 +42,9 @@ const server=http.createServer((req,res)=>{
       };
       try{
         await scenario.run({page,url,snap});
-        if(errors.length)throw Error(errors.join("; "));
+        // expectedError：その画面で起きるのが正しいエラー（例：新しい版の保存への書き込みを断った）。ほかのエラーは失敗にする。
+        const unexpected=errors.filter(message=>!scenario.expectedError?.test(message));
+        if(unexpected.length)throw Error(unexpected.join("; "));
       }catch(e){
         manifest.failures.push({scenario:scenario.id,viewport,error:String(e)});
         await snap("failure","failure").catch(()=>{});save();
