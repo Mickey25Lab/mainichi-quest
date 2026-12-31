@@ -3944,6 +3944,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-stage.is-category-view .collection-header h2,
 .collection-stage.is-category-view .collection-header .medal-count { display:none; }
 .collection-category-scene {
+  --collection-drag-edge-width:160px; /* 長押し中にページを送る端の帯。app.js の判定と、光る幅で共通（MQ-185） */
   position:absolute;
   z-index:1;
   inset:0;
@@ -4395,10 +4396,10 @@ html.mq-viewport-landscape-pinned body {
 /* Collection navigation: enlarged hit areas stay visually fixed and above artwork. */
 .collection-category-scene .collection-nav-chevron {
   z-index:10000;
-  width:160px;
-  height:240px;
-  min-width:160px;
-  min-height:240px;
+  width:90px;
+  height:300px;
+  min-width:90px;
+  min-height:300px;
   touch-action:manipulation;
 }
 .collection-category-scene .collection-nav-chevron-left span { left:28px; }
@@ -6202,7 +6203,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-page-indicator { direction:ltr; flex-direction:row; z-index:10001; }
 .collection-category-scene.is-page-sliding .collection-scene-item { pointer-events:none; }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before,
-.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:160px; z-index:9999; pointer-events:none; opacity:.45; }
+.collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { content:""; position:absolute; top:0; bottom:0; width:var(--collection-drag-edge-width); z-index:9999; pointer-events:none; opacity:.45; }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::before { left:0; background:linear-gradient(90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-reordering:has(.collection-nav-chevron:not([hidden]))::after { right:0; background:linear-gradient(-90deg,rgba(114,217,255,.35),transparent); }
 .collection-category-scene.is-drag-edge-left::before,.collection-category-scene.is-drag-edge-right::after { opacity:1!important; }
@@ -6488,7 +6489,6 @@ html.mq-viewport-landscape-pinned body {
 .collection-nav-chevron { width:112px; height:176px; min-width:112px; min-height:176px; touch-action:manipulation; }
 .collection-nav-chevron-left span { left:28px; }
 .collection-nav-chevron-right span { left:calc(100% - 28px); }
-.collection-category-scene .collection-nav-chevron { width:320px; height:480px; min-width:320px; min-height:480px; }
 
 /* PR #292: navigation hit targets above collection artwork and interaction layers. */
 .collection-category-scene .collection-nav-chevron,
