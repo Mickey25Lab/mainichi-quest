@@ -27,7 +27,7 @@ const MORNING = Date.UTC(2026, 11, 30, 1, 0, 0);
 
 const clocks = new WeakSet();
 const parts = ["$", "screens", "gameInitialized", "questStartTimer", "dailyBonusFlow", "startupScreenActive",
-  "saveFailureCalmScreens", "saveFailureNoticeAllowed", "saveFailureNotice", "showScreen"];
+  "saveFailureCalmScreens", "saveFailureNoticeAllowed", "calmScreenShown", "saveFailureNotice", "showScreen"];
 
 // アプリを開いた状態を作る。storage を渡すと、同じ端末でページを開き直したことになる（メモリの記録は消える）。
 function openApp(t, { storage = new MemoryStorage(), at = MORNING } = {}) {
