@@ -10,12 +10,7 @@ const { loadWordPage } = require("./word-page-helper.cjs");
 const source = fs.readFileSync(path.resolve(__dirname, "../dist/scripts/phonics-words.js"), "utf8");
 
 // MQ-155: the real word scripts run on the stand-in page of tests/word-page-helper.cjs.
-// The five-word mode, started the way the app starts it.
-function fiveWords() {
-  const page = loadWordPage();
-  page.words.start({ onComplete() {}, onQuit() {} });
-  return page;
-}
+// The five-word mode has its own test: tests/phonics-lesson.test.cjs.
 
 test("Part 1 uses 12 distinct nouns, never MEN", () => {
   const words = loadWordPage().vocabulary("part1").map((entry) => entry.word);
@@ -24,22 +19,6 @@ test("Part 1 uses 12 distinct nouns, never MEN", () => {
   assert.ok(words.includes("MAN"));
   assert.ok(!words.includes("MEN"));
   assert.ok(!words.includes("TOP"));
-});
-
-test("existing five-word mode still begins with per-letter next button", () => {
-  const page = fiveWords();
-  assert.equal(page.get("phonics-words-progress-count").textContent, "1 / 5");
-  assert.equal(page.get("phonics-words-action").textContent, "つぎへ");
-});
-
-test("the five-word mode uses fixed pitch 1.2 and has no selector", () => {
-  const page = fiveWords();
-  const letters = page.get("phonics-words-letters").children.length;
-  for (let i=0; i<letters; ++i) page.get("phonics-words-action").click();
-  assert.equal(page.spoken.length, 1, "the word starts inside the tap");
-  assert.equal(page.spoken[0].pitch, 1.2);
-  // Nothing on the page lets the child change the pitch.
-  assert.equal(page.has("phonics-words-pitch-control"), false);
 });
 
 test("all 52 alphabet letters are drawn in one font that ships with the app", () => {
@@ -58,23 +37,6 @@ test("all 52 alphabet letters are drawn in one font that ships with the app", ()
   const dist = path.resolve(__dirname, "../dist");
   assert.equal(fs.readFileSync(path.resolve(dist, file)).subarray(0, 4).toString(), "wOF2");
   assert.match(fs.readFileSync(path.resolve(dist, file.replace(".woff2", "-OFL.txt")), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/);
-});
-
-test("the five-word mode opens only after its letters can be drawn", async () => {
-  const page = loadWordPage({ fonts:"manual" });
-  let ready = false;
-  void page.words.start({ onComplete() {}, onQuit() {} }).then(() => { ready = true; });
-  await page.flush();
-  assert.deepEqual(page.fontLoads.map((load) => load.spec), ['700 128px "Mique English"']);
-  assert.equal(ready, false);
-  await page.releaseFonts();
-  assert.equal(ready, true);
-});
-
-test("five-word mode letters use the shared font mapping", () => {
-  const introLetters = fiveWords().get("phonics-words-letters").children;
-  assert.ok(introLetters.length > 0);
-  assert.ok(introLetters.every(x => x.className.startsWith("phonics-words-letter")));
 });
 
 test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustration", () => {
@@ -138,7 +100,6 @@ test("all phonics lesson CTAs use the intro 420x88 geometry, and word cards end 
   assert.match(styles, /\.phonics-intro-start\s*\{[^}]*width:var\(--phonics-cta-width\);[^}]*height:var\(--phonics-cta-height\);/);
   assert.match(styles, /\.phonics-youtube-end\s*\{[^}]*bottom:44px;[^}]*width:var\(--phonics-cta-width\);[^}]*height:var\(--phonics-cta-height\);/);
   assert.match(source, /\.phonics-words-stage \.phonics-intro-card\{[^}]*top:145px;transform:translateX\(-50%\);min-height:0;height:calc\(var\(--phonics-video-bottom\) - 145px\)/);
-  assert.match(source, /#phonics-words-action\{bottom:44px;z-index:7;width:var\(--phonics-cta-width\);height:var\(--phonics-cta-height\)\}/);
   const videoBottom = (1050 + 685.125) / 2;
   const whiteCardTop = (1050 - 760) / 2;
   const whiteCardHeight = videoBottom - whiteCardTop;

@@ -127,14 +127,15 @@
   }
   // 収録した音声なら、onstart に音の長さ（ミリ秒）を渡す。端末の読み上げでは長さが分からない。
   // japanese に意味の文字を渡すと、その言葉の日本語を読む。clip を渡すと、その場所の音声を鳴らす。
+  // recordedOnly は、端末の読み上げでは代わりにならない音（フォニックスの1文字の音など）のとき。鳴らせなければ onerror を呼ぶ。
   // 1回だけ読み上げる。前の読み上げは止める。stop() の後は、どの通知も呼ばない。
   function speak(text, handlers = {}) {
     stop();
-    const { japanese, clip } = handlers, key = clip || keyOf(text, japanese);
+    const { japanese, clip, recordedOnly } = handlers, key = clip || keyOf(text, japanese);
     const mine = serial, live = (fn) => fn && ((...args) => { if (mine === serial) fn(...args); });
     const on = { onstart: live(handlers.onstart), onend: live(handlers.onend), onerror: live(handlers.onerror) };
     const ctx = usableContext();
-    if (!ctx) { speakWithDevice(text, japanese, on); return; }
+    if (!ctx) { if (recordedOnly) on.onerror?.(); else speakWithDevice(text, japanese, on); return; }
     // タップの中で呼ばれたときに、iPadの音声出力を使える状態にする。
     const running = ctx.state === "running" ? null : Promise.resolve(ctx.resume()).catch(() => {});
     const ready = buffers.get(key);
@@ -146,6 +147,7 @@
       window.clearTimeout(timer);
       timer = 0;
       if (buffer && ctx.state === "running") playBuffer(ctx, buffer, on);
+      else if (recordedOnly) { stop(); handlers.onerror?.(); }
       else {
         // タップの外では、iPadの読み上げが始まらないことがある。その場合も待ち続けない。
         const settle = (fn) => () => { window.clearTimeout(timer); timer = 0; fn?.(); };

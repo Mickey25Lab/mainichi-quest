@@ -1909,40 +1909,38 @@
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
     beginStudyLog(modeId);
-    const wordsRequestId = ++visualRequestId;
+    const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
-    const wordBackground = $("phonics-words-background");
-    void preloadDecodedImage(backgroundPath).then(() => decodeImageElement(wordBackground, backgroundPath))
-      .catch((error) => {
-        console.warn("Phonics word background failed to load", error);
-        if (wordsRequestId === visualRequestId) {
-          window.MQPhonicsWords.quit();
-        }
-        return false;
-      })
-      .then(async (loaded) => {
-        if (loaded === false || wordsRequestId !== visualRequestId) return;
-        await readingFontsReady;
-        if (wordsRequestId !== visualRequestId || !wordBackground.isConnected || !window.MQPhonicsWords) return;
-        showScreen("phonics-words-screen");
-        studyLog?.mark();
-        schedulePlayStageSize("phonics-words");
-      });
-    const readingFontsReady = window.MQPhonicsWords.start({
-      log: studyLog,
-      onComplete: () => {
+    const artworkReady = window.MQPhonicsLesson.start({
+      log:studyLog,
+      canSkip:$("app-version").classList.contains("is-preview"),
+      show:(screenId) => {
+        showScreen(screenId);
+        schedulePlayStageSize(screenId);
+      },
+      onComplete:() => {
         finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
-      onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
-      onQuit: () => {
+      onQuitRequest:() => openLessonQuitConfirmation(window.MQPhonicsLesson),
+      onQuit:() => {
         quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
       }
     });
+    void preloadDecodedImage(backgroundPath)
+      .then(() => decodeImageElement($("phonics-words-background"), backgroundPath))
+      .then(async () => {
+        await artworkReady;
+        if (requestId === visualRequestId) window.MQPhonicsLesson.begin();
+      })
+      .catch((error) => {
+        console.warn("Phonics word background failed to load", error);
+        if (requestId === visualRequestId) window.MQPhonicsLesson.quit();
+      });
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
   // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
@@ -10356,7 +10354,7 @@
     ++visualRequestId;
     closeLessonQuitConfirmation();
     if (["word-lesson-screen", "dolch-test-screen"].includes(activeScreenId())) window.MQWordLesson?.quit();
-    if (activeScreenId() === "phonics-words-screen") window.MQPhonicsWords?.quit();
+    if (activeScreenId() === "phonics-words-screen") window.MQPhonicsLesson?.quit();
     if (activeScreenId() === "english-talk-screen") window.MQEnglishTalk?.quit();
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;

@@ -47,20 +47,12 @@ function harness({ ok = true, state = "running", resumes = true, hangs = false, 
 const recordings = () => JSON.parse(read("config/english-voice/list.json"))
   .flatMap(({ id, voices = ["a"] }) => voices.map(voice => voice === "a" ? id : id + "-" + voice));
 
-// The words the real lesson scripts hand out: the three parts of えいごのことば, and
-// the words the five-word mode says when it is played from start to end.
+// The words the real lesson scripts hand out: the three parts of えいごのことば.
+// The sounds of フォニックスでよんでみよう are checked in tests/phonics-lesson.test.cjs.
 const partWords = () => { const page = loadWordPage(); return new Set(["part1", "part2", "part3"].flatMap(part => page.vocabulary(part)).map(entry => entry.word.toLowerCase())); };
-function fiveWordModeWords() {
-  const page = loadWordPage();
-  let done = false;
-  page.words.start({ onComplete() { done = true; }, onQuit() {} });
-  for (let taps = 0; !done; taps++) { assert.ok(taps < 100, "the round ends"); page.get("phonics-words-action").click(); }
-  return new Set(page.spoken.map(utterance => utterance.text.toLowerCase()));
-}
 
 test("every lesson word has a recorded MP3, and the list matches the lessons", () => {
-  assert.equal(fiveWordModeWords().size, 5);
-  const words = new Set([...partWords(), ...fiveWordModeWords()]);
+  const words = partWords();
   const list = JSON.parse(read("config/english-voice/list.json")).map(item => item.id);
   assert.equal(new Set(list).size, list.length, "ids are unique");
   for (const word of words) assert.ok(list.includes(word), word + " is in the recording list");
@@ -120,6 +112,16 @@ test("recordings play much louder than they were recorded, without clipping, in 
     h.voice.speak("CAT", { japanese });
     assert.ok(Math.abs(peak(0, 10000) - .28) < .01, "a replay is not boosted twice");
   }
+});
+
+test("a letter sound without its recording reports the failure instead of letting the device read the letter's name", async () => {
+  const h = harness();
+  let failed = 0;
+  h.net.ok = false;
+  h.voice.speak("", { clip:"phonics/p", recordedOnly:true, onerror:() => failed++ });
+  await flush();
+  assert.deepEqual([failed, h.spoken.length, h.played.length], [1, 0, 0]);
+  assert.deepEqual(h.fetched, ["./assets/audio/phonics/p.mp3"]);
 });
 
 test("the Japanese meaning has its own recording and a Japanese device voice as fallback", async () => {

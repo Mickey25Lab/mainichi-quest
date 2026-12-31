@@ -932,7 +932,7 @@ module.exports = [
     await snap("note");
   }},
 
-  // MQ-166: 「フォニックスでよんでみよう」の文字と、英語の学習画面で使う全部の字。どの字も、アプリに入れた1つの書体で出す。
+  // MQ-157・166: 「フォニックスでよんでみよう」の場面と、英語の学習画面で使う全部の字。どの字も、アプリに入れた1つの書体で出す。
   {id:"english-letters", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
@@ -940,11 +940,26 @@ module.exports = [
     await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();
     await page.locator("#mode-select-phonics-words").click();
     await page.locator("#phonics-words-screen.active").waitFor({timeout:30000});
-    await snap("letters");
-    await page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(word,on){on.onstart?.();}};});
-    while(await page.locator("#phonics-words-action").textContent()!=="いえたよ")await page.locator("#phonics-words-action").click();
-    await page.locator(".phonics-words-pictogram").waitFor();
-    await snap("word");
+    // 声は鳴らさず、間を縮めて進め、決めた声で止めて撮る。
+    const until=async(target,name)=>{
+      await page.evaluate(target=>{window.reviewStop=target;window.reviewStopped="";const next=window.reviewNext;window.reviewNext=null;next?.();},target);
+      await page.waitForFunction(target=>window.reviewStopped===target,target,{timeout:30000});
+      await page.waitForTimeout(700);
+      await snap(name);
+    };
+    await page.evaluate(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,ms===10000?ms:Math.min(ms,20),...rest);
+      window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.(300);
+      if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(()=>on.onend?.(),30);}};});
+    const word=await page.locator("#phonics-lesson-letters .is-small").allTextContents();
+    await until("phonics/"+word[1],"letters");
+    await until("phonics/guide-ball","ball");
+    await until("phonics/guide-touch","read");
+    await until("phonics/"+word.join(""),"answer");
+    // 残りの言葉は、最後の場面まで自動で進める。
+    await page.evaluate(()=>{window.reviewStop="";window.reviewNext?.();});
+    await page.locator("#phonics-lesson-cheer").waitFor({timeout:60000});
+    await page.waitForTimeout(1500);
+    await snap("finish");
     // 端末の書体に頼る字がないこと。書体に字がなければ、代わりの書体を変えると幅が変わる。
     const missing=await page.evaluate(()=>{
       const canvas=document.createElement("canvas").getContext("2d"),width=(font,char)=>{canvas.font="700 200px "+font;return canvas.measureText(char).width;};
