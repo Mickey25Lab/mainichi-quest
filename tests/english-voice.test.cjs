@@ -230,7 +230,8 @@ test("the app shares its audio context, and the player loads before the lessons"
     const word = page.sources().find((node) => node.buffer.file === "cat.mp3");
     assert.ok(word, "the recording plays");
     assert.equal(page.sound.contexts.length, 1);
-    assert.equal(word.connectedTo.includes(page.output().destination), true);
+    assert.deepEqual(word.connectedTo, [page.output().mqMaster]);
+    assert.deepEqual(page.output().mqMaster.connectedTo, [page.output().destination]);
   });
 });
 
@@ -246,8 +247,16 @@ test("only the voice plays at full level; every other sound goes through the sha
   // Kept as text: a rule for every script file, also for sounds no test plays. What the app's own sounds do is checked below.
   const files = ["app.js", ...fs.readdirSync(path.join(root, "dist/scripts")).filter(f => f.endsWith(".js")).map(f => "scripts/" + f)];
   const direct = files.filter(f => /\.connect\((ctx|ac|context)\.destination\)/.test(read("dist/" + f)));
-  // app.js は共通の出口そのもの、dolch-test.js は自分の音声出力を持ち、音量を直接下げている。
-  assert.deepEqual(direct.sort(), ["app.js", "scripts/dolch-test.js", "scripts/english-voice.js"]);
+  // 端末につなぐのは app.js だけ。共通の出口 mqMaster と、停止の合図に使う無音の2か所（MQ-92）。
+  assert.deepEqual(direct, ["app.js"]);
+  assert.deepEqual(read("dist/app.js").match(/\S+\.connect\(ctx\.destination\)/g), ["marker.connect(silence).connect(ctx.destination)", "ctx.mqMaster.connect(ctx.destination)"]);
+  // 声だけが、音量を下げる mqOutput を通らずに出口へ向かう。
+  const loud = files.filter(f => /\.connect\((ctx|ac|context)\.mqMaster/.test(read("dist/" + f)));
+  assert.deepEqual(loud.sort(), ["app.js", "scripts/english-voice.js"]);
+  assert.match(read("dist/app.js"), /ctx\.mqOutput\.connect\(ctx\.mqMaster\)/);
+  // 音声出力を別に作ると、アプリを離れても止まらない。
+  const makers = files.filter(f => /webkitAudioContext/.test(read("dist/" + f)));
+  assert.deepEqual(makers, ["app.js"]);
 });
 
 test("the music and every sound effect of the app come out at 0.32 of their level, the voice at full level", async () => {
@@ -256,8 +265,10 @@ test("the music and every sound effect of the app come out at 0.32 of their leve
     // Every way a sound takes from where it starts to the speakers: the nodes it passes.
     const speakers = page.output().destination;
     const ways = (node) => node === speakers ? [[]] : node.connectedTo.flatMap((next) => ways(next).map((way) => [node, ...way]));
-    // The last volume control before the speakers is the shared one.
-    const levels = (node) => { const found = ways(node); assert.ok(found.length, "the sound reaches the speakers"); return found.map((way) => way.at(-1) === node ? "direct" : way.at(-1).gain.value); };
+    // Every sound leaves through the one exit that is faded on leaving the app (MQ-92).
+    // The last volume control before that exit is the shared one.
+    const exit = page.output().mqMaster;
+    const levels = (node) => { const found = ways(node); assert.ok(found.length, "the sound reaches the speakers"); return found.map((way) => { assert.equal(way.at(-1), exit); return way.at(-2) === node ? "direct" : way.at(-2).gain.value; }); };
     const started = () => [...page.sources(), ...page.sound.oscillators];
     assert.deepEqual(levels(page.sources()[0]), [0.32], "the music");
     for (const name of [...effects, "playFanfareSound"]) {

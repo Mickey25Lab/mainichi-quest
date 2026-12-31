@@ -120,6 +120,12 @@ function loadBgm({ resume, loads, initialState, seconds, store = {}, entries = [
       in:(seconds) => output().currentTime + seconds,
       // The last fade asked of the music volume: ["ramp", level, time].
       lastFade:() => musicGain().gain.changes.filter((change) => change[0] === "ramp").at(-1),
+      // The last fade asked of the one exit every sound leaves through (MQ-92).
+      lastExitFade:() => output().mqMaster.gain.changes.filter((change) => change[0] === "ramp").at(-1),
+      exitFades:() => output().mqMaster.gain.changes.filter((change) => change[0] === "ramp"),
+      // The sound output's own clock reaches the end of the leaving fade. No page timer is involved.
+      // The clock the page reads can lag behind that signal, so it is left where it was.
+      finishExitFade() { sound.oscillators.at(-1).onended(); },
       fades:() => musicGain().gain.changes.filter((change) => change[0] === "ramp"),
       // The volume a track is played at, from the app's own table.
       volume:(group) => page.get("bgmConfig").tracks[group].normalVolume,

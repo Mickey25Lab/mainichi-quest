@@ -90,14 +90,15 @@ function speakThree({first=false}={}){
  };utter();
 }
 function replay(){if(state&&!state.speaking&&!state.locked)state.replayed=true;speakThree();}
+let getAudio=()=>null;
+function connect(provider){getAudio=provider;}
 function beep(ok){
  try{
-  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-  const ctx=beep.ctx||(beep.ctx=new C());
+  const ctx=getAudio();
   const notes=ok?[[620,0,.12],[880,.07,.15]]:[[170,0,.4]];
   for(const [hz,delay,len] of notes){const o=ctx.createOscillator(),g=ctx.createGain();o.type=ok?"sine":"sawtooth";o.frequency.value=hz;
-   g.gain.setValueAtTime(.0001,ctx.currentTime+delay);g.gain.exponentialRampToValueAtTime(.048,ctx.currentTime+delay+.015);
-   g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+delay+len);o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+delay);o.stop(ctx.currentTime+delay+len+.02);
+   g.gain.setValueAtTime(.0001,ctx.currentTime+delay);g.gain.exponentialRampToValueAtTime(.15,ctx.currentTime+delay+.015);
+   g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+delay+len);o.connect(g);g.connect(ctx.mqOutput);o.start(ctx.currentTime+delay);o.stop(ctx.currentTime+delay+len+.02);
   }
  }catch(_){}
 }
@@ -169,5 +170,5 @@ screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-tes
 document.getElementById("app").append(screen);
 $("dolch-test-replay").addEventListener("click",replay);$("dolch-test-quit").addEventListener("click",requestQuit);
 $("dolch-test-finish").addEventListener("click",pressFinish);
-window.MQDolchTest=Object.freeze({start,quit,pause,resume,readHistory,historyKey});
+window.MQDolchTest=Object.freeze({connect,start,quit,pause,resume,readHistory,historyKey});
 })();

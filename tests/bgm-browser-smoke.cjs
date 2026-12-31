@@ -185,3 +185,80 @@ test("MQ-128: BGM starts on the next tap after its first download fails", async 
   await page.locator("#start-title").click({ position: { x: 20, y: 20 } });
   await waitForBgmGroup(page, "heroic");
 });
+
+test("MQ-92: leaving the app silences BGM and effects before page timers slow down, and returning restores them", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}), args: ["--autoplay-policy=no-user-gesture-required"] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1050 } });
+  await page.addInitScript(() => {
+    const Native = window.AudioContext, connect = AudioNode.prototype.connect, timer = window.setTimeout;
+    window.AudioContext = class extends Native {
+      constructor(...args) {
+        super(...args);
+        window.testContext = this;
+        const speaker = this.testSpeaker = this.createAnalyser();
+        speaker.fftSize = 2048;
+        connect.call(speaker, this.destination);
+      }
+    };
+    AudioNode.prototype.connect = function (target, ...args) {
+      return connect.call(this, target === this.context.destination ? this.context.testSpeaker : target, ...args);
+    };
+    // iOS can freeze a hidden page before any of its timers fire.
+    let hidden = false;
+    Object.defineProperty(document, "hidden", { get: () => hidden });
+    window.setTimeout = (callback, ms, ...args) => timer(() => { if (!hidden) callback(...args); }, ms);
+    window.testWait = (ms) => new Promise((resolve) => timer(resolve, ms));
+    window.testHidden = (value) => { hidden = value; document.dispatchEvent(new Event("visibilitychange")); };
+    window.testPeak = () => {
+      const data = new Float32Array(2048);
+      window.testContext.testSpeaker.getFloatTimeDomainData(data);
+      return Math.max(...data.map(Math.abs));
+    };
+  });
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("おわる音");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await waitForBgmGroup(page, "heroic");
+  await page.waitForFunction(() => window.testContext.state === "running" && window.testPeak() > 0.002);
+
+  for (const order of [["hidden"], ["blur", "hidden", "pagehide"], ["hidden"], ["blur", "hidden", "pagehide"], ["blur", "hidden"]]) {
+    const left = await page.evaluate(async (order) => {
+      const ctx = window.testContext, effect = ctx.createOscillator(), gain = ctx.createGain();
+      gain.gain.value = 0.2;
+      effect.connect(gain).connect(ctx.mqOutput);
+      effect.start();
+      await window.testWait(120);
+      const before = window.testPeak();
+      for (const type of order) {
+        if (type === "hidden") window.testHidden(true);
+        else window.dispatchEvent(new Event(type));
+      }
+      await window.testWait(400);
+      const state = ctx.state;
+      // A resume that completes after leaving must be undone in silence.
+      await ctx.resume();
+      await window.testWait(100);
+      const result = { before, state, lateState: ctx.state, output: ctx.mqMaster.gain.value };
+      effect.stop();
+      window.testHidden(false);
+      return result;
+    }, order);
+    assert.ok(left.before > 0.03, JSON.stringify(left));
+    assert.equal(left.state, "suspended", order.join(" > "));
+    assert.equal(left.lateState, "suspended", order.join(" > "));
+    assert.equal(left.output, 0, order.join(" > "));
+    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqMaster.gain.value === 1 && window.testPeak() > 0.002);
+  }
+
+  // Back within the short fade: the pending suspend must not leave it silent.
+  for (const gap of [0, 15, 25, 30, 40]) {
+    await page.evaluate(async (gap) => {
+      window.dispatchEvent(new Event("blur"));
+      await window.testWait(gap);
+      window.dispatchEvent(new Event("focus"));
+      await window.testWait(150);
+    }, gap);
+    await page.waitForFunction(() => window.testContext.state === "running" && window.testContext.mqMaster.gain.value === 1 && window.testPeak() > 0.002, null, { timeout: 5000 });
+  }
+});

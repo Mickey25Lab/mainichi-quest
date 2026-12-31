@@ -122,11 +122,12 @@ test("background handoff cancels pending screen BGM transitions before fading", 
     await page.show("collection-screen");
     assert.deepEqual(page.waiting(), [500], "the old track is fading out for the screen change");
     page.fire("blur");
-    // The screen-change timer is gone; the handoff fade starts from the volume held at that moment.
+    // The screen-change timer is gone; the music volume is held at that moment and the common exit fades (MQ-92).
     assert.deepEqual(page.waiting(), [40]);
     // (Whatever was scheduled for the volume is cancelled first.)
     const held = page.gain().gain.value;
-    assert.deepEqual(page.gain().gain.changes.slice(-4), [["cancel", page.in(0)], ["set", held, page.in(0)], ["set", held, page.in(0)], ["ramp", 0.0001, page.in(0.024)]]);
+    assert.deepEqual(page.gain().gain.changes.slice(-2), [["cancel", page.in(0)], ["set", held, page.in(0)]]);
+    assert.deepEqual(page.lastExitFade(), ["ramp", 0, page.in(0.024)]);
     page.run(1000);
     await page.deliver();
     // Neither a late stop of the old track nor a late start of the new one happened in the background.
@@ -175,7 +176,7 @@ test("foreground resume re-syncs BGM for the active screen", async () => {
 test("pagehide fades and suspends audio instead of abruptly stopping the BGM source", async () => {
   await loadBgm({}, async (page) => {
     assert.equal(page.fire("pagehide", { persisted:false }), 1, "pagehide is listened to");
-    assert.deepEqual(page.lastFade(), ["ramp", 0.0001, page.in(0.024)]);
+    assert.deepEqual(page.lastExitFade(), ["ramp", 0, page.in(0.024)]);
     assert.deepEqual(page.waiting(), [40]);
     page.run(40);
     assert.equal(page.output().suspendCalls, 1);
