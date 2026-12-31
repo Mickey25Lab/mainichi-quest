@@ -15,6 +15,7 @@
 <a href="?level=5">レベルアップを見る（レベル5に なった ところ）</a>
 <a href="?level=6">レベル6の子で 開く（「はじめる」で お知らせ）</a>
 <a href="?level=15">レベル15の子で 開く（「はじめる」で お知らせ）</a>
+<a href="?room=1">インキュベータールームが 開いている子で 開く</a>
 <p id="error" role="alert"></p>
 <script src="./scripts/level-system.js"></script>
 <script src="./scripts/fusion-lab.js"></script>
@@ -22,10 +23,11 @@
 <script src="./scripts/profile-storage.js"></script>
 <script>
   // scripts/generate-preview-meta.mjs が、Preview の時だけ dist へ写す。本番には置かれない。
-  const level = Number(new URLSearchParams(location.search).get("level"));
+  const asked = new URLSearchParams(location.search), room = asked.has("room"); // room … 装置が3台とも開いている子（MQ-200）
+  const level = room ? 6 : Number(asked.get("level"));
   if ([5, 6, 15].includes(level) && location.hostname !== "mainichi-quest-63c.pages.dev") {
     try {
-      const store = MQProfileStorage.createProfileStorage(localStorage), name = "みほん" + level;
+      const store = MQProfileStorage.createProfileStorage(localStorage), name = room ? "みほんルーム" : "みほん" + level;
       const id = (store.listProfiles().find((profile) => profile.displayName === name) || store.createProfile(name)).profileId;
       store.setActiveProfile(id);
       store.setActiveQaState({});
@@ -36,6 +38,11 @@
         const [stage, energy] = kinds[index % kinds.length], friendly = index % 10 !== 4;
         return { discovered:true, friendship:friendly ? 5 : 3, friendly, stage, energy, masterMedal:false, egg:false, hatched:false };
       });
+      if (room) {
+        for (let index = 0; index < 10; index += 1) Object.assign(progress[index], { friendship:5, friendly:true, stage:5, energy:200, masterMedal:true, egg:true });
+        progress[0].energy = 50; progress[1].energy = 120; progress[2].energy = 180;
+        store.setIncubator({ unlocked:3, announced:3, targets:[0, 1, 2] });
+      }
       store.setRewardProgress(progress);
       store.setTopCollectionLastUsedJst(null);
       const registry = JSON.parse(localStorage.getItem(store.keys.profiles));

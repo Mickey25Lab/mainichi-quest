@@ -6891,9 +6891,13 @@
   // starts to appear there, while the movie and its sound play to the end.
   const garageEntryRevealAtSeconds = 1.7;
   const garageEntryFadeMs = 900;
+  // One movie file, shown in two colours (MQ-200): deep blue for the garage,
+  // and the bright aqua of its icon for the incubator room.
+  const garageEntryFilter = "hue-rotate(22deg) saturate(1.7) contrast(1.1)";
+  const incubatorEntryFilter = "hue-rotate(-8deg) saturate(1.5) brightness(1.2)";
   const loadGarageEntrySound = () => window.MQGarageEntrySound.load(audioContext);
   window.addEventListener("mique-startup-finished", loadGarageEntrySound);
-  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false}={}) {
+  async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false,incubatorRoom=false}={}) {
     const runId = state.runId;
     const layer = document.createElement("div");
     layer.id = "garage-entry-movie";
@@ -6906,6 +6910,7 @@
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"contain",objectPosition:"center",pointerEvents:"none"});
+    video.style.filter = incubatorRoom ? incubatorEntryFilter : garageEntryFilter;
     if(protectUnlock){
       // Cover the garage even before the first decoded video frame. Keep the
       // video hidden until it is ready so the browser cannot expose the grid.
@@ -6922,8 +6927,10 @@
     let revealed = false;
     let stopSound = () => {};
     void loadGarageEntrySound();
-    garageEntryBgmBlocked = true;
-    if (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection") stopBackgroundMusic({ clearDesired: true });
+    // Inside the garage its BGM only falls silent, so it does not start over at every visit.
+    if (incubatorRoom) setBackgroundMusicSilent(true);
+    else garageEntryBgmBlocked = true;
+    if (!incubatorRoom && (state.bgmGroup === "collection" || state.desiredBgmGroup === "collection")) stopBackgroundMusic({ clearDesired: true });
     const prepareOnce = () => ready || (ready = Promise.resolve().then(prepare));
     // Freeze the actual final frame, not an approximated white color.
     // This retains its exact light gradient and color through the reveal.
@@ -7033,6 +7040,7 @@
         layer.remove();
       } finally {
         garageEntryBgmBlocked = false;
+        if (incubatorRoom) setBackgroundMusicSilent(false);
         video.pause();
         stopSound();
         layer.remove();
@@ -7526,8 +7534,22 @@
   async function openIncubatorRoom() {
     if(incubatorRoomOpening||state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
     incubatorRoomOpening=true;
-    try{if(await renderIncubatorRoom()&&!state.collectionClosing&&Date.now()<state.collectionDeadline&&activeScreenId()==="collection-screen")setIncubatorRoomVisible(true);}
-    finally{incubatorRoomOpening=false;}
+    // The movie takes none of the time left to look around.
+    const runId=state.runId,remaining=state.collectionDeadline-Date.now();
+    const here=()=>runId===state.runId&&!state.collectionClosing&&activeScreenId()==="collection-screen";
+    stopCollectionTimer();
+    try{
+      await playGarageEntryTransition(async()=>{
+        state.collectionDeadline=Date.now()+remaining;
+        if(await renderIncubatorRoom()&&here())setIncubatorRoomVisible(true);
+      },{incubatorRoom:true});
+    }finally{
+      incubatorRoomOpening=false;
+      if(here()){
+        state.collectionDeadline=Date.now()+remaining;updateCollectionClock();
+        if(state.collectionTimerId===null)state.collectionTimerId=window.setInterval(updateCollectionClock,200);
+      }
+    }
   }
   let incubatorTutorialActive=false;
   function createIncubatorDialog(kind) {
@@ -7607,7 +7629,7 @@
       dialog.querySelector("button").disabled=true;
       persistIncubatorState({...incubatorState(),announced:model.unlocked,...(first?{tutorialPending:true}:{})});
       refreshIncubatorButton();
-      await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverScrim:scrim});
+      await playGarageEntryTransition(async()=>{if(await renderIncubatorRoom()&&runId===state.runId)setIncubatorRoomVisible(true);},{coverScrim:scrim,incubatorRoom:true});
     }finally{scrim.remove();}
   }
   document.addEventListener("click",event=>{
