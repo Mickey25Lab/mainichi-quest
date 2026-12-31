@@ -66,6 +66,8 @@ test("新しい端末は続きから始まり、古い端末からは保存で�
   a.play(2);
   const id = Object.values(a.links)[0];
   a.storage.setItem(`mq.dolch-test.v1.${id}.part2`, JSON.stringify({ version: 1, runs: [{ english: 9 }], words: {} }));
+  const math = JSON.stringify({ version: 1, rounds: ["subtraction2 1798676254 13-7=5x4"] });
+  a.storage.setItem(`warizan-robot:learning-records-v1:${id}`, math);
   a.storage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId: id, date: "2026-12-28", selected: ["x"] }, { profileId: "other", date: "2026-12-28" }]));
   assert.equal(await a.go(), "saved");
   const b = await device();
@@ -75,6 +77,7 @@ test("新しい端末は続きから始まり、古い端末からは保存で�
   assert.equal(b.points(), a.points());
   assert.equal(b.store.listProfiles()[0].displayName, "そら");
   assert.equal(JSON.parse(b.storage.getItem(`mq.dolch-test.v1.${id}.part2`)).runs[0].english, 9);
+  assert.equal(b.storage.getItem(`warizan-robot:learning-records-v1:${id}`), math);
   assert.equal(JSON.parse(b.storage.getItem("maique:vehicle-requests-v1")).length, 1);
   b.play(4);
   assert.equal(await b.go(), "saved");
@@ -215,6 +218,7 @@ function oldRecords(d) {
   d.store.commitRewardProgressWithPoints(progress(6));
   d.storage.setItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`, JSON.stringify({ version: 1, runs: [{ score: 9 }], words: {} }));
   d.storage.setItem("maique:vehicle-requests-v1", JSON.stringify([{ profileId, date: "2026-12-01", selected: ["a"] }, { profileId: "other", date: "2026-12-01", selected: [] }]));
+  d.storage.setItem(`warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`, JSON.stringify({ version: 1, rounds: ["addition1 1 3+4=8x5"] }));
   return profileId;
 }
 const kept = (d) => [d.storage.getItem(d.store.keys.profiles), d.storage.getItem("maique:vehicle-requests-v1")];
@@ -250,6 +254,22 @@ test("前からの記録を、変えずにクラウドへ写し、新しい端�
   await b.join();
   assert.equal(b.points(), a.points());
   assert.equal(JSON.parse(b.storage.getItem(`mq.dolch-test.v1.${encodeURIComponent(profileId)}.part2`)).runs[0].score, 9);
+  assert.equal(JSON.parse(b.storage.getItem(`warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`)).rounds[0], "addition1 1 3+4=8x5");
+});
+
+test("算数の答えが増えると送る。記録がないうちは、前から控えてある内容と変わらない", async () => {
+  const { first, cloud } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(2);
+  await a.go();
+  assert.equal("learningRecords" in (await cloud()).profile.deviceRecords, false);
+  assert.equal(await a.go(), "current");
+  const id = Object.values(a.links)[0];
+  a.storage.setItem(`warizan-robot:learning-records-v1:${id}`, JSON.stringify({ version: 1, rounds: ["addition1 1 3+4=8x5"] }));
+  assert.equal(await a.go(), "saved");
+  assert.equal((await cloud()).profile.deviceRecords.learningRecords.rounds.length, 1);
+  assert.equal(await a.go(), "current");
 });
 
 test("保存した内容が端末と違えば、引き継ぎ済みにしない", async () => {

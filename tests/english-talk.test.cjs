@@ -46,8 +46,8 @@ function harness({ friends = ["a.webp"] } = {}) {
   const api = window.MQEnglishTalk;
   return {
     api, get, spoken, open, shown, counts, control, listeners, document, prepared:() => prepared, clips:() => spoken.map(x => x[0]),
-    begin() {
-      api.start({ friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); } });
+    begin(extra = {}) {
+      api.start({ friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); }, ...extra });
       api.begin();
     },
     run(ms) {
@@ -230,6 +230,22 @@ test("the back arrow returns to the start of the question, then to the one befor
   h.until("talk/n-more");
   back(); h.run(10);
   assert.equal(h.clips().at(-1), "english/good-morning", "previous conversation");
+});
+
+test("MQ-109: the chosen answers are noted, and whether the child chose or the time ran out", () => {
+  for (const chosen of [true, false]) {
+    const h = harness(), notes = [];
+    h.begin({ log:{ mark() {}, note:entry => notes.push(plain(entry)) } });
+    if (chosen) {
+      h.until("talk/n-choose"); h.run(1100);
+      h.get("english-talk-screen").querySelectorAll(".et-answer")[2].click();
+    }
+    h.run(600000);
+    assert.equal(h.counts.complete, 1);
+    assert.deepEqual(notes.map(({ problem, answer = "" }) => problem + "=" + answer), ["HELLO=HELLO", "GOOD-MORNING=GOOD-MORNING", chosen ? "HOW-ARE-YOU=NOT-SO-GOOD" : "HOW-ARE-YOU=IM-GREAT", "NICE-TO-MEET-YOU=NICE-TO-MEET-YOU-TOO", "TALK="]);
+    assert.equal(notes[2].auto, !chosen);
+    assert.ok(notes.every(({ outcome }) => outcome === "p"));
+  }
 });
 
 test("every sound and picture is shipped, prepared in advance, and none is unused", () => {
