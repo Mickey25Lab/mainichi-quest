@@ -1,0 +1,41 @@
+/* お友達のお知らせ（MQ-132）。ロゴと同じ、画面の中央に揃える。
+   背景の絵の「きみのがんばりで冒険を進めよう！」の上に重ねて隠し、トップ画面の文字の量を増やさない。
+   押せるものではないので、下にあるものの操作をじゃましない。 */
+/* ひらがな・カタカナ・英数字だけを M PLUS Rounded 1c Black から切り出したもの（SIL OFL 1.1、friend-news-OFL.txt）。 */
+@font-face { font-family:"Mique Friend News"; src:url("../assets/ui/top/friend-news.woff2") format("woff2"); font-display:swap; }
+.friend-news {
+  position:absolute;
+  left:275px;
+  top:545px;
+  width:850px;
+  height:158px;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:26px;
+  padding:0 30px;
+  border:7px solid #f5b52d;
+  border-radius:46px;
+  background:linear-gradient(#fff,#fff6dc);
+  box-shadow:0 0 0 6px #101b50,0 14px 24px rgba(9,19,61,.45);
+  color:#10194c;
+  font-family:"Mique Friend News","Hiragino Maru Gothic ProN",sans-serif;
+  pointer-events:none;
+  animation:friend-news-in .5s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes friend-news-in { from { opacity:0; transform:translateY(-40px) scale(.92); } }
+@media (prefers-reduced-motion:reduce) { .friend-news { animation:none; } }
+.friend-news-faces { display:flex; flex:none; }
+.friend-news-face { position:relative; width:122px; height:122px; box-sizing:border-box; border:5px solid #2f8fe8; border-radius:50%; overflow:hidden; background:radial-gradient(#fff,#a9e0ff); }
+.friend-news-face img { position:absolute; left:-16%; top:-25%; width:125%; max-width:none; }
+.friend-news-text { min-width:0; align-items:center; margin:0; display:flex; flex-direction:column; font-weight:400; line-height:1.3; white-space:nowrap; }
+.friend-news-line { display:flex; align-items:baseline; min-width:0; max-width:100%; font-size:29px; }
+.friend-news-line,.friend-news-rest { white-space:pre; }
+.friend-news-names { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#0b67c9; font-weight:400; font-size:46px; }
+.friend-news-names.is-plain { font-family:"Hiragino Maru Gothic ProN",sans-serif; font-weight:700; -webkit-text-stroke:1px currentColor; }
+.friend-news-rest { flex:none; }
+.friend-news-message { font-size:36px; }
+.is-many .friend-news-face { width:100px; height:100px; border-width:4px; }
+.is-many .friend-news-face + .friend-news-face { margin-left:-36px; }
+.is-many .friend-news-message { font-size:33px; }

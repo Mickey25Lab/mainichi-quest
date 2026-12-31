@@ -23,6 +23,7 @@ async function setup() {
       for (const version of [1, 2]) insert("INSERT INTO saves VALUES (?, ?, ?, ?, 'h', 1, 1, 1, '{}')", user.id, version, account.id, clock.now);
       insert("INSERT INTO held_saves VALUES (?, ?, ?, 'save_conflict', ?, 'h', 1, 1, 1, '{}')", `hld_${user.id}`, user.id, account.id, clock.now);
       insert("INSERT INTO save_links VALUES (?, ?, ?, ?)", user.id, account.id, `p_${user.id}`, clock.now);
+      insert("INSERT INTO quest_clears VALUES ('2027-02-01', ?, ?, ?)", user.id, account.id, clock.now);
       insert("INSERT OR REPLACE INTO user_devices VALUES (?, ?, ?, ?)", user.id, account.id, session, clock.now);
     }
     return { ...account, ids, session };

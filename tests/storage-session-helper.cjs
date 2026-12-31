@@ -229,6 +229,9 @@ async function useFamilyAccount(page, seed, invite) {
       });
       await sync.moveHere(userId, displayName, null, () => {});
     }
+    // お友達のお知らせ：今日のクエストを終えたことを送った、という記録。
+    const news = window.MQFriendNews.createFriendNews({ storage: localStorage, questClearDay: () => "2027-01-05", api: async () => ({ ok: true }) });
+    await news.report(Object.keys(links));
   });
   const beforeDelete = await dump(page);
   await deletePlayer(page, "そら");

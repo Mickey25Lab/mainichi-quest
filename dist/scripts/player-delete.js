@@ -105,9 +105,12 @@
       }
       const adopting = parse(storage.getItem(storageKey.familyAdopting));
       if (isObject(adopting) && has(adopting, profileId)) changes.set(storageKey.familyAdopting, JSON.stringify(without(adopting, (key) => key === profileId)));
-      const sync = parse(storage.getItem(storageKey.familySync));
-      if (isObject(sync?.users) && userIds.some((userId) => has(sync.users, userId))) {
-        changes.set(storageKey.familySync, JSON.stringify({ ...sync, users: without(sync.users, (key) => userIds.includes(key)) }));
+      // クラウド保存の状態と、お友達のお知らせの状態。
+      for (const key of [storageKey.familySync, storageKey.friendNews]) {
+        const state = parse(storage.getItem(key));
+        if (isObject(state?.users) && userIds.some((userId) => has(state.users, userId))) {
+          changes.set(key, JSON.stringify({ ...state, users: without(state.users, (userId) => userIds.includes(userId)) }));
+        }
       }
 
       // 控え（バックアップ）。この子のものだけ。

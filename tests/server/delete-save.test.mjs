@@ -8,7 +8,7 @@ import { handleApi } from "../../server/src/api.mjs";
 
 const { createProfileStorage } = createRequire(import.meta.url)("../../dist/scripts/profile-storage.js");
 const ORIGIN = "https://app.example";
-const TABLES = ["accounts", "account_numbers", "users", "user_numbers", "sessions", "access_codes", "saves", "held_saves", "save_links", "user_devices"];
+const TABLES = ["accounts", "account_numbers", "users", "user_numbers", "sessions", "access_codes", "saves", "held_saves", "save_links", "user_devices", "quest_clears"];
 
 function sampleProfile(name = "テスト") {
   const map = new Map();

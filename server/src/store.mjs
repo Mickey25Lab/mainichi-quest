@@ -1,6 +1,7 @@
 // 家庭アカウント基盤のデータ操作。db は Cloudflare D1 と同じ形
 // （prepare().bind().first()/all()/run() と、全体が1トランザクションの batch()）。
 import { ServiceError } from "./errors.mjs";
+import { createFriends } from "./friends.mjs";
 import { createSaves } from "./saves.mjs";
 
 const DAY = 86_400_000;
@@ -63,10 +64,15 @@ function readLabel(value) {
   return value.trim();
 }
 
-function readNickname(value) {
+// 全角を2、半角を1と数える。全角8文字、半角16文字まで（MQ-132）。
+const NICKNAME_WIDTH = 16;
+const widthOf = (text) => [...text].reduce((sum, letter) => sum + (/[ -~\uff61-\uff9f]/.test(letter) ? 1 : 2), 0);
+
+// 前からある長い名前は、変えない限りそのまま使える。
+function readNickname(value, current = null) {
   if (typeof value !== "string" || CONTROL_CHARACTERS.test(value)) fail(400, "invalid_nickname");
   const nickname = value.trim().replace(/\s+/gu, " ");
-  if (!nickname || [...nickname].length > 24) fail(400, "invalid_nickname");
+  if (!nickname || (nickname !== current && widthOf(nickname) > NICKNAME_WIDTH)) fail(400, "invalid_nickname");
   return nickname;
 }
 
@@ -289,7 +295,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
       const user = await requireUser(accountId, userId);
       if (user.status !== "active") fail(403, "user_suspended");
       const has = (key) => Object.hasOwn(input ?? {}, key);
-      const nickname = has("nickname") ? readNickname(input.nickname) : user.nickname;
+      const nickname = has("nickname") ? readNickname(input.nickname, user.nickname) : user.nickname;
       const gender = has("gender") ? readGender(input.gender) : user.gender;
       const birthChanged = has("birthYear") || has("birthMonth");
       const [year, month] = birthChanged
@@ -481,5 +487,7 @@ export function createStore(db, { now = () => Date.now() } = {}) {
 
   const saves = createSaves(db, { now, hash: hashToken, newId, audit, requireUser });
 
-  return { family, saves, forOperator };
+  const friends = createFriends(db, { now, hash: hashToken, requireUser });
+
+  return { family, saves, friends, forOperator };
 }

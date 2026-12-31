@@ -15,6 +15,10 @@
 <a href="?level=5">レベルアップを見る（レベル5に なった ところ）</a>
 <a href="?level=6">レベル6の子で 開く（「はじめる」で お知らせ）</a>
 <a href="?level=15">レベル15の子で 開く（「はじめる」で お知らせ）</a>
+<a href="?news=1">お友達の お知らせを見る（1人）</a>
+<a href="?news=3">お友達の お知らせを見る（3人）</a>
+<a href="?news=5">お友達の お知らせを見る（5人）</a>
+<a href="?news=yesterday">お友達の お知らせを見る（きのうの分）</a>
 <p id="error" role="alert"></p>
 <script src="./scripts/level-system.js"></script>
 <script src="./scripts/fusion-lab.js"></script>
@@ -22,7 +26,8 @@
 <script src="./scripts/profile-storage.js"></script>
 <script>
   // scripts/generate-preview-meta.mjs が、Preview の時だけ dist へ写す。本番には置かれない。
-  const level = Number(new URLSearchParams(location.search).get("level"));
+  const query = new URLSearchParams(location.search), news = query.get("news");
+  const level = news ? 15 : Number(query.get("level"));
   if ([5, 6, 15].includes(level) && location.hostname !== "mainichi-quest-63c.pages.dev") {
     try {
       const store = MQProfileStorage.createProfileStorage(localStorage), name = "みほん" + level;
@@ -45,7 +50,7 @@
         pointLedger:{ schemaVersion:1, total, initialPoints:total, observedProgress:progress, nextSequence:1, recentEvents:[] } });
       profile.progress.capsulePowerUpShownJst = null;
       localStorage.setItem(store.keys.profiles, JSON.stringify(registry));
-      location.replace("./");
+      location.replace(news ? "./?news=" + encodeURIComponent(news) : "./");
     } catch (error) {
       document.getElementById("error").textContent = "見本を作れませんでした：" + error.message;
     }

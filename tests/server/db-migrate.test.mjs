@@ -104,7 +104,7 @@ test("表示だけでは何も変えない。承認番号を付けると、テ�
     assert.match(text, /表「notes」を新しく作る[\s\S]*索引「notes_by_body」[\s\S]*列「memo」を足す[\s\S]*まだ何も変えていません/);
     assert.deepEqual(state.names(target), before);
     const done = await state.go([target, "--apply", plan.code], next);
-    assert.match(done.text, /mark-1[\s\S]*反映しました。7番まで/);
+    assert.match(done.text, new RegExp(`mark-1[\\s\\S]*反映しました。${all + 1}番まで`));
     assert.deepEqual(state.names(target).filter((name) => !before.includes(name)), ["notes", "notes_by_body", "sqlite_autoindex_notes_1"]);
     assert.equal(state.databases[target].prepare("SELECT operator_label AS label FROM accounts").get().label, "架空の家庭");
     state.databases[target].exec("INSERT INTO notes (id) VALUES ('1')");
@@ -143,8 +143,8 @@ test("途中まで入った状態では止まる。形だけが違うときは�
   const partly = cloud({ extra: "CREATE TABLE notes (id TEXT)" });
   partly.databases.production.exec("DROP TRIGGER saves_no_update");
   assert.match((await partly.go(["production"])).stopped, /saves_no_update がありません/);
-  const early = cloud({ productionAt: all - 1, extra: "CREATE TABLE operator_sessions (id TEXT)" });
-  assert.match((await early.go(["production"])).stopped, /operator_sessions がすでにあります/);
+  const early = cloud({ extra: "CREATE INDEX notes_by_body ON users(id)" });
+  assert.match((await early.go(["production"], next)).stopped, /notes_by_body がすでにあります/);
   const different = cloud();
   different.databases.production.exec("ALTER TABLE accounts ADD COLUMN extra TEXT");
   assert.match((await different.go(["production"])).text, /注意：accounts の形/);
@@ -174,7 +174,7 @@ test("空の目印では反映しない。成功の返事があっても、入�
   assert.equal(state.writes().length, 0);
   Object.assign(state, { mark: "mark-1", ignore: true });
   const { stopped, text } = await state.go(["test", "--apply", plan.code], next);
-  assert.match(stopped, /6番までしか入っていません/);
+  assert.match(stopped, new RegExp(`${all}番までしか入っていません`));
   assert.doesNotMatch(text, /反映しました/);
 });
 

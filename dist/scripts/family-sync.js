@@ -292,6 +292,13 @@
         const { savedAt, stopped, moved, closed } = userState(userId);
         return { savedAt, stopped, moved, closed };
       },
+      // きょうのクエストを全部終えていれば、その日付。最後の1回を終えたときに、ごほうびのレベル（questRewardLevel）が決まる。
+      questClearDay(userId) {
+        const profileId = readLinks()[userId];
+        const mission = store.listProfiles().find((item) => item.profileId === profileId)?.progress.dailyMission;
+        const state = userState(userId);
+        return mission?.questRewardLevel && !isPaused(profileId) && !state.moved && !state.closed ? mission.date : null;
+      },
       hasChanges(userId) {
         const profile = snapshot(userId);
         const state = userState(userId);

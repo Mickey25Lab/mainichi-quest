@@ -12,7 +12,7 @@ import path from "node:path";
 export const WAIT_DAYS = 30;
 // 消す順番。ほかの表から参照されている表ほど後にする。
 export const FAMILY_TABLES = [
-  "held_saves", "saves", "save_links", "user_devices", "access_codes", "sessions", "user_numbers", "users", "account_numbers"
+  "quest_clears", "held_saves", "saves", "save_links", "user_devices", "access_codes", "sessions", "user_numbers", "users", "account_numbers"
 ];
 
 export class Stop extends Error {}

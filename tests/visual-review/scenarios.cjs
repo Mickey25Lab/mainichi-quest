@@ -18,6 +18,31 @@ async function start(page, url) {
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCapsulePowerUpShownJst?.("2026-12-31"));
 }
 module.exports = [
+  // お友達のお知らせ（MQ-132）。「あと○ポイント」の吹き出しと重ならず、ロゴと同じ中央にあること。
+  {id:"friend-news", async run({page,url,snap}) {
+    await start(page,url);
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
+    if (!await page.evaluate(() => Boolean(window.MQFriendNews))) { await snap("not-available"); return; } // 変更前の版
+    const cases = {one:["はると"], three:["はると","ゆい","そうた"], five:["はると","ゆい","そうた","めい","りく"], "long-one":["クリストファーズ"], "long-five":["クリストファーズ","アレクサンドリア","そうた","めい","りく"], kanji:["陽翔","結衣"]};
+    for (const [name,nicknames] of Object.entries(cases)) {
+      const result = await page.evaluate(async nicknames => {
+        const bubble = document.getElementById("level-up-notice");
+        window.MQLevelUpNotice.render(bubble, 180);
+        window.MQLevelUpNotice.place(bubble, document.getElementById("top-player-avatar"));
+        window.MQLevelUpNotice.fit(bubble);
+        const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
+        view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))});
+        await document.fonts.ready;
+        await Promise.all([...document.querySelectorAll(".friend-news img")].map(image => image.decode()));
+        const band = document.querySelector(".friend-news"), layer = document.querySelector("#start-screen .start-layer").getBoundingClientRect(), names = band.querySelector(".friend-news-names");
+        band.getAnimations().forEach(animation => animation.finish());
+        const now = band.getBoundingClientRect();
+        return {centred:Math.abs(now.left+now.right-layer.left-layer.right)<=2, below:now.top>=bubble.querySelector("p").getBoundingClientRect().bottom, whole:names.scrollWidth<=names.clientWidth, inside:band.scrollWidth<=band.clientWidth};
+      }, nicknames);
+      if (Object.values(result).includes(false)) throw Error(name+": "+JSON.stringify(result));
+      await snap(name);
+    }
+  }},
   {id:"family-account", async run({page,url,snap}) {
     // 架空の家庭の応答を返す。サーバーの動作は tests/family-account-browser.cjs で確かめる。
     let users = [], signedIn = false, suspended = false, save = null;
