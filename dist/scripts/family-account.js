@@ -9,8 +9,7 @@
   const isEnabled = hostname === "mainichi-quest-63c.pages.dev" || (isTestHost && new URLSearchParams(search).get("family") === "1");
   if (!isEnabled) return;
 
-  const LINKS_KEY = "mq-family:links-v1";
-  const ADOPTING_KEY = "mq-family:adopting-v1";
+  const { familyLinks: LINKS_KEY, familyAdopting: ADOPTING_KEY } = window.MQStorageKeys.key;
   const GENDERS = [["boy", "男の子"], ["girl", "女の子"], ["no_answer", "回答しない"]];
   const MESSAGES = {
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
@@ -167,9 +166,10 @@
   });
   const linkedUserIds = () => Object.keys(readLinks()).filter((userId) => linkedProfile(userId));
 
-  // 控えが止まっているときだけ、「おうちの人へ」に印を付ける。
+  // ログアウトされて控えが止まっているときだけ、「おうちの人へ」に印を付ける。
+  // 記録の食い違いは、おうちの人に聞かずに「多い方」で自動で再開するので、印を付けない（MQ-167）。
   function showAttention() {
-    const needed = linkedUserIds().length > 0 && (signedOut || linkedUserIds().some((userId) => sync.status(userId).stopped));
+    const needed = linkedUserIds().length > 0 && signedOut;
     document.getElementById("parent-settings-button").classList.toggle("family-attention", needed);
   }
 
@@ -438,7 +438,7 @@
     if (user.device === "other") return "別の端末で使っています";
     if (user.device !== "here" || !linkedProfile(user.id)) return "この端末では使っていません";
     const { savedAt, stopped } = sync.status(user.id);
-    if (stopped) return "保存が止まっています。お問い合わせください";
+    if (stopped) return "クラウドの記録に切り替えます";
     return savedAt ? `最後の保存：${whenText(savedAt)}` : "まだ保存していません";
   }
 
@@ -529,6 +529,25 @@
     showAttention();
   }
 
+  // MQ-167：クラウドのほうが多くて止まっている子の記録を、クラウドの記録に入れ替える。
+  // 遊んでいる途中では入れ替えない。トップ画面にいるときだけ入れ替え、画面を読み込み直す。
+  let takingCloud = false, lastTakeCloud = 0;
+  async function takeCloudRecords() {
+    const waiting = linkedUserIds().filter((userId) => sync.status(userId).stopped && !isMoved(userId));
+    if (takingCloud || signedOut || !waiting.length || Date.now() - lastTakeCloud < 60_000) return;
+    takingCloud = true;
+    lastTakeCloud = Date.now();
+    try {
+      let replaced = false;
+      for (const userId of waiting) {
+        if (!atTop()) break;
+        try { if (await sync.takeCloud(userId)) replaced = true; }
+        catch (error) { if (!error.code) console.error("Family take cloud failed", error.name); } // 通信できないときは、次の機会にやり直す。
+      }
+      if (replaced) window.location.reload();
+    } finally { takingCloud = false; }
+  }
+
   async function resume() {
     if (!linkedUserIds().length) return;
     let lastSent = 0;
@@ -539,7 +558,7 @@
     };
     window.setInterval(() => { if (Date.now() - lastSent >= 60_000) saveChanges(); }, 15_000);
     // 遊んでいる途中では止めず、トップ画面に戻ったときに伝える。
-    window.setInterval(() => { if (atTop()) blockMoved(); }, 1_000);
+    window.setInterval(() => { if (atTop()) { blockMoved(); takeCloudRecords(); } }, 1_000);
     window.addEventListener("online", saveChanges);
     document.addEventListener("visibilitychange", async () => {
       await saveChanges();
@@ -555,6 +574,7 @@
       if (profile && profile.displayName !== user.nickname) profileStore.setDisplayName(profile.profileId, user.nickname);
     }
     await saveAll();
+    if (atTop()) await takeCloudRecords();
     // 前回、途中で終わった準備を済ませる。
     try { if (atTop() && await preparePlayers()) window.location.reload(); } catch { /* 次に開いたときにやり直す */ }
   }

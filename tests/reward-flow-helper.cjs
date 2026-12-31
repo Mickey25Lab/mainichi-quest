@@ -183,7 +183,7 @@ function loadRewardFlow({ saved = {}, storage = null, entries = [], spies = [], 
     const answer = (right = true) => {
       assert.ok(ready(), "no question is waiting for an answer");
       const { quotient, remainder } = state.current;
-      if (state.mode === "numbercards") { assert.ok(right); app("completeNumberCardQuestion")(); return; }
+      if (state.numberCards) { assert.ok(right); app("completeNumberCardQuestion")(); return; }
       app("judge")({ quotient:right ? quotient : quotient + 1, remainder, usedRemainder:remainder !== 0 });
     };
     const storedTexts = () => Object.fromEntries(page.storage);

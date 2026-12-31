@@ -16,7 +16,7 @@ export const crossFileGlobals = Object.freeze([
   "AcquisitionMovie", "answerArtMetrics", "MQAvatarBlink", "MQLevelUpCelebration", "MQLevelUpNotice", "MQPlayerAvatar", "BeastFusion", "BuddyHatch", "MiqueLevelSystem",
   "MQCharacterInfo", "MQCharge", "MQCollectionPlayer", "MQDolchTest", "MQEnergyCapsule", "MQEnglishTalk", "MQEnglishTalkArt", "MQEnglishVoice",
   "MQFamilySync", "MQFusionLab", "MQFusionLabScene", "MQIncubator", "MQLearningRecords", "MQPhonicsWords",
-  "MQProfileStorage", "MQSaveFailureNotice", "MQVehicleMaster", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",
+  "MQProfileStorage", "MQSaveFailureNotice", "MQStorageKeys", "MQVehicleMaster", "MQVehicleRequest", "MQVehicleRequestMaster", "MQWordLesson", "RarityBadge",
   // dist/app.js
   "MQCreatePlayer", "MQRefreshTopPlayer",
   // YouTube IFrame API が呼び出す関数（dist/app.js が定義する）

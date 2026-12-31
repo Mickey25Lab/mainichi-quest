@@ -20,6 +20,7 @@ const dist = path.resolve(__dirname, "../dist");
 const appSource = fs.readFileSync(path.join(dist, "app.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const vehicleMaster = require(path.join(dist, "scripts/vehicle-master.js"));
+const storageKeys = require(path.join(dist, "scripts/storage-keys.js"));
 
 // ---------------------------------------------------------------------------
 // Cutting app.js into top-level statements
@@ -162,6 +163,15 @@ function statementDeclaring(name) {
   const found = appStatements().filter((statement) => statement.names.includes(name));
   assert.equal(found.length, 1, `app.js must declare "${name}" exactly once at its top level (found ${found.length})`);
   return found[0];
+}
+
+// Runs `run` while the statement that declares `name` reads edit(its text) instead, for every helper built on this file.
+// For "what if app.js said this instead" questions, such as one more row in a table (tests/mode-select-helper.cjs, withModes).
+async function withEditedStatement(name, edit, run) {
+  const statement = statementDeclaring(name), original = statement.text;
+  statement.text = edit(original);
+  assert.notEqual(statement.text, original, `${name}: the edit changed nothing`);
+  try { return await run(); } finally { statement.text = original; }
 }
 
 // Top-level statements that are not declarations (event wiring and other work
@@ -499,6 +509,7 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
         document:sandbox.document,
         // MQ-165: the vehicle master is plain data that app.js reads while it starts, so the real one is always there.
         MQVehicleMaster:vehicleMaster,
+        MQStorageKeys:storageKeys, // MQ-176: the names of the saved items, plain data as well.
         ...(supplied.windowProperties || {})
       }, {
         get(target, key) { if (key in target) return target[key]; if (typeof key === "symbol") return undefined; return makeDummy(`window.${key}`, calls); },
@@ -543,4 +554,4 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
   throw new Error("too many unknown names: " + autoNames.join(", "));
 }
 
-module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };
+module.exports = { appStatements, statementDeclaring, withEditedStatement, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };
