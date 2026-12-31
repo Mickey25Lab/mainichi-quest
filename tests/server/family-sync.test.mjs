@@ -25,10 +25,8 @@ async function setup() {
     const storage = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
     const store = createProfileStorage(storage);
     const links = {};
-    const d = { storage, store, links, session, offline: false, loseResponse: false, calls: [] };
-    d.sync = createFamilySync({
-      storage, createStore: createProfileStorage, readLinks: () => links,
-      async api(method, path, body) {
+    const d = { storage, store, links, session, map, offline: false, loseResponse: false, calls: [] };
+    d.api = async function api(method, path, body) {
         d.calls.push(method);
         if (d.offline) throw Object.assign(new Error("offline"), { code: "offline" });
         const [, id, kind] = path.split("/");
@@ -41,8 +39,8 @@ async function setup() {
         if (method === "PUT" && d.loseResponse) { d.loseResponse = false; throw Object.assign(new Error("offline"), { code: "offline" }); }
         if (method === "GET") d.tamper?.(save);
         return { save };
-      }
-    });
+    };
+    d.sync = createFamilySync({ storage, createStore: createProfileStorage, readLinks: () => links, api: d.api });
     d.join = () => d.sync.moveHere(user.id, "そら", (name, target) => target.createProfile(name, { initialModeIds: ["counting1"] }), (id) => { links[user.id] = id; });
     d.play = (n) => {
       store.setActiveProfile(links[user.id]);
@@ -362,6 +360,61 @@ test("入れ替える前の控えを保存できないときは、入れ替え�
   await assert.rejects(a.sync.takeCloud(user.id), /full/);
   assert.equal(a.points(), 0, "端末の記録はそのまま");
   assert.equal(a.status().stopped, "save_decreased");
+});
+
+// MQ-168：クラウドの記録が、この版より新しい版のアプリで書かれていたら、受け取らず、上書きもしない。
+test("クラウドの記録が新しい版のものなら、受け取らず、上書きもせず、アプリを新しくする合図を出す", async () => {
+  const { first, device, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(3);
+  await a.go();
+  // 新しい版のアプリが、形を変えた記録を保存した（番号 2）。
+  const newer = JSON.parse(JSON.stringify((await cloud()).profile));
+  newer.deviceRecords.schemaVersion = 2;
+  newer.pointLedger.total += 100;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: newer });
+  const before = await cloud();
+  let asked = 0;
+  const withSignal = (d) => {
+    d.sync = createFamilySync({ storage: d.storage, createStore: createProfileStorage, readLinks: () => d.links, api: d.api, onNewerSave: () => { asked += 1; } });
+    return d;
+  };
+  withSignal(a);
+  const local = JSON.stringify([...a.map]);
+  // 続きを送ろうとして食い違う → 比べる前に気づいて止まる（端末のほうが多くても、上書きしない）。
+  a.play(9);
+  const played = JSON.stringify([...a.map]);
+  await assert.rejects(a.sync.save(user.id), { code: "newer_save" });
+  assert.equal(asked, 1);
+  assert.deepEqual(await cloud(), before, "クラウドは変えない");
+  assert.notEqual(played, local);
+  // 端末の記録は、保存の状態の書き留め（送った印）のほかは変わらない。
+  const records = (d) => JSON.stringify([...d.map].filter(([key]) => key !== "mq-family:sync-v1"));
+  assert.equal(records(a), JSON.stringify(JSON.parse(played).filter(([key]) => key !== "mq-family:sync-v1")));
+  // 新しい端末に移るときも、受け取らない。
+  const b = withSignal(await device());
+  await assert.rejects(b.sync.moveHere(user.id, "そら", (name, target) => target.createProfile(name, { initialModeIds: ["counting1"] }), (id) => { b.links[user.id] = id; }), { code: "newer_save" });
+  assert.equal(b.store.listProfiles().length, 0, "新しい端末には何も入れない");
+  assert.equal(asked, 2);
+  assert.equal((await cloud()).points, before.points);
+});
+
+test("今の版は番号を送らない（前から控えてある内容と変わらない）。番号が今の版以下なら、ふつうに受け取る", async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  a.play(2);
+  await a.go();
+  assert.equal("schemaVersion" in (await cloud()).profile.deviceRecords, false);
+  const same = JSON.parse(JSON.stringify((await cloud()).profile));
+  same.deviceRecords.schemaVersion = 1;
+  same.pointLedger.total += 100;
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: (await cloud()).version, profile: same });
+  a.play(3);
+  assert.equal(await a.go(), "stopped");
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  assert.equal(a.points(), same.pointLedger.total);
 });
 
 test("開発者ツールで記録を差し替えている間は、送らず受け取らない", async () => {

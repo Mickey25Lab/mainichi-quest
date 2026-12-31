@@ -963,3 +963,60 @@ test("player delete needs the typed name, removes only that player, and leaves t
   assert.deepEqual(apiRequests, []); // 家庭アカウントと対応していない子では、通信しない
   assert.deepEqual(errors, []);
 });
+
+// MQ-168：保存が新しい版のアプリで書かれていたら、この版は書き込まず、アプリを新しくする。
+test("a save written by a newer app is never rewritten: the app reloads once, then waits for the parent (MQ-168)", async (t) => {
+  const browser = await chromium.launch({ executablePath: browserExecutable });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
+  const page = await context.newPage();
+  await createInitialProfile(page, "そら");
+  const KEY = "warizan-robot:profiles-v1";
+  const setVersion = (target, version) => target.evaluate(([key, value]) => {
+    const registry = JSON.parse(localStorage.getItem(key));
+    registry.schemaVersion = value;
+    registry.futureShape = { keep: "me" };
+    localStorage.setItem(key, JSON.stringify(registry));
+    return localStorage.getItem(key);
+  }, [KEY, version]);
+  const saved = () => page.evaluate((key) => localStorage.getItem(key), KEY);
+  const guard = page.locator("#save-version-guard");
+
+  // 今の版の保存では、何も出ない。
+  await page.goto(baseUrl);
+  await page.locator("#start-screen.active").waitFor();
+  assert.equal(await guard.count(), 0);
+
+  // 起動時：知らせてから1回だけ読み込み直し、古いままなら、ボタンを出して待つ。
+  const newer = await setVersion(page, 2);
+  await page.goto(baseUrl);
+  await guard.getByText("アプリを あたらしくしています").waitFor();
+  await guard.getByText("アプリを あたらしくしてください").waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(2_500);
+  assert.equal(await guard.getByText("アプリを あたらしくしてください").count(), 1, "繰り返し読み込み直さない");
+  assert.equal(await saved(), newer, "新しい版の保存は1文字も変わらない");
+  const box = await guard.boundingBox();
+  assert.deepEqual([box.x, box.y, box.width, box.height], [0, 0, 1180, 820], "画面全体をおおい、下の画面を押せない");
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "mq168-ask.png") });
+
+  // ボタンで試しても古いままなら、同じ画面で待つ。保存は変わらない。
+  await Promise.all([page.waitForEvent("load"), guard.getByRole("button", { name: "あたらしくする" }).click()]);
+  await guard.getByText("アプリを あたらしくしてください").waitFor();
+  assert.equal(await saved(), newer);
+
+  // アプリが新しくなった（ここでは保存を今の番号に戻して代える）あとは、記録そのままで遊べる。
+  await setVersion(page, 1);
+  await Promise.all([page.waitForEvent("load"), guard.getByRole("button", { name: "あたらしくする" }).click()]);
+  await page.locator("#start-screen.active").waitFor();
+  assert.equal(await guard.count(), 0);
+  const registry = JSON.parse(await saved());
+  assert.equal(registry.profiles[0].displayName, "そら");
+  assert.deepEqual(registry.futureShape, { keep: "me" });
+
+  // 遊んでいる途中：ほかの画面で新しい版が保存を書き換えたら、この画面も止まる。
+  const other = await context.newPage();
+  await other.goto(`${baseUrl}/styles.css`); // 同じ保存を使う、アプリではないページ
+  const again = await setVersion(other, 3);
+  await guard.getByText("アプリを あたらしくしてください").waitFor({ timeout: 10_000 });
+  assert.equal(await saved(), again);
+});

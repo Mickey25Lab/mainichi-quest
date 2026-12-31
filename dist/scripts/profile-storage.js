@@ -318,6 +318,14 @@
     return keepUnknownFields(value, profile);
   }
 
+  // MQ-168：保存が、この版より新しい版のアプリで書かれたものかどうか。
+  // 新しい版が保存の形を変えたあと、端末に残っていた古い版が読み違えたまま保存し直して、記録を壊すのを防ぐ。
+  // 新しければ、この版は保存に書き込まない。番号のない保存・今の番号の保存・壊れた保存は、これまでどおり扱う。
+  function isNewerSave(storage) {
+    const version = parseJson(storage.getItem(keys.profiles), {})?.schemaVersion;
+    return Number.isSafeInteger(version) && version > SCHEMA_VERSION;
+  }
+
   function createProfileStorage(storage, options = {}) {
     if (!storage) throw new Error("storage is required");
     const now = options.now;
@@ -367,6 +375,8 @@
     }
 
     function writeRegistry(registry) {
+      // MQ-168：新しい版の保存には書き込まない（失敗の記録にも残さない。保存領域の問題ではないため）。
+      if (isNewerSave(storage)) throw Object.assign(new Error("save was written by a newer app"), { code: "newer_save" });
       setStoredItem(keys.profiles, JSON.stringify(keepUnknownFields(registry, { schemaVersion: SCHEMA_VERSION, profiles: registry.profiles })));
     }
 
@@ -905,7 +915,7 @@
     }
 
     const api = withSaveOperationNames({
-      keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION,
+      keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION, isNewerSave: () => isNewerSave(storage),
       listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab,
@@ -931,5 +941,5 @@
     return api;
   }
 
-  return { createProfileStorage, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
+  return { createProfileStorage, isNewerSave, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });

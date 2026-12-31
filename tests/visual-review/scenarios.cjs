@@ -111,6 +111,20 @@ module.exports = [
       await notice.waitFor({state:"hidden"});
     }
   }},
+  {id:"save-version-guard", expectedError:/^save was written by a newer app$/, async run({page,url,snap}) {
+    // MQ-168：保存が新しい版のアプリで書かれていたときの画面。自動で読み込み直したあとの「ボタンで待つ」画面を撮る。
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
+    if(!await page.evaluate(()=>Boolean(window.MQSaveVersionGuard))){await snap("not-available");return;} // 変更前の版
+    await page.evaluate(()=>{const key=window.MQProfileStorage.keys.profiles,registry=JSON.parse(localStorage.getItem(key));registry.schemaVersion=window.MQProfileStorage.SCHEMA_VERSION+1;localStorage.setItem(key,JSON.stringify(registry));});
+    await page.goto(url,{waitUntil:"domcontentloaded"});
+    const guard=page.locator("#save-version-guard");
+    await guard.getByRole("button",{name:"あたらしくする"}).waitFor({timeout:30000});
+    const fit=await page.evaluate(()=>{const box=document.querySelector("#save-version-guard > div").getBoundingClientRect();return box.left>=0&&box.top>=0&&box.right<=innerWidth&&box.bottom<=innerHeight;});
+    assert.equal(fit,true,"guard does not fit");
+    await snap("ask");
+  }},
   {id:"top-screen", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
