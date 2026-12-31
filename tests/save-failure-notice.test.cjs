@@ -381,7 +381,7 @@ test("「知らせた日」のキーは、プロフィールの保存キーと�
   for (const key of Object.keys(before)) assert.equal(after[key], before[key], `${key} は変わらない`);
   // 端末間の移行は warizan-robot: で始まるキーだけを運ぶ。
   assert.equal(shownKey.startsWith("warizan-robot:"), false);
-  assert.match(require("node:fs").readFileSync(require.resolve("../dist/scripts/profile-transfer.js"), "utf8"), /const PREFIX = "warizan-robot:";/);
+  assert.equal(require("../dist/scripts/storage-keys.js").APP_PREFIX, "warizan-robot:");
 
   // クラウドへ送る1人分の記録に、知らせた日が入らない。
   const { createFamilySync } = require("../dist/scripts/family-sync.js");

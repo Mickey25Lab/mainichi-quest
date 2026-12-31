@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const script = fs.readFileSync(path.join(__dirname, "../dist/scripts/profile-transfer.js"), "utf8");
+const keysScript = fs.readFileSync(path.join(__dirname, "../dist/scripts/storage-keys.js"), "utf8");
 const ORIGINS = ["https://mickey25lab.github.io", "https://mainichi-quest-63c.pages.dev"];
 const KEY = "warizan-robot:profiles-v1";
 const ACTIVE = "warizan-robot:active-profile-id-v1";
@@ -28,6 +29,7 @@ async function pageAt(origin, initial={}) {
   const page=await context.newPage();
   await page.goto(origin+"/");
   await page.evaluate(entries=>{for(const [key,value] of Object.entries(entries))localStorage.setItem(key,value);},initial);
+  await page.addScriptTag({content:keysScript}); // MQ-176：本番と同じ順に読む
   await page.addScriptTag({content:script});
   return {page,context};
 }

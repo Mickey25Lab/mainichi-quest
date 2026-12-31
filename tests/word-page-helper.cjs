@@ -126,6 +126,7 @@ function loadWordPage({ scripts = WORD_SCRIPTS, random = fixedSequence(), fonts 
   class SpeechSynthesisUtterance { constructor(text) { this.text = text; } }
   const window = {
     setTimeout, clearTimeout:clearTimer, SpeechSynthesisUtterance,
+    MQStorageKeys:require("../dist/scripts/storage-keys.js"), // MQ-176: the names of the saved items
     // No audio output: the shared voice falls back to the device voice, which the tests watch.
     AudioContext:undefined,
     speechSynthesis:{ getVoices:() => [], speak:(utterance) => { spoken.push(utterance); }, cancel:() => { canceled.count++; } },

@@ -102,7 +102,7 @@ function beep(ok){
  }catch(_){}
 }
 function readHistory(id,part){try{const v=JSON.parse(localStorage.getItem(historyKey(id,part)));if(v&&v.version===1&&Array.isArray(v.runs))return v;}catch(_){}return{version:1,runs:[],words:{}};}
-function historyKey(id,part){return "mq.dolch-test.v1."+encodeURIComponent(id)+(part==="part3"?".part3":part==="part2"?".part2":"");}
+function historyKey(id,part){return window.MQStorageKeys.key.wordHistory(id,part==="part3"?".part3":part==="part2"?".part2":"");}
 // MQ-154：保存の失敗を記録する。記録の部品がなくても、記録で失敗しても、テストはそのまま続く。
 function noteSaveFailure(key,value,error){try{let storage=null;try{storage=localStorage;}catch(_){}window.MQProfileStorage?.recordSaveFailure?.({operation:"dolchPersist",target:"dolchHistory",key,value,error,storage});}catch(_){}}
 function persist(){

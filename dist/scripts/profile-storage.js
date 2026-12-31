@@ -5,26 +5,27 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  const { key: storageKey } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
   const SCHEMA_VERSION = 1;
   const MIGRATION_VERSION = 1;
   const keys = Object.freeze({
-    profiles: "warizan-robot:profiles-v1",
-    activeProfileId: "warizan-robot:active-profile-id-v1",
-    migration: "warizan-robot:profile-migration-v1",
-    qaState: "warizan-robot:profile-qa-state-v1"
+    profiles: storageKey.profiles,
+    activeProfileId: storageKey.activeProfileId,
+    migration: storageKey.migration,
+    qaState: storageKey.qaState
   });
   const legacyKeys = Object.freeze({
-    bestTime: "warizan-robot:best-time-ms",
-    collection: "warizan-robot:vehicle-collection-v1",
-    recentVehicles: "warizan-robot:recent-vehicles-v1",
-    history: "warizan-robot:history",
-    ranking: "warizan-robot:ranking",
-    topCollectionLastUsedJst: "warizan-robot:top-collection-last-used-jst",
-    rewardProgressPhase1: "warizan-robot:reward-progress-phase1-v1"
+    bestTime: storageKey.legacyBestTime,
+    collection: storageKey.legacyCollection,
+    recentVehicles: storageKey.legacyRecentVehicles,
+    history: storageKey.legacyHistory,
+    ranking: storageKey.legacyRanking,
+    topCollectionLastUsedJst: storageKey.legacyTopCollectionLastUsedJst,
+    rewardProgressPhase1: storageKey.legacyRewardProgressPhase1
   });
 
   // MQ-154：保存の失敗を記録する。画面には何も出さず、子どもの名前・学習の内容は書かない。
-  const SAVE_FAILURE_STORAGE_KEY = "mq-001:save-failure-diagnostics-v1";
+  const SAVE_FAILURE_STORAGE_KEY = storageKey.saveFailures;
   const SAVE_FAILURE_LIMIT = 20;
   let saveFailureDiagnostics = [];
   function keepLastSaveFailures(list) {

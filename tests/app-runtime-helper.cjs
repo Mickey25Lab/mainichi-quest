@@ -20,6 +20,7 @@ const dist = path.resolve(__dirname, "../dist");
 const appSource = fs.readFileSync(path.join(dist, "app.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const vehicleMaster = require(path.join(dist, "scripts/vehicle-master.js"));
+const storageKeys = require(path.join(dist, "scripts/storage-keys.js"));
 
 // ---------------------------------------------------------------------------
 // Cutting app.js into top-level statements
@@ -508,6 +509,7 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
         document:sandbox.document,
         // MQ-165: the vehicle master is plain data that app.js reads while it starts, so the real one is always there.
         MQVehicleMaster:vehicleMaster,
+        MQStorageKeys:storageKeys, // MQ-176: the names of the saved items, plain data as well.
         ...(supplied.windowProperties || {})
       }, {
         get(target, key) { if (key in target) return target[key]; if (typeof key === "symbol") return undefined; return makeDummy(`window.${key}`, calls); },
