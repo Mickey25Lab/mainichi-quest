@@ -9,6 +9,7 @@
   "use strict";
   const { WORD_PARTS, key: storageKey } = typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys;
   const STOPS = ["save_conflict", "save_decreased"];
+  const CLOSED_USER = ["user_suspended", "user_not_found"]; // その子が止められた、または登録がなくなった。
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   function parse(raw) { try { return JSON.parse(raw); } catch { return null; } }
 
@@ -78,7 +79,7 @@
       const state = parse(storage.getItem(storageKey.familySync));
       return state?.schemaVersion === 1 && isObject(state.users) ? state.users : {};
     }
-    const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, ...readState()[userId] });
+    const userState = (userId) => ({ version: 0, core: null, mission: null, sent: [], savedAt: null, stopped: null, moved: false, closed: false, ...readState()[userId] });
     function setUserState(userId, value) {
       setItem(storage, "setUserState", storageKey.familySync, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
@@ -203,6 +204,7 @@
       if (!profile || isPaused(profile.profileId)) return "skipped";
       const state = userState(userId);
       if (state.moved) return "moved";
+      if (state.closed) return "closed";
       try {
         // 止まっている間は送らずに比べ直す（遊んで端末のほうが多くなっていれば、ここで再開する）。
         if (state.stopped) return await settle(userId, state.stopped);
@@ -215,6 +217,7 @@
         }
       } catch (error) {
         if (error.code === "moved") { setMoved(userId, true); return "moved"; }
+        if (CLOSED_USER.includes(error.code)) { setClosed(userId, true); return "closed"; }
         throw error;
       }
     }
@@ -222,7 +225,7 @@
     // 止まっていて、クラウドのほうが多い子の記録を、クラウドの記録に入れ替える。入れ替えたら true。
     // 画面が古い記録を持ったままにならないよう、呼ぶ側はトップ画面でだけ呼び、true なら読み込み直す。
     async function takeCloudRecord(userId) {
-      if (!userState(userId).stopped || userState(userId).moved) return false;
+      if (!userState(userId).stopped || userState(userId).moved || userState(userId).closed) return false;
       const before = snapshot(userId);
       if (!before || isPaused(before.profileId)) return false;
       const { displayName } = store.listProfiles().find((item) => item.profileId === before.profileId);
@@ -239,6 +242,12 @@
     function setMoved(userId, moved) {
       const state = userState(userId);
       if (state.moved !== moved) setUserState(userId, { ...state, moved });
+    }
+
+    // MQ-197：利用停止、データの削除、ログイン切れで、いま使えない子。記録は消さず、使えると分かれば元に戻す。
+    function setClosed(userId, closed) {
+      const state = userState(userId);
+      if (state.closed !== closed) setUserState(userId, { ...state, closed });
     }
 
     // 同時に2つ動かさない。動いている間の呼び出しは、終わってから実行する。
@@ -278,15 +287,16 @@
       save: (userId) => exclusive(() => saveUser(userId)),
       takeCloud: (userId) => exclusive(() => takeCloudRecord(userId)),
       setMoved,
+      setClosed,
       status(userId) {
-        const { savedAt, stopped, moved } = userState(userId);
-        return { savedAt, stopped, moved };
+        const { savedAt, stopped, moved, closed } = userState(userId);
+        return { savedAt, stopped, moved, closed };
       },
       hasChanges(userId) {
         const profile = snapshot(userId);
         const state = userState(userId);
         // 止まっている間も「することがある」と答える（比べ直して、多い方で再開するため）。
-        return Boolean(profile) && !isPaused(profile.profileId) && !state.moved && (Boolean(state.stopped) || isDirty(marks(profile), state));
+        return Boolean(profile) && !isPaused(profile.profileId) && !state.moved && !state.closed && (Boolean(state.stopped) || isDirty(marks(profile), state));
       },
 
       // この端末で遊ぶようにする。クラウドに記録があればその続きから、なければ新しい記録を先に控えてから始める。

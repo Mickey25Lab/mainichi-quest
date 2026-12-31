@@ -25,8 +25,10 @@
   };
   const OFFLINE = "通信できませんでした。\nインターネットの接続を確かめて、もう一度お試しください。";
   const profileStore = window.MQProfileStorage.createProfileStorage(window.localStorage);
+  const CLOSED_ACCOUNT = ["account_suspended", "unauthenticated"];
   let account = null;
   let signedOut = false;
+  let blocking = null; // 「遊べません」の画面を出している子。
   let needsReload = false; // 名前や人数が変わったら、閉じるときにアプリを読み直す。
 
   function h(tag, props = {}, ...children) {
@@ -59,6 +61,11 @@
     if (!response.ok) {
       if (response.status === 401) setSignedOut(true);
       if (data.error === "signed_out") linkedUserIds().forEach((userId) => sync.setMoved(userId, true));
+      // MQ-197：利用停止、家庭のデータの削除、ログイン切れ。通信できないときやサーバーの不調では、ここに来ない。
+      // コードの入力（POST session）への返事は、入れたコードの家庭のことなので数えない。
+      if (CLOSED_ACCOUNT.includes(data.error) && !(method === "POST" && path === "session")) {
+        linkedUserIds().forEach((userId) => sync.setClosed(userId, true));
+      }
       throw Object.assign(new Error(data.error), { code: data.error });
     }
     setSignedOut(false);
@@ -68,6 +75,7 @@
 
   // 画面を1枚出す。ボタンの処理中は二重に押せないようにし、失敗は同じ画面に表示する。
   function show(title, build) {
+    blocking = null;
     const error = h("p", { class: "family-error", role: "alert" });
     const card = h("form", { class: "profile-card family-card", noValidate: true });
     let busy = false;
@@ -153,7 +161,9 @@
   // 別の家庭の記録があるか。あれば混ざらないように、新しい登録を進めない。
   function hasOtherRecords() {
     const known = new Set((account?.users ?? []).map((user) => user.id));
-    return hasUnclaimedLegacyRecords() || linkedUserIds().some((userId) => !known.has(userId));
+    const linked = linkedUserIds();
+    // きょうだいの登録が残っていれば同じ家庭。1人だけ登録がなくなった子は、loadAccount がその子だけを止める（MQ-197）。
+    return hasUnclaimedLegacyRecords() || linked.length > 0 && !linked.some((userId) => known.has(userId));
   }
   // 家庭アカウントができる前からの、まだどの子どもとも対応していない記録。
   function unlinkedProfiles() {
@@ -178,6 +188,10 @@
   async function loadAccount() {
     ({ account } = await api("GET", "account"));
     for (const user of account.users) if (linkedProfile(user.id) && user.device !== "here") sync.setMoved(user.id, true);
+    // MQ-197：止められた子と、登録がなくなった子は遊べない。再開された子は、また遊べるようにする。
+    const active = new Set(account.users.filter((user) => user.status === "active").map((user) => user.id));
+    linkedUserIds().forEach((userId) => sync.setClosed(userId, !active.has(userId)));
+    if (blocking && !isBlocked(blocking)) close();
     rememberGenders();
   }
   const canPlayHere = (user) => user.status === "active" && user.device === "here";
@@ -445,15 +459,21 @@
   }
 
   // 新しい端末に移った子の画面。記録は消さず、遊べないことだけを伝える。
-  const isMoved = (userId) => sync.status(userId).moved;
-  function blockMoved() {
+  // 利用停止などで使えない子（closed）も、同じように止める（MQ-197）。
+  const isClosed = (userId) => sync.status(userId).closed;
+  const isBlocked = (userId) => sync.status(userId).moved || isClosed(userId);
+  function blockPlay() {
     const links = readLinks();
     const active = profileStore.getActiveProfileId();
     const userId = linkedUserIds().find((id) => links[id] === active);
-    if (!userId || !isMoved(userId)) return;
-    const others = linkedUserIds().filter((id) => !isMoved(id)).map(linkedProfile);
-    show(`${linkedProfile(userId).displayName}さんは、この端末では遊べません`, ({ button, error }) => [
-      lead("新しい端末に移ったか、ログアウトしたためです。\nこれまでの記録は、この端末にも残っています。"),
+    if (!userId || !isBlocked(userId)) return;
+    const others = linkedUserIds().filter((id) => !isBlocked(id)).map(linkedProfile);
+    const { displayName } = linkedProfile(userId);
+    const closed = isClosed(userId);
+    show(`${displayName}さんは、${closed ? "いま遊べません" : "この端末では遊べません"}`, ({ button, error }) => [
+      lead(closed
+        ? "利用が止まっているか、ログインの期限が切れています。\n続けて使うときは、復旧コードを入力するか、\nお問い合わせください。\nこれまでの記録は、この端末に残っています。"
+        : "新しい端末に移ったか、ログアウトしたためです。\nこれまでの記録は、この端末にも残っています。"),
       ...others.map((profile) => button("main", `${profile.displayName}さんで遊ぶ`, () => {
         profileStore.setActiveProfile(profile.profileId);
         window.location.reload();
@@ -461,6 +481,7 @@
       error,
       others.length ? null : button("sub", "コードを入れて、この端末で遊ぶ", () => otherCode())
     ]);
+    blocking = userId;
   }
 
   function manage() {
@@ -535,7 +556,7 @@
   // 遊んでいる途中では入れ替えない。トップ画面にいるときだけ入れ替え、画面を読み込み直す。
   let takingCloud = false, lastTakeCloud = 0;
   async function takeCloudRecords() {
-    const waiting = linkedUserIds().filter((userId) => sync.status(userId).stopped && !isMoved(userId));
+    const waiting = linkedUserIds().filter((userId) => sync.status(userId).stopped && !isBlocked(userId));
     if (takingCloud || signedOut || !waiting.length || Date.now() - lastTakeCloud < 60_000) return;
     takingCloud = true;
     lastTakeCloud = Date.now();
@@ -560,13 +581,13 @@
     };
     window.setInterval(() => { if (Date.now() - lastSent >= 60_000) saveChanges(); }, 15_000);
     // 遊んでいる途中では止めず、トップ画面に戻ったときに伝える。
-    window.setInterval(() => { if (atTop()) { blockMoved(); takeCloudRecords(); } }, 1_000);
+    window.setInterval(() => { if (atTop()) { blockPlay(); takeCloudRecords(); } }, 1_000);
     window.addEventListener("online", saveChanges);
     document.addEventListener("visibilitychange", async () => {
       await saveChanges();
       if (document.visibilityState === "visible" && !signedOut) loadAccount().catch(() => {});
     });
-    if (atTop()) blockMoved();
+    if (atTop()) blockPlay();
     try {
       await loadAccount();
     } catch { return; } // 通信できなくても、そのまま遊べる。
