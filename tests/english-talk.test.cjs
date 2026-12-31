@@ -120,16 +120,25 @@ test("the child is told to answer by voice twice, and by the same chime every ti
   assert.equal(at("talk/your-turn") - at("english/how-are-you"), 1000 + 800, "from the third question, only the chime");
 });
 
-test("the boy's mouth moves while the child imitates and answers", () => {
-  const h = harness(), screen = h.get("english-talk-screen"), step = clip => { h.until(clip); h.run(1000); };
-  const talking = selector => screen.querySelectorAll(selector).map(x => x.querySelector(".et-boy").classList.contains("is-talking"));
+test("the boy's mouth moves while the child speaks, and rests before and after so it never flaps without a break", () => {
+  const h = harness(), screen = h.get("english-talk-screen"), faces = [];
+  // 本物の画面と同じく、.et-face には男の子の顔も含まれる。
+  const mouth = selector => { const face = screen.querySelectorAll(selector)[0].querySelector(".et-boy"); faces.push(face); return () => face.classList.contains("is-talking"); };
+  const practice = mouth(".et-answer"), talk = mouth(".et-who.et-right");
+  screen.querySelectorAll(".et-face").push(...faces);
+  const times = (moving, ms) => { const list = [[0, moving()]]; for (let t = 100; t <= ms; t += 100) { h.run(100); if (moving() !== list.at(-1)[1]) list.push([t, moving()]); } return list; };
   h.begin(); h.run(5100);
-  step("english/hello-boy");
-  assert.deepEqual([h.get("english-talk-cue").hidden, talking(".et-answer")[0]], [false, true], "practice");
-  h.until("talk/n-answer");
-  for (const list of [".et-answer", ".et-who.et-right"]) screen.querySelectorAll(list).forEach(x => x.querySelector(".et-boy").classList.remove("is-talking"));
-  h.until("talk/your-turn");
-  assert.equal(talking(".et-who.et-right")[0], true, "answering");
+  h.until("english/hello-boy");
+  // 声1.0秒 → 閉じる0.5 → 動く1.8 → 閉じる0.2＋0.3 → 次の声
+  const turn = [[0, true], [1000, false], [1500, true], [3300, false], [3800, true]];
+  assert.deepEqual(times(practice, 4000), turn, "practice");
+  h.until("talk/n-answer"); h.until("talk/your-turn");
+  assert.deepEqual(times(talk, 4000), [[0, false], [500, true], [3800, false], [4000, true]], "answering");
+  assert.deepEqual(times(talk, 4000), turn.slice(0, 4), "imitating the right answer");
+  // 口が動く前に止めたら、止まっている間に動き出さない。
+  h.until("talk/your-turn"); h.run(100);
+  h.listeners.blur(); h.run(5000);
+  assert.equal(talk(), false);
 });
 
 test("leaving during the child's turn stops it, and つづける gives the chime and the whole turn again", () => {

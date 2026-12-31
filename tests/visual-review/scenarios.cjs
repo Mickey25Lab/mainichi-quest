@@ -937,6 +937,7 @@ module.exports = [
     if(!await page.locator("#english-talk-screen").count()){await snap("not-available","unavailable");return;}
     await page.addInitScript(()=>{const wait=window.setTimeout;
       window.setTimeout=(fn,ms,...rest)=>{
+        if(ms===1800||ms===3300)return 0; // 口は開いたまま撮る
         if(ms===2500||ms===4000){
           const label=document.querySelector("#english-talk-cue-label").textContent;
           if(window.reviewStop===label){window.reviewStopped=label;window.reviewNext=fn;return 0;}
@@ -969,7 +970,7 @@ module.exports = [
       if(name)await snap(name);
     };
     // 子どもの番は、男の子の口が動いている（MQ-194）。
-    const speaking=async()=>{if(!await page.locator(".et-boy.is-talking").count())throw Error("the boy's mouth is still during the child's turn");};
+    const speaking=async()=>{await page.locator(".et-boy.is-talking").first().waitFor({timeout:5000});};
     const begin=async()=>{await page.evaluate(()=>{window.reviewStop="english/hello";});await page.locator("#english-talk-start").click();
       await page.waitForFunction(()=>window.reviewStopped==="english/hello");};
     const choose=async(card,name)=>{

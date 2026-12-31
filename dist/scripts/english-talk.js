@@ -45,6 +45,9 @@
   // 子どもは日本語やほめ言葉もすぐまねする。言い終わるまで次の声を待つため、直前の声と同じ長さに、まね始めるまでの0.7秒を足す（Kimi決定、2026-12-31）。
   const mimicMs = 700, longestVoiceMs = 3000;
 
+  // 子どもの番の口は、始めの0.5秒と終わりの0.2秒は閉じる。次の声までの0.3秒と合わせ、お手本の声の前後に0.5秒ずつ止まる（Kimi決定、2026-12-31）。
+  const mouthRest = { before:500, after:200 };
+
   /* ---- 音と場面の並び ---- */
   // kind：teacher＝先生の英語、boy＝男の子の英語、teacher-ja／boy-ja＝日本語、child＝子どもの番、gap＝間。on は光らせる場所。
   const teacher = (q, on, more) => ({ kind:"teacher", clip:"english/" + q.id, text:q.en, on, ...more });
@@ -95,11 +98,12 @@
   const length = steps => steps.reduce((sum, step) => sum + (step.clip ? voiceMs : step.ms), 0);
 
   /* ---- 進行 ---- */
-  let run = null, timer = 0, autoTimer = 0, wakeLock = null, lastPraise = null, lastFriend = null;
+  let run = null, timer = 0, autoTimer = 0, mouthTimer = 0, wakeLock = null, lastPraise = null, lastFriend = null;
   function silence() {
     window.clearTimeout(timer);
     window.clearTimeout(autoTimer);
-    timer = autoTimer = 0;
+    window.clearTimeout(mouthTimer);
+    timer = autoTimer = mouthTimer = 0;
     window.MQEnglishVoice.stop();
   }
   function later(fn, ms) {
@@ -319,12 +323,18 @@
       if (isAnswer) node.classList.toggle("is-dim", practicing && !hit);
     });
     if (step?.others) all(".et-answer.is-mine").forEach(node => node.classList.add("is-spent"));
+    window.clearTimeout(mouthTimer);
     all(".et-face").forEach(node => node.classList.remove("is-talking"));
     if (kind === "teacher" || kind === "teacher-ja") all(".et-teacher").forEach(node => node.classList.add("is-talking"));
     // 子どもの番も、男の子の口を動かす。止まっていると、子どもも黙ってしまうため（Kimi決定、2026-12-31）。
     if (["boy", "boy-ja", "child"].includes(kind)) {
       const place = talk ? all(".et-who.et-right")[0] || all(".et-option.is-lit")[0] : all(".et-answer")[step.on];
-      place?.querySelector(".et-boy")?.classList.add("is-talking");
+      const mouth = place?.querySelector(".et-boy")?.classList;
+      if (kind !== "child") mouth?.add("is-talking");
+      else mouthTimer = window.setTimeout(() => {
+        mouth?.add("is-talking");
+        mouthTimer = window.setTimeout(() => mouth?.remove("is-talking"), step.ms - mouthRest.before - mouthRest.after);
+      }, mouthRest.before);
     }
     const cue = get("english-talk-cue"), turn = kind === "child";
     cue.hidden = !turn;
