@@ -7,14 +7,16 @@
   "use strict";
   const powerUpLevel = 5, maxLevel = 50, baseAmount = 20;
   const keepHtml = "いますぐ つかわずに レベルが あがるまで<br>とっておくのも いいかもしれないよ！";
+  // ヒントの文。左に電球を付けて、字を読む前にヒントだと分かるようにする。
+  const tipHtml = (text) => `<i class="capsule-tip"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="is-shine" d="M32 2v7M9.5 11.500l5 5M54.500 11.500l-5 5M1.500 33h7M55.500 33h7"/><path class="is-bulb" d="M32 13a18 18 0 0 0-11 32.300c2.200 1.800 3 3.700 3 5.700h16c0-2 .8-3.900 3-5.700A18 18 0 0 0 32 13z"/><path class="is-base" d="M25 55h14M28 60h8"/></svg>${text}</i>`;
   // 使った時のプレイヤーのレベルで決まる。レベル4までは20、レベル5からレベルの5倍。
   function amount(level) { return level >= powerUpLevel ? level * 5 : baseAmount; }
   // 「アイテム」の説明の2行目から。
   function ruleHtml(level) {
-    if (level < powerUpLevel) return `レベル${powerUpLevel}に なると、カプセルが パワーアップするよ！`;
+    if (level < powerUpLevel) return tipHtml(`レベル${powerUpLevel}に なると、カプセルが パワーアップするよ！`);
     const rule = `<span>きみの レベル ${level}の 5ばい　${level} × 5 ＝ ${amount(level)}</span>`;
     return rule + (level < maxLevel
-      ? "レベルが あがると、もっと ふえるよ！<br>" + keepHtml
+      ? tipHtml("レベルが あがると、もっと ふえるよ！<br>" + keepHtml)
       : "いちばん つよい カプセルだよ！");
   }
   // グラフに並べる4つのレベル。今、次、その次と、その先のきりのよい10ごとのレベル。レベル47からは最後の4つ。
@@ -32,7 +34,7 @@
         <p>レベル × 5（レベルの すうじの 5ばい）の<br>エネルギーが たまるよ！</p></div>` },
       { button:"わかった！", html:`<h2 id="capsule-news-title">レベルが あがると <b>カプセルも つよくなる！</b></h2><div class="capsule-news-panel">
         <p class="capsule-news-caption">カプセル 1こで たまる エネルギー</p><div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${((amount(each) - low) / (top - low) * 6.6 + 6.2).toFixed(1)}em"><b>${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
-        <p>${level < maxLevel ? keepHtml : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
+        <p>${level < maxLevel ? tipHtml(keepHtml) : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
     ];
   }
   // 使った時の動き。カプセルが下の箱（from）から乗り物のカードへ飛び、光がはじけて「+70」が出る。

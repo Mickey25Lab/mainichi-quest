@@ -4917,12 +4917,12 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-panel p{font-size:39px;line-height:1.42}
 .collection-item-panel .collection-item-effect{font-size:46px;white-space:nowrap}
 .collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
-.collection-item-panel .collection-item-rule{color:#bfe9ff}
-.collection-item-rule span{display:block;margin-bottom:22px;color:#fff}
+.collection-item-panel .collection-item-rule{margin-bottom:6px;color:#bfe9ff;line-height:1.62}
+.collection-item-rule span{display:block;margin-bottom:20px;color:#fff;line-height:1.42}
 .collection-item-rule span::after{content:"";display:block;width:940px;height:5px;margin:24px auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,#56dcff 22%,#eafcff 50%,#56dcff 78%,transparent);filter:drop-shadow(0 0 5px #56dcff) drop-shadow(0 0 14px #27bbff)}
 .collection-item-panel p:empty{display:none}
 .collection-stage .collection-item-toast{width:max-content;max-width:94%;box-sizing:border-box;padding:30px 48px;font-size:50px;line-height:1.4}
-.collection-item-panel button{padding:16px 60px;font-size:46px}
+.collection-item-panel button{padding:9px 60px;font-size:46px;line-height:1.3}
 .collection-item-dialog .collection-capsule-intro{width:1000px;padding:60px 70px}
 .collection-item-dialog .collection-capsule-intro h2{margin:0;font-size:60px;white-space:nowrap}
 .collection-item-dialog .collection-capsule-intro p{margin:0;font-size:50px;line-height:1.4}
@@ -7457,6 +7457,14 @@ html.mq-viewport-landscape-pinned body {
 @keyframes capsule-charge-burst{0%{transform:scale(.3);opacity:1}40%{opacity:1}100%{transform:scale(1.3);opacity:0}}
 @keyframes capsule-charge-spark{0%{transform:rotate(var(--turn)) translateX(calc(var(--u)*10));opacity:1}70%{opacity:1}100%{transform:rotate(var(--turn)) translateX(calc(var(--u)*95)) scale(.3);opacity:0}}
 @keyframes capsule-charge-number{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}12%{transform:translate(-50%,-50%) scale(1.35);opacity:1}20%,62%{transform:translate(-50%,-50%) scale(1);opacity:1}80%,100%{transform:translate(-50%,-110%);opacity:0}}
+/* Hint: the text stays centered and the light bulb hangs on its left. */
+.capsule-tip{position:relative;display:inline-block;font-style:normal}
+.capsule-tip svg{position:absolute;right:100%;top:50%;width:2.1em;height:2.1em;margin-right:.45em;transform:translateY(-50%);fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.capsule-tip .is-shine{stroke:#ffb400}
+.capsule-tip .is-bulb{fill:#ffdf3d;stroke:#e08a00;stroke-width:3}
+.capsule-tip .is-base{stroke:#7d8ea6}
+.collection-item-rule .capsule-tip svg{filter:drop-shadow(0 0 10px #ffd84d99)}
+.collection-item-rule .is-base{stroke:#c9dcf2}
 
 /* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
 :root { --mq-styles-complete:1; }
