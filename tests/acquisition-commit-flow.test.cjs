@@ -177,9 +177,9 @@ test("when saving fails the finished round is kept, and a retry stores each rewa
     await finish(flow, "commitRewardProgressWithPoints");
     assert.match(flow.errors.splice(0).join(), /storage unavailable/);
     assert.deepEqual(flow.onDisk(), atStart, "no history or time energy without the progress it belongs to");
-    assert.notEqual(flow.state.phase, "result");
+    assert.equal(flow.state.phase, "result", "MQ-174: the child still gets the result");
     flow.heal();
-    flow.get("finishRound")();
+    flow.get("endToModeSelect")();
     assert.deepEqual(untimed(flow.onDisk()), untimed(complete));
   });
   // The last write fails after the progress and the history are stored: the retry doubles nothing.
@@ -188,9 +188,10 @@ test("when saving fails the finished round is kept, and a retry stores each rewa
     assert.match(flow.errors.splice(0).join(), /storage unavailable/);
     assert.deepEqual([flow.onDisk().progress[0], flow.onDisk().history.length, flow.onDisk().timeEnergy], [friendVehicle(3), 1, 0]);
     flow.heal();
-    flow.get("finishRound")();
+    flow.get("endToModeSelect")();
     assert.deepEqual(untimed(flow.onDisk()), untimed(complete));
     flow.get("commitRoundTransaction")();
+    flow.get("endToModeSelect")();
     assert.deepEqual(untimed(flow.onDisk()), untimed(complete), "a committed round is not committed again");
   });
   // Only the history cannot be written: the reward itself is still stored.

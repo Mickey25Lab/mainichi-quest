@@ -71,7 +71,7 @@ function makeSound({ resume = "ok", loads = "auto", initialState = "running", se
 
 // What showScreen does besides choosing the music belongs to other tests.
 const besideTheMusic = ["endQuestStart", "closeCharacterInfo", "stopResultTimer", "closeFusionLabVisit", "setRewardScreenInputLock", "cancelCollectionDrag", "clearRewardCurtain",
-  "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "checkIdleBgmTimeout", "gameInitialized",
+  "prepareLevelCelebration", "openPendingLevelCelebration", "recordVisualDiagnostic", "saveFailureNotice", "saveFailureCalmScreens", "retryUnsavedRound", "checkIdleBgmTimeout", "gameInitialized",
   "recordBgmDiagnostic", "setAdminActionStatus", "preloadImage", "loadModeSelectFonts", "preloadStartSound", "loadDeferredScreenImages", "readAheadQuestionBackgrounds", "loadCharacterInfoEntries", "recordVisualError", "collectionPlayer"];
 
 // options: resume, loads, initialState, seconds (see makeSound), store (saved text), entries (more names whose real code runs),

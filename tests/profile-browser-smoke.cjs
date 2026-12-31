@@ -309,6 +309,77 @@ test("a save that fails during play is announced once, after the child leaves th
   assert.deepEqual(errors, []);
 });
 
+// MQ-174：最後の問題に答えたところで保存領域がいっぱいになっても、結果の画面まで進み、保存できるようになったら1回だけ保存する。
+test("a full device at the end of a round still shows the result, and the round is stored once when saving works again", async (t) => {
+  const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  await createInitialProfile(page, "あおい");
+  // どの乗り物も「なかよし」で、1問につきエネルギーが3ふえる。
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage);
+    store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:3, energy:10, masterMedal:false })));
+    store.setLevelAcknowledged(50); // レベルアップの画面は、このテストの対象ではない。
+  });
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });
+  await page.evaluate(() => {
+    const originalSet = Storage.prototype.setItem;
+    window.deviceFull = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (window.deviceFull && key === "warizan-robot:profiles-v1") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      return originalSet.call(this, key, value);
+    };
+  });
+  const stored = () => page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), progress = store.getRewardProgress();
+    return { energy:progress.reduce((sum, entry) => sum + entry.energy - 10, 0), counts:store.getDailyMission().completedCounts, bestTime:store.getBestTime() !== null };
+  });
+  const nothing = { energy:0, counts:{}, bestTime:false }, once = { energy:30, counts:{ counting1:1 }, bestTime:true };
+  const notice = page.locator("#save-failure-notice");
+
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-counting-1").click();
+  await page.locator("#play-screen.active").waitFor();
+  for (let question = 1; question <= 10; question += 1) {
+    await page.waitForFunction((number) => document.getElementById("progress-count").textContent.replace(/\s/g, "") === `${number}/10`, question, { timeout: 20000 });
+    if (question === 10) await page.evaluate(() => { window.deviceFull = true; });
+    await page.locator(`.counting-key[data-counting-number="${await page.locator("#counting-dots .counting-dot").count()}"]`).click();
+  }
+  await page.locator("#result-screen.active").waitFor({ timeout: 20000 });
+  assert.equal((await page.locator("#result-correct-count").textContent()).trim(), "10 / 10");
+  assert.equal(await notice.isVisible(), false, "結果の画面では、まだ知らせない");
+  assert.deepEqual(await stored(), nothing);
+
+  // コレクションを見てからモード選択へ戻る、ふつうの道。
+  await page.locator("#collection-button").click();
+  await page.locator("#collection-screen.active").waitFor({ timeout: 30000 });
+  await page.locator("#collection-exit").click();
+  await page.locator("#collection-exit-yes").click();
+  await page.locator("#mode-select-screen.active").waitFor();
+  await notice.waitFor({ state: "visible" });
+  assert.match(await notice.innerText(), /端末の空き容量が足りず/);
+  await page.getByRole("button", { name: "わかった" }).click();
+  await notice.waitFor({ state: "hidden" });
+  assert.deepEqual(await stored(), nothing, "まだいっぱいの間は、何も保存されない");
+
+  // 空きができたら、次にトップ画面へ戻ったときに保存する。何度行き来しても増えない。
+  await page.evaluate(() => { window.deviceFull = false; });
+  for (let visit = 0; visit < 2; visit += 1) {
+    await page.locator("#mode-select-back").click();
+    await page.locator("#start-screen.active").waitFor();
+    assert.deepEqual(await stored(), once);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+  }
+  assert.equal(await notice.isVisible(), false);
+  await page.reload();
+  assert.deepEqual(await stored(), once, "開き直しても、1回分のまま");
+  assert.deepEqual(errors, []);
+});
+
 test("unfinished acquisition is not persisted and QA preset does not add history", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}) });
   t.after(() => browser.close());
