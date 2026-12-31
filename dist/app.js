@@ -10350,9 +10350,10 @@
   });
   $("parent-pin-cancel").addEventListener("click", closeParentPin);
   $("parent-settings-close").addEventListener("click", closeParentSettings);
-  $("parent-settings-cancel").addEventListener("click", closeParentSettings);
+  // The same two buttons are at the top and at the bottom of the settings.
+  document.querySelectorAll(".parent-settings-cancel").forEach((button) => button.addEventListener("click", closeParentSettings));
   $("parent-all-modes-off").addEventListener("click", setAllParentTargetsToZero);
-  $("parent-settings-save").addEventListener("click", saveParentSettings);
+  document.querySelectorAll(".parent-settings-save").forEach((button) => button.addEventListener("click", saveParentSettings));
   $("admin-pin-form").addEventListener("submit", (event) => event.preventDefault());
   document.querySelectorAll("[data-admin-pin-digit]").forEach((button) => button.addEventListener("click", () => appendAdminPinDigit(button.dataset.adminPinDigit)));
   $("admin-pin-clear").addEventListener("click", () => {

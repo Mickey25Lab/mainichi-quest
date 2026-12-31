@@ -416,13 +416,20 @@ html.mq-viewport-landscape-pinned body {
   font-size:13px;
   font-weight:700;
 }
-.parent-settings-actions {
+.parent-settings-actions,
+.parent-settings-quick-actions {
   display:flex;
   justify-content:center;
   gap:14px;
   margin-top:16px;
 }
-.profile-card .parent-settings-actions button {
+/* What a parent uses most, reachable without scrolling. */
+.parent-settings-quick { margin-bottom:20px; }
+.parent-settings-quick .parent-all-modes-off { margin:0; max-width:none; }
+.parent-settings-quick #parent-collection-reset-status { margin:0; color:#168650; font-weight:800; }
+.parent-settings-quick #parent-collection-reset-status:not(:empty) { margin-top:10px; }
+.profile-card .parent-settings-actions button,
+.profile-card .parent-settings-quick-actions button {
   min-width:220px;
   min-height:52px;
   font-size:17px;
@@ -439,7 +446,8 @@ html.mq-viewport-landscape-pinned body {
   background:linear-gradient(#2c95ed,#167bd6);
   box-shadow:0 4px 0 #0c5da5,0 8px 18px rgba(22,123,214,.2);
 }
-.profile-card .parent-settings-actions button:active { transform:translateY(3px); }
+.profile-card .parent-settings-actions button:active,
+.profile-card .parent-settings-quick-actions button:active { transform:translateY(3px); }
 @media (max-width: 840px) {
   .parent-settings-table-head,
   .parent-mode-row {

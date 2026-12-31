@@ -550,6 +550,27 @@ module.exports = [
     for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
     await page.locator("#parent-settings-overlay").waitFor();
     await snap("parent-top");
+    // The collection button and both ways out are usable without scrolling, and work.
+    await page.locator("#parent-reenable-collection").click();
+    const quick=page.locator(".parent-settings-quick-actions");
+    const low=await quick.evaluate(row=>row.getBoundingClientRect().bottom>document.querySelector(".parent-settings-card").getBoundingClientRect().bottom);
+    if(low)throw Error("The top buttons need scrolling");
+    await snap("parent-collection-done");
+    const target=()=>page.evaluate(()=>{const store=window.MQProfileStorage.createProfileStorage(localStorage);return store.getProfileLearningSettings(store.getActiveProfileId()).dailyTargetCounts.numbercards;});
+    const plus=page.locator('.parent-mode-row[data-mode="numbercards"] .parent-target-control button').last();
+    const before=await target();
+    for(const [exit,saved] of [["cancel",false],["save",true]]){
+      if(!await page.locator("#parent-settings-overlay").isVisible()){
+        await page.locator("#parent-settings-button").click();
+        for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+      }
+      await plus.click();
+      await quick.locator(".parent-settings-"+exit).click();
+      await page.locator("#parent-settings-overlay").waitFor({state:"hidden"});
+      if((await target()!==before)!==saved)throw Error(exit+": wrong target "+await target());
+    }
+    await page.locator("#parent-settings-button").click();
+    for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
     await page.locator("#parent-settings-save").scrollIntoViewIfNeeded();
     await snap("parent-bottom");
     await page.locator("#parent-settings-close").click();
