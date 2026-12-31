@@ -158,8 +158,11 @@
     say(delay, wait => repeat(wait, count), () => { round.done = count; renderDots(); showGuide(true); }, {}, () => {
       childTurn(true);
       later(() => {
-        if (count < round.repeats) repeat(0, count + 1);
-        else if (++round.index < round.words.length) showWord();
+        if (count < round.repeats) { repeat(0, count + 1); return; }
+        // MQ-109：まねした言葉と回数。
+        lesson.log?.note({ problem:round.words[round.index].word, answer:count, outcome:"p" });
+        lesson.log?.mark();
+        if (++round.index < round.words.length) showWord();
         else finishRound();
       }, imitateMs);
     });
@@ -187,6 +190,7 @@
     round = { words, step, onFinish, index:0, done:0, repeats:0, state:"playing", images:lesson.images };
     prepareVoice(words);
     keepAwake(true);
+    lesson.log?.mark();
     showWord(wakeMs);
   }
   function offerTest() {
@@ -210,9 +214,11 @@
     const mine = lesson, { testFirst } = mine.plan;
     mine.stage = "test";
     const ready = window.MQDolchTest.start({
-      part:mine.part, profileId:mine.profileId, day:mine.record ? mine.today : undefined, record:mine.record, testFirst, leadMs:wait,
+      part:mine.part, profileId:mine.profileId, day:mine.record ? mine.today : undefined, record:mine.record, testFirst, leadMs:wait, log:mine.log,
       onResult(run) {
         mine.missed = missedWords(run);
+        // 英語と意味を合わせた、1回で正解した数。
+        mine.result = { correct:run.english + run.meaning, total:mine.words.length * 2, seconds:run.seconds };
         const days = clearedDays(mine.record ? window.MQDolchTest.readHistory(mine.profileId, mine.part) : { runs:[] }, run);
         if (days === 2) updateLesson(saved => { const key = testFirst ? "graduatedOn" : "testFirstOn"; saved[key] = saved[key] || mine.today; });
         const graduated = testFirst && (days === 2 || (mine.record && isGraduated(mine.profileId, mine.part)));
@@ -245,9 +251,9 @@
   function complete() {
     updateLesson(saved => { saved.rounds++; });
     window.MQEnglishVoice.keepOpen(false);
-    const { onComplete } = lesson;
+    const { onComplete, result } = lesson;
     lesson = null;
-    onComplete();
+    onComplete(result);
   }
   function quit() {
     if (!lesson) return;
@@ -287,7 +293,7 @@
   }
   // sample は確認用の進み具合（{ rounds, testFirstOn }）。指定すると記録を残さない。
   // show(id) は画面の切り替え。開始は begin() まで待ち、背景と絵がそろってから声を出す。
-  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, sample = null, onJump = null }) {
+  function start({ part = "part1", profileId, today, show, onComplete, onQuit, onQuitRequest, sample = null, onJump = null, log = null }) {
     silence();
     round = null;
     const words = window.MQPhonicsWords.shuffle(vocabularyFor(part));
@@ -299,7 +305,7 @@
       image.src = "./assets/ui/phonics-words/" + word.toLowerCase() + ".svg";
       return [word, image];
     }));
-    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, onJump, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
+    lesson = { part, profileId:String(profileId), today, show, onComplete, onQuit, onQuitRequest, onJump, log, record, words, images, missed:[], stage:"imitate", plan:plan(history) };
     prepareVoice(words);
     window.MQEnglishVoice.keepOpen(true);
     return prepareArtwork(words);

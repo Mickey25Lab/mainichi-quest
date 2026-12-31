@@ -56,7 +56,8 @@ function loadPlayPanel({ real = [], spies = [], spyResult = () => undefined, glo
   const styles = [];
   return loadFlowRuntime({
     ...options,
-    real:[...namesReachedFrom([...playPanelEntries, ...real], allSpies, playPanelWiring.flatMap((name) => startupStatementsUsing(name))), ...real],
+    // profileStore is the stand-in store, never the app's own.
+    real:[...namesReachedFrom([...playPanelEntries, ...real], [...allSpies, "profileStore"], playPanelWiring.flatMap((name) => startupStatementsUsing(name))), ...real],
     spies:allSpies,
     // What a key press and つぎへ do is wired by app.js itself at startup.
     startup:[...playPanelWiring, ...startup],
