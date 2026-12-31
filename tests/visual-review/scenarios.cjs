@@ -23,7 +23,7 @@ module.exports = [
     await start(page,url);
     await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
     if (!await page.evaluate(() => Boolean(window.MQFriendNews))) { await snap("not-available"); return; } // 変更前の版
-    const cases = {one:["はると"], two:["クリスティナ","アレクサンダ"], three:["はると","ゆい","そうた"], four:["クリスティナ","アレクサンダ","カトリーナ","けんたろう"], kanji:["陽翔","結衣","Christopher1","WWWWWWWWWWWW"], "one-wide":["WWWWWWWWWWWW"]};
+    const cases = {one:["はると"], two:["クリスティナ","アレクサンダ"], three:["はると","ゆい","そうた"], four:["クリスティナ","アレクサンダ","カトリーナ","けんたろう"], "four-of-six":["はると","ゆい","そうた","めい"], kanji:["陽翔","結衣","Christopher1","WWWWWWWWWWWW"], "one-wide":["WWWWWWWWWWWW"]};
     for (const [name,nicknames] of Object.entries(cases)) {
       const result = await page.evaluate(async ([nicknames,more]) => {
         const bubble = document.getElementById("level-up-notice"), avatar = document.getElementById("top-player-avatar");
@@ -33,7 +33,7 @@ module.exports = [
         window.MQLevelUpNotice.place(bubble, avatar);
         window.MQLevelUpNotice.fit(bubble);
         const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
-        view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, more ? () => {} : null);
+        view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onNext:more ? () => {} : null, onClose() {}});
         await document.fonts.load('400 35px "Mique Friend News"');
         await Promise.all([...document.querySelectorAll(".friend-news img")].map(image => image.decode()));
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -50,7 +50,7 @@ module.exports = [
           aboveButtons:box.bottom+6*scale<rect("#start-button").top,
           whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
           inside:document.querySelector(".friend-news-box").scrollWidth<=document.querySelector(".friend-news-box").clientWidth};
-      }, [nicknames,nicknames.length===4]);
+      }, [nicknames,name==="four-of-six"]);
       if (Object.values(result).includes(false)) throw Error(name+": "+JSON.stringify(result));
       await snap(name);
     }

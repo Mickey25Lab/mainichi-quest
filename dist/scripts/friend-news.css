@@ -46,7 +46,13 @@
 .is-many .friend-news-face { width:64px; height:64px; border-width:3px; }
 .is-many .friend-news-message { font-size:33px; }
 /* 続きがあるとき：合体研究所の博士のせりふと同じ、下向きの矢印。帯のどこを押してもよい。 */
-button.friend-news-box { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
-button.friend-news-box::after { content:""; position:absolute; right:34px; bottom:20px; border:solid transparent; border-width:24px 17px 0; border-top-color:#ff7a00; animation:friend-news-next .5s infinite alternate; }
+.friend-news button { position:absolute; margin:0; padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+.friend-news .friend-news-next { inset:0; border-radius:46px; }
+.friend-news-next::after { content:""; position:absolute; right:34px; bottom:20px; border:solid transparent; border-width:24px 17px 0; border-top-color:#ff7a00; animation:friend-news-next .5s infinite alternate; }
 @keyframes friend-news-next { to { transform:translateY(7px); } }
-@media (prefers-reduced-motion:reduce) { .friend-news,button.friend-news-box::after { animation:none; } }
+/* ×は右上の角に。名前と重ならないように、角に半分かける。色はアプリのほかの×と同じ赤。押せる範囲は見た目より広い。 */
+.friend-news .friend-news-close { right:-34px; top:-34px; width:84px; height:84px; }
+.friend-news-close::before { content:""; position:absolute; inset:14px; box-sizing:border-box; border:5px solid #fff; border-radius:50%; background:#e23b32; box-shadow:0 3px 8px rgba(9,19,61,.5); }
+.friend-news-close::after { content:""; position:absolute; inset:29px; background:linear-gradient(45deg,transparent 41%,#fff 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,#fff 41% 59%,transparent 59%); }
+.friend-news.is-still { animation:none; }
+@media (prefers-reduced-motion:reduce) { .friend-news,.friend-news-next::after { animation:none; } }

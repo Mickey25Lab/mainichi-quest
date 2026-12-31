@@ -561,7 +561,8 @@
   function showFriendNews() {
     const profileId = profileStore.getActiveProfileId();
     const userId = linkedUserIds().find((id) => readLinks()[id] === profileId);
-    const visible = atTop() && document.visibilityState === "visible" && document.getElementById("startup-loader").hidden;
+    if (document.visibilityState !== "visible") return; // 画面が消えている間は、そのまま待つ。
+    const visible = atTop() && document.getElementById("startup-loader").hidden;
     friendNews.tick(visible && !signedOut && userId && !isBlocked(userId) ? userId : null);
   }
 

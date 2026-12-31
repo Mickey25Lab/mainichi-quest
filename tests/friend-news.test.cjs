@@ -12,7 +12,7 @@ function setup({ days = {} } = {}) {
   const create = () => createFriendNews({
     storage: s.storage, now: () => s.time, questClearDay: (id) => s.days[id] ?? null, recorder: { recordSaveFailure: () => { s.failures += 1; } },
     api: async (method, path, body) => { s.calls.push([method, path, body?.day]); if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail }); return { news: s.news }; },
-    view: { show: (group, next) => { s.visible = group; s.next = next; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
+    view: { show: (group, { onNext, onClose }) => { s.visible = group; s.next = onNext; s.close = onClose; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
   });
   let app = create();
   s.report = (...ids) => app.report(ids);
@@ -37,26 +37,22 @@ test("終わった日を1回だけ送る。通信できなければ、あとで�
   assert.equal(s.calls.length, 3);
 });
 
-test("トップ画面でだけ出し、10秒で消え、同じお知らせは二度と出ない", async () => {
+test("トップ画面でだけ出し、いる間は出したまま。離れたら消え、見た分は二度と出ない", async () => {
   const s = setup();
   s.news = [item("はると"), item("ゆい"), item("そうた", "yesterday")];
   await s.run(null, 100);
   assert.deepEqual([s.calls.length, s.shown.length], [0, 0]);
   await s.run("a", 2);
   assert.equal(s.visible.day, "today");
-  await s.run("a", 5);
   s.next(); // 矢印を押すと、続けて、きのうの分
   assert.equal(s.next, null);
-  await s.run("a", 9);
+  await s.run("a", 600);
   assert.equal(s.visible.day, "yesterday");
-  await s.run("a", 2);
+  await s.run(null, 1);
   assert.equal(s.visible, null);
-  assert.deepEqual(s.shown, ["today:はると,ゆい", "yesterday:そうた"]);
-  await s.run("a", 200);
-  assert.deepEqual([s.shown.length, s.visible], [2, null]);
   s.restart();
-  await s.run("a", 5);
-  assert.equal(s.shown.length, 2);
+  await s.run("a", 100);
+  assert.deepEqual([s.shown, s.visible], [["today:はると,ゆい", "yesterday:そうた"], null]);
   s.news.push(item("めい"));
   await s.run("a", 60);
   assert.equal(s.shown.at(-1), "today:めい");
@@ -104,11 +100,40 @@ test("4人ずつに区切り、きょうの分を先に出す", () => {
   assert.deepEqual(pagesOf(news).map(({ day, people }) => [day, people.map((person) => person.nickname).join("")]), [["today", "1234"], ["today", "5"], ["yesterday", "6"]]);
 });
 
-test("続きの矢印を押さなければ、10秒で消える。見ていない人だけ、あとでまた出る", async () => {
+test("矢印は続きがあるときだけ。押さずに離れたら、見ていない人だけ次に出る", async () => {
+  const s = setup();
+  s.news = ["1", "2", "3", "4"].map((name) => item(name));
+  await s.run("a", 3);
+  assert.equal(s.next, null);
+  s.news.push(item("5")); // 出している間に、5人目が終わった
+  await s.run("a", 60);
+  assert.deepEqual(s.visible.people.map((person) => person.nickname), ["1", "2", "3", "4"]);
+  assert.ok(s.next);
+  await s.run(null, 20);
+  await s.run("a", 2);
+  assert.equal(s.shown.at(-1), "today:5");
+  assert.equal(s.next, null);
+});
+
+test("×を押したら消え、続きの人の分も、もう出ない。新しく終わった人は出る", async () => {
   const s = setup();
   s.news = ["1", "2", "3", "4", "5"].map((name) => item(name));
-  await s.run("a", 12);
-  assert.deepEqual([s.shown, s.visible], [["today:1,2,3,4"], null]);
-  await s.run("a", 55);
-  assert.deepEqual(s.shown, ["today:1,2,3,4", "today:5"]);
+  await s.run("a", 3);
+  s.close();
+  assert.equal(s.visible, null);
+  await s.run("a", 200);
+  assert.equal(s.shown.length, 1);
+  s.news.push(item("6"));
+  await s.run("a", 60);
+  assert.equal(s.shown.at(-1), "today:6");
+});
+
+test("出したまま日付が変わったら、「きょう」の帯は消す", async () => {
+  const s = setup();
+  s.time = Date.parse("2027-01-20T14:59:30Z"); // 日本時間 23:59:30
+  s.news = [item("はると")];
+  await s.run("a", 20);
+  assert.ok(s.visible);
+  await s.run("a", 20);
+  assert.equal(s.visible, null);
 });

@@ -11,7 +11,7 @@
   const STATE_KEY = (typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys).key.friendNews;
   const CHECK_EVERY = 60_000; // トップ画面にいる間、新しいお知らせを確かめる間隔
   const RETURN_AFTER = 10_000; // トップ画面に戻ったときは、前の確認からこれだけたっていれば、すぐに確かめる
-  const SHOW_FOR = 10_000;
+  const japanDay = (time) => new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
   const PER_PAGE = 4; // 1回に並べる人数。続きは、押すと出る
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -22,7 +22,7 @@
   });
 
   function createFriendNews({ storage, api, questClearDay, view, recorder = null, now = Date.now }) {
-    let current = null, checkedFor = null, checkedAt = -Infinity, checking = false, queue = [], hideAt = null, reporting = false;
+    let current = null, checkedFor = null, checkedAt = -Infinity, checking = false, queue = [], shown = null, reporting = false;
 
     function readState() {
       try {
@@ -67,34 +67,33 @@
         const keys = news.map((item) => item.key);
         if (seen.some((key) => !keys.includes(key))) setUserState(userId, { seen: seen.filter((key) => keys.includes(key)) });
         queue = pagesOf(news.filter((item) => !seen.includes(item.key)));
+        if (shown && queue.length) render(); // 出している間に次の子が終わったら、矢印を足す。
       } catch { /* 通信できなければ、次の機会に確かめる */ } finally { checking = false; }
     }
 
     function stop() {
       queue = [];
-      hideAt = null;
+      shown = null;
       view.hide();
     }
-
-    // 続きがあれば矢印を出し、押すと次の人たちに替わる。
+    const markSeen = (people) => setUserState(current, { seen: [...new Set([...userState(current).seen, ...people.map((item) => item.key)])] });
+    // 矢印は、続きがあるときだけ。×を押したら、続きの人の分も見たことにする。
+    const render = () => view.show(shown.page, { onNext: queue.length ? showNext : null, onClose: () => { markSeen(queue.flatMap((page) => page.people)); stop(); } });
     function showNext() {
-      const page = queue.shift();
-      hideAt = now() + SHOW_FOR;
-      setUserState(current, { seen: [...new Set([...userState(current).seen, ...page.people.map((item) => item.key)])] });
-      view.show(page, queue.length ? showNext : null);
+      shown = { page: queue.shift(), day: japanDay(now()) };
+      markSeen(shown.page.people);
+      render();
     }
 
     // 1秒ごとに呼ぶ。userId は、トップ画面で待っている子。トップ画面でなければ null。
+    // トップ画面にいる間は出したままにし、離れたら消す。まだ見ていない続きは、次にトップ画面へ来たときに出す。
     function tick(userId) {
       const arrived = userId !== current;
       if (arrived) { stop(); current = userId; }
       if (!userId) return;
       if (checkedFor !== userId) { checkedFor = userId; checkedAt = -Infinity; } // 別の子に替わったら、すぐに確かめる
-      if (hideAt !== null) {
-        if (now() >= hideAt) stop(); // 押さなかった続きは、次に確かめたときにまた出す。
-        return;
-      }
-      if (queue.length) { showNext(); return; }
+      if (shown && shown.day !== japanDay(now())) stop(); // 日付が変わったら「きょう」ではない。
+      if (!shown && queue.length) showNext();
       if (!checking && now() - checkedAt >= (arrived ? RETURN_AFTER : CHECK_EVERY)) void check(userId);
     }
 
@@ -117,14 +116,16 @@
         for (let scale = 0.95; name.scrollWidth > name.clientWidth && scale > 0.4; scale -= 0.05) name.style.fontSize = `${size * scale}px`;
       }
     }
-    function show({ day, people }, onNext = null) {
+    function show({ day, people }, { onNext = null, onClose }) {
+      const still = Boolean(band); // 続きに替えるときは、出てくる動きを付けない。
       hide();
       band = document.createElement("div");
       band.className = "friend-news";
+      band.classList.toggle("is-still", still);
       add(band, "span", "friend-news-cover"); // 絵の中の文字の、帯からはみ出す所を隠す。
-      const box = add(band, onNext ? "button" : "div", "friend-news-box");
+      const box = add(band, "div", "friend-news-box");
       box.classList.toggle("is-many", people.length > 1);
-      if (onNext) { box.type = "button"; box.addEventListener("click", onNext); } else box.setAttribute("role", "status");
+      box.setAttribute("role", "status");
       const list = add(box, "span", "friend-news-people");
       for (const { nickname, person } of people) {
         const item = add(list, "span", "friend-news-person");
@@ -137,6 +138,14 @@
         name.classList.toggle("is-plain", !/^[ -~\u3000-\u30ff！]*$/.test(nickname));
       }
       add(box, "span", "friend-news-message").textContent = `${day === "today" ? "きょうの" : "きのうの"} クエスト おわったよ！`;
+      const button = (className, label, onClick) => {
+        const element = add(band, "button", className);
+        element.type = "button";
+        element.setAttribute("aria-label", label);
+        element.addEventListener("click", onClick);
+      };
+      if (onNext) button("friend-news-next", "つぎの おともだち", onNext);
+      button("friend-news-close", "おしらせを とじる", onClose);
       document.querySelector("#start-screen .start-layer .top-player-avatar").before(band);
       fitNames();
       document.fonts?.load(`400 35px "Mique Friend News"`).then(fitNames, () => {}); // 書体が届くと幅が変わる。
@@ -155,16 +164,13 @@
       .slice(0, Number(sample) || 1).map((nickname, index) => ({ nickname, person: index % 2 ? "Sumire" : "Minato", day }));
     const pages = pagesOf(people);
     const view = createView(root.document);
+    let started = false;
     const timer = root.setInterval(() => {
       const top = root.document.querySelector("#start-screen.active");
-      if (!top || !root.document.getElementById("startup-loader").hidden) return;
-      root.clearInterval(timer);
-      let hiding;
-      const next = () => {
-        root.clearTimeout(hiding);
-        hiding = root.setTimeout(view.hide, SHOW_FOR);
-        view.show(pages.shift(), pages.length ? next : null);
-      };
+      if (started && !top) { root.clearInterval(timer); view.hide(); } // 本物と同じく、トップ画面を離れたら消す。
+      if (started || !top || !root.document.getElementById("startup-loader").hidden) return;
+      started = true;
+      const next = () => view.show(pages.shift(), { onNext: pages.length ? next : null, onClose: view.hide });
       next();
     }, 500);
   }
