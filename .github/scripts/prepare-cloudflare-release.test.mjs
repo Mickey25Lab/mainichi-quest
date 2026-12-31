@@ -24,6 +24,7 @@ test("semantic numeric versions follow main only; previews never advance the ver
     writeFileSync(join(clone, "test.txt"), "one");
     const page = "<title>マイクエ｜毎日クエスト</title><p>本文</p>";
     writeFileSync(join(clone, "dist/index.html"), page);
+    writeFileSync(join(clone, "dist/app.js"), "");
     run("git", ["add", "."], clone);
     run("git", ["commit", "-m", "initial"], clone);
     run("git", ["tag", "mq-prod-v0.3.61"], clone);
