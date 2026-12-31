@@ -47,7 +47,7 @@ test("閉じた後に絵が届いても動きを始めず、絵とまばたき�
 test("QAの再生は本番と同じ画面を開き、QAモード中でも出て、お祝いしたレベルを記録しない",()=>{
   const {loadFlowRuntime}=require("./quest-flow-helper.cjs");
   const play=qaEnabled=>loadFlowRuntime({real:["playLevelUpSample","openPendingLevelCelebration","closeLevelCelebration","pendingLevelCelebration","levelFanfareDeferred"],
-    globals:({events,store})=>{store.qaState={qaEnabled};store.setLevelAcknowledged=level=>events.push(["acknowledged",level]);
+    globals:({events,store})=>{store.qaState={qaEnabled};store.getLevelAcknowledged=()=>15;store.setLevelAcknowledged=level=>events.push(["acknowledged",level]);
       return {preloadFanfareSounds:()=>new Promise(()=>{}),playFanfareSound(){},closeAdminPanel(){},levelUpCelebration:{prepare:({previous,current})=>events.push(["prepare",previous,current]),open:()=>events.push(["open"]),close:()=>events.push(["close"])}};},
     windowProperties:{MQPlayerAvatar:{personOf:()=>"Minato"}}},({get,set,events,document})=>{
       document.getElementById("level-up-overlay").hidden=true;
