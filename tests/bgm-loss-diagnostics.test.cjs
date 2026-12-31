@@ -3,11 +3,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dist = path.join(__dirname, "../dist");
-const app = fs.readFileSync(path.join(dist, "app.js"), "utf8");
-const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(dist, "styles.css"), "utf8");
 const { loadBgm } = require("./bgm-helper.cjs");
-const { startupStatementsUsing } = require("./app-runtime-helper.cjs");
+const { startupStatementsUsing, createPage } = require("./app-runtime-helper.cjs");
+const { loadRewardFlow } = require("./reward-flow-helper.cjs");
 
 // MQ-155: the real BGM-loss log from app.js runs with the real music code and a stand-in
 // sound output (tests/bgm-helper.cjs). The parent's switch is tapped, the browser's events
@@ -105,14 +105,32 @@ test("BGM diagnostic is opt-in, bounded, and survives reload", async () => {
 });
 
 test("admin UI switches and daily actions have legible labels", () => {
-  assert.match(html, /画面拡大診断/);
-  assert.doesNotMatch(html, /MQ-001診断/);
-  assert.match(html, /BGM消失診断/);
-  assert.match(html, /id="admin-bgm-diagnostics-toggle"/);
+  // The words beside each switch, as the parent reads them.
+  const { document } = createPage();
+  const labelOf = (id) => document.getElementById(id).parentElement.querySelector("span").textContent;
+  assert.deepEqual([labelOf("admin-viewport-diagnostics-toggle"), labelOf("admin-bgm-diagnostics-toggle")], ["画面拡大診断", "BGM消失診断"]);
+  assert.equal(document.getElementById("admin-panel-overlay").textContent.includes("MQ-"), false, "no ticket number is shown");
   assert.match(css, /\.profile-card \.admin-action-button \{[^}]*text-align:center/);
+});
+
+test("today's collection and opening movie can be given back, each from its own panel", async () => {
+  // MQ-155: the buttons are tapped and the real profile store is read.
   // The collection control moved from admin tools to parent settings (2026-12-16).
-  assert.doesNotMatch(html, /id="admin-reenable-collection"/);
-  assert.match(html, /id="parent-reenable-collection"/);
-  assert.match(app, /\$\("parent-reenable-collection"\)\.addEventListener\("click"/);
-  assert.match(html, /id="admin-reenable-opening-movie"/);
+  await loadRewardFlow({ entries:["reenableTopCollectionForActiveProfile", "reenableOpeningMovieForActiveProfile"], startup:["reenableTopCollectionForActiveProfile", "reenableOpeningMovieForActiveProfile"] }, async (page) => {
+    const { store, el } = page, today = "2026-01-15", id = store.getActiveProfileId();
+    const collection = el("parent-reenable-collection"), movie = el("admin-reenable-opening-movie");
+    assert.deepEqual([collection.closest("#parent-settings-overlay") !== null, collection.closest("#admin-panel-overlay"), movie.closest("#admin-panel-overlay") !== null], [true, null, true]);
+    const used = () => { const { topCollectionLastUsedJst, openingMovieLastPlayedJst } = saved(); return [topCollectionLastUsedJst ?? null, openingMovieLastPlayedJst ?? null]; };
+    const saved = () => ({ topCollectionLastUsedJst:store.getTopCollectionLastUsedJst(), openingMovieLastPlayedJst:store.getOpeningMovieLastPlayedJst() });
+    store.setTopCollectionLastUsedJst(today, id);
+    store.setOpeningMovieLastPlayedJst(today);
+    page.state.collectionUsed = true;
+    page.get(`parentSettingsProfileId = ${JSON.stringify(id)}`);
+    collection.click();
+    assert.deepEqual(used(), [null, today]);
+    assert.equal(page.state.collectionUsed, false);
+    assert.equal(el("parent-collection-reset-status").textContent, "このプレイヤーは、今日もう一度コレクションを見られます。");
+    movie.click();
+    assert.deepEqual(used(), [null, null]);
+  });
 });

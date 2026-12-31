@@ -5,18 +5,24 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { shownModes, missionTargets, loadModeRuntime } = require("./mode-select-helper.cjs");
-const { plain } = require("./app-runtime-helper.cjs");
+const { runApp, plain } = require("./app-runtime-helper.cjs");
+const { loadVehicleScripts } = require("./vehicle-data-helper.cjs");
 const root = path.resolve(__dirname, "../dist"), read = file => fs.readFileSync(path.join(root, file), "utf8");
-const app = read("app.js"), art = read("scripts/english-talk-art.js"), source = read("scripts/english-talk.js");
+const art = read("scripts/english-talk-art.js"), source = read("scripts/english-talk.js");
 
 function harness({ friends = ["a.webp"] } = {}) {
-  const els = new Map(), timers = new Map(), listeners = {}, spoken = [], open = [], shown = [];
+  const els = new Map(), timers = new Map(), listeners = {}, spoken = [], open = [], shown = [], saving = [];
+  const pictures = { fetched:new Set(), shown:new Set() }; // small pictures loaded in advance, and drawn on the screen
   const counts = { complete:0, quit:0, asked:0 }, control = { fail:0 };
   let id = 0, now = 0, voice = null, prepared = [];
   class El {
     constructor() { Object.assign(this, { handlers:{}, dataset:{}, hidden:false, textContent:"", innerHTML:"", list:new Set() });
       this.style = { setProperty() {} };
       this.classList = { add:x => this.list.add(x), remove:x => this.list.delete(x), contains:x => this.list.has(x), toggle:(x, on) => on ? this.list.add(x) : this.list.delete(x) }; }
+    get innerHTML() { return this.markup; }
+    set innerHTML(markup) { this.markup = markup; for (const [, name] of markup.matchAll(/src="\.\/assets\/ui\/english-talk\/([^"]+)"/g)) pictures.shown.add(name); }
+    get src() { return this.file; }
+    set src(file) { this.file = file; if (file.startsWith("./assets/ui/english-talk/")) pictures.fetched.add(file.split("/").at(-1)); }
     append() {} querySelectorAll(selector) { return this.found?.[selector] || ((this.found ||= {})[selector] = [new El(), new El(), new El()]); } querySelector() { return null; }
     setAttribute() {} addEventListener(name, fn) { this.handlers[name] = fn; } decode() { return Promise.resolve(); }
     click() { this.handlers.click?.(); }
@@ -38,14 +44,17 @@ function harness({ friends = ["a.webp"] } = {}) {
   };
   const get = key => { if (!els.has(key)) els.set(key, new El()); return els.get(key); };
   const document = { hidden:false, getElementById:get, createElement:() => new El(), addEventListener:(name, fn) => { listeners[name] = fn; } };
-  // localStorage を渡さないので、保存しようとすると失敗する。
-  const sandbox = { window, document, navigator:{}, console, Image:El, Date:{ now:() => now } };
+  // 保存先には触らないはずなので、少しでも触ったら saving に残す（try で囲んであっても見つかる）。
+  const watched = name => new Proxy({}, { get(_, key) { saving.push(name + "." + String(key)); return () => null; }, set(_, key) { saving.push(name + "." + String(key)); return true; } });
+  const localStorage = watched("localStorage");
+  Object.assign(window, { localStorage, sessionStorage:localStorage, MQProfileStorage:watched("MQProfileStorage") });
+  const sandbox = { window, document, navigator:{}, console, Image:El, Date:{ now:() => now }, localStorage, sessionStorage:localStorage };
   vm.createContext(sandbox);
   vm.runInContext(art, sandbox);
   vm.runInContext(source, sandbox);
   const api = window.MQEnglishTalk;
   return {
-    api, get, spoken, open, shown, counts, control, listeners, document, prepared:() => prepared, clips:() => spoken.map(x => x[0]),
+    api, get, spoken, open, shown, saving, pictures, counts, control, listeners, document, prepared:() => prepared, clips:() => spoken.map(x => x[0]),
     begin(extra = {}) {
       api.start({ friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); }, ...extra });
       api.begin();
@@ -258,8 +267,13 @@ test("every sound and picture is shipped, prepared in advance, and none is unuse
   for (const praise of praises) h.api.build("done", 0, [], praise).forEach(s => s.clip && used.add(s.clip));
   for (const clip of used) assert.ok(fs.statSync(path.join(root, "assets/audio", clip + ".mp3")).size > 3000, clip);
   assert.deepEqual(fs.readdirSync(path.join(root, "assets/audio/talk")).map(f => "talk/" + f.replace(".mp3", "")).sort(), [...used].filter(x => x.startsWith("talk/")).sort());
-  const icons = new Set([...source.matchAll(/(?:icon:|"(?:happy|smile|sad)", )"([a-z]+)"/g)].map(m => m[1]));
-  assert.deepEqual(fs.readdirSync(path.join(root, "assets/ui/english-talk")).map(f => f.replace(".svg", "")).sort(), [...icons].sort());
+  // 最後まで進めて、画面に出た絵と、先に読み込んだ絵を見る。
+  h.run(600000);
+  assert.equal(h.counts.complete, 1);
+  const shipped = fs.readdirSync(path.join(root, "assets/ui/english-talk")).sort();
+  assert.deepEqual([...h.pictures.shown].sort(), shipped);
+  assert.deepEqual([...h.pictures.fetched].sort(), shipped);
+  assert.deepEqual(h.saving, [], "nothing is saved from the first screen to the last");
 });
 
 test("the mode is off for existing children, never writes save data, and leads to the vehicle selection", () => {
@@ -274,7 +288,6 @@ test("the mode is off for existing children, never writes save data, and leads t
     assert.equal(shownModes(existing)["english-talk-part1"].hidden, true);
   }
   assert.equal(missionTargets({ enabledModes:{ "english-talk-part1":true } }).child["english-talk-part1"], 1, "turning it on offers it once a day");
-  assert.doesNotMatch(source, /localStorage|ProfileStorage/);
   // Finishing the talk counts the round for this mode, then opens the vehicle selection.
   const talk = { start:(options) => { talk.options = options; return Promise.resolve(); }, begin() {}, quit() {} };
   loadModeRuntime({ real:["startEnglishTalkMode"], spies:["openPhonicsRewardSelection"], settings:on, globals:() => ({ windowProperties:{ MQEnglishTalk:talk } }) }, (runtime) => {
@@ -286,6 +299,16 @@ test("the mode is off for existing children, never writes save data, and leads t
     talk.options.onComplete();
     assert.deepEqual(runtime.events, [["save-mission", { "english-talk-part1":1 }], ["openPhonicsRewardSelection"]], "counted first, then the selection");
   });
-  const friends = app.split("function englishTalkFriends() {")[1].split("\n  }")[0];
-  assert.doesNotMatch(friends, /vehicleProgress\([^)]*\)\.\w+\s*=[^=]|state\./);
+});
+
+test("the friends that cheer at the end are the child's own vehicles and buddies, and choosing them changes nothing", () => {
+  const friendsOf = (progress) => {
+    const child = Object.freeze({ rewardProgress:Object.freeze(progress.map(entry => Object.freeze(entry))) }); // a write to the child's record would throw
+    const app = runApp({ take:["englishTalkFriends", "vehicles", "rarityConfig", "vehicleArtworkPath", "vehicleProgress", "emptyVehicleProgress"], page:false, globals:() => ({ state:child, windowProperties:loadVehicleScripts() }) });
+    assert.deepEqual(app.autoNames, []);
+    return plain(app.get("englishTalkFriends")());
+  };
+  const vehicle = stem => `./assets/collection/01_vehicle/${stem}_vehicle.webp`, none = { discovered:false }, met = { discovered:true, stage:2 };
+  assert.deepEqual(friendsOf([]), ["01_patrol_car", "02_fire_engine", "03_ambulance"].map(vehicle), "no vehicle yet: the first three");
+  assert.deepEqual(friendsOf([none, met, none, { ...met, hatched:true }]), [vehicle("02_fire_engine"), vehicle("04_delivery_truck"), loadVehicleScripts().BuddyHatch.get(3).src]);
 });

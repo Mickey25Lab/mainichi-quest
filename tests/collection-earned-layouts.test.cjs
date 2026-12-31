@@ -7,6 +7,7 @@ const { loadGarage, each, newVehicle, metVehicle, friendVehicle, medalVehicle, b
 // MQ-155 (step 7): the category pages of the garage are checked by opening the
 // garage and looking at what is on them (tests/garage-helper.cjs).
 const root = path.resolve(__dirname, "..");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
 const first = (count) => Array.from({ length:count }, (_, index) => index);
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < .01, `${message}: ${actual} is not ${expected}`);

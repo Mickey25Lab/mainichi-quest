@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { runApp, plain } = require("./app-runtime-helper.cjs");
+const { runApp, createPage, plain } = require("./app-runtime-helper.cjs");
 const { captureVehicleData } = require("./vehicle-data-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -91,11 +91,19 @@ test("artwork-metrics.js: every measured picture is a picture of a vehicle of th
 });
 
 test("index.html: the three cars of the startup screen are the first three vehicles of the master", () => {
-  // index.html writes these paths directly (the startup screen runs before any script file is read),
-  // so they can only be read as text.
-  const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-  const written = [...new Set([...html.matchAll(/"(\.\/assets\/collection\/01_vehicle\/[^"]+)"/g)].map((match) => match[1]))];
-  assert.deepEqual(written, [0, 1, 2].map((index) => data.vehicles[index].paths.vehicle));
+  // The startup screen runs before any script file is read, so its small script inside index.html
+  // cannot use the master. Run it with every kind of draw and see which cars drive in.
+  const cars = new Set(), { document } = createPage();
+  const own = document.querySelectorAll("script").filter((script) => !script.getAttribute("src") && script.textContent.includes("startup-loader-car"));
+  assert.equal(own.length, 1);
+  for (let step = 0; step < 60; step += 1) {
+    const math = Object.create(Math), idle = () => 0;
+    math.random = () => (step + 0.5) / 60;
+    const window = { innerWidth:1024, matchMedia:() => ({ matches:true }), dispatchEvent:idle };
+    vm.runInNewContext(own[0].textContent, { window, document, Math:math, performance:{ now:idle }, setTimeout:idle, Image:function Image() { return {}; }, Event:class {}, console });
+    cars.add(document.getElementById("startup-loader-car").src);
+  }
+  assert.deepEqual([...cars], [0, 1, 2].map((index) => data.vehicles[index].paths.vehicle));
 });
 
 test("app.js: the garage has a place for every vehicle, and the one-off placements name vehicles that exist", () => {

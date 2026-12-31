@@ -3,7 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const lab = require("../dist/scripts/fusion-lab.js");
+const vm = require("node:vm");
 const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
+const { createPage } = require("./app-runtime-helper.cjs");
+const { makeDevice } = require("./page-lifecycle-helper.cjs");
 
 class MemoryStorage {
   constructor() { this.data = new Map(); }
@@ -77,10 +80,72 @@ test("the light is saved with the claim, per child, and old saves stay as they a
   reloaded.switchProfile?.(a.profileId);
 });
 
-test("every light count has its own words, and every number of days has its reading", () => {
-  const scene = fs.readFileSync(path.join(__dirname, "../dist/scripts/fusion-lab-scene.js"), "utf8");
+// MQ-155: the real scene (fusion-lab-scene.js) on the stand-in page. Drawing, sound and fonts
+// are left out, and the test moves the clock.
+//   scene … window.MQFusionLabScene; asked … every file it loaded; view … its shadow root, once mounted
+function loadScene() {
+  const { clock, window, run } = makeDevice(), { document } = createPage({ html:"" }), asked = [], page = {};
+  const createElement = document.createElement;
+  document.createElement = (tag) => {
+    const element = createElement(tag);
+    element.attachShadow = () => { const inside = createElement("div"); page.view = inside; inside.getElementById = (id) => inside.querySelector("#" + id); return inside; };
+    return element;
+  };
+  Object.assign(document, { baseURI:"https://example.test/", fonts:{ check:() => true, add() {} } });
+  const keep = (file) => { asked.push(file); return file; };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../dist/scripts/fusion-lab-scene.js"), "utf8"), Object.assign(page, {
+    document, console, URL, performance:{ now:() => clock.now }, getComputedStyle:() => ({ paddingLeft:"0", paddingRight:"0" }),
+    Image:function Image() { const image = createElement("img"); let shown = ""; Object.defineProperty(image.__node.properties, "src", { get:() => shown, set(file) { shown = keep(file); } }); image.decode = () => Promise.resolve(); return image; },
+    FontFace:class { constructor(name, source) { keep(/^url\((.*)\)$/.exec(source)[1]); } load() { return Promise.resolve({}); } },
+    fetch:async (file) => { keep(file); return { ok:true, text:async () => fs.readFileSync(path.join(__dirname, "../dist", file), "utf8") }; },
+    ResizeObserver:class { observe() {} disconnect() {} },
+    ...Object.fromEntries(["matchMedia", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame"].map((name) => [name, window[name]]))
+  }));
+  const pass = async (ms) => { for (let gone = 0; gone < ms; gone += 50) { run(50); await new Promise((resolve) => setImmediate(resolve)); } };
+  const mount = (options) => { const made = page.MQFusionLabScene.mount(createElement("div"), { audio:() => null, ...options }); void made.begin(); return made; };
+  return { page, asked, pass, mount, el:(id) => page.view.getElementById(id) };
+}
+// Every number of days as the scene writes it, and how it is read.
+const days = [null, "いちにち", "ふつか", "みっか", "よっか", "いつか", "むいか", "なのか"].map((reading, count) => reading && `<ruby>${count}日<rt>${reading}</rt></ruby>`);
+
+test("every light count has its own words, and every number of days has its reading", async () => {
   const words = ["はじめるのじゃ！", "いい スタートじゃ！", "ひかりが ふえてきたのう！", "まいにち つづけて えらいぞ！", "はんぶんを こえたぞ！", "もうすこしで ", "つぎで かんせいじゃ！", "よく がんばったのう！"];
-  for (const word of words) assert.ok(scene.includes(word), word);
-  for (const reading of ["いちにち", "ふつか", "みっか", "よっか", "いつか", "むいか", "なのか"]) assert.ok(scene.includes(`"${reading}"`), reading);
-  for (const [, file] of scene.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, "../dist", file)), file);
+  // A visit: the child taps the card until it warps, and the professor speaks.
+  const visit = async (options) => {
+    const scene = loadScene();
+    scene.mount({ kind:"visit", ...options });
+    const card = scene.el("c"), press = card.__node.listeners.get("pointerdown")[0];
+    for (let taps = 0; !card.classList.contains("open"); taps += 1) { assert.ok(taps < 60, "the card opens"); press({ preventDefault() {} }); await scene.pass(50); }
+    await scene.pass(4000);
+    assert.equal(scene.el("say").hidden, false, "the professor speaks");
+    return scene.el("say").innerHTML;
+  };
+  for (const [lights, word] of words.entries()) {
+    const speech = await visit({ lights });
+    for (const other of words) assert.equal(speech.includes(other), other === word, `${lights}: ${other}`);
+    for (const [left, day] of days.entries()) if (day) assert.equal(speech.includes(day), left === 7 - lights, `${lights}: ${day}`);
+  }
+  assert.ok((await visit({ lights:0, doneToday:true })).includes(days[7] + "</b>！ あしたの クエストから"), "today's light is already in: start tomorrow");
+  assert.ok((await visit({ lights:0, lost:true })).includes("だいじょうぶ！ また あつめるのじゃ！"));
+});
+
+test("a new light says how many days are left, and the seventh completes the crystal", async () => {
+  for (let lights = 0; lights < 7; lights += 1) {
+    const scene = loadScene();
+    scene.mount({ kind:"charge", lights });
+    await scene.pass(5000);
+    assert.equal(scene.el("st1").innerHTML, lights === 6 ? "<ruby>7色<rt>なないろ</rt></ruby> そろった！" : `あと ${days[6 - lights]}！`);
+    assert.equal(scene.el("go").hidden, false, "the child can go on");
+  }
+});
+
+test("every file the scene loads or shows is shipped", async () => {
+  const scene = loadScene();
+  assert.equal(await scene.page.MQFusionLabScene.preload(), true);
+  const loaded = [...scene.asked];
+  scene.mount({ kind:"visit", lights:0 });
+  const shown = [...scene.page.view.querySelectorAll("img").map((picture) => picture.src), ...scene.page.view.querySelectorAll("image").map((picture) => picture.getAttribute("href"))];
+  assert.ok(shown.length > 10);
+  assert.deepEqual(shown.filter((file) => !loaded.includes(file)), [], "every picture is loaded before the scene opens");
+  for (const file of loaded) assert.ok(fs.existsSync(path.join(__dirname, "../dist", file)), file);
 });

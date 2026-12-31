@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadRewardFlow, metVehicle, friendVehicle, medalVehicle, plain } = require("./reward-flow-helper.cjs");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(__dirname, "../dist/styles.css"), "utf8");
 
 // MQ-155 (step 6): the sparkles that fly from a right answer to the vehicle,

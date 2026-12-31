@@ -220,6 +220,7 @@ test("quest reward quantity and timer fallback remain separate from phonics", as
 });
 
 test("tablet-only ruby and highest-priority quest action styles remain scoped", () => {
+  // Kept as text: CSS. Nothing applies it outside a browser.
   const styles = fs.readFileSync(require("node:path").join(__dirname, "../dist/styles.css"), "utf8");
   assert.match(styles, /@media \(pointer:coarse\) and \(max-width:1199px\)/);
   assert.match(styles, /\.phonics-intro-screen ruby rt,[\s\S]*?\.phonics-intro-stage ruby rt/);

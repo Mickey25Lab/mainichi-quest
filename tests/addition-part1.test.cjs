@@ -48,6 +48,7 @@ test("three additional basic arithmetic modes obey bounds and unique equations",
 });
 
 test("MQ-53: only horizontal arithmetic removes answer borders and matches equation font",()=>{
+ // Kept as text: CSS. Nothing applies it outside a browser.
  const css=fs.readFileSync(require("node:path").join(__dirname,"../dist/styles.css"),"utf8");
  assert.match(css,/\.multiplication-panel\.is-horizontal-arithmetic \.multiplication-answer-slot\s*\{\s*font-size:96px; border:0; background:transparent; box-shadow:none;/);
  assert.match(css,/\.multiplication-panel\.is-horizontal-arithmetic \.multiplication-answer-slot\.is-active\s*\{\s*background:transparent; box-shadow:none;/);

@@ -4,17 +4,22 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { loadModeRuntime, missionTargets } = require("./mode-select-helper.cjs");
+const { plain } = require("./app-runtime-helper.cjs");
 const read = file => fs.readFileSync(path.resolve(__dirname, "../dist", file), "utf8");
-const lessonSource = read("scripts/word-lesson.js"), testSource = read("scripts/dolch-test.js"), app = read("app.js");
+const lessonSource = read("scripts/word-lesson.js"), testSource = read("scripts/dolch-test.js");
 const WORDS = ["AA", "BB", "CC", "DD", "EE", "FF", "GG", "HH", "II", "JJ", "KK", "LL"];
 const KEY = "mq.dolch-test.v1.kid";
 
 function harness({ store = {}, failVoice = false } = {}) {
-  const els = new Map(), timers = new Map(), storage = new Map(Object.entries(store)), spoken = [], shown = [], listeners = {}, order = [], open = [];
+  const els = new Map(), timers = new Map(), storage = new Map(Object.entries(store)), spoken = [], shown = [], listeners = {}, order = [], open = [], written = [];
   const counts = { complete:0, quit:0, asked:0 };
   let id = 0, now = 0, voice = null, control = { failVoice };
   class El {
     constructor() { Object.assign(this, { children:[], handlers:{}, dataset:{}, hidden:false, disabled:false, className:"", textContent:"", innerHTML:"" }); }
+    // Everything the lesson ever writes on the screen.
+    get textContent() { return this.text; } set textContent(value) { this.text = value; written.push(String(value)); }
+    get innerHTML() { return this.markup; } set innerHTML(value) { this.markup = value; written.push(String(value)); }
     append(...nodes) { nodes.forEach(node => { node.parent = this; this.children.push(node); }); }
     replaceChildren(...nodes) { this.children = nodes; }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); }
@@ -70,7 +75,7 @@ function harness({ store = {}, failVoice = false } = {}) {
     now = end;
   }
   return {
-    get, run, flush, document, spoken, order, open, shown, listeners, counts, control, api:window.MQWordLesson,
+    get, run, flush, document, spoken, order, open, shown, written, listeners, counts, control, api:window.MQWordLesson,
     history:() => JSON.parse(storage.get(KEY) || "null"),
     async begin(today, extra = {}) {
       spoken.length = order.length = 0;
@@ -152,7 +157,8 @@ test("each word is heard in English and Japanese first, and each dot lights as i
   await h.run(1000);
   assert.deepEqual([h.order.at(-1), litDots(h)], ["BB", 0]);
   assert.equal(h.get("word-lesson-meaning").className, "is-waiting", "and is hidden again for the next word");
-  assert.doesNotMatch(lessonSource, /きいてね/);
+  assert.ok(h.written.some(text => text.includes("まねしてね")));
+  assert.deepEqual(h.written.filter(text => text.includes("きいてね")), [], "the child is never told only to listen");
 });
 
 test("from round four: once each, then the test, then only the missed words; next time those get three", async () => {
@@ -325,8 +331,43 @@ test("the check-only jump button appears only when asked for, and restarts at ro
   await h.toReady();
   assert.equal(h.get("word-lesson-action").textContent, "はじめる");
   assert.deepEqual([h.spoken.length, h.counts.quit, h.counts.complete, h.history()], [12, 0, 0, null]);
-  assert.match(app, /onJump:\$\("app-version"\)\.classList\.contains\("is-preview"\) \?/, "never shown in production");
-  assert.match(app, /startWordLessonMode\(modeId, target, !qa\)/);
+});
+
+test("the app offers the jump only in the preview, and a jump keeps what the lesson was for", () => {
+  // MQ-155: the real start of the lesson in app.js runs with a stand-in lesson.
+  const play = (preview, body) => {
+    const lesson = { starts:[], start(options) { lesson.starts.push(options); return Promise.resolve(); }, begin() {}, quit() {} };
+    return loadModeRuntime({ real:["startWordLessonMode"], spies:["openPhonicsRewardSelection", "showFixedScreenWhenReady"], settings:{ dailyTargetCounts:{ "dolch-basic":1 } },
+      globals:() => ({ windowProperties:{ MQWordLesson:lesson } }) }, (runtime) => {
+      lesson.starts.length = 0;
+      runtime.document.getElementById("app-version").classList.toggle("is-preview", preview);
+      return body(runtime, lesson.starts);
+    });
+  };
+  play(false, (runtime, starts) => {
+    runtime.tap("dolch-basic");
+    assert.deepEqual([starts.length, starts[0].part, starts[0].onJump], [1, "part1", null], "never shown in production");
+  });
+  const target = { rounds:3 };
+  // The child's own lesson: after the jump it still counts, once, and leads to the vehicles.
+  play(true, (runtime, starts) => {
+    runtime.tap("dolch-basic");
+    runtime.events.length = 0;
+    starts[0].onJump(target);
+    assert.deepEqual([starts.length, starts[1].part, plain(starts[1].sample)], [2, "part1", target]);
+    assert.equal(typeof starts[1].onJump, "function", "and can jump again");
+    starts[1].onComplete();
+    assert.deepEqual(plain(runtime.events), [["save-mission", { "dolch-basic":1 }], ["openPhonicsRewardSelection"]]);
+  });
+  // A sample opened from the developer tools: it never counts, before or after a jump.
+  play(true, (runtime, starts) => {
+    runtime.get("startWordLessonMode")("dolch-basic", { rounds:0 });
+    runtime.events.length = 0;
+    starts[0].onJump(target);
+    starts[1].onComplete();
+    assert.deepEqual(plain(runtime.store.mission?.completedCounts ?? {}), {});
+    assert.deepEqual([runtime.spies.openPhonicsRewardSelection.calls.length, plain(runtime.spies.showFixedScreenWhenReady.calls)], [0, [["start-screen"]]]);
+  });
 });
 
 test("from round four まねしてね is on from the first moment, with no Japanese", async () => {
@@ -407,9 +448,8 @@ test("the QA sample keeps no record", async () => {
 });
 
 test("the merged mode takes over whichever daily count the family had set", () => {
-  const begin = app.indexOf("  const mergedModeIds"), end = app.indexOf("  function cloneParentSettings", begin);
-  const parentModeSetting = vm.runInNewContext(`const parentEnergyLevels=[{id:"medium"}];${app.slice(begin, end)};parentModeSetting`);
-  const target = (dailyTargetCounts, id = "dolch-part3") => parentModeSetting({ dailyTargetCounts, enabledModes:{} }, id).target;
+  // What the parent screen shows and what the child is asked for must agree.
+  const target = (dailyTargetCounts, id = "dolch-part3") => { const { parent, child } = missionTargets({ dailyTargetCounts, enabledModes:{} }); assert.equal(child[id], parent[id]); return parent[id]; };
   assert.equal(target({ "dolch-part3":1, "dolch-part3-test":0 }), 1);
   assert.equal(target({ "dolch-part3":0, "dolch-part3-test":2 }), 2);
   assert.equal(target({ "dolch-part3":0, "dolch-part3-test":0 }), 0);
