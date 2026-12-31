@@ -2,7 +2,7 @@
 // dist/app.js instead of being hand-written in dist/index.html. Tests use this
 // helper to run the real table and generator and look at the result.
 const assert = require("node:assert/strict");
-const { runApp, startupStatementsUsing, statementDeclaring, spy, plain } = require("./app-runtime-helper.cjs");
+const { runApp, withEditedStatement, startupStatementsUsing, statementDeclaring, spy, plain } = require("./app-runtime-helper.cjs");
 
 function loadModeSelect() {
   const app = runApp({ take:["parentModeDefinitions", "modeSelectButtonsMarkup", "modeLaunchers"], page:false });
@@ -22,12 +22,16 @@ function startOf(modeId) {
   return mode.start;
 }
 
+const modeLookups = ["modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isLongDivisionMode", "isNumberCardsMode", "isCountingMode", "isCountToFiveMode",
+  "isNumberPickMode", "isCalculationMode", "isHorizontalArithmeticMode", "wordLessonPartOf", "defaultGameModeId"];
+
 // MQ-152: the kind of each mode (which panel and input it uses) is looked up
 // from the table. This runs the real lookups from app.js for the given ids.
 function loadModeKinds(modeIds) {
-  const app = runApp({ take:["parentModeDefinitions", "modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isCountingMode", "isHorizontalArithmeticMode", "wordLessonPartOf"], page:false });
+  const app = runApp({ take:["parentModeDefinitions", ...modeLookups], page:false });
   const ask = (name, id) => app.get(name)(id);
-  return modeIds.map((id) => ({ id, play:ask("modePlayOf", id) ?? null, column:ask("isColumnMode", id), column2x2:ask("isColumn2x2Mode", id), counting:ask("isCountingMode", id), horizontal:ask("isHorizontalArithmeticMode", id), wordLessonPart:ask("wordLessonPartOf", id) ?? null }));
+  return modeIds.map((id) => ({ id, play:ask("modePlayOf", id) ?? null, column:ask("isColumnMode", id), column2x2:ask("isColumn2x2Mode", id), counting:ask("isCountingMode", id), horizontal:ask("isHorizontalArithmeticMode", id),
+    longDivision:ask("isLongDivisionMode", id), numberCards:ask("isNumberCardsMode", id), countToFive:ask("isCountToFiveMode", id), numberPick:ask("isNumberPickMode", id), calculation:ask("isCalculationMode", id), wordLessonPart:ask("wordLessonPartOf", id) ?? null }));
 }
 
 // ---------------------------------------------------------------------------
@@ -38,8 +42,7 @@ function loadModeKinds(modeIds) {
 // ---------------------------------------------------------------------------
 
 const modeCore = [
-  "$", "parentModeDefinitions", "modeSelectButtonsMarkup", "modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isCountingMode",
-  "isHorizontalArithmeticMode", "wordLessonPartOf", "parentEnergyLevels", "childEnergyPresentation", "mergedModeIds",
+  "$", "parentModeDefinitions", "modeSelectButtonsMarkup", ...modeLookups, "parentEnergyLevels", "childEnergyPresentation", "mergedModeIds",
   "activeLearningSettings", "normalizedMissionTarget", "dailyMissionState", "missionOverview", "renderModeSelectMission", "isModeAvailableForMission",
   "activeMissionAttempt", "lastDailyMissionCompletion", "beginDailyMissionAttempt", "cancelDailyMissionAttempt", "dailyMissionCompletionTransition", "completeDailyMissionRound", "countDailyMission",
   "questStartTimer", "endQuestStart", "acceptQuestStart", "modeLaunchers",
@@ -179,7 +182,7 @@ function missionTargets(settings = {}) {
 const questionMakers = ["makeLongDivisionQuestions", "makeNumberCardQuestions", "makeBasicArithmeticQuestions", "makeSubtractionQuestions", "makeMultiplicationQuestions",
   "makeThreeDigitGuidedMultiplicationQuestions", "makeTwoDigitMultiplicationQuestions", "makeCountingQuestions", "makeQuestions"];
 function questionSourceOf(modeId) {
-  return loadModeRuntime({ real:["beginRound"], spies:questionMakers, spyResult:() => [{}], globals:() => {
+  return loadModeRuntime({ real:["beginRound", "makeModeQuestions"], spies:questionMakers, spyResult:() => [{}], globals:() => {
     const state = { mode:null, runId:0, rewardProgress:[] };
     return { state, setGameMode:(mode) => { state.mode = mode; } };
   } }, (runtime) => {
@@ -191,4 +194,26 @@ function questionSourceOf(modeId) {
   });
 }
 
-module.exports = { loadModeSelect, loadModeKinds, startOf, loadModeRuntime, modeEntry, tapStarts, shownModes, missionTargets, questionSourceOf, modeStarters, makeProfileStore };
+// MQ-152: runs `run` with rows added to the mode table, as if they had been written in app.js.
+// rows … [{ like, id, ...changes }]: a copy of the row of `like` with another id, a button of its own, and the rule for a new mode
+//        (onFor:"new-players"). changes replaces more of its fields; undefined leaves the field out.
+async function withModes(rows, run) {
+  return withEditedStatement("parentModeDefinitions", (text) => {
+    const lines = text.split("\n"), rowOf = (id) => lines.find((line) => line.includes(`{ id:"${id}",`));
+    const added = rows.map(({ like, id, ...changes }) => {
+      let row = rowOf(like);
+      assert.ok(row, `${like} is not in parentModeDefinitions`);
+      for (const [field, value] of Object.entries({ id, button:id, onFor:"new-players", ...changes })) {
+        const written = new RegExp(`(, | )${field}:("[^"]*"|[^,"]+?)(?=, | \\}\\))`);
+        assert.match(row, written, `${like}: ${field}`);
+        row = row.replace(written, (_, gap) => value === undefined ? "" : `${gap}${field}:${JSON.stringify(value)}`);
+      }
+      return row.replace(/,?$/, "");
+    });
+    const end = text.lastIndexOf("\n  ]);");
+    assert.ok(end > 0, "the end of the mode table");
+    return `${text.slice(0, end)},\n${added.join(",\n")}${text.slice(end)}`;
+  }, run);
+}
+
+module.exports = { withModes, loadModeSelect, loadModeKinds, startOf, loadModeRuntime, modeEntry, tapStarts, shownModes, missionTargets, questionSourceOf, modeStarters, makeProfileStore };

@@ -164,6 +164,15 @@ function statementDeclaring(name) {
   return found[0];
 }
 
+// Runs `run` while the statement that declares `name` reads edit(its text) instead, for every helper built on this file.
+// For "what if app.js said this instead" questions, such as one more row in a table (tests/mode-select-helper.cjs, withModes).
+async function withEditedStatement(name, edit, run) {
+  const statement = statementDeclaring(name), original = statement.text;
+  statement.text = edit(original);
+  assert.notEqual(statement.text, original, `${name}: the edit changed nothing`);
+  try { return await run(); } finally { statement.text = original; }
+}
+
 // Top-level statements that are not declarations (event wiring and other work
 // done while the app starts) and that use every one of the given names.
 function startupStatementsUsing(...names) {
@@ -543,4 +552,4 @@ function runApp({ take = [], startup = [], globals = () => ({}), page = true } =
   throw new Error("too many unknown names: " + autoNames.join(", "));
 }
 
-module.exports = { appStatements, statementDeclaring, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };
+module.exports = { appStatements, statementDeclaring, withEditedStatement, startupStatementsUsing, namesReachedFrom, runApp, runStartupUntil, createPage, makeDummy, spy, plain };

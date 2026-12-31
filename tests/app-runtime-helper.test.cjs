@@ -40,7 +40,7 @@ test("real code runs with supplied collaborators; unknown names become harmless 
   // clean start each time an unknown name is found.
   const result = runApp({ take:["modeLaunchers"], globals:() => ({ startGameFromGesture:spy() }) }, (app, supplied) => {
     app.get("modeLaunchers").game({ id:"normal" });
-    app.get("modeLaunchers")["phonics-words"]();
+    app.get("modeLaunchers")["phonics-words"]({ id:"phonics-words" });
     return { started:plain(supplied.startGameFromGesture.calls), dummyCalls:app.callsTo("startPhonicsWordMode").length, auto:[...app.autoNames] };
   });
   assert.deepEqual(result.started, [["normal"]]);

@@ -16,34 +16,41 @@
   //   play          … which play-screen panel and input a start:"game" mode uses
   //                   (numbercards / counting / column / column2x2 / division / longdivision)
   //   horizontal    … true when a play:"column" mode shows the sum on one line
+  //   countTo       … the largest number to count, only for play:"counting" (5 also gives five large keys)
+  //   guides        … true when a play:"column2x2" mode points out which digits to multiply
+  //   zeroInOneRow  … true when a play:"column2x2" mode writes ×20, ×30 … in a single answer row, the 0 first
+  //   questions     … makes the questions of a round, only for start:"game"
   //   wordLessonPart … part id in word-lesson.js, only for start:"word-lesson"
+  //   onFor         … who has the mode on (once a day) until a parent chooses: "new-players" (only
+  //                   players made after it was added; use this for a new mode), "everyone" or "nobody"
+  // docs/master/learning/学習モード.md says what else a new mode needs.
   const parentModeDefinitions = Object.freeze([
-    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards" }),
-    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting" }),
-    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting" }),
-    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true }),
-    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column" }),
-    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column" }),
-    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game", play:"column2x2" }),
-    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game", play:"division" }),
-    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game", play:"longdivision" }),
-    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1" }),
-    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2" }),
-    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3" }),
-    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4" }),
-    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5" }),
-    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review" }),
-    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words" }),
-    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1" }),
-    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2" }),
-    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3" }),
-    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk" })
+    Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards", questions:() => makeNumberCardQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting", countTo:5, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
+    Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting", countTo:10, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
+    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition1"), onFor:"nobody" }),
+    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition2"), onFor:"nobody" }),
+    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction1"), onFor:"nobody" }),
+    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction2"), onFor:"nobody" }),
+    Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column", questions:() => makeSubtractionQuestions(), onFor:"new-players" }),
+    Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column", questions:() => makeMultiplicationQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2", guides:true, questions:() => makeTwoDigitMultiplicationQuestions(false, false), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2-unguided", label:"かけ算ひっ算", detail:"2けた×2けた その2", button:"multiplication-2x2-unguided", look:"multiplication-2x2", start:"game", play:"column2x2", guides:false, questions:() => makeTwoDigitMultiplicationQuestions(true, false), onFor:"everyone" }),
+    Object.freeze({ id:"multiplication2x2-zero", label:"かけ算ひっ算", detail:"2けた×2けた その3（2段目に0あり）", button:"multiplication-2x2-zero", look:"multiplication-2x2", start:"game", play:"column2x2", guides:false, zeroInOneRow:true, questions:() => makeTwoDigitMultiplicationQuestions(false, true), onFor:"new-players" }),
+    Object.freeze({ id:"multiplication3x2", label:"かけ算ひっ算", detail:"3けた×2けた その1（ヒントつき）", button:"multiplication-3x2", look:"multiplication-2x2", start:"game", play:"column2x2", guides:true, questions:() => makeThreeDigitGuidedMultiplicationQuestions(), onFor:"new-players" }),
+    Object.freeze({ id:"normal", label:"わり算計算", detail:"", button:"normal", look:"normal", start:"game", play:"division", questions:() => makeQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"longdivision", label:"わり算ひっ算", detail:"", button:"long-division", look:"long-division", start:"game", play:"longdivision", questions:() => makeLongDivisionQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-1", label:"フォニックス", detail:"パート1　A〜F", button:"phonics-part-1", look:"phonics", start:"phonics-video", phonicsLesson:"part-1", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-2", label:"フォニックス", detail:"パート2　G〜K", button:"phonics-part-2", look:"phonics", start:"phonics-video", phonicsLesson:"part-2", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-3", label:"フォニックス", detail:"パート3　L〜P", button:"phonics-part-3", look:"phonics", start:"phonics-video", phonicsLesson:"part-3", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-4", label:"フォニックス", detail:"パート4　Q〜U", button:"phonics-part-4", look:"phonics", start:"phonics-video", phonicsLesson:"part-4", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-part-5", label:"フォニックス", detail:"パート5　V〜Z", button:"phonics-part-5", look:"phonics", start:"phonics-video", phonicsLesson:"part-5", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-review", label:"フォニックス", detail:"まとめ　A〜Z", button:"phonics-review", look:"phonics", start:"phonics-video", phonicsLesson:"review", onFor:"everyone" }),
+    Object.freeze({ id:"phonics-words", label:"フォニックスでよんでみよう", detail:"", button:"phonics-words", look:"phonics", start:"phonics-words", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2", onFor:"new-players" }),
+    Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3", onFor:"new-players" }),
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk", onFor:"new-players" })
   ]);
   // The mode-select buttons are made from the table above, before anything
   // else looks them up. The markup (including whitespace) is kept identical to
@@ -63,9 +70,18 @@
   const modePlayOf = (modeId) => modeDefinitionById.get(modeId)?.play;
   const isColumnMode = (modeId) => modePlayOf(modeId) === "column";
   const isColumn2x2Mode = (modeId) => modePlayOf(modeId) === "column2x2";
+  const isLongDivisionMode = (modeId) => modePlayOf(modeId) === "longdivision";
+  const isNumberCardsMode = (modeId) => modePlayOf(modeId) === "numbercards";
   const isCountingMode = (modeId) => modePlayOf(modeId) === "counting";
+  const isCountToFiveMode = (modeId) => modeDefinitionById.get(modeId)?.countTo === 5;
+  // すうじあつめ・かずかぞえ: the child taps a number. No review round, no answer to show, no time bonus.
+  const isNumberPickMode = (modeId) => isNumberCardsMode(modeId) || isCountingMode(modeId);
+  // 計算モード: every other mode on the play screen.
+  const isCalculationMode = (modeId) => Boolean(modePlayOf(modeId)) && !isNumberPickMode(modeId);
   const isHorizontalArithmeticMode = (modeId) => modeDefinitionById.get(modeId)?.horizontal === true;
   const wordLessonPartOf = (modeId) => modeDefinitionById.get(modeId)?.wordLessonPart;
+  // The mode of the play screen before one has been chosen.
+  const defaultGameModeId = "normal";
   const parentEnergyLevels = Object.freeze([
     Object.freeze({ id:"almost-zero", label:"ほぼ0" }),
     Object.freeze({ id:"small", label:"小" }),
@@ -156,13 +172,12 @@
   const gaugeFillDurationMs = 320;
   // MQ-130: a full gauge sparkles this long before its acquisition starts.
   const fullGaugeFlashDurationMs = 1500;
-  // Temporary, Minato-only rule.  Keep the thresholds, amount, modes, and
-  // copy together so the whole feature can be removed or tuned in one place.
+  // Temporary, Minato-only rule for every isCalculationMode mode.  Keep the thresholds,
+  // amount, and copy together so the whole feature can be removed or tuned in one place.
   const timeBonusConfig = Object.freeze({
     enabled: true,
     amount: 1,
     label: "タイムボーナス +1",
-    modes: Object.freeze(["addition1", "addition2", "subtraction1", "subtraction2", "subtraction", "normal", "longdivision", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero", "multiplication3x2"]),
     limitMsByAnswerDigits: Object.freeze({ 1: 4000, 2: 5000, 3: 10000, 4: 15000, 5: 20000 })
   });
   // All screens share one preference and one Web Audio controller. Screens only
@@ -352,7 +367,7 @@
     questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
-    mode: "normal", longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
+    mode: defaultGameModeId, longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
     bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
 
@@ -1890,8 +1905,7 @@
     if ($("phonics-youtube-end").classList.contains("is-pending")) openPhonicsYoutubeConfirm("finished");
     else completePhonicsYoutubeAndLeave();
   }
-  function startPhonicsWordMode() {
-    const modeId = "phonics-words";
+  function startPhonicsWordMode(modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
@@ -1989,8 +2003,7 @@
     return [...owned.map(vehicleArtworkPath), ...owned.filter((index) => vehicleProgress(index).hatched).map((index) => window.BuddyHatch.get(index).src)];
   }
   // えいごで おはなし（MQ-22）：問いかけ・まね・おはなしは english-talk.js が続けて進める。
-  function startEnglishTalkMode() {
-    const modeId = "english-talk-part1";
+  function startEnglishTalkMode(modeId) {
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
@@ -3767,12 +3780,12 @@
   }
 
   function setGameMode(mode) {
-    const isLongDivision = mode === "longdivision";
-    const isNumberCards = mode === "numbercards";
+    const isLongDivision = isLongDivisionMode(mode);
+    const isNumberCards = isNumberCardsMode(mode);
     const isMultiplication = isColumnMode(mode);
     const isMultiplication2x2 = isColumn2x2Mode(mode);
     const isCounting = isCountingMode(mode);
-    state.mode = isLongDivision ? "longdivision" : isNumberCards ? "numbercards" : isMultiplication ? mode : isMultiplication2x2 ? mode : isCounting ? mode : "normal";
+    state.mode = modePlayOf(mode) ? mode : defaultGameModeId;
     state.longDivision = null;
     state.numberCards = null;
     state.counting = null;
@@ -3814,13 +3827,13 @@
     document.querySelector(".play-screen .game-area").classList.toggle("multiplication-2x2-layout", isMultiplication2x2);
     $("question-answer-card").classList.toggle("multiplication-2x2-mode", isMultiplication2x2);
     $("question-answer-card").classList.toggle("counting-mode", isCounting);
-    $("question-answer-card").classList.toggle("counting1-mode", mode === "counting1");
+    $("question-answer-card").classList.toggle("counting1-mode", isCountToFiveMode(mode));
     $("keypad").classList.toggle("long-division-mode", isLongDivision);
     $("keypad").classList.toggle("number-card-mode", isNumberCards);
     $("keypad").classList.toggle("multiplication-mode", isMultiplication);
     $("keypad").classList.toggle("multiplication-2x2-mode", isMultiplication2x2);
     $("keypad").classList.toggle("counting-mode", isCounting);
-    $("keypad").classList.toggle("counting1-mode", mode === "counting1");
+    $("keypad").classList.toggle("counting1-mode", isCountToFiveMode(mode));
     $("long-division-skip-key").disabled = !isLongDivision;
   }
   function resetAnswerCard() {
@@ -3835,7 +3848,7 @@
   }
   function setQuestionCardState(kind = "") {
     $("question-answer-card").querySelector(".time-bonus-fast-label")?.remove();
-    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${state.mode === "longdivision" ? " long-division-mode" : ""}${state.mode === "numbercards" ? " number-card-mode" : ""}${isColumnMode(state.mode) ? " multiplication-mode" : ""}${isColumn2x2Mode(state.mode) ? " multiplication-2x2-mode" : ""}${isCountingMode(state.mode) ? " counting-mode" : ""}${state.mode === "counting1" ? " counting1-mode" : ""}`;
+    $("question-answer-card").className = `question-answer-card${kind ? ` ${kind}` : ""}${isLongDivisionMode(state.mode) ? " long-division-mode" : ""}${isNumberCardsMode(state.mode) ? " number-card-mode" : ""}${isColumnMode(state.mode) ? " multiplication-mode" : ""}${isColumn2x2Mode(state.mode) ? " multiplication-2x2-mode" : ""}${isCountingMode(state.mode) ? " counting-mode" : ""}${isCountToFiveMode(state.mode) ? " counting1-mode" : ""}`;
   }
   function setProgress() {
     const isRetry = state.phase === "retry";
@@ -3910,8 +3923,8 @@
       if (runId !== state.runId || state.current !== question) return;
       $("problem-card").textContent = question.kind === "numbercards" || (question.kind === "multiplication" || question.kind === "subtraction" || question.kind === "addition" || question.kind === "basic-subtraction") || question.kind === "multiplication2x2" || question.kind === "counting" ? "" : `${question.dividend} ÷ ${question.divisor}`;
       resetAnswerCard(); setProgress();
-      if (state.mode === "longdivision") setupLongDivision(question);
-      if (state.mode === "numbercards") setupNumberCards(question);
+      if (isLongDivisionMode(state.mode)) setupLongDivision(question);
+      if (isNumberCardsMode(state.mode)) setupNumberCards(question);
       if (isColumnMode(state.mode)) setupMultiplication(question);
       if (isColumn2x2Mode(state.mode)) setupTwoDigitMultiplication(question);
       if (isCountingMode(state.mode)) setupCounting(question);
@@ -3937,14 +3950,18 @@
       question.timeBonusStartedAt = performance.now();
       // Number cards are initially rendered while the next-question transition is
       // locked. Reflect the unlock immediately, independently of hint rendering.
-      if (state.mode === "numbercards") renderNumberCards();
+      if (isNumberCardsMode(state.mode)) renderNumberCards();
       if (isCountingMode(state.mode)) renderCounting();
       updateAssistButton();
       resumeGameTimer();
       resetIdleGuideTimer();
     });
   }
-  function beginRound(mode = state.mode || "normal") {
+  function makeModeQuestions(modeId) {
+    const mode = modeDefinitionById.get(modeId);
+    return mode.questions(mode);
+  }
+  function beginRound(mode = state.mode || defaultGameModeId) {
     stopResultTimer();
     cancelWrongAnswerReview();
     pendingIncorrectNextVehicleVisuals = null;
@@ -3956,7 +3973,7 @@
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
     state.preparedNextQuestionVisual = null;
-    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = state.mode === "longdivision" ? makeLongDivisionQuestions() : state.mode === "numbercards" ? makeNumberCardQuestions() : isHorizontalArithmeticMode(state.mode) ? makeBasicArithmeticQuestions(state.mode) : state.mode === "subtraction" ? makeSubtractionQuestions() : state.mode === "multiplication" ? makeMultiplicationQuestions() : state.mode === "multiplication3x2" ? makeThreeDigitGuidedMultiplicationQuestions() : isColumn2x2Mode(state.mode) ? makeTwoDigitMultiplicationQuestions(state.mode === "multiplication2x2-unguided", state.mode === "multiplication2x2-zero") : state.mode === "counting1" ? makeCountingQuestions(5) : state.mode === "counting2" ? makeCountingQuestions(10) : makeQuestions(); state.queue = []; state.phase = "initial";
+    setGameMode(mode); state.runId += 1; $("play-stage").querySelectorAll(".ws2-energy-orb, .ws2-time-hourglass, .reward-sparkle-only").forEach((node) => node.remove()); state.questions = makeModeQuestions(state.mode); state.queue = []; state.phase = "initial";
     state.initialIndex = 0; state.initialCorrect = 0; state.missed = []; state.retrySetPosition = 0; state.retrySetTotal = 0; state.vehicleChallengeQuestionCount = 0;
     state.finalElapsedMs = 0; state.confirmingAnswer = false; state.roundStartedAt = Math.floor(Date.now() / 1000);
     state.sessionUnlocks = [0, 0, 0, 0, 0, 0];
@@ -4236,7 +4253,7 @@
     recordVisualDiagnostic("mode-select-tap", { mode, ...visualVehicleSnapshot() });
     beginDailyMissionAttempt(mode);
     primeBackgroundMusicFromGesture("game"); playStartSound(); audioContext(); resumeAudioContext(); preloadFanfareSounds();
-    if (mode === "numbercards") window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
+    if (isNumberCardsMode(mode)) window.MQEnglishVoice.prepare([numberCardVoice], { clip:true });
     beginRound(mode);
   }
   // How a tap on a mode-select button starts each kind of mode. Every launcher
@@ -4244,14 +4261,14 @@
   const modeLaunchers = Object.freeze({
     "game": (mode) => startGameFromGesture(mode.id),
     "phonics-video": (mode) => showPhonicsIntro(mode.phonicsLesson, mode.id),
-    "phonics-words": () => startPhonicsWordMode(),
+    "phonics-words": (mode) => startPhonicsWordMode(mode.id),
     "word-lesson": (mode) => startWordLessonMode(mode.id),
-    "english-talk": () => startEnglishTalkMode()
+    "english-talk": (mode) => startEnglishTalkMode(mode.id)
   });
   function formatAnswer(answer) { return answer.usedRemainder ? `${answer.quotient}…${answer.remainder}` : String(answer.quotient); }
   function setKeypadDisabled(disabled) { $("keypad").setAttribute("aria-busy", disabled ? "true" : "false"); }
   function updateAssistButton() {
-    if (state.mode === "numbercards" || isCountingMode(state.mode)) {
+    if (isNumberPickMode(state.mode)) {
       $("assist-button").textContent = "ヒントを見る";
       $("assist-button").classList.remove("is-answer");
       $("assist-button").disabled = state.transitioning || state.confirmingAnswer;
@@ -4280,10 +4297,10 @@
   }
   function renderInput() {
     if (isCountingMode(state.mode)) return;
-    if (state.mode === "numbercards") { renderNumberCards(); return; }
+    if (isNumberCardsMode(state.mode)) { renderNumberCards(); return; }
     if (isColumnMode(state.mode)) { renderMultiplication(); return; }
     if (isColumn2x2Mode(state.mode)) { renderTwoDigitMultiplication(); return; }
-    if (state.mode === "longdivision") { renderLongDivision(); return; }
+    if (isLongDivisionMode(state.mode)) { renderLongDivision(); return; }
     if (!state.quotientInput) { $("answer-text").textContent = ""; return; }
     $("answer-text").textContent = state.inputMode === "remainder" ? `${state.quotientInput}…${state.remainderInput || "_"}` : state.quotientInput;
   }
@@ -4590,7 +4607,8 @@
     const partial1Text = String(question.partial1);
     const partial2Text = String(question.partial2);
     const totalText = String(question.product);
-    const specialZero = state.mode === "multiplication2x2-zero" && question.multiplier % 10 === 0;
+    const specialZero = modeDefinitionById.get(state.mode)?.zeroInOneRow === true && question.multiplier % 10 === 0;
+    const threeDigits = question.multiplicand >= 100;
     const rows = [
       { key: "partial1", value: specialZero ? totalText : partial1Text, holder: $("multiplication-2x2-partial-1"), order: specialZero ? [totalText.length - 1, ...twoDigitRowOrder(question.multiplicand, question.partial2)] : twoDigitRowOrder(question.multiplicand, question.partial1) },
       { key: "partial2", value: partial2Text, holder: $("multiplication-2x2-partial-2"), order: twoDigitRowOrder(question.multiplicand, question.partial2) },
@@ -4599,10 +4617,10 @@
     rows.forEach((row) => makeTwoDigitSlots(row.holder, row.value.length));
     makeMultiplicationDigits($("multiplication-2x2-multiplicand"), question.multiplicand);
     makeMultiplicationDigits($("multiplication-2x2-multiplier"), question.multiplier);
-    $("multiplication-2x2-panel").classList.toggle("is-three-digit", state.mode === "multiplication3x2");
+    $("multiplication-2x2-panel").classList.toggle("is-three-digit", threeDigits);
     $("multiplication-2x2-panel").classList.toggle("is-zero-single-row", specialZero);
     $("multiplication-2x2-multiplier").lastElementChild?.classList.toggle("is-special-zero", specialZero);
-    const columnEnd = state.mode === "multiplication3x2" ? 6 : 5;
+    const columnEnd = threeDigits ? 6 : 5;
     $("multiplication-2x2-partial-1").style.gridColumn = `${columnEnd - (specialZero ? totalText.length : partial1Text.length)} / ${columnEnd}`;
     $("multiplication-2x2-partial-2").style.gridColumn = `${columnEnd - 1 - partial2Text.length} / ${columnEnd - 1}`;
     $("multiplication-2x2-total").style.gridColumn = `${columnEnd - totalText.length} / ${columnEnd}`;
@@ -4639,7 +4657,7 @@
       });
     });
     const operationGuide = $("multiplication-2x2-operation-guide");
-    const unguided = state.mode === "multiplication2x2-unguided" || state.mode === "multiplication2x2-zero";
+    const unguided = modeDefinitionById.get(state.mode)?.guides === false;
     const isGuidedMultiplicationRow = (model.specialZero && model.inputStep > 0) || (!unguided && (model.guideStage === 1 || model.guideStage === 2 || model.guideStage === 3));
     operationGuide.hidden = !isGuidedMultiplicationRow;
     operationGuide.dataset.stage = model.specialZero ? "tens" : (model.guideStage === 1 ? "ones" : model.guideStage === 3 ? "between" : "tens");
@@ -4843,14 +4861,14 @@
   function updateAnswerAssistanceHighlight() {
     const isAssisted = Boolean(state.current && (state.current.hintUsed || state.current.answerRevealed));
     $("answer-card").classList.toggle("is-assisted", isAssisted);
-    $("long-division-panel").classList.toggle("is-assisted", state.mode === "longdivision" && isAssisted);
+    $("long-division-panel").classList.toggle("is-assisted", isLongDivisionMode(state.mode) && isAssisted);
   }
   function inputNumber(number) {
     if (state.transitioning) return;
     noteQuestionActivity();
     if (isColumnMode(state.mode)) { inputMultiplicationNumber(number); return; }
     if (isColumn2x2Mode(state.mode)) { inputTwoDigitMultiplicationNumber(number); return; }
-    if (state.mode === "longdivision") { inputLongDivisionNumber(number); return; }
+    if (isLongDivisionMode(state.mode)) { inputLongDivisionNumber(number); return; }
     if (state.current.hintUsed && state.inputMode === "quotient") {
       state.inputMode = "remainder"; state.remainderInput = number;
       renderInput();
@@ -4869,13 +4887,13 @@
   function chooseRemainder() {
     if (!state.quotientInput || state.transitioning) return;
     noteQuestionActivity();
-    if (state.mode === "longdivision") { if (!longDivisionCompleteQuotient()) return; state.longDivision.phase="remainder"; state.remainderInput=""; renderLongDivision(); return; }
+    if (isLongDivisionMode(state.mode)) { if (!longDivisionCompleteQuotient()) return; state.longDivision.phase="remainder"; state.remainderInput=""; renderLongDivision(); return; }
     state.inputMode = "remainder"; state.remainderInput = ""; renderInput();
   }
   function chooseNoRemainder() {
     if (!state.quotientInput || state.transitioning) return;
     noteQuestionActivity();
-    if (state.mode === "longdivision" && !longDivisionCompleteQuotient()) return;
+    if (isLongDivisionMode(state.mode) && !longDivisionCompleteQuotient()) return;
     judge({ quotient: Number(state.quotientInput), remainder: 0, usedRemainder: false });
   }
   function clearInput() {
@@ -4883,7 +4901,7 @@
     noteQuestionActivity();
     if (isColumnMode(state.mode)) { clearMultiplicationInput(); return; }
     if (isColumn2x2Mode(state.mode)) { clearTwoDigitMultiplicationInput(); return; }
-    if (state.mode === "longdivision") { clearLongDivisionInput(); return; }
+    if (isLongDivisionMode(state.mode)) { clearLongDivisionInput(); return; }
     state.inputMode = "quotient"; state.quotientInput = state.current.hintUsed ? String(state.current.quotient) : ""; state.remainderInput = "";
     renderInput();
   }
@@ -4914,7 +4932,7 @@
       renderCounting();
       return;
     }
-    if (state.mode === "numbercards") {
+    if (isNumberCardsMode(state.mode)) {
       state.current.hintUsed = true;
       state.numberCards.hinted = true;
       renderNumberCards();
@@ -4959,7 +4977,7 @@
     state.current.hintUsed = true;
     $("answer-bubble").hidden = true;
     if (state.phase === "initial") enqueueReview(state.missed, state.current);
-    if (state.mode === "longdivision") { fillLongDivisionQuotient(state.current); state.remainderInput=""; }
+    if (isLongDivisionMode(state.mode)) { fillLongDivisionQuotient(state.current); state.remainderInput=""; }
     else { state.quotientInput = String(state.current.quotient); state.remainderInput = ""; state.inputMode = "quotient"; }
     renderInput(); updateAnswerAssistanceHighlight(); updateAssistButton();
   }
@@ -5011,7 +5029,7 @@
       }
       return;
     }
-    if (state.mode === "longdivision") {
+    if (isLongDivisionMode(state.mode)) {
       fillLongDivisionQuotient(question);
       state.remainderInput = question.remainder ? String(question.remainder) : "";
       state.longDivision.remainderUnused = question.remainder === 0;
@@ -5048,7 +5066,7 @@
   function useAssist() {
     if (state.transitioning || state.confirmingAnswer || !state.current) return;
     noteQuestionActivity();
-    if (state.mode === "numbercards" || isCountingMode(state.mode) || isColumnMode(state.mode) || isColumn2x2Mode(state.mode)) { useHint(); return; }
+    if (isNumberPickMode(state.mode) || isColumnMode(state.mode) || isColumn2x2Mode(state.mode)) { useHint(); return; }
     if (!state.current.hintUsed) { useHint(); return; }
     if (state.current.isReview || state.phase === "retry") revealAnswer(); else openAnswerConfirmation();
   }
@@ -5371,7 +5389,7 @@
   }
   function getTimeBonusForCorrect(question = state.current) {
     if (!timeBonusConfig.enabled || state.phase !== "initial" || !question || question.isReview) return null;
-    if (!timeBonusConfig.modes.includes(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
+    if (!isCalculationMode(state.mode) || question.hintUsed || question.hadWrong || question.answerRevealed || question.progressPenalty) return null;
     const progress = vehicleProgress(question.vehicleIndex ?? state.currentVehicleIndex);
     if (!progress.friendly || isBeastEnergyFull(progress)) return null;
     const answerDigits = timeBonusAnswerDigits(question);
@@ -5617,7 +5635,7 @@
       return;
     }
     if (!finalQuestion && challengeEnds) {
-      if (state.current?.hadWrong && state.mode !== "numbercards" && !isCountingMode(state.mode)) { showIncorrectNextVehicleNotice(); return; }
+      if (state.current?.hadWrong && !isNumberPickMode(state.mode)) { showIncorrectNextVehicleNotice(); return; }
       if (state.vehicleChallengeQuestionCount >= 5) { showFiveQuestionClearTransition(); return; }
       startNextVehicleChallenge();
     }
@@ -5806,7 +5824,7 @@
     review.markTimeout = window.setTimeout(() => {
       if (wrongAnswerReview !== review) return;
       $("question-answer-card").classList.add("wrong-mark-hidden");
-      if (state.mode === "subtraction") showSubtractionBorrowHint(state.current);
+      showSubtractionBorrowHint(state.current); // Only for the questions of ひき算ひっ算.
       button.hidden = false;
       if (state.phase === "initial" && !isFinalInitialQuestion()) {
         $("incorrect-next-vehicle-notice").hidden = false;
@@ -5818,7 +5836,7 @@
   }
   function showWrongDigitCorrections() {
     const question = state.current;
-    if (!question || (state.mode === "numbercards" || isCountingMode(state.mode))) return;
+    if (!question || isNumberPickMode(state.mode)) return;
     const markDigit = (slot, expected, placement) => {
       if (!slot || slot.textContent.trim() === String(expected)) return;
       const original = document.createElement("span");
@@ -5859,7 +5877,7 @@
         });
       });
       if (additionHintIndex >= 0) showMultiplicationAdditionHint(multiplicationModel);
-    } else if (state.mode === "longdivision" && state.longDivision) {
+    } else if (isLongDivisionMode(state.mode) && state.longDivision) {
       const slots = Array.from($("long-division-slots").children);
       const expected = String(question.quotient).padStart(slots.length, " ");
       slots.forEach((slot, i) => {
@@ -5867,7 +5885,7 @@
       });
       if (Number(state.remainderInput || 0) !== question.remainder)
         markDigit($("long-division-remainder-slot"), question.remainder, "above");
-    } else if (state.mode === "normal") {
+    } else if (modePlayOf(state.mode) === "division") {
       const holder = $("answer-text");
       const entered = holder.textContent;
       const parts = entered.split("…");
@@ -5951,7 +5969,7 @@
     state.transitioning = true;
     try {
     if (state.current.answerRevealed) { state.transitioning = false; return; }
-    stopQuestionTimeout(); setKeypadDisabled(true); if (state.mode === "longdivision") renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
+    stopQuestionTimeout(); setKeypadDisabled(true); if (isLongDivisionMode(state.mode)) renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
     const hintInputTypeMatches = !state.current.hintUsed || Boolean(answer.usedRemainder) === (state.current.remainder !== 0);
     const correct = answer.quotient === state.current.quotient && answer.remainder === state.current.remainder && hintInputTypeMatches;
     const assistedCorrect = correct && state.phase === "initial" && (state.current.hintUsed || state.current.stepCorrectionUsed);
@@ -6030,7 +6048,7 @@
         } else advance();
       });
     });
-    if (!correct && !(state.mode === "numbercards" || isCountingMode(state.mode))) {
+    if (!correct && !isNumberPickMode(state.mode)) {
       startWrongAnswerReview(next);
     } else {
       window.setTimeout(next, correct ? Math.max(
@@ -6358,7 +6376,7 @@
         displayQuestion(state.questions[state.initialIndex]); return;
       }
       state.initialElapsedMs = getElapsedTime(); // Before the review questions.
-      if (state.mode === "numbercards" || isCountingMode(state.mode)) { finishRound(); return; }
+      if (isNumberPickMode(state.mode)) { finishRound(); return; }
       if (state.missed.length === 0) { finishRound(); return; }
       state.phase = "retry"; state.queue = [...state.missed]; state.retrySetPosition = 1; state.retrySetTotal = state.queue.length;
       $("retry-count").textContent = `あと${state.queue.length}問！`;
@@ -6542,7 +6560,7 @@
     state.idleGuideTimer = null;
     if (!state.current || state.transitioning || state.confirmingAnswer || !$("play-screen").classList.contains("active")) return;
     const stage = $("play-stage");
-    const target = state.mode === "numbercards"
+    const target = isNumberCardsMode(state.mode)
       ? $("number-card-grid").querySelector(`.number-card[data-number="${state.numberCards?.nextNumber}"]`)
       : isCountingMode(state.mode)
         ? $("counting-keypad-grid").querySelector(`.counting-key[data-counting-number="${state.current?.value}"]`)
@@ -9690,7 +9708,9 @@
     const rawTarget = Number(settings.dailyTargetCounts?.[settingsKey]);
     const hasStoredTarget = Number.isInteger(rawTarget);
     // Newly introduced modes must not silently add a daily requirement to existing children.
-    const newModeUnconfigured = (modeId === "addition1" || modeId === "addition2" || modeId === "subtraction1" || modeId === "subtraction2" || modeId === "subtraction" || modeId === "multiplication3x2" || modeId === "multiplication2x2-zero" || modeId === "phonics-words" || modeId === "dolch-basic" || modeId === "dolch-part2" || modeId === "dolch-part3" || modeId === "dolch-part2-test" || modeId === "dolch-part3-test" || modeId === "english-talk-part1")
+    // (The two ids are modes that were merged into others: see mergedModeIds.)
+    const offUntilChosen = modeDefinitionById.has(modeId) ? modeDefinitionById.get(modeId).onFor !== "everyone" : ["dolch-part2-test", "dolch-part3-test"].includes(modeId);
+    const newModeUnconfigured = offUntilChosen
       && settings.enabledModes?.[settingsKey] === undefined;
     const target = hasStoredTarget
       ? Math.max(0, Math.min(9, rawTarget))
@@ -10203,7 +10223,7 @@
   $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
   $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
     stopResultTimer();
-    const mode = state.mode || "normal";
+    const mode = state.mode || defaultGameModeId;
     if (!isModeAvailableForMission(mode)) { renderModeSelectMission(); showFixedScreenWhenReady("mode-select-screen"); return; }
     primeBackgroundMusicFromGesture("game"); beginRound(mode);
   });
@@ -10289,7 +10309,7 @@
       $("profile-manager-overlay").hidden = true;
     });
   });
-  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => !["addition1","addition2","subtraction1","subtraction2"].includes(mode.id)).map(mode => mode.id) });
+  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => mode.onFor !== "nobody").map(mode => mode.id) });
   window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
   window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
