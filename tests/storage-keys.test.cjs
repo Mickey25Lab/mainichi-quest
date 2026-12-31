@@ -123,7 +123,7 @@ test("子どもの記録には、プレイヤーを消すときの扱いが必�
     if (item.onDelete === "ifMigrated") assert.equal(typeof item.key, "string", name);
   }
   // 消さずに残すもの。増やすときは Kimi に確かめる。
-  assert.deepEqual(Object.keys(items).filter((name) => items[name].onDelete === "keep"), ["vehicleRequestPending"]);
+  assert.deepEqual(Object.keys(items).filter((name) => items[name].onDelete === "keep"), []);
 });
 
 function memoryStorage() {
@@ -206,7 +206,7 @@ test("最後の1人を消すと、子どもの記録と、アプリの先頭文�
   assert.deepEqual(left.filter((key) => key.startsWith(APP_PREFIX)), []);
   const shared = Object.values(items).filter((item) => typeof item.key === "string" && !item.key.startsWith(APP_PREFIX)).map((item) => item.key);
   assert.deepEqual(left.sort(), shared.sort()); // みんなで1つの保存は、空になって残る
-  for (const child of children) assert.ok(!Object.entries(storage.dump()).some(([key, value]) => key !== names.vehicleRequestPending && value.includes(child.id)));
+  for (const child of children) assert.ok(!Object.entries(storage.dump()).some(([, value]) => value.includes(child.id)));
 });
 
 test("本物のアプリが保存するキーは、すべて一覧にある", async () => {
@@ -233,10 +233,10 @@ test("本物のアプリが保存するキーは、すべて一覧にある", as
 
   // 書き出しは、先頭文字が合うキーだけを、保存されている文字のまま運ぶ。
   assert.deepEqual(session.exported.entries, Object.fromEntries(Object.entries(session.afterPlay).filter(([key]) => key.startsWith(APP_PREFIX))));
-  // 画面から「そら」を消した後、そらのIDが残るのは、残すと決めた項目だけ。
+  // 画面から「そら」を消した後、そらのIDはどこにも残らない（MQ-189）。
   const [sora, umi] = session.profileIds;
   const holding = (dump, id) => Object.entries(dump).filter(([key, value]) => (key + value).includes(id)).map(([key]) => nameOf.get(key));
-  assert.deepEqual(holding(session.afterDelete, sora), ["vehicleRequestPending"]);
+  assert.deepEqual(holding(session.afterDelete, sora), []);
   assert.ok(holding(session.afterDelete, umi).includes("profiles"));
   assert.deepEqual(holding(session.afterLastDelete, umi), []);
 });
