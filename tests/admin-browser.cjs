@@ -117,6 +117,7 @@ test("ログインから招待、詳細の操作まで", async () => {
   assert.equal((await store.family.getAccount(accountId, sessionId)).users[0].status, "active");
   await page.locator(".row", { hasText: "そら" }).getByRole("button").click();
   await shot(page, "7_確認の窓");
+  assert.match(await dialog.innerText(), /トップ画面で止まり、遊べなくなります。/); // アプリの動き（MQ-197）と合わせる
   await dialog.getByRole("button", { name: "利用を止める" }).click();
   await page.locator(".row", { hasText: "そら" }).getByRole("button", { name: "再開する" }).click();
   await page.locator(".row", { hasText: "そら" }).getByRole("button", { name: "利用を止める" }).waitFor();
