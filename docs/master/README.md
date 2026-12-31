@@ -35,7 +35,7 @@
 - 重要な判断記録：[`../decisions/`](../decisions/)
 - フォニックス区間の調整：[`../phonics-segments/README.md`](../phonics-segments/README.md)
 - フォニックス動画の運用上の注意：[`../phonics-youtube-poc.md`](../phonics-youtube-poc.md)
-- 保存データの詳細な監査記録：[`../child-profile-phase1-storage-audit.md`](../child-profile-phase1-storage-audit.md)
+- 保存データの詳細な監査記録：[`../archive/child-profile-phase1-storage-audit.md`](../archive/child-profile-phase1-storage-audit.md)
 
 ## 数値の扱い
 

@@ -22,10 +22,10 @@
 4. In Sumire's **existing** Cloudflare Safari PWA, repeat the reload and Version check; confirm Sumire's data remain intact.
 5. If a PWA is still stale, fully close and reopen only that PWA. Do not clear website data, localStorage, caches by hand, or remove the home-screen icon. Record the observed Version for follow-up.
 6. Check a Cloudflare Preview URL separately: it must display a `_P` version and the corresponding Preview commit. Preview testing must not alter the children's existing Production profiles.
-7. Check Cloudflare dashboard Deployments for successful production deployment matching main SHA. A successful GitHub Pages deploy does not prove Cloudflare deployed successfully.
+7. Check Cloudflare dashboard Deployments for successful production deployment matching main SHA.
 
 ## Free tier and failure handling
 
-Use Cloudflare Pages Git integration and GitHub Actions only; no new paid service is introduced. Review usage in Cloudflare dashboard if volume increases; free plan eligibility/limits can change. On Cloudflare failure, inspect the relevant deployment logs and preserve the last healthy deployment. Do not disable GitHub Pages or delete client data as a troubleshooting shortcut.
+Use Cloudflare Pages Git integration and GitHub Actions only; no new paid service is introduced. Review usage in Cloudflare dashboard if volume increases; free plan eligibility/limits can change. On Cloudflare failure, inspect the relevant deployment logs and preserve the last healthy deployment. Do not delete client data as a troubleshooting shortcut. The former GitHub Pages site was closed on 2026-12-31 (MQ-172) and is not a fallback.
 
 B3 cannot be declared fully complete until the production HTTP response headers and both children's **actual iPad** PWA state have been confirmed.
