@@ -8,7 +8,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const VERSION = 1;
-  const PREFIX = "warizan-robot:learning-records-v1:";
+  const keyOf = (typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys).key.learningRecords;
   // 端末の保存領域（約5MB）とクラウドの1回の上限（1MB）を、ほかの記録と分け合うための上限。超えたら古い回から落とす。
   const MAX_CHARS = 300_000;
   const FLAGS = { hint: "h", corrected: "s", review: "r", replayed: "l", auto: "t" };
@@ -17,7 +17,6 @@
   // 英語は大文字で書くので、結果の小文字（o・x・a・p）と混ざらない。
   const ANSWER = /^(.+?)(?:@(\d+))?=([^oxap]*)([oxap])(\d*)([a-z]*)$/;
 
-  const keyOf = (profileId) => PREFIX + encodeURIComponent(profileId);
   const isRecords = (value) => Boolean(value) && typeof value === "object" && value.version === VERSION && Array.isArray(value.rounds);
   function parse(raw) { try { return JSON.parse(raw); } catch { return undefined; } }
 

@@ -291,6 +291,7 @@ function lessonHarness({ storage, recorder }) {
   };
   const vocabulary = () => WORDS.map((word) => ({ word, label: word, meaning: word }));
   const window = {
+    MQStorageKeys: require("../dist/scripts/storage-keys.js"),
     setTimeout, clearTimeout, addEventListener() {},
     MQPhonicsWords: {
       alphabetFontsReady: Promise.resolve(), prepareReadingFonts: () => Promise.resolve(), appendSpelledWord() {}, shuffle: (items) => [...items],

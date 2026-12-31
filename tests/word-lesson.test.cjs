@@ -37,6 +37,7 @@ function harness({ store = {}, failVoice = false } = {}) {
   };
   const vocabulary = () => WORDS.map(word => ({ word, label:word, meaning:word }));
   const window = {
+    MQStorageKeys:require("../dist/scripts/storage-keys.js"),
     setTimeout, clearTimeout, addEventListener:(name, fn) => { listeners[name] = fn; },
     MQPhonicsWords:{
       alphabetFontsReady:Promise.resolve(), prepareReadingFonts:() => Promise.resolve(), appendSpelledWord() {}, shuffle:items => [...items],

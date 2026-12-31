@@ -1,12 +1,11 @@
 (function(root){
 "use strict";
 const master=typeof module==="object"&&module.exports?require("./vehicle-request-master.js"):root.MQVehicleRequestMaster;
-const key="maique:vehicle-requests-v1";
+const {vehicleRequests:key,vehicleRequestPending:pendingKey}=(typeof module==="object"&&module.exports?require("./storage-keys.js"):root.MQStorageKeys).key;
 const maxSelections=5, durationMs=60000, rankingDurationMs=30000;
 function warningText(remaining){return remaining>0&&remaining<=20?`あと${remaining}びょう！ いそいでね！`:'';}
 function displaySeconds(seconds){return seconds<=10?seconds:Math.ceil(seconds/10)*10;}
 const hiragana=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
-const pendingKey="maique:vehicle-request-pending-v1";
 // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
 function save(storage,operation,storageKey,value){try{storage.setItem(storageKey,value);}catch(error){try{root.MQProfileStorage?.recordSaveFailure?.({operation,target:"vehicleRequest",key:storageKey,value,error,storage});}catch(_){}throw error;}}
 function pending(storage){const rows=JSON.parse(storage.getItem(pendingKey)||"[]");if(!Array.isArray(rows))throw Error("Invalid pending store");return rows;}

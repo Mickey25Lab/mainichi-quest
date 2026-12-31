@@ -9,8 +9,7 @@
   const isEnabled = hostname === "mainichi-quest-63c.pages.dev" || (isTestHost && new URLSearchParams(search).get("family") === "1");
   if (!isEnabled) return;
 
-  const LINKS_KEY = "mq-family:links-v1";
-  const ADOPTING_KEY = "mq-family:adopting-v1";
+  const { familyLinks: LINKS_KEY, familyAdopting: ADOPTING_KEY } = window.MQStorageKeys.key;
   const GENDERS = [["boy", "男の子"], ["girl", "女の子"], ["no_answer", "回答しない"]];
   const MESSAGES = {
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",

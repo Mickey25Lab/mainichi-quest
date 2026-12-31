@@ -168,7 +168,7 @@
   // All screens share one preference and one Web Audio controller. Screens only
   // select a music group; the controller owns loading, switching, looping, and volume.
   const bgmConfig = Object.freeze({
-    storageKey: "warizan-robot:bgm-enabled-v1",
+    storageKey: window.MQStorageKeys.key.bgmEnabled,
     rewardDuckMultiplier: 0.30,
     transitionDurationSeconds: 0.5,
     tracks: Object.freeze({
@@ -2102,7 +2102,7 @@
   const maxConcurrentDecodes = 2;
   let visualRequestId = 0;
   const visualDiagnosticsEnabled = new URLSearchParams(window.location.search).get("visual-diagnostics") === "1";
-  const visualDiagnosticsStorageKey = "mq-001:visual-diagnostics-v1";
+  const visualDiagnosticsStorageKey = window.MQStorageKeys.key.visualDiagnostics;
   let visualDiagnostics = [];
   let visualDiagnosticSequence = 0;
   function visualPathKind(path) {
@@ -2551,8 +2551,8 @@
   let lastStableAppScale = null;
   let lastStableLandscapeViewport = null;
   let scaleUpdateRequest = 0;
-  const viewportDiagnosticsPreferenceKey = "mq-001:viewport-diagnostics-enabled-v1";
-  const viewportDiagnosticsStorageKey = "mq-001:viewport-diagnostics-v1";
+  const viewportDiagnosticsPreferenceKey = window.MQStorageKeys.key.viewportDiagnosticsEnabled;
+  const viewportDiagnosticsStorageKey = window.MQStorageKeys.key.viewportDiagnostics;
   let viewportDiagnosticsEnabled = false;
   let viewportDiagnosticsButton = null;
   function loadViewportDiagnosticsEnabled() {
@@ -8993,8 +8993,8 @@
 
   // Opt-in BGM loss diagnostics. Only snapshots are recorded; playback behavior
   // is never modified. Entries survive a PWA refresh for later inspection.
-  const bgmDiagnosticPreferenceKey = "mq:bgm-loss-diagnostics-enabled-v1";
-  const bgmDiagnosticStorageKey = "mq:bgm-loss-diagnostics-log-v1";
+  const bgmDiagnosticPreferenceKey = window.MQStorageKeys.key.bgmDiagnosticsEnabled;
+  const bgmDiagnosticStorageKey = window.MQStorageKeys.key.bgmDiagnostics;
   let bgmDiagnosticsEnabled = false;
   let bgmDiagnostics = [];
   let bgmDiagnosticButton = null;
