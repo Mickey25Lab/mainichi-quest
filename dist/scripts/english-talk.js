@@ -1,6 +1,6 @@
 // えいごで おはなし（MQ-22）：先生の問いかけを聞き、答えを選んでまねし、最後に先生と会話する。
 // 流れと間の長さは、試作の画面でKimiが決めた（2026-12-29）。正本は docs/master/learning/えいごで おはなし.md。
-// 学習の記録は残さない。最後まで終えると、ほかのモードと同じく1回分として日次ミッションと育成に進む。
+// 選んだ答えと時間は、app.js が渡す log に残す（MQ-109）。最後まで終えると、ほかのモードと同じく1回分として日次ミッションと育成に進む。
 (() => {
   "use strict";
   const get = id => document.getElementById(id);
@@ -132,11 +132,13 @@
     Object.assign(run, { screen, index, steps:build(screen, index, run.picks, run.praise), at:0 });
     if (from !== undefined) run.at = run.steps.findIndex(step => step.kind === "teacher" && step.on === from);
     render();
+    if (screen !== "done") run.log?.mark();
     play();
     if (screen !== "choose") arm();
   }
-  function pick(index) {
+  function pick(index, auto = false) {
     silence();
+    run.log?.note({ problem:lesson[run.index].id.toUpperCase(), answer:lesson[run.index].answers[index].id.toUpperCase(), outcome:"p", auto });
     run.picks[run.index] = index;
     Object.assign(run, { screen:"answer", steps:build("answer", run.index, run.picks), at:0 });
     if (lesson[run.index].answers.length > 1) all(".et-answer")[index].classList.add("is-mine");
@@ -147,7 +149,7 @@
   function settle() {
     const { screen } = run;
     if (screen === "answer") { if (run.index < lesson.length - 1) enter("choose", { index:run.index + 1 }); else enter("talk"); return; }
-    if (screen === "talk") { enter("done"); return; }
+    if (screen === "talk") { run.log?.note({ problem:"TALK", outcome:"p" }); enter("done"); return; }
     if (screen === "choose" && lesson[run.index].answers.length === 1) { pick(0); return; }
     show(null);
     run.state = "waiting";
@@ -157,7 +159,7 @@
   // 押されなくても進める。選ばなければ一番左の答え。残りの時間は画面に出さない。
   function arm() {
     window.clearTimeout(autoTimer);
-    const { screen } = run, act = { home:startLesson, choose:() => pick(0), done:complete }[screen];
+    const { screen } = run, act = { home:startLesson, choose:() => pick(0, true), done:complete }[screen];
     if (!act || (screen === "choose" && run.state !== "waiting")) return;
     autoTimer = window.setTimeout(() => { autoTimer = 0; act(); }, auto[screen]);
   }
@@ -326,11 +328,11 @@
     ]);
   }
   // friends：最後に応援する絵の候補。show(id) は画面の切り替え。背景と絵がそろうまで、begin() を待つ。
-  function start({ friends, show:showScreen, onComplete, onQuit, onQuitRequest }) {
+  function start({ friends, show:showScreen, onComplete, onQuit, onQuitRequest, log = null }) {
     silence();
     lastPraise = other(praises, lastPraise);
     lastFriend = other(friends, lastFriend);
-    run = { show:showScreen, onComplete, onQuit, onQuitRequest, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
+    run = { show:showScreen, onComplete, onQuit, onQuitRequest, log, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
       screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", wakeAt:Date.now() + wakeMs };
     const clips = [...lesson.flatMap((_, i) => [...build("choose", i), ...build("answer", i)]), ...build("talk"), ...build("done", 0, [], lastPraise)];
     window.MQEnglishVoice.keepOpen(true);

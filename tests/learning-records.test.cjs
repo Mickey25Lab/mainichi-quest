@@ -1,8 +1,9 @@
-// MQ-109：算数の1答えごとの記録。部品の動きと、問題の画面から残る内容を確かめる。
+// MQ-109：学習の記録。部品の動きと、算数の画面・英語の各モードから残る内容を確かめる。
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const records = require("../dist/scripts/math-records.js");
+const records = require("../dist/scripts/learning-records.js");
 const profileStorage = require("../dist/scripts/profile-storage.js");
+const { loadWordPage, WORD_SCRIPTS } = require("./word-page-helper.cjs");
 const { loadPlayPanel, columnQuestion, twoDigitQuestion, standardLayout } = require("./play-panel-helper.cjs");
 
 function memory() {
@@ -21,8 +22,8 @@ test("式・答え・正誤・秒・ヒントなどが、そのまま読み出�
   assert.deepEqual(JSON.parse(storage.getItem(records.keyOf("kid"))).rounds[0], "subtraction2 1798676254 13-7=5x4 13-7=6o4hsr");
   const [first, second, third] = records.read(storage, "kid");
   assert.deepEqual([first.mode, first.startedAt, first.answers.length, second.answers.length], ["subtraction2", 1798676254, 2, 2]);
-  assert.deepEqual(first.answers[0], { problem:"13-7", step:null, answer:"5", outcome:"x", seconds:4, hint:false, corrected:false, review:false });
-  assert.deepEqual(first.answers[1], { problem:"13-7", step:null, answer:"6", outcome:"o", seconds:4, hint:true, corrected:true, review:true });
+  assert.deepEqual(first.answers[0], { problem:"13-7", step:null, answer:"5", outcome:"x", seconds:4, hint:false, corrected:false, review:false, replayed:false, auto:false });
+  assert.deepEqual(first.answers[1], { problem:"13-7", step:null, answer:"6", outcome:"o", seconds:4, hint:true, corrected:true, review:true, replayed:false, auto:false });
   assert.deepEqual([second.answers[0].answer, second.answers[0].seconds], ["9r2", null]);
   assert.deepEqual([second.answers[1].answer, second.answers[1].outcome], ["", "a"]);
   assert.deepEqual([third.answers[0].problem, third.answers[0].step, third.answers[0].answer], ["1~10", 4, "6"]);
@@ -87,19 +88,116 @@ test("保存できなくても例外を出さず、失敗を記録する（名�
   console.warn = () => {};
   try { assert.equal(records.add(storage, "kid", one()), false); } finally { console.warn = warn; delete globalThis.MQProfileStorage; }
   const entry = profileStorage.getSaveFailureDiagnostics().at(-1);
-  assert.deepEqual([entry.operation, entry.target], ["addMathRecord", "mathRecords"]);
+  assert.deepEqual([entry.operation, entry.target], ["addLearningRecord", "learningRecords"]);
   assert.ok(!JSON.stringify(entry).includes("13-7") && !JSON.stringify(entry).includes("kid"));
   assert.equal(records.read(storage, "kid")[0].answers.length, 1);
 });
 
-// ---- 問題の画面から ----
+test("英語の1回：時計は最初の mark から。止まっている間は数えず、終わった後は書き足さない", () => {
+  const storage = memory();
+  let now = 5_000_000;
+  const run = records.begin(storage, "kid", "phonics-part-1", () => now);
+  run.pause("hidden"); now += 9000; run.resume("hidden");
+  assert.equal(storage.map.size, 0, "始まる前は何も残さない");
+  run.mark();
+  now += 4000;
+  run.pause("video"); run.pause("hidden"); now += 60000; run.resume("video"); now += 60000; run.resume("hidden"); run.resume("hidden");
+  now += 3000;
+  run.note({ problem:"A-1", outcome:"p" });
+  run.mark();
+  now += 2000;
+  assert.equal(run.finish(), true);
+  assert.deepEqual([run.quit(), run.note({ problem:"A-2", outcome:"p" }), run.finish()], [false, false, false]);
+  assert.deepEqual(JSON.parse(storage.getItem(records.keyOf("kid"))).rounds, ["phonics-part-1 5009 A-1=p7 #0/0,9,9"]);
+  const [round] = records.read(storage, "kid");
+  assert.deepEqual([round.result.total, round.quitSeconds, round.answers[0].problem, round.answers[0].outcome], [0, null, "A-1", "p"]);
+});
+
+test("英語の1回：やめたときは時間が残る。始まる前にやめた回は残さない。失敗しても例外を出さない", () => {
+  const storage = memory();
+  let now = 1000;
+  assert.equal(records.begin(storage, "kid", "phonics-words", () => now).quit(), false);
+  assert.equal(storage.map.size, 0);
+  const run = records.begin(storage, "kid", "phonics-words", () => now);
+  run.mark(); now += 12500; run.pause("confirm"); now += 5000; run.quit();
+  const [round] = records.read(storage, "kid");
+  assert.deepEqual([round.result, round.quitSeconds, round.answers], [null, 12, []]);
+  const error = console.error;
+  console.error = () => {};
+  try { assert.equal(records.begin({ getItem() { throw new Error("blocked"); } }, "kid", "phonics-words").note({ problem:"MAP", outcome:"p" }), false); } finally { console.error = error; }
+});
+
+// ---- 英語の各モードから ----
+const LESSON = [...WORD_SCRIPTS, "scripts/word-lesson.js"];
+function englishRun(page, mode) {
+  const storage = memory(), run = records.begin(storage, "one", mode, () => page.now);
+  return { run, last:() => records.read(storage, "one").at(-1), lines:() => JSON.parse(storage.getItem(records.keyOf("one"))).rounds };
+}
+
+test("えいごのことばのテスト：英語と意味それぞれで、選んだまちがいと秒数、聞き直しが残る", async () => {
+  const page = loadWordPage(), log = englishRun(page, "dolch-basic");
+  page.start("one", "part1", { log:log.run });
+  const word = page.asked(), other = page.vocabulary().find((item) => item.word !== word).word;
+  await page.run(2000);
+  page.answer(other); await page.advance();
+  await page.finishThree();
+  page.get("dolch-test-replay").click();
+  page.answer(word); await page.advance();
+  await page.run(1000);
+  page.answer(word); await page.advance();
+  assert.deepEqual(log.last().answers.map(({ problem, answer, outcome, seconds, replayed }) => [problem, answer, outcome, seconds, replayed]),
+    [[word + "/e", other, "x", 2, false], [word + "/e", word, "o", 4, true], [word + "/m", word, "o", 1, false]]);
+});
+
+test("えいごのことば：まねした言葉と回数、テストの正解数が残る", async () => {
+  const key = "mq.dolch-test.v1.one";
+  const page = loadWordPage({ scripts:LESSON, store:{ [key]:JSON.stringify({ version:1, runs:[], words:{}, lesson:{ rounds:3 } }) } });
+  const log = englishRun(page, "dolch-basic");
+  let result, heard = 0;
+  // 声が1つ終わるごとに、まねする時間まで進める。
+  const listen = async () => { if (page.spoken.length > heard) { heard = page.spoken.length; page.spoken.at(-1).onend(); } await page.run(500); };
+  await page.lesson.start({ profileId:"one", today:"2026-01-05", show() {}, onQuit() {}, onComplete:(value) => { result = value; }, log:log.run });
+  page.lesson.begin();
+  for (let i = 0; i < 400 && page.get("word-lesson-action").textContent !== "はじめる"; i++) await listen();
+  assert.equal(log.last().answers.length, 12);
+  assert.ok(log.last().answers.every(({ answer, outcome, seconds }) => answer === "1" && outcome === "p" && seconds >= 2));
+  page.get("word-lesson-action").click();
+  const word = page.asked();
+  page.answer(page.vocabulary().find((item) => item.word !== word).word); await page.advance();
+  await page.answerAll();
+  page.get("dolch-test-finish").click();
+  for (let i = 0; i < 100 && !result; i++) await listen();
+  assert.deepEqual([result.correct, result.total], [23, 24]);
+  log.run.finish(result);
+  const { answers, result:saved } = log.last();
+  assert.deepEqual([saved.correct, saved.total, saved.totalSeconds > saved.seconds], [23, 24, true]);
+  assert.deepEqual([answers.length, answers.at(-1).problem, answers.at(-1).answer], [12 + 25 + 1, word, "3"]);
+});
+
+test("フォニックスでよんでみよう：読んだ言葉が、読んだ順に残る", async () => {
+  const page = loadWordPage(), log = englishRun(page, "phonics-words");
+  let done = false;
+  log.run.mark();
+  await page.words.start({ onComplete() { done = true; }, onQuit() {}, log:log.run });
+  const read = [];
+  for (let i = 0; i < 100 && !done; i++) {
+    if (page.get("phonics-words-action").textContent === "いえたよ") read.push(page.asked());
+    page.get("phonics-words-action").click();
+    await page.run(1000);
+  }
+  assert.equal(done, true);
+  assert.ok(read.length >= 5);
+  assert.deepEqual(log.last().answers.map(({ problem, outcome }) => [problem, outcome]), read.map((word) => [word, "p"]));
+});
+
+// ---- 算数の問題の画面から ----
 const division = (dividend, divisor) => ({ dividend, divisor, quotient:Math.floor(dividend / divisor), remainder:dividend % divisor });
 function play(options, body) {
   const storage = memory();
   const key = records.keyOf("profile-1");
   return loadPlayPanel({
     ...options,
-    windowProperties:{ MQMathRecords:records, localStorage:storage }
+    windowProperties:{ MQLearningRecords:records, localStorage:storage }
   }, (panel) => {
     storage.map.clear();
     panel.set("state.roundStartedAt", 1000);
@@ -180,6 +278,16 @@ test("1回を終えると、1回で自力正解した数と、復習の前まで
   panel.get("recordMathRound()");
   const { correct, total, seconds, totalSeconds } = panel.results()[0];
   assert.deepEqual([correct, total, totalSeconds - seconds], [1, 4, 25]);
+}));
+
+test("途中でやめた回には、やめるまでの時間が残る", () => play({ real:["recordMathQuit", "getElapsedTime"] }, async (panel) => {
+  standardLayout(panel);
+  await panel.start("subtraction2", [columnQuestion("basic-subtraction", 13, 7, 6)]);
+  panel.get("state.startedAt = performance.now() || 1; state.pausedTimerMs = 0; state.timerPaused = false");
+  panel.elapse(8500);
+  panel.get("recordMathQuit()");
+  assert.deepEqual(panel.lines(), ["subtraction2 1000 !8"]);
+  assert.deepEqual(panel.results(), [null]);
 }));
 
 test("QAモードの間は残さない", () => play({}, async (panel) => {

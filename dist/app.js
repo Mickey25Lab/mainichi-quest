@@ -1339,6 +1339,17 @@
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === "collection-screen" || screenId === "reward-screen"));
     setDesiredBgmGroup("collection");
   }
+  // MQ-109: what the child did in the English mode that is open now. Kept next
+  // to the arithmetic answers; see scripts/learning-records.js.
+  let studyLog = null;
+  function beginStudyLog(modeId) {
+    quitStudyLog();
+    if (qaProgressModeEnabled()) return;
+    try { studyLog = window.MQLearningRecords.begin(window.localStorage, profileStore.getActiveProfileId(), modeId); }
+    catch (error) { console.error("Learning was not recorded", error); }
+  }
+  function finishStudyLog(result) { studyLog?.finish(result); studyLog = null; }
+  function quitStudyLog() { studyLog?.quit(); studyLog = null; }
   const phonicsYoutube = {
     player: null, apiPromise: null, checkpointPollId: 0,
     started: false, ready: false, autoStartPending: false,
@@ -1368,7 +1379,22 @@
       ? `${frame.id} を再生しています。`
       : `${frame.id} をもう一度再生しています。`;
   }
+  // MQ-109: what was watched. Each letter once its repeat is over; the full
+  // A-Z video, which is never interrupted, as far as it was played.
+  function notePhonicsWatched(ended = false) {
+    if (!studyLog || !phonicsYoutube.started) return;
+    const { uninterrupted, frames } = activePhonicsYoutubeLesson;
+    let problem = currentPhonicsYoutubeFrame()?.id;
+    if (uninterrupted) {
+      const time = Number(phonicsYoutube.player?.getCurrentTime?.()) || 0;
+      const last = ended ? frames.at(-1) : frames.filter((frame) => frame.end <= time).at(-1);
+      problem = last && `${frames[0].letter}~${last.letter}`;
+    }
+    if (problem) studyLog.note({ problem, outcome:"p" });
+    studyLog.mark();
+  }
   function finishPhonicsYoutubeSequence() {
+    if (activePhonicsYoutubeLesson.uninterrupted || phonicsYoutube.pass === "second") notePhonicsWatched(true);
     stopPhonicsYoutubePolling();
     phonicsYoutube.started = false;
     phonicsYoutube.pass = "complete";
@@ -1401,9 +1427,10 @@
         return;
       }
       if (phonicsYoutube.pass === "second" && currentTime >= frame.end) {
+        notePhonicsWatched();
         phonicsYoutube.frameIndex += 1;
-        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         phonicsYoutube.pass = "first";
+        if (!currentPhonicsYoutubeFrame()) { finishPhonicsYoutubeSequence(); return; }
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
       }
     }, 50);
@@ -1412,6 +1439,7 @@
     const stateCode = event.data;
     if (stateCode === youtubePlayerState("PLAYING")) {
       if (phonicsYoutube.started) {
+        studyLog?.resume("video");
         setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
         runPhonicsYoutubeCheckpointPoll();
       }
@@ -1419,6 +1447,7 @@
     }
     if (stateCode === youtubePlayerState("PAUSED")) {
       stopPhonicsYoutubePolling();
+      studyLog?.pause("video");
       if (phonicsYoutube.started) setPhonicsYoutubeStatus("一時停止中です。プレーヤーの再生ボタンで続けられます。");
       return;
     }
@@ -1508,6 +1537,10 @@
     $("phonics-youtube-end").hidden = false;
     $("phonics-youtube-end").classList.add("is-pending");
     setPhonicsYoutubeStatus(phonicsYoutubeFrameMessage(currentPhonicsYoutubeFrame()));
+    // Only the time the video really plays is counted.
+    if (!studyLog) beginStudyLog(phonicsYoutube.activeModeId);
+    studyLog?.mark();
+    if (phonicsYoutube.player.getPlayerState?.() !== youtubePlayerState("PLAYING")) studyLog?.pause("video");
     phonicsYoutube.player.seekTo?.(activePhonicsYoutubeLesson.frames[0].start, true);
     phonicsYoutube.player.playVideo();
   }
@@ -1684,6 +1717,8 @@
     stopPhonicsYoutubePolling();
     cancelPhonicsYoutubePrompt();
     closePhonicsYoutubeConfirm();
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    quitStudyLog();
     if (phonicsYoutube.player) {
       try { phonicsYoutube.player.stopVideo?.(); phonicsYoutube.player.destroy?.(); } catch (_) {}
     }
@@ -1712,6 +1747,7 @@
     if (lessonQuit) return;
     lessonQuit = lesson;
     lesson.pause?.();
+    studyLog?.pause("confirm");
     $("lesson-quit-confirm").hidden = false;
     $("lesson-quit-continue").focus();
   }
@@ -1720,6 +1756,7 @@
     lessonQuit = null;
     $("lesson-quit-confirm").hidden = true;
     lesson?.resume?.();
+    studyLog?.resume("confirm");
   }
   function confirmLessonQuit() {
     const lesson = lessonQuit;
@@ -1758,6 +1795,7 @@
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const wordsRequestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const wordBackground = $("phonics-words-background");
@@ -1774,15 +1812,19 @@
         await readingFontsReady;
         if (wordsRequestId !== visualRequestId || !wordBackground.isConnected || !window.MQPhonicsWords) return;
         showScreen("phonics-words-screen");
+        studyLog?.mark();
         schedulePlayStageSize("phonics-words");
       });
     const readingFontsReady = window.MQPhonicsWords.start({
+      log: studyLog,
       onComplete: () => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest: () => openLessonQuitConfirmation(window.MQPhonicsWords),
       onQuit: () => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1799,9 +1841,12 @@
       if (!acceptQuestStart(modeId)) return;
       beginDailyMissionAttempt(modeId);
     }
+    if (sample) quitStudyLog();
+    else beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQWordLesson.start({
+      log:studyLog,
       part:wordLessonPartOf(modeId),
       profileId:profileStore.getActiveProfileId(),
       today:japanDateKey(),
@@ -1811,13 +1856,15 @@
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
-      onComplete:() => {
+      onComplete:(result) => {
+        finishStudyLog(result);
         if (qa) { renderModeSelectMission(); showFixedScreenWhenReady("start-screen"); return; }
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQWordLesson),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady(qa ? "start-screen" : "mode-select-screen");
@@ -1847,20 +1894,24 @@
     if (!isModeAvailableForMission(modeId)) { renderModeSelectMission(); return; }
     if (!acceptQuestStart(modeId)) return;
     beginDailyMissionAttempt(modeId);
+    beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
     const artworkReady = window.MQEnglishTalk.start({
+      log:studyLog,
       friends:englishTalkFriends(),
       show:(screenId) => {
         showScreen(screenId);
         schedulePlayStageSize(screenId);
       },
       onComplete:() => {
+        finishStudyLog();
         completeDailyMissionRound(modeId);
         openPhonicsRewardSelection();
       },
       onQuitRequest:() => openLessonQuitConfirmation(window.MQEnglishTalk),
       onQuit:() => {
+        quitStudyLog();
         cancelDailyMissionAttempt();
         renderModeSelectMission();
         showFixedScreenWhenReady("mode-select-screen");
@@ -1878,6 +1929,8 @@
       });
   }
   function completePhonicsYoutubeAndLeave() {
+    if (activePhonicsYoutubeLesson.uninterrupted) notePhonicsWatched();
+    finishStudyLog();
     if (phonicsYoutube.activeModeId) completeDailyMissionRound(phonicsYoutube.activeModeId);
     stopAndDestroyPhonicsYoutube();
     phonicsYoutube.activeModeId = null;
@@ -4838,6 +4891,7 @@
     if (!state.confirmingQuit) return;
     state.confirmingQuit = false;
     $("quit-confirm").hidden = true;
+    recordMathQuit();
     endToModeSelect();
   }
   function formatRevealedAnswer(question) {
@@ -5761,7 +5815,7 @@
     const question = state.current;
     if (!question || qaProgressModeEnabled()) return;
     try {
-      window.MQMathRecords.add(window.localStorage, profileStore.getActiveProfileId(), {
+      window.MQLearningRecords.add(window.localStorage, profileStore.getActiveProfileId(), {
         mode:state.mode, startedAt:state.roundStartedAt, problem:mathProblemText(question), step, answer, outcome,
         seconds:(performance.now() - question.timeBonusStartedAt) / 1000,
         hint:question.hintUsed, corrected:question.stepCorrectionUsed, review:state.phase === "retry"
@@ -5773,10 +5827,18 @@
   function recordMathRound() {
     if (qaProgressModeEnabled()) return;
     try {
-      window.MQMathRecords.finish(window.localStorage, profileStore.getActiveProfileId(), {
+      window.MQLearningRecords.finish(window.localStorage, profileStore.getActiveProfileId(), {
         mode:state.mode, startedAt:state.roundStartedAt, total:state.questions.length,
         correct:state.questions.filter((question) => question.resultType === "self_correct" && !question.hadWrong).length,
         seconds:state.initialElapsedMs / 1000, totalSeconds:state.finalElapsedMs / 1000
+      });
+    } catch (error) { console.error("Math round was not recorded", error); }
+  }
+  function recordMathQuit() {
+    if (qaProgressModeEnabled()) return;
+    try {
+      window.MQLearningRecords.quit(window.localStorage, profileStore.getActiveProfileId(), {
+        mode:state.mode, startedAt:state.roundStartedAt, seconds:getElapsedTime() / 1000
       });
     } catch (error) { console.error("Math round was not recorded", error); }
   }
@@ -9949,6 +10011,7 @@
     phonicsYoutube.activeModeId = null;
     clearPhonicsIntroTimer();
     clearPhonicsCountdown();
+    if (activeScreenId() === "play-screen") recordMathQuit();
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     endToStart();
@@ -10208,6 +10271,8 @@
   });
   document.addEventListener("visibilitychange", () => {
     recordViewportDiagnostic("visibilitychange", { hidden: document.hidden });
+    if (document.hidden) studyLog?.pause("hidden");
+    else studyLog?.resume("hidden");
     if (document.hidden) {
       suspendAudioForBackground("visibilitychange:hidden");
       pausePhonicsYoutubeForLifecycle();

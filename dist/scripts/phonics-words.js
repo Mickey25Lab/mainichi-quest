@@ -148,6 +148,9 @@
     }
     clearPictureTimer();
     stopAudio();
+    // MQ-109：読んだ言葉。
+    session.log?.note({ problem:current.word, outcome:"p" });
+    session.log?.mark();
     if (session.index + 1 === session.words.length) {
       const complete = session.onComplete;
       session = null;
@@ -187,12 +190,12 @@
       await document.fonts.ready;
     } catch (error) { console.warn("Reading alphabet font preparation failed", error); }
   }
-  function start({onComplete,onQuit,onQuitRequest}) {
+  function start({onComplete,onQuit,onQuitRequest,log=null}) {
     clearPictureTimer();
     stopAudio();
     const words = vocabulary.flatMap(shuffle);
     window.MQEnglishVoice.prepare(words.map(item => item.word));
-    session = { words, index:0, step:0, heard:false,onComplete,onQuit,onQuitRequest };
+    session = { words, index:0, step:0, heard:false,onComplete,onQuit,onQuitRequest,log };
     render();
     return Promise.resolve();
   }

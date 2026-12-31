@@ -1,19 +1,21 @@
-/* MQ-109：算数の1答えごとの記録（どの問題に、何と答え、正解だったか）と、1回ごとの成績（何問中何問・何秒）。画面には何も出さない。
+/* MQ-109：学習の記録。算数と英語の全モードで、1つずつの答え（何を聞かれ、何と答え、正解だったか）と、1回ごとの成績・時間を残す。画面には何も出さない。
    苦手の分け方は決めず、式と答えをそのまま残す。分け方が決まったら、この記録から分類する。
-   形と記号の意味は docs/master/learning/算数の記録.md。 */
+   形と記号の意味は docs/master/learning/学習の記録.md。 */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  if (root) root.MQMathRecords = api;
+  if (root) root.MQLearningRecords = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const VERSION = 1;
-  const PREFIX = "warizan-robot:math-records-v1:";
+  const PREFIX = "warizan-robot:learning-records-v1:";
   // 端末の保存領域（約5MB）とクラウドの1回の上限（1MB）を、ほかの記録と分け合うための上限。超えたら古い回から落とす。
   const MAX_CHARS = 300_000;
-  const FLAGS = { hint: "h", corrected: "s", review: "r" };
+  const FLAGS = { hint: "h", corrected: "s", review: "r", replayed: "l", auto: "t" };
   const RESULT = /^#(\d+)\/(\d+),(\d+),(\d+)$/;
-  const ANSWER = /^(.+?)(?:@(\d+))?=([^oxa]*)([oxa])(\d*)([hsr]*)$/;
+  const QUIT = /^!(\d+)$/;
+  // 英語は大文字で書くので、結果の小文字（o・x・a・p）と混ざらない。
+  const ANSWER = /^(.+?)(?:@(\d+))?=([^oxap]*)([oxap])(\d*)([a-z]*)$/;
 
   const keyOf = (profileId) => PREFIX + encodeURIComponent(profileId);
   const isRecords = (value) => Boolean(value) && typeof value === "object" && value.version === VERSION && Array.isArray(value.rounds);
@@ -45,7 +47,7 @@
       storage.setItem(key, text);
     } catch (error) {
       // MQ-154：学習は止めず、失敗だけを記録する。
-      try { globalThis.MQProfileStorage?.recordSaveFailure?.({ operation: "addMathRecord", target: "mathRecords", key, value: text, error, storage }); } catch (_) {}
+      try { globalThis.MQProfileStorage?.recordSaveFailure?.({ operation: "addLearningRecord", target: "learningRecords", key, value: text, error, storage }); } catch (_) {}
       return false;
     }
     return true;
@@ -63,7 +65,46 @@
     return append(storage, profileId, mode, startedAt, `#${correct}/${total},${wholeSeconds(seconds)},${wholeSeconds(totalSeconds)}`);
   }
 
-  // 記録を、項目に分けて読む。result は、途中でやめた回では null。
+  // 途中でやめた回に、やめるまでの時間を残す。
+  function quit(storage, profileId, { mode, startedAt, seconds }) {
+    return append(storage, profileId, mode, startedAt, `!${wholeSeconds(seconds)}`);
+  }
+
+  // 英語の1回分。最初の mark で時計が始まり、それより前にやめた回は残さない。
+  // note の秒数は、最後の mark から。pause の間（別のアプリ、「やめる」の確認、動画の一時停止）は数えない。
+  // 失敗しても例外を出さない（学習を止めない）。
+  function begin(storage, profileId, mode, now = Date.now) {
+    const paused = new Set();
+    let startedAt = null, elapsed = 0, since = 0, markedAt = 0, closed = false;
+    const time = () => elapsed + (paused.size ? 0 : now() - since);
+    const safely = (write) => { try { return write(); } catch (error) { console.error("Learning was not recorded", error); return false; } };
+    const mark = () => {
+      if (startedAt === null) { startedAt = Math.floor(now() / 1000); since = now(); }
+      markedAt = time();
+    };
+    const close = (write) => {
+      if (closed) return false;
+      closed = true;
+      return startedAt === null ? false : safely(() => write(time() / 1000));
+    };
+    return Object.freeze({
+      mark,
+      note(entry) {
+        if (closed) return false;
+        if (startedAt === null) mark();
+        return safely(() => add(storage, profileId, { mode, startedAt, seconds: (time() - markedAt) / 1000, ...entry }));
+      },
+      pause(reason) { if (!paused.size && startedAt !== null) elapsed = time(); paused.add(reason); },
+      resume(reason) { if (paused.delete(reason) && !paused.size) since = now(); },
+      // テストのない回は、0問中0問とする。
+      finish({ correct = 0, total = 0, seconds } = {}) {
+        return close((whole) => finish(storage, profileId, { mode, startedAt, correct, total, seconds: seconds ?? whole, totalSeconds: whole }));
+      },
+      quit() { return close((seconds) => quit(storage, profileId, { mode, startedAt, seconds })); }
+    });
+  }
+
+  // 記録を、項目に分けて読む。result は、途中でやめた回では null。quitSeconds は、やめた時に残した時間。
   function read(storage, profileId) {
     const data = parse(storage.getItem(keyOf(profileId)));
     if (!isRecords(data)) return [];
@@ -71,13 +112,14 @@
       const [mode, startedAt, ...entries] = line.split(" ");
       const [correct, total, seconds, totalSeconds] = (entries.map((text) => RESULT.exec(text)).find(Boolean) ?? []).slice(1).map(Number);
       const result = total === undefined ? null : { correct, total, seconds, totalSeconds };
-      return { mode, startedAt: Number(startedAt), result, answers: entries.filter((text) => !text.startsWith("#")).map((text) => {
+      const quitText = entries.map((text) => QUIT.exec(text)).find(Boolean)?.[1];
+      return { mode, startedAt: Number(startedAt), result, quitSeconds: quitText === undefined ? null : Number(quitText), answers: entries.filter((text) => !/^[#!]/.test(text)).map((text) => {
         const [, problem, step, answer, outcome, seconds, flags] = ANSWER.exec(text) ?? [];
         return { problem, step: step === undefined ? null : Number(step), answer, outcome, seconds: seconds ? Number(seconds) : null,
-          hint: flags?.includes("h") === true, corrected: flags?.includes("s") === true, review: flags?.includes("r") === true };
+          ...Object.fromEntries(Object.entries(FLAGS).map(([name, letter]) => [name, flags?.includes(letter) === true])) };
       }) };
     });
   }
 
-  return { add, finish, read, keyOf, MAX_CHARS };
+  return { add, finish, quit, begin, read, keyOf, MAX_CHARS };
 });

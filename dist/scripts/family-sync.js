@@ -10,7 +10,7 @@
   const BACKUP_PREFIX = "mq-family:backup-v1:";
   const ADOPT_BACKUP_PREFIX = "mq-family:adopt-backup-v1:";
   const DOLCH_PARTS = ["", ".part2", ".part3"];
-  const mathKey = (profileId) => `warizan-robot:math-records-v1:${encodeURIComponent(profileId)}`;
+  const learningKey = (profileId) => `warizan-robot:learning-records-v1:${encodeURIComponent(profileId)}`;
   const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
   const STOPS = ["save_conflict", "save_decreased"];
 
@@ -59,7 +59,7 @@
       setItem(storage, "setUserState", STATE_KEY, JSON.stringify({ schemaVersion: 1, users: { ...readState(), [userId]: value } }));
     }
 
-    // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、算数の答え、のりものの希望）も含める。
+    // 1人分の記録。プロフィールの外に保存されている記録（英単語テスト、学習の記録、のりものの希望）も含める。
     function snapshot(userId, from = storage, fromStore = store, profileId = readLinks()[userId]) {
       const profile = fromStore.listProfiles().find((item) => item.profileId === profileId);
       if (!profile) return null;
@@ -70,10 +70,10 @@
         if (isObject(history)) dolch[part || "part1"] = history;
       }
       // 記録がないうちは項目を作らない（前から控えてある内容を、変わったとみなさないため）。
-      const mathRecords = parse(from.getItem(mathKey(profileId)));
+      const learningRecords = parse(from.getItem(learningKey(profileId)));
       const requests = parse(from.getItem(VEHICLE_REQUESTS_KEY));
       const vehicleRequests = Array.isArray(requests) ? requests.filter((row) => row?.profileId === profileId) : [];
-      return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(mathRecords) ? { mathRecords } : {}) } };
+      return { ...profile, deviceRecords: { dolch, vehicleRequests, ...(isObject(learningRecords) ? { learningRecords } : {}) } };
     }
 
     function restore(profile, to, toStore, displayName) {
@@ -82,7 +82,7 @@
         const history = deviceRecords?.dolch?.[part || "part1"];
         if (isObject(history)) setItem(to, "restoreDolch", dolchKey(profile.profileId, part), JSON.stringify(history));
       }
-      if (isObject(deviceRecords?.mathRecords)) setItem(to, "restoreMathRecords", mathKey(profile.profileId), JSON.stringify(deviceRecords.mathRecords));
+      if (isObject(deviceRecords?.learningRecords)) setItem(to, "restoreLearningRecords", learningKey(profile.profileId), JSON.stringify(deviceRecords.learningRecords));
       if (Array.isArray(deviceRecords?.vehicleRequests)) {
         const rows = parse(to.getItem(VEHICLE_REQUESTS_KEY)) ?? [];
         const others = rows.filter((row) => row?.profileId !== profile.profileId);

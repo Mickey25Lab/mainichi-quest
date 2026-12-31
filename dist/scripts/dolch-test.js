@@ -106,7 +106,7 @@ function speakThree({first=false}={}){
   });
  };utter();
 }
-function replay(){speakThree();}
+function replay(){if(state&&!state.speaking&&!state.locked)state.replayed=true;speakThree();}
 function beep(ok){
  try{
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -153,6 +153,8 @@ function confetti(){
 function choose(word){
  const s=state;if(!s||s.locked||s.phase==="result"||(s.phase==="spelling"&&!s.heard)||s.done.has(word))return;
  const phase=s.phase,ok=word===s.words[s.index].word;
+ // MQ-109：何を聞かれ、何を選んだか。/e は英語、/m は意味。
+ s.log?.note({problem:s.words[s.index].word+(phase==="spelling"?"/e":"/m"),answer:word,outcome:ok?"o":"x",replayed:s.replayed});
  if(ok){if(s.mistakes[word][phase]===0)s.score[phase]++;}
  else s.mistakes[s.words[s.index].word][phase]++;
  // Cancel whatever is being spoken on both correct and wrong answers.
@@ -160,17 +162,18 @@ function choose(word){
  s.locked=true;render();beep(ok);
  const selected=[...$("dolch-test-board").children].find(button=>button.dataset.word===word);
  const mark=document.createElement("span");mark.className="dt-card-mark "+(ok?"dt-ok":"dt-no");mark.setAttribute("aria-hidden","true");if(selected)selected.append(mark);
- stepTimer=setTimeout(async()=>{stepTimer=0;if(state!==s)return;if(ok&&phase==="spelling")await s.meaningReady;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
+ stepTimer=setTimeout(async()=>{stepTimer=0;if(state!==s)return;if(ok&&phase==="spelling")await s.meaningReady;if(state!==s)return;mark.remove();if(ok){if(phase==="spelling")s.phase="meaning";else{s.done.add(word);if(s.index===s.words.length-1){finish();return;}s.index++;s.phase="spelling";s.heard=false;}}s.locked=false;render();if(ok){s.replayed=false;s.log?.mark();}if(!ok)speakThree();else if(phase==="spelling")speakThree();else speakThree({first:true});},500);
 }
 function quit(){if(!state)return;const callback=state.onQuit;stop();state=null;callback();}
 function requestQuit(){if(!state)return;if(state.onQuitRequest)state.onQuitRequest();else quit();}
-function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=true,testFirst=false,leadMs=0,part="part1"}){
+function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=true,testFirst=false,leadMs=0,part="part1",log=null}){
  stop();const vocab=part==="part3"?window.MQPhonicsWords.getPart3Vocabulary():part==="part2"?window.MQPhonicsWords.getPart2Vocabulary():window.MQPhonicsWords.getBasicVocabulary();
  const count=part==="part3"?20:part==="part2"?16:12;
  if(vocab.length!==count||new Set(vocab.map(v=>v.word)).size!==count)throw Error(count+" unique nouns required");
  $("dolch-test-screen").dataset.part=part;
  const words=shuffle(vocab),mistakes={};words.forEach(v=>mistakes[v.word]={spelling:0,meaning:0});
- state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest,onResult,day,record,testFirst};
+ state={words,part,spellingOrder:shuffle(vocab),meaningOrder:shuffle(vocab),meaningReady:prepareMeaning(vocab),index:0,phase:"spelling",heard:false,speaking:false,locked:false,done:new Set(),mistakes,score:{spelling:0,meaning:0},profileId:String(profileId),started:Date.now(),pausedAt:0,onComplete,onQuit,onQuitRequest,onResult,day,record,testFirst,log,replayed:false};
+ log?.mark();
  window.MQEnglishVoice.prepare(words.map(v=>v.word));
  $("dolch-test-summary").hidden=true;render();clock();timer=setInterval(clock,1000);
  // Start speech in the same user gesture that selected the test mode (iPad Safari).

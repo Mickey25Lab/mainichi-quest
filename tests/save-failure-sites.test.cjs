@@ -408,7 +408,7 @@ test("英単語テスト：結果を保存できなくても結果の画面ま�
 
 test("新しく記録する部品は、控えのキーを自分では扱わず、保存キーや値を名前として渡さない", () => {
   const labels = {
-    "dolch-test.js": ["dolchHistory"], "math-records.js": ["mathRecords"], "word-lesson.js": ["wordLesson"], "vehicle-request.js": ["vehicleRequest"], "player-avatar.js": ["avatar"],
+    "dolch-test.js": ["dolchHistory"], "learning-records.js": ["learningRecords"], "word-lesson.js": ["wordLesson"], "vehicle-request.js": ["vehicleRequest"], "player-avatar.js": ["avatar"],
     "family-account.js": ["familyAccount"], "family-sync.js": ["familySync"], "profile-transfer.js": ["transfer"],
     "player-delete.js": ["playerDelete"] // MQ-160
   };

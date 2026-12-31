@@ -41,7 +41,7 @@ function device() {
     set(dolch(id), { version: 1, runs: [{ n }], words: {} });
     set(dolch(id, ".part2"), { version: 1, runs: [{ n: n + 10 }], words: {} });
     set(dolch(id, ".part3"), { version: 1, runs: [{ n: n + 20 }], words: {} });
-    set(P + "math-records-v1:" + id, { version: 1, rounds: ["subtraction2 1 13-7=6o" + n] }); // MQ-109
+    set(P + "learning-records-v1:" + id, { version: 1, rounds: ["subtraction2 1 13-7=6o" + n] }); // MQ-109
   }
   set("maique:vehicle-requests-v1", [
     { profileId: sora.profileId, date: "2027-01-01", text: "a" }, { profileId: umi.profileId, date: "2027-01-01", text: "b" },

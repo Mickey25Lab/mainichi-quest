@@ -19,7 +19,7 @@
   const LEGACY_KEYS = ["best-time-ms", "vehicle-collection-v1", "recent-vehicles-v1", "history", "ranking", "top-collection-last-used-jst", "reward-progress-phase1-v1"].map((name) => PREFIX + name);
   const DOLCH_PARTS = ["", ".part2", ".part3"];
   const dolchKey = (profileId, part) => `mq.dolch-test.v1.${encodeURIComponent(profileId)}${part}`;
-  const mathKey = (profileId) => `${PREFIX}math-records-v1:${encodeURIComponent(profileId)}`;
+  const learningKey = (profileId) => `${PREFIX}learning-records-v1:${encodeURIComponent(profileId)}`;
   const VEHICLE_REQUESTS_KEY = "maique:vehicle-requests-v1";
   const GENDERS_KEY = "mq-family:genders-v1";
   const LINKS_KEY = "mq-family:links-v1";
@@ -105,8 +105,8 @@
       // 英単語テストの履歴（ことばのレッスンの記録も同じ場所）。
       for (const part of DOLCH_PARTS) if (storage.getItem(dolchKey(profileId, part)) !== null) changes.set(dolchKey(profileId, part), null);
 
-      // 算数の答えの記録（MQ-109）。
-      if (storage.getItem(mathKey(profileId)) !== null) changes.set(mathKey(profileId), null);
+      // 学習の記録（MQ-109）。
+      if (storage.getItem(learningKey(profileId)) !== null) changes.set(learningKey(profileId), null);
 
       // みんなで1つの保存に入っている記録は、この子の分だけを抜く。
       const requests = parse(storage.getItem(VEHICLE_REQUESTS_KEY));

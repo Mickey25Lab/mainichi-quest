@@ -159,6 +159,13 @@ test("phonics Part 2 repeats G-K normally, then moves to the next frame seamless
   const remainingBefore = await page.locator("#mode-select-phonics-part-2 .mode-select-remaining-number").textContent();
   await completionButton.click();
   await page.locator("#collection-screen.active").waitFor();
+  // MQ-109: one line for this viewing: the letters watched, in order, and the time.
+  const watched = await page.evaluate(() => window.MQLearningRecords.read(localStorage, localStorage.getItem("warizan-robot:active-profile-id-v1")));
+  assert.equal(watched.length, 1);
+  assert.equal(watched[0].mode, "phonics-part-2");
+  assert.ok(Math.abs(watched[0].startedAt - Date.now() / 1000) < 300);
+  assert.deepEqual(watched[0].answers.map((entry) => entry.problem + entry.outcome), expectedFrames.map(([id]) => id + "p"));
+  assert.ok(watched[0].result && watched[0].result.total === 0);
   assert.equal(await page.locator("#collection-screen").evaluate((node) => node.classList.contains("is-phonics-reward-select")), true);
   assert.match(await page.locator("#collection-header-title").innerHTML(), /どののりものが<ruby>育<rt>そだ<\/rt><\/ruby>つかな？/);
   await page.locator("#phonics-reward-intro:not([hidden])").waitFor();
