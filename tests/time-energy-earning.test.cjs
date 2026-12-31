@@ -1,66 +1,86 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const app = fs.readFileSync(path.join(__dirname, "../dist/app.js"), "utf8");
+const { runApp, namesReachedFrom } = require("./app-runtime-helper.cjs");
+const { loadRewardFlow, friendVehicle } = require("./reward-flow-helper.cjs");
 
-test("qualified time bonus is provisional pink energy, not blue energy", () => {
-  const start = app.indexOf("function progressCollectionForCorrect(");
-  const end = app.indexOf("function isFinalInitialQuestion()", start);
-  const section = app.slice(start, end);
-  assert.match(section, /roundTransaction\.timeEnergyAmount \+= timeBonus\.amount/);
-  assert.match(section, /applyEnergyGain\(progress, vehicleIndex, energyGain\)/);
-  assert.doesNotMatch(section, /deferredTimeBonus = \{/);
-});
+// MQ-155 (step 7): time energy is checked by playing rounds and reading what a
+// fresh start of the app would find (tests/reward-flow-helper.cjs). When and in
+// which writes a round is saved is not this test's business.
+const nextIs = (flow, index) => flow.passUntil(() => flow.state.initialIndex === index && flow.ready(), 6000, `question ${index + 1}`);
+const toTheEnd = (flow) => flow.passUntil(() => flow.active().includes("result-screen"), 15000, "the end of the round");
 
-test("only completing a round credits pending time energy using an event ID", () => {
-  const start = app.indexOf("function commitRoundTransaction()");
-  const end = app.indexOf("let timeEnergySelecting", start);
-  const section = app.slice(start, end);
-  assert.match(section, /profileStore\.creditTimeEnergy\(pending\.timeEnergyAmount, pending\.timeEnergyEventId\)/);
-  // That finishRound commits the round is checked by playing it: tests/round-transaction.test.cjs, tests/round-save-failure.test.cjs.
-  assert.match(app, /timeEnergyAmount: 0/);
-  assert.match(app, /function beginRoundTransaction\(\) \{\s*discardRoundTransaction\(\)/);
-});
-
-const vm = require("node:vm");
-
-function timeBonusHarness(overrides = {}) {
-  const a = app.indexOf("function timeBonusAnswerDigits(");
-  const b = app.indexOf("const acquisitionDefinitions", a);
-  assert.ok(a >= 0 && b > a, "time bonus functions located");
-  const progress = { discovered:true, friendly:true, masterMedal:false, energy:3, stage:2,
-    ...(overrides.progress || {}) };
-  const context = vm.createContext({
-    state: { phase:"initial", mode:"normal", currentVehicleIndex:0, ...overrides.state },
-    timeBonusConfig: { enabled:true, amount:1, modes:["normal","multiplication2x2"],
-      limitMsByAnswerDigits:{1:4000,2:5000,3:10000,4:15000,5:20000}},
-    vehicleProgress: () => progress,
-    performance: {now:()=>6000}
+test("qualified time bonus is provisional pink energy, not blue energy", async () => {
+  await loadRewardFlow({ saved:{ 0:friendVehicle(2, 3) } }, async (flow) => {
+    const blue = () => flow.state.rewardProgress[0].energy;
+    await flow.round({ questions:3 });
+    flow.answer();
+    assert.equal(blue(), 6, "a quick answer adds the 3 every right answer gives, and no more");
+    assert.equal(flow.get("roundTransaction").timeEnergyAmount, 1);
+    await nextIs(flow, 1);
+    await flow.pass(60000);
+    flow.answer();
+    assert.deepEqual([blue(), flow.get("roundTransaction").timeEnergyAmount], [9, 1], "a slow one gives the same, without the pink");
+    await nextIs(flow, 2);
+    assert.deepEqual([flow.onDisk().timeEnergy, flow.store.getTimeEnergy().balance], [0, 0], "nothing is the child's yet");
   });
-  vm.runInContext(app.slice(app.indexOf("function isFused("), app.indexOf("function activeEnergy(")), context);
-  vm.runInContext(app.slice(a,b),context);
-  return { context, run(question) {
-    context.state.current = question;
-    return vm.runInContext("getTimeBonusForCorrect(state.current)",context);
-  }};
+});
+
+test("only completing a round credits pending time energy using an event ID", async () => {
+  await loadRewardFlow({ saved:{ 0:friendVehicle(2) } }, async (flow) => {
+    // Left before the end: the pink of the first answer is gone, and does not turn up in the next round.
+    await flow.round({ questions:2 });
+    flow.answer();
+    await nextIs(flow, 1);
+    assert.equal(flow.get("roundTransaction").timeEnergyAmount, 1);
+    flow.get("endToModeSelect")();
+    await flow.pass(1000);
+    assert.equal(flow.onDisk().timeEnergy, 0);
+    // The same when the next round begins straight away: it starts from what was saved.
+    await flow.round({ questions:2 });
+    flow.answer();
+    assert.equal(flow.state.rewardProgress[0].energy, 3);
+    await flow.round({ questions:1 });
+    assert.deepEqual([flow.state.rewardProgress[0].energy, flow.get("roundTransaction").timeEnergyAmount], [0, 0]);
+    flow.get("endToModeSelect")();
+    await flow.pass(1000);
+    for (const total of [1, 2]) {
+      await flow.round({ questions:1 });
+      assert.equal(flow.get("roundTransaction").timeEnergyAmount, 0, "a round starts with nothing");
+      assert.equal(flow.onDisk().timeEnergy, total - 1);
+      flow.answer();
+      await toTheEnd(flow);
+      await flow.pass(1000);
+      // Every round has an ID of its own: the second one counts, too, and neither counts twice.
+      assert.equal(flow.onDisk().timeEnergy, total);
+      flow.get("endToModeSelect")();
+      await flow.pass(1000);
+      assert.equal(flow.onDisk().timeEnergy, total);
+    }
+  });
+});
+
+// The question is answered at 6000 ms; body gets what the app would give for it.
+function timeBonusFor(question, { mode = "normal", phase = "initial", progress = {} } = {}) {
+  const globals = () => ({
+    state:{ phase, mode, currentVehicleIndex:0, current:question },
+    vehicleProgress:() => ({ discovered:true, friendly:true, masterMedal:false, energy:3, stage:2, ...progress }),
+    performance:{ now:() => 6000 }
+  });
+  return runApp({ take:namesReachedFrom(["getTimeBonusForCorrect"], ["state", "vehicleProgress"]), globals }, (app) => app.get("getTimeBonusForCorrect(state.current)"));
 }
+const valid = { kind:"normal", quotient:12, remainder:0, timeBonusStartedAt:1000 };
 
 test("actual time qualification function handles thresholds, wrong answers and review", () => {
-  const h = timeBonusHarness();
-  const valid = {kind:"normal",quotient:12,remainder:0,timeBonusStartedAt:1000};
-  assert.equal(h.run(valid).amount,1); // exactly 5s qualifies
-  assert.equal(h.run({...valid,timeBonusStartedAt:999}),null);
-  assert.equal(h.run({...valid,hadWrong:true}),null);
-  assert.equal(h.run({...valid,hintUsed:true}),null);
-  assert.equal(h.run({...valid,answerRevealed:true}),null);
-  assert.equal(h.run({...valid,progressPenalty:true}),null);
-  assert.equal(h.run({...valid,isReview:true}),null);
-  h.context.state.mode = "counting1";
-  assert.equal(h.run(valid),null);
+  assert.equal(timeBonusFor(valid).amount, 1); // exactly 5s qualifies
+  assert.equal(timeBonusFor({ ...valid, timeBonusStartedAt:999 }), null);
+  assert.equal(timeBonusFor({ ...valid, hadWrong:true }), null);
+  assert.equal(timeBonusFor({ ...valid, hintUsed:true }), null);
+  assert.equal(timeBonusFor({ ...valid, answerRevealed:true }), null);
+  assert.equal(timeBonusFor({ ...valid, progressPenalty:true }), null);
+  assert.equal(timeBonusFor({ ...valid, isReview:true }), null);
+  assert.equal(timeBonusFor(valid, { mode:"counting1" }), null);
 });
 
 test("time bonus requires a vehicle in energy stage", () => {
-  const h = timeBonusHarness({progress:{friendly:false}});
-  assert.equal(h.run({kind:"normal",quotient:12,remainder:0,timeBonusStartedAt:1000}),null);
+  assert.equal(timeBonusFor(valid, { progress:{ friendly:false } }), null);
 });
