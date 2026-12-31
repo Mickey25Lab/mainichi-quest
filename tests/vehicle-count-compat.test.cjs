@@ -1,22 +1,9 @@
 // MQ-145：乗り物の台数が変わっても、保存済みの育成データを失わない。
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const { runApp, namesReachedFrom } = require("./app-runtime-helper.cjs");
 const profileStorage = require("../dist/scripts/profile-storage.js");
 const { createProfileStorage, keys } = profileStorage;
-
-const source = fs.readFileSync(path.join(__dirname, "../dist/app.js"), "utf8");
-function slice(from, to) {
-  const begin = source.indexOf(from);
-  const end = source.indexOf(to, begin);
-  assert.ok(begin >= 0 && end > begin, `app.js has ${from.trim()}`);
-  return source.slice(begin, end);
-}
-const loadSource = slice("  function emptyVehicleProgress()", "  // Unfinished rounds modify only")
-  + slice("  function syncCollectionFromRewardProgress()", "  function vehicleProgress(")
-  + slice("  function loadCollection()", "  function saveCollection()");
 
 class MemoryStorage {
   constructor() { this.items = new Map(); }
@@ -46,18 +33,17 @@ const raw = (storage) => JSON.parse(storage.getItem(keys.profiles)).profiles[0];
 // app.js の読み込み処理を、実際の保存コードにつないで動かす。
 function openApp(storage, vehicleCount) {
   const store = createProfileStorage(storage);
-  const context = vm.createContext({
+  const state = { rewardProgress: [], collection: [] };
+  const supplied = {
     vehicles: Array.from({ length:vehicleCount }, (_, i) => ({ stem:`v${i}` })),
-    state: { rewardProgress: [], collection: [] },
-    profileStore: store,
+    state, profileStore: store,
     window: { MQProfileStorage: profileStorage },
-    incubatorPending: null,
-    qaProgressModeEnabled: () => false,
-    saveCollection() { store.setCollectionStages(context.state.collection); }
-  });
-  vm.runInContext(loadSource, context);
-  vm.runInContext("loadRewardProgress()", context);
-  return { store, state: context.state, run: (code) => vm.runInContext(code, context) };
+    qaProgressModeEnabled: () => false, roundTransaction: null
+  };
+  const app = runApp({ take:namesReachedFrom(["loadRewardProgress", "loadCollection"], Object.keys(supplied)), globals:() => supplied, page:false });
+  assert.deepEqual(app.autoNames, [], "nothing of the loading is left out");
+  app.get("loadRewardProgress")();
+  return { store, state, run: app.get };
 }
 const plain = (value) => JSON.parse(JSON.stringify(value));
 

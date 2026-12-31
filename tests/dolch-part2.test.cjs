@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+// Kept as text: CSS. Nothing applies it outside a browser.
 const css=read("dist/scripts/dolch-test.css");
 const expected=["POT","FROG","FOX","ANT","MUG","MASK","JAM","HAT","BAG","CUP","PEN","DRUM","TENT","BUS","DAD","MOM"];
 const sorted=list=>[...list].sort();
@@ -18,6 +19,7 @@ test("Part 2 vocabulary has the 16 approved unique nouns, with MUG and TENT inst
  h.words.getPart2Vocabulary()[0].word="CHANGED";
  assert.deepEqual(h.vocabulary("part2").map(item=>item.word),expected,"the list hands out copies");
  for(const word of expected){
+  // Kept as text: the picture file itself.
   const svg=read("dist/assets/ui/phonics-words/"+word.toLowerCase()+".svg");
   assert.match(svg,/<svg\b/,"meaning illustration for "+word);
  }

@@ -2,32 +2,18 @@
 // dist/app.js instead of being hand-written in dist/index.html. Tests use this
 // helper to run the real table and generator and look at the result.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-
-function sourceBetween(startMarker, endMarker) {
-  const start = app.indexOf(startMarker);
-  assert.ok(start >= 0, `${startMarker} is missing from app.js`);
-  const end = app.indexOf(endMarker, start);
-  assert.ok(end > start, `${endMarker} is missing after ${startMarker}`);
-  return app.slice(start, end);
-}
+const { runApp, startupStatementsUsing, statementDeclaring, spy, plain } = require("./app-runtime-helper.cjs");
 
 function loadModeSelect() {
-  const table = sourceBetween("const parentModeDefinitions = Object.freeze([", "\n  ]);") + "\n  ]);";
-  const generator = sourceBetween("function modeSelectButtonsMarkup(definitions) {", "\n  }\n") + "\n  }\n";
-  const launchers = sourceBetween("const modeLaunchers = Object.freeze({", "\n  });") + "\n  });";
-  const context = vm.createContext({});
-  vm.runInContext(`${table}\n${generator}\n${launchers}\nthis.result = { definitions:parentModeDefinitions, markup:modeSelectButtonsMarkup(parentModeDefinitions), launcherKeys:Object.keys(modeLaunchers) };`, context);
-  const { definitions, markup, launcherKeys } = context.result;
+  const app = runApp({ take:["parentModeDefinitions", "modeSelectButtonsMarkup", "modeLaunchers"], page:false });
+  const definitions = plain(app.get("parentModeDefinitions"));
+  const markup = app.get("modeSelectButtonsMarkup(parentModeDefinitions)");
+  const launcherKeys = plain(app.get("Object.keys(modeLaunchers)"));
   const buttons = [...markup.matchAll(/<button ([^>]*)>/g)].map((match) => {
     const attributes = Object.fromEntries([...match[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]));
     return { tag:match[0], id:attributes.id, classes:attributes.class.split(" "), mode:attributes["data-mode"], attributes };
   });
-  return { definitions:JSON.parse(JSON.stringify(definitions)), markup, buttons, launcherKeys, launchersSource:launchers };
+  return { definitions, markup, buttons, launcherKeys };
 }
 
 function startOf(modeId) {
@@ -39,11 +25,9 @@ function startOf(modeId) {
 // MQ-152: the kind of each mode (which panel and input it uses) is looked up
 // from the table. This runs the real lookups from app.js for the given ids.
 function loadModeKinds(modeIds) {
-  const table = sourceBetween("const parentModeDefinitions = Object.freeze([", "\n  ]);") + "\n  ]);";
-  const lookups = sourceBetween("const modeDefinitionById = new Map(", "\n  const parentEnergyLevels");
-  const context = vm.createContext({ modeIds:JSON.stringify(modeIds) });
-  vm.runInContext(`${table}\n${lookups}\nthis.result = JSON.stringify(JSON.parse(modeIds).map((id) => ({ id, play:modePlayOf(id) ?? null, column:isColumnMode(id), column2x2:isColumn2x2Mode(id), counting:isCountingMode(id), horizontal:isHorizontalArithmeticMode(id), wordLessonPart:wordLessonPartOf(id) ?? null })));`, context);
-  return JSON.parse(context.result);
+  const app = runApp({ take:["parentModeDefinitions", "modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isCountingMode", "isHorizontalArithmeticMode", "wordLessonPartOf"], page:false });
+  const ask = (name, id) => app.get(name)(id);
+  return modeIds.map((id) => ({ id, play:ask("modePlayOf", id) ?? null, column:ask("isColumnMode", id), column2x2:ask("isColumn2x2Mode", id), counting:ask("isCountingMode", id), horizontal:ask("isHorizontalArithmeticMode", id), wordLessonPart:ask("wordLessonPartOf", id) ?? null }));
 }
 
 // ---------------------------------------------------------------------------
@@ -52,7 +36,6 @@ function loadModeKinds(modeIds) {
 // stand-in page; only what lies beyond them (the game itself, the lessons,
 // sound, saving) is replaced.
 // ---------------------------------------------------------------------------
-const { runApp, startupStatementsUsing, statementDeclaring, spy, plain } = require("./app-runtime-helper.cjs");
 
 const modeCore = [
   "$", "parentModeDefinitions", "modeSelectButtonsMarkup", "modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isCountingMode",
