@@ -2159,7 +2159,7 @@ module.exports = [
     assert.equal(await page.locator("#collection-screen.active").count(),1);
     await snap("garage");
   }},
-  // MQ-200: the same movie in purple on the way into the incubator room.
+  // MQ-200: the same movie in another colour on the way into the incubator room.
   {id:"incubator-entry", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);

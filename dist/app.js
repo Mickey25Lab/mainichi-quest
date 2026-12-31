@@ -6891,8 +6891,10 @@
   // starts to appear there, while the movie and its sound play to the end.
   const garageEntryRevealAtSeconds = 1.7;
   const garageEntryFadeMs = 900;
-  // The incubator room uses the same movie file, only shown in purple (MQ-200).
-  const incubatorEntryFilter = "hue-rotate(75deg) saturate(1.9) brightness(1.15)";
+  // One movie file, shown in two colours (MQ-200): deep blue for the garage,
+  // and the bright aqua of its icon for the incubator room.
+  const garageEntryFilter = "hue-rotate(22deg) saturate(1.7) contrast(1.1)";
+  const incubatorEntryFilter = "hue-rotate(-8deg) saturate(1.5) brightness(1.2)";
   const loadGarageEntrySound = () => window.MQGarageEntrySound.load(audioContext);
   window.addEventListener("mique-startup-finished", loadGarageEntrySound);
   async function playGarageEntryTransition(prepare,{beforeReveal,coverDialog,coverScrim,protectUnlock=false,incubatorRoom=false}={}) {
@@ -6908,7 +6910,7 @@
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     Object.assign(video.style, {position:"absolute",inset:"0",display:"block",width:"100%",height:"100%",minWidth:"0",minHeight:"0",maxWidth:"none",maxHeight:"none",objectFit:"contain",objectPosition:"center",pointerEvents:"none"});
-    if (incubatorRoom) video.style.filter = incubatorEntryFilter;
+    video.style.filter = incubatorRoom ? incubatorEntryFilter : garageEntryFilter;
     if(protectUnlock){
       // Cover the garage even before the first decoded video frame. Keep the
       // video hidden until it is ready so the browser cannot expose the grid.
@@ -7532,7 +7534,7 @@
   async function openIncubatorRoom() {
     if(incubatorRoomOpening||state.collectionClosing||state.collectionMode!=="browse"||capsuleSelecting||Date.now()>=state.collectionDeadline||!incubatorState().unlocked)return;
     incubatorRoomOpening=true;
-    // The purple movie takes none of the time left to look around.
+    // The movie takes none of the time left to look around.
     const runId=state.runId,remaining=state.collectionDeadline-Date.now();
     const here=()=>runId===state.runId&&!state.collectionClosing&&activeScreenId()==="collection-screen";
     stopCollectionTimer();

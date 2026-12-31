@@ -287,14 +287,14 @@ test("MQ-56: result collection handoff keeps the outgoing button unchanged and g
   });
 });
 
-// MQ-200: the incubator room has the same movie in purple, at every visit.
-test("every visit to the incubator room plays the garage's own movie in purple, and takes no time to look around", async () => {
+// MQ-200: the incubator room has the same movie in a colour of its own, at every visit.
+test("every visit to the incubator room plays the garage's own movie in another colour, and takes no time to look around", async () => {
   for (const plays of ["well", "refused", "error", "silent"]) {
     const eggs = Object.fromEntries([0, 1].map((index) => [index, { ...friendVehicle(5), masterMedal:true, egg:true }]));
     await visit({ saved:eggs, plays, before:(garage) => garage.store.setIncubator({ unlocked:1, announced:1, targets:[] }) }, async (garage) => {
       garage.open();
       await garage.passUntil(() => garage.deadline() > 0, 9000, "the garage");
-      assert.equal(garage.videos[0].element.style.filter, undefined, "the garage keeps its colour");
+      assert.match(garage.videos[0].element.style.filter, /^hue-rotate\(/);
       const stopped = garage.spies.stopBackgroundMusic.calls.length;
       for (const visitNumber of [1, 2]) {
         await garage.pass(5000);
@@ -307,6 +307,7 @@ test("every visit to the incubator room plays the garage's own movie in purple, 
         const video = garage.videos[visitNumber].element;
         assert.equal(video.src, garage.videos[0].element.src);
         assert.match(video.style.filter, /^hue-rotate\(/);
+        assert.notEqual(video.style.filter, garage.videos[0].element.style.filter, "the two doors differ");
         // A refused movie leads straight into the room.
         if (plays !== "refused") assert.deepEqual([room.hidden, garage.tapIsBlocked(), garage.state.collectionTimerId, garage.state.bgmSilent], [true, true, null, true], plays);
         await garage.passUntil(() => garage.layer() === null, 4500, `${plays}: the room`);
