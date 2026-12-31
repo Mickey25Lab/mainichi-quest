@@ -20,13 +20,13 @@
   }
   const ready = (context) => Boolean(buffer) && context.state === "running";
   // 動画の今の位置（from 秒）から鳴らす。止める関数を返す。まだ鳴らせない時は何もしない。
-  // 音量は動画に入っていた音と同じ。MQ-156 で下げてあるので、効果音の共通の音量（mqOutput）は通さない。
+  // 音量は動画に入っていた音と同じ。MQ-156 で下げてあるので、効果音の共通の音量（mqOutput）は通さず、全部の音の出口（mqMaster）へ直接つなぐ。
   function play(context, from) {
     try {
       if (!ready(context)) return () => {};
       const source = context.createBufferSource();
       source.buffer = buffer;
-      source.connect(context.destination);
+      source.connect(context.mqMaster);
       source.start(0, from);
       return () => { try { source.stop(); } catch (_) { /* もう止まっている */ } };
     } catch (_) { return () => {}; } // 音が出なくても、ガレージは開く。

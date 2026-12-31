@@ -81,7 +81,8 @@ test("app.js no longer carries the texts and index.html does not load them at st
   const brought = [...page.querySelectorAll("script[src]"), ...page.querySelectorAll("link[href]")].map((element) => element.getAttribute("src") || element.getAttribute("href"));
   assert.ok(brought.includes("./app.js"));
   assert.deepEqual(brought.filter((file) => file.includes("character-info")), []);
-  assert.ok(fs.statSync(path.join(dist, "app.js")).size < 600000, "app.js grew back to its size with the texts inside");
+  // With the texts inside, app.js was 661,485 bytes; without them it had grown to 599,081 by 2026-12-31.
+  assert.ok(fs.statSync(path.join(dist, "app.js")).size < 620000, "app.js grew back to its size with the texts inside");
 });
 
 test("the texts are loaded once and the result is reused", async () => {

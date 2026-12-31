@@ -74,7 +74,7 @@
       const node = ctx.createBufferSource();
       node.buffer = noise;
       node.loop = true;
-      node.connect(ctx.destination);
+      node.connect(ctx.mqMaster || ctx.destination);
       node.start();
       hum = node;
     } catch (_) { hum = null; }
@@ -117,7 +117,7 @@
       onend?.();
     };
     node.buffer = buffer;
-    node.connect(ctx.destination);
+    node.connect(ctx.mqMaster || ctx.destination);
     node.onended = finish;
     source = node;
     node.start();

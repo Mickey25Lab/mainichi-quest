@@ -19,7 +19,7 @@ const garageParts = ["renderCollectionGrid", "setCollectionCategory", "prepareCo
 // audio … the state of the sound output ("running" or "suspended"); null leaves the page without the door sound's file
 async function visit({ plays = "well", artwork = 0, saved = {}, audio = null, before = () => {} }, body) {
   const sounds = [];
-  const context = { state:audio, destination:"speaker", decodeAudioData:(_, done) => done("doors"), createBufferSource:() => {
+  const context = { state:audio, mqMaster:"speaker", decodeAudioData:(_, done) => done("doors"), createBufferSource:() => {
     const sound = { startedAt:null, from:null, to:null, stops:0 };
     sounds.push(sound);
     return { connect:(to) => { sound.to = to; }, start:(_, from) => { sound.from = from; }, stop:() => { sound.stops += 1; } };
