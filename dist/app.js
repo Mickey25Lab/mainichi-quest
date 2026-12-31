@@ -7001,6 +7001,7 @@
   let capsuleChoiceDeadline = 0;
   let capsuleCollectionRemainingMs = 0;
   let capsuleToastTimer = null;
+  let capsuleChargeEffect = null;
   function capsuleEligibleIndexes() {
     return collectionDisplayOrder.filter((index) => {
       const progress = vehicleProgress(index);
@@ -7419,6 +7420,8 @@
     clearCapsuleChoiceTimer();
     if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
     capsuleToastTimer = null;
+    capsuleChargeEffect?.remove();
+    capsuleChargeEffect = null;
     $("collection-item-toast").hidden = true;
     capsuleSelecting = false;
     $("collection-screen").classList.remove("is-capsule-select");
@@ -7476,34 +7479,18 @@
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
     const progressBefore = state.rewardProgress.map((entry) => ({ ...entry })), incubatorBefore = incubatorPending;
+    const from = document.querySelector("#collection-capsule-tray img").getBoundingClientRect();
+    const amount = window.MQEnergyCapsule.amount(currentPlayerLevel());
+    let result = null;
     try {
       if (!availableEnergyCapsuleCount()) throw new Error("capsule inventory empty");
       capsuleSpendPending = true;
       const progress = vehicleProgress(chosen);
-      const amount = window.MQEnergyCapsule.amount(currentPlayerLevel());
-      const result = applyEnergyGain(progress, chosen, amount, { source: "energy_capsule" });
-      if (!result.reward) saveCollectionProgress();
+      const gain = applyEnergyGain(progress, chosen, amount, { source: "energy_capsule" });
+      if (!gain.reward) saveCollectionProgress();
       if (capsuleSpendPending) throw new Error("capsule change was not saved");
-      const toast = $("collection-item-toast");
-      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
-      toast.hidden = false;
+      result = gain;
       $("collection-item-dialog").hidden = true;
-      if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
-      capsuleToastTimer = window.setTimeout(() => {
-        toast.hidden = true;
-        capsuleToastTimer = null;
-        if (result.reward) {
-          // ShowReward already invokes playFanfareSound() for newly earned evolutions.
-          // Await the actual MP3 decoding so it cannot fall back to the short tone.
-          preloadFanfareSounds().then(() => showReward(result.reward, false, () => {
-            showScreen("collection-screen");
-            updateCapsuleHeader();
-            resumeCapsuleCollectionClock();
-          }));
-        } else {
-          resumeCapsuleCollectionClock();
-        }
-      }, 2000);
     } catch (error) {
       capsuleSpendPending = false;
       // Reload persistent progress if a write failed before it committed.
@@ -7519,36 +7506,83 @@
       finishCapsuleSelectionUi();
       $("collection-item-panel").hidden = false;
       updateCapsuleHeader();
-      // The normal clock resumes after the acquisition popup, not behind it.
-      // Refresh only the target's visible energy meter; other names never remount.
-      const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
-      if (chargedCard) {
-        const current = vehicleProgress(chosen);
-        const formStage = current.masterMedal ? 5 : Math.max(2, Math.min(5, current.stage));
-        chargedCard.dataset.stage = String(formStage);
-        const image = chargedCard.querySelector(".card-vehicle");
-        if (image) {
-          image.src = answerArtworkPath(chosen, formStage);
-          image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
-          image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
-        }
-        if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
-        updateCardMode(chargedCard, current);
-        const meter = chargedCard.querySelector(".collection-card-energy");
-        if (meter) {
-          const maxEnergy = requiredEnergyForProgress(current);
-          const fill = meter.querySelector("i");
-          meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
-          if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
-        }
+    }
+    if (result) playCapsuleCharge(chosen, amount, result.reward, from);
+    else { refreshChargedCard(chosen); resumeCapsuleCollectionClock(); }
+  }
+  // MQ-170: the charge is already saved here. The capsule flies from the tray into the card, the
+  // meter fills, and only then an evolution is shown. The normal clock resumes after all of it.
+  function playCapsuleCharge(chosen, amount, reward, from) {
+    const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
+    const toast = $("collection-item-toast");
+    toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
+    // Keep the message off the card: below it for the upper two rows, above it for the lower two.
+    toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
+    capsuleChargeEffect = window.MQEnergyCapsule.playCharge(card, from, amount);
+    const land = () => {
+      toast.hidden = false;
+      if (capsuleChargeEffect) playCapsuleChargeSound(true);
+      if (card) {
+        card.classList.remove("is-capsule-charged");
+        void card.offsetWidth;
+        card.classList.add("is-capsule-charged");
+        const fill = card.querySelector(".collection-card-energy i");
+        if (reward && fill) fill.style.height = "100%"; // The new form stays a surprise until the reward screen.
       }
-      if (chargedCard) {
-        chargedCard.classList.remove("is-capsule-charged");
-        void chargedCard.offsetWidth;
-        chargedCard.classList.add("is-capsule-charged");
-        window.setTimeout(() => chargedCard.classList.remove("is-capsule-charged"), 2000);
-      }
-      if (!capsuleToastTimer) resumeCapsuleCollectionClock();
+      if (!reward) refreshChargedCard(chosen);
+      capsuleToastTimer = window.setTimeout(() => {
+        toast.hidden = true;
+        capsuleToastTimer = null;
+        capsuleChargeEffect?.remove();
+        capsuleChargeEffect = null;
+        card?.classList.remove("is-capsule-charged");
+        if (reward) {
+          // ShowReward already invokes playFanfareSound() for newly earned evolutions.
+          // Await the actual MP3 decoding so it cannot fall back to the short tone.
+          preloadFanfareSounds().then(() => showReward(reward, false, () => {
+            refreshChargedCard(chosen);
+            showScreen("collection-screen");
+            updateCapsuleHeader();
+            resumeCapsuleCollectionClock();
+          }));
+        } else {
+          resumeCapsuleCollectionClock();
+        }
+      }, 2000);
+    };
+    if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
+    if (!capsuleChargeEffect) { land(); return; }
+    playCapsuleChargeSound(false);
+    capsuleToastTimer = window.setTimeout(land, window.MQEnergyCapsule.flightMs);
+  }
+  function playCapsuleChargeSound(landed) {
+    try {
+      if (!landed) { [392, 523.25, 659.25, 783.99, 1046.5].forEach((hz, n) => tone(hz, n * .14, .2, "sine", .1)); return; }
+      tone(98, 0, .4, "sine", .26);
+      [1046.5, 1318.5, 1567.98, 2093].forEach((hz, n) => tone(hz, n * .06, .7, "sine", .09));
+    } catch (_) { /* Audio failure must never interrupt the charge. */ }
+  }
+  // Refresh only the charged card; the other names never remount.
+  function refreshChargedCard(chosen) {
+    const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
+    if (!chargedCard) return;
+    const current = vehicleProgress(chosen);
+    const formStage = current.masterMedal ? 5 : Math.max(2, Math.min(5, current.stage));
+    chargedCard.dataset.stage = String(formStage);
+    const image = chargedCard.querySelector(".card-vehicle");
+    if (image) {
+      image.src = answerArtworkPath(chosen, formStage);
+      image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
+      image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
+    }
+    if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
+    updateCardMode(chargedCard, current);
+    const meter = chargedCard.querySelector(".collection-card-energy");
+    if (meter) {
+      const maxEnergy = requiredEnergyForProgress(current);
+      const fill = meter.querySelector("i");
+      meter.setAttribute("aria-label", `エネルギー ${activeEnergy(current)} / ${maxEnergy}`);
+      if (fill) fill.style.height = `${Math.min(100, activeEnergy(current) / maxEnergy * 100)}%`;
     }
   }
   let capsulePreviousCategory = "summary";
@@ -7562,6 +7596,7 @@
     // card needs a fresh render, avoiding a 20-card typography relayout.
     document.querySelectorAll("#collection-grid .collection-card").forEach((card) => {
       card.classList.remove("is-capsule-disabled");
+      card.querySelector(".card-bonus-remaining")?.remove();
       card.disabled = false;
       card.removeAttribute("aria-disabled");
     });
@@ -8513,11 +8548,13 @@
     showScreen("collection-screen");
   }
   function bonusRemainingLabel(progress) {
-    if (!progress.discovered || !(questBonusSelecting || timeEnergySelecting) || state.collectionMode !== "phonics-reward-select") return "";
+    // MQ-170: choosing a vehicle for an energy capsule shows the same badge.
+    const capsule = capsuleSelecting && progress.friendly;
+    if (!progress.discovered || !(capsule || ((questBonusSelecting || timeEnergySelecting) && state.collectionMode === "phonics-reward-select"))) return "";
     const terminal = isBeastEnergyFull(progress);
     const remaining = terminal ? 0 : Math.max(0, progress.friendly ? requiredEnergyForProgress(progress) - activeEnergy(progress) : 5 - progress.friendship);
     const amounts = phonicsGrowthAmounts();
-    const available = timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
+    const available = capsule ? window.MQEnergyCapsule.amount(currentPlayerLevel()) : timeEnergySelecting ? (timeEnergyAllocation()?.amount || 0) : progress.friendly ? amounts.energy : amounts.friendship;
     return `<span class="card-bonus-remaining${!terminal && available > 0 && available >= remaining ? " is-reachable" : ""}">あと${remaining}</span>`;
   }
   // One small medal per mode reached after the master medal, stacked from the top left.

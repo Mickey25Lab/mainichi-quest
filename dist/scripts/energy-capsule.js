@@ -37,5 +37,19 @@
         <p>${level < maxLevel ? keepHtml : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
     ];
   }
-  return Object.freeze({ powerUpLevel, amount, ruleHtml, chartLevels, newsPages });
+  // 使った時の動き。カプセルが下の箱（from）から乗り物のカードへ飛び、光がはじけて「+70」が出る。
+  // 動かせない環境と、動きを減らす設定では null を返す。返した要素は、呼んだ側が消す。その間は画面をさわれない。
+  const flightMs = 900;
+  function playCharge(card, from, amount) {
+    if (!card?.animate || typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion:reduce)").matches) return null;
+    const box = card.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const effect = document.createElement("div"), spread = (count, name) => Array.from({ length:count }, (_, index) => `<i class="${name}" style="--turn:${360 / count * index}deg;--index:${index}"></i>`).join("");
+    effect.className = "capsule-charge";
+    effect.setAttribute("aria-hidden", "true");
+    effect.style.cssText = `--x:${x}px;--y:${y}px;--u:${box.width / 100}px;--from-x:${from.left + from.width / 2 - x}px;--from-y:${from.top + from.height / 2 - y}px;--flight:${flightMs}ms`;
+    effect.innerHTML = `<div class="capsule-charge-dim"></div><div class="capsule-charge-spot">${spread(9, "is-trail")}${spread(16, "is-ray")}<i class="is-ring"></i><i class="is-ring is-second"></i><i class="is-flash"></i>${spread(14, "is-spark")}<img src="./assets/ui/items/energy-capsule.webp" alt=""><b>+${amount}</b></div>`;
+    document.body.append(effect);
+    return effect;
+  }
+  return Object.freeze({ powerUpLevel, flightMs, amount, ruleHtml, chartLevels, newsPages, playCharge });
 });

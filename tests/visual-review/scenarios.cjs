@@ -1546,7 +1546,7 @@ module.exports = [
     const open=async(level,{acknowledged=level,told=false}={})=>{
       await page.evaluate(([level,acknowledged,told])=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),key=store.keys.profiles;
-        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})));
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})).map((p,i)=>({0:{...p,stage:2,masterMedal:false,energy:3},1:{...p,stage:4,masterMedal:false,energy:70},3:{...p,stage:5,masterMedal:false,energy:60},4:{...p,friendly:false,friendship:2,stage:2,masterMedal:false,energy:0},5:{...p,egg:true,hatched:true,energy:200,fusionEnergy:285}}[i]||p)));
         store.setTopCollectionLastUsedJst(null);
         const registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId()),total=window.MiqueLevelSystem.requiredPoints(level);
         Object.assign(profile,{levelAcknowledged:acknowledged,energyCapsuleAwardedLevel:acknowledged,energyCapsuleCount:10,pointLedger:{schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]}});
@@ -1624,13 +1624,33 @@ module.exports = [
     assert.equal(await page.locator("#collection-item-target-panel h2").evaluate(e=>Math.round(e.offsetHeight/parseFloat(getComputedStyle(e).fontSize))),1,"見出しは1行");
     await snap("item-level-14-choose");
     await page.locator("#collection-item-select-start").click();
+    // 乗り物を選ぶ画面。「あと○」は仲よしの乗り物に出し、70で届くものだけ紫。下の箱に、たまる量を書く。
+    const badge=index=>page.locator(`#collection-grid .collection-card[data-vehicle="${index}"] .card-bonus-remaining`);
+    assert.deepEqual(await Promise.all([0,1,3,5].map(async i=>[await badge(i).textContent(),await badge(i).evaluate(e=>e.classList.contains("is-reachable"))])),[["あと27",true],["あと30",true],["あと140",false],["あと15",true]]);
+    assert.equal(await badge(4).count(),0,"まだ仲よしでない乗り物には使えない");
+    assert.equal(await page.locator("#collection-capsule-tray").innerText(),"エネルギーを 70 チャージ！");
+    assert.ok(await page.evaluate(()=>{const box=e=>e.getBoundingClientRect(),tray=box(document.querySelector("#collection-capsule-tray")),clock=box([...document.querySelectorAll("#collection-screen .collection-time-panel")].find(e=>e.offsetWidth));
+      return tray.bottom<=innerHeight&&tray.left>=0&&tray.right<=clock.left&&[...document.querySelectorAll("#collection-grid .collection-card")].every(card=>box(card).bottom<=tray.top);}),"箱がカードや時計に重なる");
+    await snap("item-level-14-vehicles");
     const before=await saved();
+    const effect=page.locator(".capsule-charge");
     await page.locator('#collection-grid .collection-card[data-vehicle="2"]').click();
+    await effect.waitFor();
+    assert.equal(await page.locator("#collection-grid .card-bonus-remaining").count(),0);
     assert.match(await page.locator("#collection-item-toast").textContent(),/エネルギーを70チャージ！$/);
+    await page.locator("#collection-item-toast").waitFor();
     const after=await saved();
     assert.deepEqual([after.energy-before.energy,after.count-before.count],[70,-1]);
     assert.deepEqual(await page.locator("#collection-item-toast").evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);return new Set([...r.getClientRects()].map(b=>Math.round(b.top))).size;}),2,"知らせは2行");
+    assert.ok(await page.evaluate(()=>{const card=document.querySelector('#collection-grid .collection-card[data-vehicle="2"]').getBoundingClientRect(),toast=document.querySelector("#collection-item-toast").getBoundingClientRect();return toast.top>=card.bottom||toast.bottom<=card.top;}),"知らせがカードにかくれる");
     await snap("item-level-14-charged");
+    await effect.waitFor({state:"detached"});
+    // 進化する乗り物は、カプセルが入って光った後に、いつもの獲得の画面へ進む。
+    await page.locator("#collection-item-button").click();await page.locator("#collection-item-use").click();await page.locator("#collection-item-select-start").click();
+    await page.locator('#collection-grid .collection-card[data-vehicle="0"]').click();
+    await effect.waitFor();await effect.waitFor({state:"detached"});
+    await page.locator("#reward-screen.active").waitFor({timeout:15000});
+    assert.equal((await saved()).count,8);
     // レベル4までは今までと同じ20。お知らせは出ない。
     await open(4);
     assert.equal(await news.count(),0);
