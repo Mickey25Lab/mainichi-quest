@@ -105,7 +105,7 @@ test('設定表の値が、文書の記録と同じ', async () => {
 
 test('正本と配信画像が1枚ずつ対応し、配信画像の大きさと形式が設定表のとおり', async () => {
   const { kinds } = await settingsOf();
-  assert.equal(kinds.length, 11);
+  assert.equal(kinds.length, 12);
   const names = (folder, extension) => fs.readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith(extension)).map((name) => name.slice(0, -extension.length)).sort();
   let count = 0;
   for (const kind of kinds) {
@@ -118,7 +118,7 @@ test('正本と配信画像が1枚ずつ対応し、配信画像の大きさと�
       count += 1;
     }
   }
-  assert.ok(count >= 212, `確かめた画像は${count}枚`);
+  assert.ok(count >= 218, `確かめた画像は${count}枚`);
 });
 
 test('今のリポジトリでは、作るものもエラーもない（すべての正本が、設定表か対象外の表に載っている）', async () => {
@@ -163,7 +163,7 @@ test('間違った正本は、理由を示して断り、何も書かない', as
     [robotName, petPng(), /03_super_robot の画像です。置き場所が違います/],
     ['asset-source/collection/11_beast_pet/21_owl.png', petPng(), /この場所の変換の条件が決まっていません/],
     ['asset-source/collection/13_new/png/21_owl.png', petPng(), /この場所の変換の条件が決まっていません.*Kimiの承認/],
-    ['asset-source/collection/10_egg/png/egg_pink.png', petPng(), /条件が承認されていません。元のPNGも条件の記録もない.*Kimiの承認/],
+    ['asset-source/collection/10_egg/png/21_pink.png', petPng(), /名前が「egg_英小文字の名前.png」の形ではありません/],
     ['asset-source/ui/reward_popup/png/new.png', petPng(), /条件が承認されていません.*Kimiの承認/],
   ];
   for (const [name, data, message] of cases) {
@@ -236,7 +236,7 @@ test('道具がない・版が違うときは断る', async () => {
 test('文書の表が壊れていたら、推測で補わずに止まる', async (t) => {
   const markdown = fs.readFileSync(path.join(ROOT, DOC), 'utf8');
   for (const [from, to, message] of [
-    ['| 640×640 | 640×640 | 60 | 60 |', '| 640×640 | 640×640 |  | 60 |', /11_beast_pet のRGB Quality.*読めません/],
+    ['| `11_beast_pet` | `NN_名前.png` | 透明 | 640×640 | 640×640 | 60 |', '| `11_beast_pet` | `NN_名前.png` | 透明 | 640×640 | 640×640 |  |', /11_beast_pet のRGB Quality.*読めません/],
     ['| 共通の条件 | 値 |', '| 条件 | 値 |', /表がありません/],
     ['| method | `6` |', '| method | `9` |', /method/],
   ]) {

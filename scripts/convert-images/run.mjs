@@ -53,7 +53,7 @@ export function readSettings(root) {
     const size = (column) => parse(row[column], /^(\d+)×(\d+)$/, label + column).map(Number);
     return {
       name: row["種類"],
-      suffix: parse(row["名前の形"], /^NN_名前((?:_[a-z]+)*)\.png$/, `${label}名前の形`)[0],
+      ...namePattern(parse(row["名前の形"], /^(NN|[a-z]+)_名前((?:_[a-z]+)*)\.png$/, `${label}名前の形`)),
       transparent,
       sourceSize: size("正本の大きさ"),
       size: size("WebPの大きさ"),
@@ -78,6 +78,9 @@ export function readSettings(root) {
     broken: new Map(readTable(markdown, "正本PNGから作り直せない画像", "違い").map((row) => [row["正本PNGから作り直せない画像"], row["違い"]])),
   };
 }
+
+// NN は車種番号の2けた。たまごのように番号がない種類は、決まった英語で始まる（egg_色）。
+function namePattern([prefix, suffix]) { return { prefix, suffix }; }
 
 // ---- 計画（何を作るか。画像の道具は使わない） ----
 
@@ -106,7 +109,8 @@ function pngHeaderProblem(file, kind) {
 }
 
 function nameProblem(name, kind, kinds) {
-  if (!new RegExp(`^(?!00)\\d\\d_[a-z0-9]+(?:_[a-z0-9]+)*${kind.suffix}$`).test(name)) return `名前が「番号2けた_英小文字の名前${kind.suffix}.png」の形ではありません`;
+  const start = kind.prefix === "NN" ? "(?!00)\\d\\d" : kind.prefix;
+  if (!new RegExp(`^${start}_[a-z0-9]+(?:_[a-z0-9]+)*${kind.suffix}$`).test(name)) return `名前が「${kind.prefix === "NN" ? "番号2けた" : kind.prefix}_英小文字の名前${kind.suffix}.png」の形ではありません`;
   // 01_x_super_robot を 02_robot に置いた、のような置き間違いも見つける。
   const other = kinds.find((item) => item.suffix.length > kind.suffix.length && name.endsWith(item.suffix));
   return other ? `名前は ${other.name} の画像です。置き場所が違います` : null;
@@ -154,7 +158,7 @@ export function planReplace(root, settings, names) {
     const item = done.find((candidate) => candidate.name === given);
     if (make.some((candidate) => candidate.name === given)) throw new Error(`${given} はまだ作られていません。--replace を付けずに実行してください`);
     if (!item) throw new Error(errors.find((error) => path.posix.basename(error.source, ".png") === given)?.message ?? `${given} という正本PNGが、変換できる種類の中にありません`);
-    if (settings.broken.has(given)) throw new Error(`${given} は作り直せません。${settings.broken.get(given)}。正しい正本PNGに差し替えてから、${DOCUMENT} 第27章の「正本PNGから作り直せない画像」の表の行を消してください`);
+    if (settings.broken.has(given)) throw new Error(`${given} は作り直せません。${settings.broken.get(given)}。理由を確かめてから、${DOCUMENT} 第27章の「正本PNGから作り直せない画像」の表の行を消してください`);
     const problem = nameProblem(given, item.kind, settings.kinds) ?? pngHeaderProblem(path.join(root, item.source), item.kind);
     if (problem) throw new Error(`${item.source}: ${problem}`);
     items.push(item);
