@@ -612,7 +612,7 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
     const profileId = store.getActiveProfileId();
     // Only わり算計算 is asked for today: every other mode that is on for a new player is set to 0.
     const settings = store.getProfileLearningSettings(profileId);
-    const dailyTargetCounts = Object.fromEntries(Object.keys(settings.dailyTargetCounts).map((mode) => [mode, mode === "normal" ? 1 : 0]));
+    const dailyTargetCounts = Object.fromEntries([...Object.keys(settings.dailyTargetCounts), "dolch-basic-test"].map((mode) => [mode, mode === "normal" ? 1 : 0]));
     store.setProfileLearningSettings(profileId,{...settings,dailyTargetCounts});
     const parts = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
