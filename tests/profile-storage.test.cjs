@@ -488,7 +488,8 @@ function eggHarness() {
     section("const energyRequirementsByStage", "function energyStageForRequired"),
     section("function chargeMedalOrEgg(", "function finishDeferredTimeBonusProgress(")
   ].join("\n"), context);
-  return context;
+  // One window only here; two windows have their own test (tests/two-windows.test.cjs).
+  return Object.assign(context, { takeSavedProgress:()=>false, noteSavedProgress:()=>{} });
 }
 test("medal needs a positive charge, discards overflow and only awards one egg", () => {
   const h = eggHarness();

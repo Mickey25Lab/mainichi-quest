@@ -178,7 +178,10 @@
       // scripts/encode-loop-bgm.sh.
       heroic: Object.freeze({
         filePath: "./assets/audio/heroic_loop.mp3", normalVolume: 0.063,
-        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 })
+        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 66.782604 }),
+        // [seconds, level] from the first note (MQ-187): start at half so it does not startle,
+        // then lift the song's quiet first 3 seconds. Later loops play at the normal level.
+        opening: Object.freeze([[0.005, 0.5], [0.5, 1.4], [3, 1.4], [4, 1]])
       }),
       collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 })
     }),
@@ -385,8 +388,56 @@
   function fitSavedVehicleList(saved, normalize) {
     return Array.from({ length: vehicles.length }, (_, index) => normalize(saved[index]));
   }
+  // MQ-186: the saved progress as this window last read or wrote it. Another window
+  // of the same device may have saved since; then the saved one is the newer one.
+  let savedProgress = null; // { qa, vehicles:[text of each vehicle] }
+  const progressTexts = (list) => list.map((entry) => JSON.stringify(normalizeVehicleProgress(entry)));
+  function noteSavedProgress(list) { savedProgress = { qa:qaProgressModeEnabled(), vehicles:progressTexts(list) }; }
+  // Takes over what another window has saved. Call it before progress is read for a
+  // round, the garage or a bonus, and right before any save made from memory.
+  // A vehicle that changed only here keeps the change; one that was saved elsewhere
+  // becomes the saved one, so newer progress is never replaced by older.
+  function takeSavedProgress() {
+    if (!savedProgress) return false;
+    let qa, saved;
+    try {
+      qa = qaProgressModeEnabled();
+      const qaSaved = qa ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
+      saved = isSavedVehicleList(qaSaved) ? qaSaved : profileStore.getRewardProgress();
+    } catch (_) { return false; }
+    if (!isSavedVehicleList(saved)) return false;
+    const vehiclesNow = fitSavedVehicleList(saved, normalizeVehicleProgress), texts = progressTexts(vehiclesNow);
+    // QA progress and real progress are never mixed.
+    const newer = (index) => qa !== savedProgress.qa || texts[index] !== savedProgress.vehicles[index];
+    if (!texts.some((_, index) => newer(index))) return false;
+    const replaces = (index, text) => newer(index) && texts[index] !== text;
+    const merge = (list) => progressTexts(list).map((text, index) => replaces(index, text) ? { ...vehiclesNow[index] } : list[index]);
+    const own = progressTexts(state.rewardProgress), taken = (index) => replaces(index, own[index]);
+    // Only an incubator slot opened here is kept; its eggs are the saved ones.
+    const mergeIncubator = (pending) => {
+      if (pending === null) return null;
+      const current = window.MQIncubator.normalize(qa ? profileStore.getActiveQaState().incubator : profileStore.getIncubator());
+      return window.MQIncubator.normalize({ ...current, unlocked:Math.max(current.unlocked, pending.unlocked) });
+    };
+    state.rewardProgress = merge(state.rewardProgress);
+    state.collection = state.rewardProgress.map(collectionStageForProgress);
+    state.resultStartProgress = merge(state.resultStartProgress);
+    incubatorPending = mergeIncubator(incubatorPending);
+    if (roundTransaction) {
+      roundTransaction.rewardProgress = merge(roundTransaction.rewardProgress);
+      roundTransaction.collection = roundTransaction.rewardProgress.map(collectionStageForProgress);
+      roundTransaction.incubatorPending = mergeIncubator(roundTransaction.incubatorPending);
+      // What this round won for such a vehicle is not kept, so it is not shown or noted as won.
+      const lost = new Set(vehicles.filter(({ index }) => taken(index)).map(({ stem }) => stem));
+      roundTransaction.acquisitionHistory = roundTransaction.acquisitionHistory.filter(({ vehicleId }) => !lost.has(vehicleId));
+      state.sessionResultGets = state.sessionResultGets.filter(({ vehicleIndex }) => !taken(vehicleIndex));
+    }
+    savedProgress = { qa, vehicles:texts };
+    return true;
+  }
   function loadRewardProgress() {
     incubatorPending = null;
+    savedProgress = { qa:null, vehicles:[] }; // If reading fails, all of it is taken over before the next save.
     state.rewardProgress = Array.from({ length: vehicles.length }, emptyVehicleProgress);
     try {
       const qaSaved = qaProgressModeEnabled() ? profileStore.getActiveQaState().timeEnergyRewardProgress : null;
@@ -402,6 +453,7 @@
       if (currentQa.timeEnergyRewardProgress) profileStore.setActiveQaState({ ...currentQa, timeEnergyRewardProgress:state.rewardProgress });
         }
       }
+      noteSavedProgress(state.rewardProgress);
     } catch (_) {}
     syncCollectionFromRewardProgress();
   }
@@ -421,6 +473,7 @@
     discardRoundTransaction();
     roundTransaction = {
       profileId: profileStore.getActiveProfileId(),
+      qa: qaProgressModeEnabled(),
       rewardProgress: state.rewardProgress.map((entry) => ({ ...entry })),
       collection: [...state.collection],
       recentVehicleHistory: [...state.recentVehicleHistory],
@@ -431,13 +484,18 @@
       timeEnergyEventId: "round-" + (globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2))
     };
   }
+  // False when another window deleted this player, or switched QA mode, during the round.
+  function roundIsStillTheirs(round) {
+    return round.profileId === profileStore.getActiveProfileId() && round.qa === qaProgressModeEnabled();
+  }
   function commitRoundTransaction() {
     const pending = roundTransaction;
     if (!pending) return;
-    if (pending.profileId !== profileStore.getActiveProfileId()) {
+    if (!roundIsStillTheirs(pending)) {
       discardRoundTransaction();
       throw new Error("Active profile changed during a round");
     }
+    takeSavedProgress();
     // Persist the round using the existing transaction gate. If a required
     // write fails, retain the pending receipt so retry uses the same event ID.
     roundTransaction = null;
@@ -672,8 +730,11 @@
     $("phonics-grow-confirm").hidden = true;
   }
   function applyTimeEnergyCharge(vehicleIndex) {
+    takeSavedProgress();
     const allocation = timeEnergyAllocation();
-    if (!allocation || !Number.isInteger(vehicleIndex)) return false;
+    // MQ-186: the bonus was already used in another window.
+    if (!allocation) { leaveUnsavedBonus(); return false; }
+    if (!Number.isInteger(vehicleIndex)) return false;
     const eligible = state.rewardProgress[vehicleIndex]?.discovered;
     if (!eligible) return false;
     let locked = null;
@@ -703,6 +764,7 @@
       const committed = profileStore.commitTimeEnergyAllocation(locked.id, next, before, { incubator:model });
       if (!committed) return false;
       state.rewardProgress = next;
+      noteSavedProgress(next);
       incubatorPending = null;
       state.collection = next.map(collectionStageForProgress);
       // No second progress save: the time-energy commit already persisted it.
@@ -776,7 +838,7 @@
   function updateTimeEnergyClock() {
     if (!timeEnergySelecting || timeEnergyScanRunning) return;
     const allocation = timeEnergyAllocation();
-    if (!allocation) { clearTimeEnergyTimer(); return; }
+    if (!allocation) { leaveUnsavedBonus(); return; } // MQ-186: used in another window
     const seconds = Math.max(0,Math.ceil((allocation.deadline - Date.now())/1000));
     $("collection-seconds").textContent = String(seconds);
     $("detail-seconds").textContent = String(seconds);
@@ -1042,6 +1104,7 @@
   }
   function saveRewardProgress() {
     if (roundTransaction) return;
+    takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
     const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // QA presets must never become permanent player points.
@@ -1059,6 +1122,7 @@
       incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
+      noteSavedProgress(state.rewardProgress);
       noteProgressSaved();
       return;
     }
@@ -1067,6 +1131,7 @@
     incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
+    noteSavedProgress(state.rewardProgress);
     noteProgressSaved();
   }
   function syncCollectionFromRewardProgress() {
@@ -1243,6 +1308,7 @@
     image.alt = used ? "今日はもう見たよ" : "コレクションを見る";
   }
   function openTopCollection() {
+    if (!windowStaysOpen()) return;
     if (state.collectionUsed || topCollectionAlreadyUsedToday()) { updateTopCollectionButton(); return; }
     try { profileStore.setTopCollectionLastUsedJst(japanDateKey()); } catch (_) {}
     const button = $("top-collection-button");
@@ -1269,10 +1335,12 @@
   // ほかのダイアログやミッション達成の流れの途中では出さない。
   const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
   function saveFailureNoticeAllowed() {
+    return calmScreenShown() && Boolean(profileStore.getActiveProfileId()) && !Object.keys(profileStore.getActiveQaState()).length;
+  }
+  function calmScreenShown() {
     if (!gameInitialized || startupScreenActive() || questStartTimer !== null || dailyBonusFlow) return false;
     const active = screens.filter((screenId) => $(screenId).classList.contains("active"));
     if (active.length !== 1 || !saveFailureCalmScreens.includes(active[0])) return false;
-    if (!profileStore.getActiveProfileId() || Object.keys(profileStore.getActiveQaState()).length) return false;
     if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden && node.id !== "save-failure-notice")) return false;
     return !document.querySelector("dialog[open]");
   }
@@ -1285,6 +1353,35 @@
     doc: document
   });
   window.addEventListener("mique-startup-finished", () => saveFailureNotice.request());
+  // MQ-186: the app may be open in two windows on one device. When another window chose
+  // another player (or deleted this one), this window opens again for that player, but only on
+  // a calm screen. Until then it keeps playing, and saving, for the player it was opened for.
+  // False once the page is being opened again: the caller then does nothing more.
+  let reopening = false;
+  function windowStaysOpen() {
+    if (reopening) return false;
+    if (profileStore.isBoundProfileSelected() || !calmScreenShown() || !$("save-failure-notice").hidden) return true;
+    retryUnsavedRound();
+    // A round that still cannot be saved exists only in this window.
+    if (unsavedRound && profileStore.getActiveProfileId()) return true;
+    reopening = true;
+    window.location.reload();
+    return false;
+  }
+  // Another window may have saved something: show the current records on a calm screen.
+  // A round, a bonus or the garage takes them over by itself, when it starts and when it saves.
+  function followOtherWindows() {
+    if (document.hidden || !windowStaysOpen() || !calmScreenShown()) return;
+    if (takeSavedProgress()) {
+      state.preparedInitialVehicleIndex = null;
+      loadRecentVehicles();
+      prepareInitialVehicle();
+    }
+    if (activeScreenId() === "mode-select-screen") { renderModeSelectMission(); return; }
+    updateActiveProfileUi();
+    refreshTopLevel();
+    updateTopCollectionButton();
+  }
   function showScreen(id) {
     endQuestStart();
     closeCharacterInfo();
@@ -1296,7 +1393,10 @@
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     clearRewardCurtain();
-    if (saveFailureCalmScreens.includes(id)) retryUnsavedRound();
+    if (saveFailureCalmScreens.includes(id)) {
+      retryUnsavedRound();
+      if (!windowStaysOpen()) return;
+    }
     if (id === "start-screen" && gameInitialized) {
       prepareLevelCelebration();
       // The next TOP visit, including navigation back from another screen,
@@ -3851,6 +3951,7 @@
     $("incorrect-next-vehicle-notice").hidden = true;
     discardRoundTransaction();
     retryUnsavedRound();
+    takeSavedProgress();
     beginRoundTransaction();
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
@@ -4097,6 +4198,7 @@
   }
 
   function openModeSelect() {
+    if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
     showFixedScreenWhenReady("mode-select-screen", [], resumeVehicleRequest);
@@ -4105,6 +4207,7 @@
     preparePhonicsYoutubePlayback();
   }
   function beginDailyBonusFlow() {
+    if (!windowStaysOpen()) return;
     if (dailyBonusFlow || (qaProgressModeEnabled() && !qaDailyBonusScenario()) || !missionOverview().allComplete) return;
     // The time bonus is saved only on top of saved progress.
     retryUnsavedRound();
@@ -5376,13 +5479,14 @@
   function saveEggAcquisition(vehicleIndex) {
     // Checkpoint only this vehicle. The rest of an unfinished round still rolls back.
     if (roundTransaction && !roundTransaction.deferEggCheckpoint) {
-      if (roundTransaction.profileId !== profileStore.getActiveProfileId()) throw new Error("Profile changed during egg acquisition");
+      takeSavedProgress();
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
       const incubatorCheckpoint = window.MQIncubator.unlock(incubatorState(), checkpoint, true);
       try {
         if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
         else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
+        noteSavedProgress(checkpoint);
         incubatorPending = null;
         noteProgressSaved();
       } catch (error) {
@@ -6999,6 +7103,7 @@
   }
   function applyPhonicsRewardGrowth(vehicleIndex, onFinished = () => openNormalCollectionAfterPhonicsReward()) {
     if (!Number.isInteger(vehicleIndex)) return;
+    takeSavedProgress();
     const progress = vehicleProgress(vehicleIndex);
     if (!progress.discovered) return;
     state.collectionClosing = true;
@@ -7019,7 +7124,7 @@
         return;
       }
       if (!questBonusSelectionDate || questBonusSelectionProfileId !== profileStore.getActiveProfileId()
-        || questBonusClaimedDate() === questBonusSelectionDate) return;
+        || questBonusClaimedDate() === questBonusSelectionDate) { leaveUnsavedBonus(); return; } // MQ-186: taken in another window
       questBonusClaimPendingDate = questBonusSelectionDate;
     }
     // The normal reward, incubator gains and quest claim share one progress commit.
@@ -7079,6 +7184,7 @@
     stopCollectionTimer();
     state.collectionClosing = false;
     state.collectionUsed = true;
+    takeSavedProgress();
     seedPatrolCarForPhonicsRewardIfNeeded();
     state.collectionNewVehicleIndexes = new Set();
     state.resultStartProgress = state.rewardProgress.map((progress) => ({ ...progress }));
@@ -7579,6 +7685,7 @@
   }
   function useCapsuleOnVehicle(index) {
     if (!capsuleSelecting) return;
+    takeSavedProgress();
     const eligible = capsuleEligibleIndexes();
     if (!eligible.length) { cancelCapsuleSelection(); return; }
     const chosen = index === null ? eligible[Math.floor(Math.random() * eligible.length)] : index;
@@ -7755,6 +7862,7 @@
 
   async function openCollection({ showSessionMarkers = true, durationMs = normalCollectionDurationMs } = {}) {
     if (state.collectionUsed || state.collectionClosing) return;
+    takeSavedProgress();
     stopResultTimer();
     setCollectionPresentationMode("browse");
     state.collectionUsed = true;
@@ -9275,7 +9383,8 @@
     const gain = ensureBgmGain();
     cancelBgmGainAutomation(ctx, gain);
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group), ctx.currentTime + bgmConfig.transitionDurationSeconds);
+    const opening = bgmTrack(group).opening || [[bgmConfig.transitionDurationSeconds, 1]];
+    for (const [seconds, level] of opening) gain.gain.linearRampToValueAtTime(backgroundMusicVolume(group) * level, ctx.currentTime + seconds);
     const source = ctx.createBufferSource();
     const bounds = bgmLoopBounds(buffer, group);
     source.buffer = buffer;
@@ -9560,7 +9669,8 @@
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
     const { sample, current } = pendingLevelCelebration;
     try {
-      if (!sample) profileStore.setLevelAcknowledged(current);
+      // Another window may already have shown a higher level.
+      if (!sample && current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
       levelUpCelebration.close();
@@ -9646,6 +9756,7 @@
     });
   }
   function openProfileManager() {
+    if (!windowStaysOpen()) return;
     renderProfileList();
     setProfileError($("profile-manager-error"), "");
     $("profile-manager-overlay").hidden = false;
@@ -9688,11 +9799,13 @@
     return JSON.parse(JSON.stringify(settings || { enabledModes:{}, energyMultipliers:{}, dailyTargetCounts:{} }));
   }
 
+  let parentSettingsOpened = new Map(); // The text of each player's settings when the screen was opened.
   function initializeParentSettingsDrafts() {
     parentSettingsDrafts = new Map();
     profileStore.listProfiles().forEach((profile) => {
       parentSettingsDrafts.set(profile.profileId, cloneParentSettings(profileStore.getProfileLearningSettings(profile.profileId)));
     });
+    parentSettingsOpened = new Map([...parentSettingsDrafts].map(([profileId, settings]) => [profileId, JSON.stringify(settings)]));
   }
 
   function parentDraftForProfile(profileId) {
@@ -9858,7 +9971,10 @@
   }
 
   function saveParentSettings() {
+    // Only what was changed here: another window may have changed or deleted the other players.
+    const players = new Set(profileStore.listProfiles().map((profile) => profile.profileId));
     parentSettingsDrafts.forEach((settings, profileId) => {
+      if (!players.has(profileId) || JSON.stringify(settings) === parentSettingsOpened.get(profileId)) return;
       profileStore.setProfileLearningSettings(profileId, settings);
     });
     closeParentSettings();
@@ -10035,6 +10151,7 @@
   function initializeGameForActiveProfile() {
     if (gameInitialized) return;
     gameInitialized = true;
+    profileStore.bindActiveProfile();
     updateActiveProfileUi();
     const previewQaInitialVehicleIndex = seedPreviewQaProgressPreset();
     loadRewardProgress();
@@ -10133,6 +10250,13 @@
     scheduleViewportOrientationRecovery("pageshow");
   });
   window.addEventListener("pageshow", scheduleCollectionStageSize);
+  // MQ-186: another window saved, or this one comes back (a sleeping page gets no "storage" event).
+  window.addEventListener("storage", (event) => {
+    if ([null, profileStore.keys.profiles, profileStore.keys.activeProfileId, profileStore.keys.qaState].includes(event.key)) followOtherWindows();
+  });
+  window.addEventListener("pageshow", followOtherWindows);
+  document.addEventListener("visibilitychange", followOtherWindows);
+  window.addEventListener("mique-startup-finished", followOtherWindows);
   window.addEventListener("pagehide", (event) => {
     recordViewportDiagnostic("pagehide", { persisted: Boolean(event.persisted) });
     // Do not stop/disconnect the BufferSource during iOS app handoff.
@@ -10171,7 +10295,7 @@
   });
   window.visualViewport?.addEventListener("scroll", () => recordViewportDiagnostic("visualViewport.scroll"));
   $("start-button").addEventListener("click", openModeSelect); $("mode-select-back").addEventListener("click", () => showFixedScreenWhenReady("start-screen"));
-  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => modeLaunchers[mode.start](mode)));
+  parentModeDefinitions.forEach((mode) => $("mode-select-" + mode.button).addEventListener("click", () => { if (windowStaysOpen()) modeLaunchers[mode.start](mode); }));
   $("phonics-intro-start").addEventListener("click", startPhonicsFromIntroGesture); $("phonics-intro-back").addEventListener("click", leavePhonicsIntro); $("phonics-youtube-start").addEventListener("click", startPhonicsYoutubeFromGesture); $("phonics-youtube-back").addEventListener("click", () => openPhonicsYoutubeConfirm("quit")); $("phonics-youtube-end").addEventListener("click", pressPhonicsYoutubeEnd);
   $("phonics-youtube-confirm-stay").addEventListener("click", closePhonicsYoutubeConfirm);
   $("phonics-youtube-confirm-leave").addEventListener("click", leaveFromPhonicsYoutubeConfirm); $("again-button").addEventListener("click", () => {
@@ -10267,6 +10391,8 @@
   window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
     event.preventDefault();
+    // MQ-186: the first player was already made in another window.
+    if (profileStore.listProfiles().length) { window.location.reload(); return; }
     const name = $("profile-setup-name").value;
     try {
       if (profileStore.hasLegacyChildData()) profileStore.migrateLegacyProfile(name);
