@@ -8,7 +8,7 @@
 <div id="ks"><i></i><b style="left:88%;top:8%;--s:1.5;--t:0s"></b><b style="left:52%;top:56%;--s:1;--t:.14s"></b><b style="left:10%;top:82%;--s:.8;--t:.26s"></b></div>
 <button id="c" hidden aria-label="れんだしてワープする"><div id="card"><div class="h l"><i></i></div><div class="h r"><i></i></div><svg id="dc" viewBox="0 0 700 457"><g fill="none" stroke="#ffd766"><circle cx="350" cy="168" r="68" stroke-width="6" fill="#0b0620" fill-opacity=".45"/><circle cx="350" cy="168" r="78" stroke-width="3" stroke-dasharray="22 11"/><path stroke-width="4" d="M62 133h130l28 20h48M62 179h94l22 17h98M638 133H508l-28 20h-48M638 179h-94l-22 17h-98"/><path stroke-width="3" opacity=".6" d="M62 156h60M638 156h-60"/></g><g fill="#fff3c2" stroke="#8a5a0c" stroke-width="3"><circle cx="62" cy="133" r="7"/><circle cx="62" cy="179" r="7"/><circle cx="638" cy="133" r="7"/><circle cx="638" cy="179" r="7"/></g></svg><svg id="z" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M60 0 46 52 57 46 41 100" fill="none" stroke="#fff" stroke-width="5" vector-effect="non-scaling-stroke"/></svg><img id="em" src="./assets/ui/collection/garage_icons/icon_fusion_lab.webp" alt=""><div id="ti"><img src="./assets/fusion_lab/invitation_title.webp" alt="合体研究所への招待状"></div><div id="fr"></div><div id="lp"></div></div></button>
 <svg id="hint" hidden viewBox="0 0 150 110"><path d="M52 5h46v48h32L75 105 20 53h32Z" fill="#ffe23b" stroke="#8a3b00" stroke-width="8" stroke-linejoin="round"/></svg>
-<div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img src="./assets/collection/03_super_robot/01_patrol_car_super_robot.webp" alt=""></div><div class="rb" id="rr"><img src="./assets/collection/03_super_robot/02_fire_engine_super_robot.webp" alt=""></div><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img src="./assets/fusion_lab/crystal_0.webp" alt=""><img src="./assets/fusion_lab/crystal_1.webp" alt=""><img src="./assets/fusion_lab/crystal_2.webp" alt=""><img src="./assets/fusion_lab/crystal_3.webp" alt=""><img src="./assets/fusion_lab/crystal_4.webp" alt=""><img src="./assets/fusion_lab/crystal_5.webp" alt=""><img src="./assets/fusion_lab/crystal_6.webp" alt=""><img src="./assets/fusion_lab/crystal_7.webp" alt=""><i></i></div><b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b><b class="st" style="left:46%;top:84%;animation-delay:1.5s"></b></div></div>
+<div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img src="./assets/collection/03_super_robot/01_patrol_car_super_robot.webp" alt=""><b>？</b></div><div class="rb" id="rr"><img src="./assets/collection/03_super_robot/01_patrol_car_super_robot.webp" alt=""><b>？</b></div><p id="pick" hidden></p><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img src="./assets/fusion_lab/crystal_0.webp" alt=""><img src="./assets/fusion_lab/crystal_1.webp" alt=""><img src="./assets/fusion_lab/crystal_2.webp" alt=""><img src="./assets/fusion_lab/crystal_3.webp" alt=""><img src="./assets/fusion_lab/crystal_4.webp" alt=""><img src="./assets/fusion_lab/crystal_5.webp" alt=""><img src="./assets/fusion_lab/crystal_6.webp" alt=""><img src="./assets/fusion_lab/crystal_7.webp" alt=""><i></i></div><b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b><b class="st" style="left:46%;top:84%;animation-delay:1.5s"></b></div></div>
 <div id="sub" hidden><div id="sb"></div><div id="sh"></div><div id="sr"></div><div id="sw"><div id="sg"></div></div><canvas id="sv" width="1200" height="900"></canvas><div id="stx"><p id="st1"></p><p id="st2"></p></div></div>
 <div id="dr" hidden><div><img id="pf" src="./assets/fusion_lab/professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button><button id="ok" hidden>OK</button>
 <button id="go" hidden aria-label="つぎへ"></button><button id="ex" hidden aria-label="コレクションを見るのをやめる"></button><button id="bk" hidden aria-label="ガレージへもどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button></div><div id="fl"></div>`;
@@ -500,9 +500,12 @@
           talk();
         }
       };
-      const DY = [0, "いちにち", "ふつか", "みっか", "よっか", "いつか", "むいか", "なのか"],
+      // Five days in a row: one colour a day, and the last day lights the three that are left.
+      const DAYS = 5;
+      const DY = [0, "いちにち", "ふつか", "みっか", "よっか", "いつか"],
         DAY = (n) => R(n + "日", DY[n]),
-        IRO = R("7色", "なないろ");
+        IRO = R("7色", "なないろ"),
+        PICK = "<b>すきな</b> 2" + R("体", "たい") + "を えらべるよ！";
       const GT = R("合体", "がったい"),
         TALK = [
           [
@@ -516,16 +519,18 @@
               "じゃ！",
           ],
           [
-            "これが <b>" + GT + "マシーン</b>じゃ！<br>スーパーロボット <b>2" + R("体", "たい") + "</b>を " + GT + "できるのじゃ！",
+            "これが <b>" + GT + "マシーン</b>じゃ！<br><b>すきな</b> スーパーロボットを <b>2" + R("体", "たい") + "</b> えらんで、<br>" + GT + "できるのじゃ！",
             () => {
               C("dr", "sm", true);
               C("say", "sm", true);
               C("lab", "bots", true);
+              $("pick").innerHTML = PICK;
+              show("pick");
               tone(180, 0.7, { to: 720, w: "sine", v: 0.15 });
               tone(980, 0.6, { at: 0.35, v: 0.1 });
             },
           ],
-          [IRO + "に ひかる <b>クリスタル</b>を<br>とびらに はめると、うごきだすのじゃ！", () => fuse()],
+          [IRO + "に ひかる <b>クリスタル</b>を<br>とびらに はめると、うごきだすのじゃ！", () => (hide("pick"), fuse())],
           [
             "きみに クリスタルを あげよう！<br>いまは まだ とうめいじゃ。",
             () => {
@@ -536,22 +541,14 @@
             },
           ],
           [
-            "その" + R("日", "ひ") + "の クエストを ぜんぶ クリアすると、<br><b>" + DAY(1) + "に 1つ</b> ひかりが ふえるぞ！",
-            () => {
-              gem(1);
-              pulse();
-              ding();
-            },
-          ],
-          [
-            "<b>" + DAY(7) + " つづけて</b> " + IRO + " そろえると、<br>クリスタルの かんせいじゃ！",
+            "<b>" + DAY(DAYS) + " つづけて</b> クエストを たっせいすると、<br>" + R("虹", "にじ") + "の <b>クリスタル</b>が かんせいするぞ！",
             async () => {
-              for (let i = 2; i < 8 && li === 5; i++) {
-                await wait(260);
-                if (li !== 5) return;
-                gem(i);
+              for (const n of [1, 2, 3, 4, 7]) {
+                if (li !== 4) return;
+                gem(n);
                 pulse();
                 ding();
+                await wait(420);
               }
             },
           ],
@@ -846,19 +843,17 @@
         tone(f * 1.5, 0.7, { at: 0.06, v: 0.1 });
       };
       const AT = (n) => "あと <b>" + DAY(n) + "</b>！ ",
-        CHEER = [
-          AT(7) + "きょうの クエストから<br>はじめるのじゃ！",
-          AT(6) + "いい スタートじゃ！<br>そのちょうしじゃ！",
-          AT(5) + "ひかりが ふえてきたのう！<br>どんどん いくのじゃ！",
-          AT(4) + "まいにち つづけて えらいぞ！<br>がんばって いくのじゃ！",
-          AT(3) + "はんぶんを こえたぞ！<br>きみなら できるのじゃ！",
-          AT(2) + "もうすこしで " + IRO + "じゃ！<br>あと ひといきじゃ！",
-          AT(1) + "つぎで かんせいじゃ！<br>さいごまで がんばるのじゃ！",
-          R("完成", "かんせい") + "じゃ！ よく がんばったのう！<br>マシーンの じゅんびが できるまで、<br>たいせつに もっておくのじゃ！",
-        ],
-        TOMORROW = AT(7) + "あしたの クエストから<br>はじめるのじゃ！",
+        CHEER = {
+          0: AT(5) + "きょうの クエストから<br>はじめるのじゃ！",
+          1: AT(4) + "いい スタートじゃ！<br>そのちょうしじゃ！",
+          2: AT(3) + "ひかりが ふえてきたのう！<br>どんどん いくのじゃ！",
+          3: AT(2) + "はんぶんを こえたぞ！<br>きみなら できるのじゃ！",
+          4: AT(1) + (options.doneToday ? "あしたは" : "きょうの クエストで") + "<br>のこりの ひかりが ぜんぶ ともるぞ！",
+          7: R("完成", "かんせい") + "じゃ！ よく がんばったのう！<br>マシーンの じゅんびが できるまで、<br>たいせつに もっておくのじゃ！",
+        },
+        TOMORROW = AT(DAYS) + "あしたの クエストから<br>はじめるのじゃ！",
         LOST = "とうめいに もどってしまったのう…。<br>だいじょうぶ！ また あつめるのじゃ！";
-      if (options.kind !== "charge") letters([...(first ? TALK.map(([words]) => words) : []), ...CHEER, TOMORROW, LOST].join(""), 9000);
+      if (options.kind !== "charge") letters([...(first ? [PICK, ...TALK.map(([words]) => words)] : []), ...Object.values(CHEER), TOMORROW, LOST].join(""), 9000);
       let lost = Boolean(options.lost);
       const rest = () => {
         C("say", "end", true);
@@ -879,10 +874,10 @@
           return i;
         }),
         NAME = ["むらさき", "あいいろ", "あおいろ", "みどり", "きいろ", "オレンジ", "あかいろ"],
-        YAY = ["やったね！", "いいかんじ！", "きらきらしてきた！", "はんぶん こえたよ！", "すごい！ あとすこし！", "つぎで かんせいだよ！"];
+        YAY = ["やったね！", "いいかんじ！", "はんぶん こえたよ！", "つぎで かんせいだよ！"];
       let sv,
         ss = [],
-        orb = null,
+        orbs = [],
         ring = [],
         sT = 0;
       const sgem = (n) => SG.forEach((x, i) => x.classList.toggle("on", i === n));
@@ -931,12 +926,12 @@
           v.fillStyle = q;
           v.fillRect(x - 32, y - 32, 64, 64);
         }
-        if (orb) {
+        for (const orb of orbs) {
           orb.t += dt;
           const u = Math.min(1, orb.t / orb.d),
             e = u * u * (3 - 2 * u),
             R_ = (1 - e) * 470,
-            a = 2.2 + e * 7.5,
+            a = 2.2 + orb.a + e * 7.5,
             x = cx + Math.cos(a) * R_,
             y = cy + Math.sin(a) * R_ * 0.8 + (1 - e) * 90;
           for (let i = 0; i < 5; i++)
@@ -1002,7 +997,7 @@
         sv = $("sv").getContext("2d");
         ss = [];
         ring = [];
-        orb = null;
+        orbs = [];
         hide("lab", "dr", "say", "t", "env");
         $("bg").className = "dark";
         $("st1").className = $("st2").className = "";
@@ -1025,16 +1020,20 @@
         tone(294, 3, { w: "sine", v: 0.05, up: 1 });
         await wait(1300);
         const c = lit;
-        orb = { t: 0, d: 1.5, k: K[c] };
+        // The last day lights every colour that is left, all at once.
+        const next = c + 1 < DAYS ? c + 1 : 7,
+          colors = K.slice(c, next);
+        orbs = colors.map((k, i) => ({ t: 0, d: 1.5, k, a: (i * 6.283) / colors.length }));
         tone(330, 1.5, { to: 1320, w: "sine", v: 0.1, up: 0.9 });
         wind(1.5, 500, 3600, 0.18, 1.1);
         await wait(1500);
-        orb = null;
-        lit = c + 1;
+        orbs = [];
+        lit = next;
         sgem(lit);
         gem(lit);
         $("sub").style.setProperty("--g", K[c]);
-        ring.push({ t: 0, d: 0.9, k: K[c], w: 330 }, { t: -0.12, d: 1, k: "#fff", w: 250 });
+        colors.forEach((k, i) => ring.push({ t: -0.14 * i, d: 0.9, k, w: 330 }));
+        ring.push({ t: -0.12, d: 1, k: "#fff", w: 250 });
         for (let i = 0; i < 70; i++) {
           const a = Math.random() * 6.283,
             p = 140 + Math.random() * 520;
@@ -1045,7 +1044,7 @@
             vy: Math.sin(a) * p,
             t: 0,
             d: 0.6 + Math.random() * 0.9,
-            k: i % 3 ? K[c] : "#fff",
+            k: i % 3 ? colors[i % colors.length] : "#fff",
             r: 3 + Math.random() * 7,
             s: i % 2,
           });
@@ -1067,7 +1066,7 @@
           $("st1").innerHTML = IRO + " そろった！";
           $("st2").innerHTML = "クリスタル " + R("完成", "かんせい") + "！ " + R("合体", "がったい") + R("研究所", "けんきゅうじょ") + "へ いこう！";
         } else {
-          $("st1").innerHTML = "あと " + DAY(7 - lit) + "！";
+          $("st1").innerHTML = "あと " + DAY(DAYS - lit) + "！";
           $("st2").innerHTML = '<span style="color:color-mix(in srgb,' + K[c] + ' 55%,#fff)">' + NAME[c] + "</span>の ひかりが ふえたよ！ " + YAY[c];
         }
         $("st1").className = "go";

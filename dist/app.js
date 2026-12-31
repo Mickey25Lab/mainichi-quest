@@ -981,7 +981,7 @@
       "fusion-lab-invite": "QA：合体研究所の招待状が とどく",
       "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
       "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
-      "fusion-lab-6": "QA：合体研究所 光6 → ボーナスをもらう！（完成）",
+      "fusion-lab-4": "QA：合体研究所 光4 → ボーナスをもらう！（完成）",
       "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
     };
     for (const [key, label] of Object.entries(scenarios)) {
