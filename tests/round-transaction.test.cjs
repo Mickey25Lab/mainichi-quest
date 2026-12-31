@@ -5,7 +5,7 @@ const { loadFlowRuntime } = require("./quest-flow-helper.cjs");
 
 // MQ-155: the round transaction is the real code from dist/app.js, taken by
 // name (not cut out between two lines of text). Saving goes to a stand-in store.
-const transactionParts = ["roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "saveRewardProgress"];
+const transactionParts = ["roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "saveRewardProgress", "unsavedRound", "noteProgressSaved"];
 
 function createHarness(persisted = { progress: [{ energy: 10 }], collection: [2], recent: ["a"], history: [] }) {
   let harness = null;
