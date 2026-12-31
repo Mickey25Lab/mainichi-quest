@@ -1552,7 +1552,8 @@ module.exports = [
     assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
     // 画面の形が変わっても、ほかのムービーと同じ4:3のまま真ん中に出す。横長の窓でも、伸びない。
     const window0=page.viewportSize();
-    for(const size of [{width:1900,height:800},window0]){
+    // 縦の窓は、今の形のまま確かめる。横から縦に変えると、アプリはiPadの誤った縦の知らせとみなして、横の形を保つため。
+    for(const size of window0.width<window0.height?[window0]:[{width:1900,height:800},window0]){
       await page.setViewportSize(size);
       assert.deepEqual(await page.locator(".level-up-frame").evaluate(movieShape),{fills:true,centred:true,ratio:1.333});
     }
