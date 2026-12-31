@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadRewardFlow, friendVehicle, plain } = require("./reward-flow-helper.cjs");
+const createDoorSound = require("../dist/scripts/garage-entry-sound.js");
 
 // MQ-155 (step 6): the door movie on the way into the garage is checked by
 // going in. The real code of dist/app.js runs (tests/reward-flow-helper.cjs)
@@ -15,10 +16,21 @@ const garageParts = ["renderCollectionGrid", "setCollectionCategory", "prepareCo
 // plays … "well", or what goes wrong: "refused" (play() is rejected), "error" (the file cannot be read),
 //         "silent" (nothing ever happens), "undecoded" (frames without a picture)
 // artwork … how long the garage's pictures take to load
-async function visit({ plays = "well", artwork = 0, saved = {}, before = () => {} }, body) {
+// audio … the state of the sound output ("running" or "suspended"); null leaves the page without the door sound's file
+async function visit({ plays = "well", artwork = 0, saved = {}, audio = null, before = () => {} }, body) {
+  const sounds = [];
+  const context = { state:audio, destination:"speaker", decodeAudioData:(_, done) => done("doors"), createBufferSource:() => {
+    const sound = { startedAt:null, from:null, to:null, stops:0 };
+    sounds.push(sound);
+    return { connect:(to) => { sound.to = to; }, start:(_, from) => { sound.from = from; }, stop:() => { sound.stops += 1; } };
+  } };
   return loadRewardFlow({
-    saved:{ 0:friendVehicle(2), ...saved }, startup:["openCollection"], entries:["openCollection", "openNormalCollectionAfterPhonicsReward", "openPhonicsRewardSelection"],
-    spies:[...garageParts, "preloadCollectionVehicleArtwork"], globals:(device) => ({ preloadCollectionVehicleArtwork:() => new Promise((resolve) => device.window.setTimeout(resolve, artwork)) })
+    saved:{ 0:friendVehicle(2), ...saved }, startup:["openCollection", "loadGarageEntrySound"], entries:["openCollection", "openNormalCollectionAfterPhonicsReward", "openPhonicsRewardSelection"],
+    spies:[...garageParts, "preloadCollectionVehicleArtwork", "audioContext"], spyResult:(name) => name === "audioContext" ? () => context : undefined,
+    globals:(device) => {
+      device.window.MQGarageEntrySound = createDoorSound({ fetch:(url) => audio && url === "./assets/audio/garage-entry.mp3" ? Promise.resolve({ ok:true, arrayBuffer:() => Promise.resolve("file") }) : Promise.reject(new Error(url)) });
+      return { preloadCollectionVehicleArtwork:() => new Promise((resolve) => device.window.setTimeout(resolve, artwork)) };
+    }
   }, async (flow) => {
     const { document, clock, device } = flow;
     const videos = [], canvases = [];
@@ -31,11 +43,12 @@ async function visit({ plays = "well", artwork = 0, saved = {}, before = () => {
       const later = (ms, step) => device.window.setTimeout(step, ms);
       const video = { element, startedAt:null, frames:[], pausedAt:[], plays:0 };
       Object.assign(element, { readyState:0, videoWidth:1440, videoHeight:1080,
-        requestVideoFrameCallback:(callback) => { video.frames.push(callback); later(40, () => { if (plays === "well") element.readyState = 2; callback(); }); return video.frames.length; },
+        requestVideoFrameCallback:(callback) => { video.frames.push(callback); later(40, () => { if (plays === "well" || plays === "needs a tap") element.readyState = 2; callback(); }); return video.frames.length; },
         cancelVideoFrameCallback() {},
         pause:() => { video.pausedAt.push(clock.now); },
         play:() => {
           video.plays += 1;
+          if (plays === "needs a tap" && !element.muted) return Promise.reject(new Error("NotAllowedError"));
           if (plays === "refused") return Promise.reject(new Error("NotAllowedError"));
           if (plays === "error") { later(START_MS, () => send("error")); return new Promise(() => {}); }
           if (plays === "silent") return new Promise(() => {});
@@ -53,7 +66,7 @@ async function visit({ plays = "well", artwork = 0, saved = {}, before = () => {
     const layer = () => document.getElementById("garage-entry-movie");
     // The browser gives the tap to the window first (capture); true when it goes no further.
     const tapIsBlocked = () => { let stopped = false; flow.fire("pointerdown", { preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
-    return body({ ...flow, videos, canvases, layer, tapIsBlocked, open:() => flow.el("collection-button").click(), deadline:() => flow.state.collectionDeadline });
+    return body({ ...flow, videos, sounds, context, canvases, layer, tapIsBlocked, open:() => flow.el("collection-button").click(), deadline:() => flow.state.collectionDeadline });
   });
 }
 
@@ -106,6 +119,39 @@ test("a movie that fails still leads into the garage, and the minute to look aro
     await failure;
     assert.deepEqual([garage.layer() === null, garage.tapIsBlocked(), garage.get("garageEntryPending"), garage.deadline()], [true, false, null, 0]);
   });
+});
+
+// MQ-196: Safari refuses a movie with sound a few seconds after the last tap.
+test("the doors are heard however long ago the last tap was, and never twice", async () => {
+  // Ready: the movie is mute from the start, and the sound starts with its first picture.
+  await visit({ audio:"running", plays:"needs a tap", before:(garage) => garage.fire("mique-startup-finished") }, async (garage) => {
+    await garage.settle();
+    garage.open();
+    await garage.pass(400);
+    assert.deepEqual([garage.videos[0].plays, garage.videos[0].element.muted, garage.sounds.length, garage.sounds[0].to], [1, true, 1, "speaker"]);
+    assert.ok(garage.sounds[0].from >= 0 && garage.sounds[0].from < .1, "together with the picture");
+    await garage.pass(1500);
+    assert.equal(garage.sounds[0].stops, 0, "it is not cut while the garage appears");
+    await garage.pass(3000);
+    assert.deepEqual([garage.active(), garage.sounds.length], [["collection-screen"], 1]);
+  });
+  // The file arrives only now, and the movie with sound is refused: the mute retry still gets the sound.
+  await visit({ audio:"running", plays:"needs a tap" }, async (garage) => {
+    garage.open();
+    await garage.pass(400);
+    assert.deepEqual([garage.videos[0].plays, garage.videos[0].element.muted, garage.sounds.length], [2, true, 1]);
+  });
+  // No Web Audio yet (the first tap): the movie's own sound, and only that.
+  await visit({ audio:"suspended" }, async (garage) => {
+    garage.open();
+    await garage.pass(400);
+    assert.deepEqual([garage.videos[0].plays, garage.videos[0].element.muted, garage.sounds.length], [1, false, 0]);
+  });
+});
+
+test("the door sound is the movie's own sound, taken out of the file", () => {
+  const file = fs.statSync(path.join(__dirname, "../dist/assets/audio/garage-entry.mp3"));
+  assert.ok(file.size > 20000 && file.size < 60000);
 });
 
 test("approved video is deployed byte-for-byte",()=>{

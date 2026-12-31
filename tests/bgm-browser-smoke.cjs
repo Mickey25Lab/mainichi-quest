@@ -39,6 +39,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
   await context.addInitScript(() => {
     window.__bgmStarts = 0;
+    window.__doorStarts = 0; // MQ-196: the garage doors (a 2-second file) are played the same way as the music.
     // Chromium has no Audio Session API: model it to check the order of setup.
     const session = { type: "auto" };
     Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
@@ -55,7 +56,8 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
       const source = create.apply(this, args);
       const start = source.start;
       source.start = function instrumentedStart(...startArgs) {
-        window.__bgmStarts += 1;
+        if (Math.abs(this.buffer.duration - 2) < 0.1) window.__doorStarts += 1;
+        else window.__bgmStarts += 1;
         return start.apply(this, startArgs);
       };
       return source;
@@ -130,6 +132,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await page.locator("#mode-select-back").click();
   await page.locator("#start-screen.active").waitFor();
   const beforeTopCollection = await bgmStarts(page);
+  assert.equal(await page.evaluate(() => window.__doorStarts), 0);
 
   await page.locator("#top-collection-button").click();
   await page.locator("#collection-screen.active").waitFor({ timeout: 30000 });
@@ -138,6 +141,7 @@ test("BGM follows screens, persists OFF, and does not restart inside a group", a
   await waitForBgmGroup(page, "collection");
   const collectionStartCount = await bgmStarts(page);
   assert.equal(collectionStartCount, beforeTopCollection + 1);
+  assert.equal(await page.evaluate(() => window.__doorStarts), 1, "the garage doors are heard once");
   await page.locator(".collection-card").first().click();
   await page.locator("#collection-detail-screen.active").waitFor();
   await waitForBgmGroup(page, "collection");

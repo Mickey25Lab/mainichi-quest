@@ -247,7 +247,8 @@ test("only the voice plays at full level; every other sound goes through the sha
   const files = ["app.js", ...fs.readdirSync(path.join(root, "dist/scripts")).filter(f => f.endsWith(".js")).map(f => "scripts/" + f)];
   const direct = files.filter(f => /\.connect\((ctx|ac|context)\.destination\)/.test(read("dist/" + f)));
   // app.js は共通の出口そのもの、dolch-test.js は自分の音声出力を持ち、音量を直接下げている。
-  assert.deepEqual(direct.sort(), ["app.js", "scripts/dolch-test.js", "scripts/english-voice.js"]);
+  // garage-entry-sound.js の音は、ファイルそのものを下げてある（MQ-156 の動画の音と同じ）。
+  assert.deepEqual(direct.sort(), ["app.js", "scripts/dolch-test.js", "scripts/english-voice.js", "scripts/garage-entry-sound.js"]);
 });
 
 test("the music and every sound effect of the app come out at 0.32 of their level, the voice at full level", async () => {
