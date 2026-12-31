@@ -18,3 +18,5 @@
 「カエル」は、「カエル！」と感嘆符を付けて作った声にした（Kimi決定、2026-12-29）。言い方がおかしい言葉だけ、この方法で作り直す。
 
 「すうじあつめ」の案内（`dist/assets/audio/guide/number-cards.mp3`、MQ-163）も同じ声。読ませた文は「いちから順番に、押してね！」（`torch.manual_seed(3)`、`max_new_tokens=70`）。一覧には入れず、`generate.py` と同じ設定で1文だけ作った。
+
+「えいごで おはなし」の「答えてみよう！」（`dist/assets/audio/talk/n-answer.mp3`、MQ-194）も同じ声。一覧には入れず、`generate.py` と同じ設定で同じ文を4つ同時に作り（`torch.manual_seed(1)`、`max_new_tokens=40`）、聞き取りと声の高さを確かめて選んだ。答える番の合図「ピコン」（`your-turn.mp3`）は `your-turn.py` で作る。

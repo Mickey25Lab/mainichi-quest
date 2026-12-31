@@ -801,7 +801,7 @@ test("えいごで おはなし runs untouched to the vehicle searchlight and le
  const context=await browser.newContext({viewport:{width:1024,height:665},hasTouch:true,isMobile:true});
  const page=await context.newPage(),errors=watchErrors(page);
  // 最後の画面（10000）は、Playwrightが表示を確かめる間隔（0.5秒）より十分長く残す。300msでは、まれに見逃す。
- await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,600,800,1000,2000,2500,3500,4000].includes(ms)?5:ms===5000?300:ms===10000?2000:ms,...rest);});
+ await page.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>wait(fn,[300,500,800,1000,2000,2500,3500,4000].includes(ms)||(ms>=700&&ms<800)?5:ms===5000?300:ms===10000?2000:ms,...rest);});
  await createInitialProfile(page,"おはなし");
  // このモードの設定がまだない、前から使っている子ども。
  await page.evaluate(()=>{
