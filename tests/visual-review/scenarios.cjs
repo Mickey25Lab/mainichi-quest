@@ -1528,6 +1528,14 @@ module.exports = [
     }
     await settled("level-15");
     assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
+    // エンブレム、カプセル、「エネルギーカプセル ゲット！」の中心線がそろう（MQ-184）。文字は称号とボタンに重ならない。
+    const column=await page.evaluate(()=>{
+      const k=1400/document.querySelector(".level-up-stage").getBoundingClientRect().width,award=document.getElementById("level-up-capsule-award"),range=document.createRange();range.selectNodeContents(award);
+      const lines=[...range.getClientRects()].filter(r=>r.width>2),middle=r=>(r.left+r.right)/2*k,emblem=middle(document.querySelector(".level-up-number").getBoundingClientRect());
+      const crosses=id=>{const e=document.getElementById(id);let r=e.getBoundingClientRect();if(id!=="level-up-close"){range.selectNodeContents(e);r=range.getBoundingClientRect();}return lines.some(l=>l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top);};
+      return {off:[award.getBoundingClientRect(),...lines].map(r=>Math.round(middle(r)-emblem)).filter(gap=>Math.abs(gap)>1),crosses:["level-up-new-title","level-up-close"].filter(crosses)};
+    });
+    assert.deepEqual(column,{off:[],crosses:[]});
     assert.match(await page.locator("#level-up-old-avatar").getAttribute("src"),/Minato-Lv14-front/);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Minato-Lv15-front/);
     // 50の称号がすべて、前の姿の側と新しい姿の側に収まり、重ならない。使う字が、入れた書体に全部ある。
@@ -1539,7 +1547,7 @@ module.exports = [
         [old,now].forEach(e=>window.MQLevelUpCelebration.showTitle(e,window.MiqueLevelSystem.titleHtml(level)));
         [...now.textContent].forEach(letter=>letters.add(letter));
         const [a,b]=width(old),[c,d]=width(now);
-        if(a<10||b>c||b>330||c<335||d>1025)wrong.push([level,a,b,c,d]);
+        if(a<10||b>c||b>330||c<335||d>1010)wrong.push([level,a,b,c,d]);
       }
       [old,now].forEach((e,i)=>window.MQLevelUpCelebration.showTitle(e,before[i]));
       [...document.getElementById("level-up-capsule-award").textContent+document.getElementById("level-up-close").textContent+"0123456789"].forEach(letter=>letters.add(letter));
