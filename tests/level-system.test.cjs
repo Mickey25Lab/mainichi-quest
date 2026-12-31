@@ -149,7 +149,7 @@ test("capsule UI is connected without introducing image dependencies",async()=>{
     assert.equal(el("collection-item-count").textContent,"2");
     el("collection-item-button").click();
     assert.deepEqual([el("collection-item-dialog").hidden,el("collection-item-panel").hidden,el("collection-item-target-panel").hidden],[false,false,true]);
-    assert.ok(el("collection-item-panel").textContent.includes("好きなのりものにエネルギーを20チャージ！"));
+    assert.ok(el("collection-item-panel").textContent.includes("すきな のりものに エネルギーを 20 チャージ！"));
     el("collection-item-back").click();
     assert.equal(el("collection-item-dialog").hidden,true);
     await pass(10000);
@@ -170,6 +170,37 @@ test("capsule UI is connected without introducing image dependencies",async()=>{
     el("collection-item-button").click();el("collection-item-use").click();
     assert.deepEqual([el("collection-item-target-panel").hidden,choosing()],[true,false],"1個もなければ、えらべない");
   },0);
+});
+
+// MQ-170：カプセルの量は、使った時のレベルで決まる。
+const capsule=require("../dist/scripts/energy-capsule.js");
+test("カプセルは、レベル4まで20、レベル5からレベルの5倍",()=>{
+  assert.deepEqual([1,2,3,4,5,6,14,30,50].map(capsule.amount),[20,20,20,20,25,30,70,150,250]);
+  for(let level=1;level<=50;level++){
+    if(level>1)assert.ok(capsule.amount(level)>=capsule.amount(level-1),"レベルが上がって減ることはない");
+    const shown=capsule.chartLevels(level);
+    assert.ok(shown.length===4&&shown.includes(level)&&new Set(shown).size===4,`level ${level}: ${shown}`);
+    assert.deepEqual(shown,[...shown].sort((a,b)=>a-b));
+  }
+  assert.deepEqual([5,10,14,45,50].map(capsule.chartLevels),[[5,10,20,30],[10,20,30,40],[14,20,30,40],[30,40,45,50],[20,30,40,50]]);
+});
+test("使った時のレベルの量がたまり、画面の数字と一致する",async()=>{
+  // カプセルは低いレベルの時に手に入れた。使う時はもっと高い。
+  const strong=Object.fromEntries(Array.from({length:12},(_,index)=>[index,medalVehicle(100+index)]));
+  await loadGarage({saved:strong,before:capsules(2)},async({el,store,card,pass})=>{
+    const level=levels.levelAt(store.getPointLedger().total),amount=level*5;
+    assert.ok(level>5);
+    el("collection-item-button").click();
+    assert.ok(el("collection-item-panel").textContent.includes(`エネルギーを ${amount} チャージ！`));
+    assert.ok(el("collection-item-rule").textContent.includes(`きみの レベル ${level} × 5（${level}の 5ばい）は ${amount}`));
+    el("collection-item-use").click();
+    assert.ok(el("collection-item-target-panel").textContent.includes(`エネルギーを ${amount} チャージ！`));
+    el("collection-item-select-start").click();card(3).click();
+    assert.equal(store.getRewardProgress()[3].energy,103+amount);
+    assert.ok(el("collection-item-toast").textContent.endsWith(`エネルギーを${amount}チャージ！`));
+    assert.equal(store.getEnergyCapsuleCount(),1);
+    await pass(2000);
+  });
 });
 
 test("capsule spending is atomic with reward progress persistence",()=>{
@@ -239,4 +270,53 @@ test("次のレベルまでの残りと進みは、到達ポイントの定義�
   for(const points of [89300,1e7])assert.deepEqual(levels.progress(points),{level:50,next:null});
   // 到達ポイントが欠けている、または順番がおかしい時は、割合を出さない。
   for(const broken of [()=>undefined,()=>NaN,()=>500,(level)=>-level])assert.equal(levels.progress(20850,broken).next,null);
+});
+
+// MQ-170：レベル5からのカプセルのお知らせ。トップ画面で、1人に1回だけ出す。
+const newsFlow=(options,body)=>loadRewardFlow({entries:["initializeGameForActiveProfile","openPendingLevelCelebration","closeLevelCelebration","gameInitialized","playLevelUpSample"],startup:["openPendingLevelCelebration","closeLevelCelebration"],
+  spies:["levelUpCelebration","audioContext","seedPreviewQaProgressPreset","schedulePlayStageSize","closeAdminPanel"],spyResult:name=>name==="audioContext"?{state:"running"}:undefined,
+  globals:({window})=>{const overlay=()=>window.document.getElementById("level-up-overlay");return {levelUpCelebration:{prepare(){},open:()=>{overlay().hidden=false;},close:()=>{overlay().hidden=true;}}};},...options},async flow=>{
+  const {document,store,el}=flow,make=document.createElement;
+  document.createElement=tag=>{const e=make(tag);if(tag==="dialog"){e.open=false;e.showModal=()=>{e.open=true;};e.close=()=>{e.open=false;};}return e;};
+  const news=()=>document.querySelector(".capsule-news");
+  return body({...flow,news,level:levels.levelAt(store.getPointLedger().total),
+    async launch(){el("startup-loader").hidden=false;flow.get("showScreen")("start-screen");flow.get("initializeGameForActiveProfile")();el("startup-loader").hidden=true;flow.fire("mique-startup-finished");await flow.settle();},
+    async press(){const button=news().querySelector("button");button.onclick();await flow.settle();}});
+});
+const strongPlayer=Object.fromEntries(Array.from({length:12},(_,index)=>[index,medalVehicle()]));
+test("カプセルのお知らせは、レベルアップの画面の後に出て、最後まで見た子にはもう出ない",async()=>{
+  let texts;
+  await newsFlow({saved:strongPlayer},async({el,store,level,news,launch,press,storedTexts})=>{
+    assert.ok(level>5);
+    store.setLevelAcknowledged(level-1);
+    await launch();
+    assert.deepEqual([el("level-up-overlay").hidden,news()],[false,null]);
+    el("level-up-close").click();
+    assert.ok(news().open&&news().textContent.includes(String(level*5)));
+    await press();
+    assert.equal(store.getCapsulePowerUpShownJst(),null,"途中で閉じたら、次にもう一度出す");
+    texts=storedTexts();
+    await press();
+    assert.deepEqual([news(),Boolean(store.getCapsulePowerUpShownJst())],[null,true]);
+  });
+  // 1ページ目だけ見て閉じた次の起動。レベルアップがなくても出る。見終えたら、もどって来ても出ない。
+  await newsFlow({storage:texts},async({get,settle,news,launch,press})=>{
+    await launch();
+    assert.ok(news().open);
+    await press();await press();
+    get("showScreen")("mode-select-screen");get("showScreen")("start-screen");await settle();
+    assert.equal(news(),null);
+  });
+});
+test("カプセルのお知らせは、レベル4まで・QAモード・ほかのダイアログの間は出ない。再生は記録しない",async()=>{
+  await newsFlow({saved:{0:friendVehicle(3,5)}},async({level,news,launch})=>{assert.ok(level<5);await launch();assert.equal(news(),null);});
+  await newsFlow({saved:strongPlayer},async({store,news,launch})=>{store.setActiveQaState({qaEnabled:true});await launch();assert.equal(news(),null);});
+  await newsFlow({saved:strongPlayer},async({el,news,launch})=>{el("save-failure-notice").hidden=false;await launch();assert.equal(news(),null);});
+  await newsFlow({saved:strongPlayer},async({el,get,store,news,launch,press})=>{
+    store.setActiveQaState({qaEnabled:true});await launch();
+    get("playLevelUpSample")(9);el("level-up-close").click();assert.equal(news(),null);
+    get("playLevelUpSample")(5);el("level-up-close").click();assert.ok(news().textContent.includes("25"));
+    await press();await press();
+    assert.deepEqual([news(),store.getCapsulePowerUpShownJst()],[null,null]);
+  });
 });

@@ -209,6 +209,27 @@ test("the weekly collection guide date is kept per profile and defaults to null 
   assert.equal(next.getCollectionGuideLastShownJst(), null);
 });
 
+test("the capsule notice is kept per profile, defaults to unread in older records, and changes nothing else", () => {
+  const storage = new MemoryStorage();
+  const store = makeStore(storage);
+  const b = store.createProfile("B");
+  const a = store.createProfile("A");
+  store.setRewardProgress([1]);
+  const registry = JSON.parse(storage.getItem(keys.profiles));
+  for (const profile of registry.profiles) { delete profile.progress.capsulePowerUpShownJst; profile.energyCapsuleCount = 7; }
+  storage.setItem(keys.profiles, JSON.stringify(registry));
+  const next = makeStore(storage);
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+  next.setCapsulePowerUpShownJst("2026-12-31");
+  next.setActiveProfile(b.profileId);
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+  next.setActiveProfile(a.profileId);
+  const reopened = makeStore(storage);
+  assert.deepEqual([reopened.getCapsulePowerUpShownJst(), reopened.getRewardProgress(), reopened.getEnergyCapsuleCount()], ["2026-12-31", [1], 7]);
+  next.resetActiveProfileData();
+  assert.equal(next.getCapsulePowerUpShownJst(), null);
+});
+
 test("admin reset clears only the active profile child data", () => {
   const storage = new MemoryStorage();
   const store = makeStore(storage);

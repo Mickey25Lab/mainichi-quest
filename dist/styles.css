@@ -4908,6 +4908,24 @@ html.mq-viewport-landscape-pinned body {
 }
 .collection-item-symbol img{width:34px;height:34px;display:block;object-fit:contain}
 
+/* MQ-170: like the other dialogs of the scaled 1400x1050 garage, the item window needs larger logical sizes. */
+.collection-item-panel{width:1180px;max-width:94%;gap:16px}
+.collection-item-panel h3{font-size:64px;line-height:1.2}
+.collection-item-panel h4{font-size:48px;line-height:1.5}
+.collection-item-panel p{font-size:39px;line-height:1.5}
+.collection-item-panel .collection-item-effect{font-size:46px;white-space:nowrap}
+.collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
+.collection-item-panel .collection-item-rule{color:#bfe9ff}
+.collection-item-panel p:empty{display:none}
+.collection-stage .collection-item-toast{width:max-content;max-width:94%;box-sizing:border-box;padding:30px 48px;font-size:50px;line-height:1.4}
+.collection-item-panel button{padding:16px 60px;font-size:46px}
+.collection-item-dialog .collection-capsule-intro{width:1000px;padding:60px 70px}
+.collection-item-dialog .collection-capsule-intro h2{margin:0;font-size:60px;white-space:nowrap}
+.collection-item-dialog .collection-capsule-intro p{margin:0;font-size:50px;line-height:1.4}
+.collection-item-dialog .collection-capsule-intro .collection-capsule-note{font-size:40px}
+.collection-item-dialog .collection-capsule-intro .quit-confirm-actions{gap:36px;margin-top:20px}
+.collection-item-dialog .collection-capsule-intro .quit-confirm-actions button{width:360px;min-height:120px;font-size:44px;line-height:1.15}
+
 /* Capsule inventory appears only on the collection summary, never category scenes. */
 .collection-stage.is-category-view .collection-item-button { display:none!important; }
 /* The real modal's visibility controls stacking automatically, with no JS tab lock. */
@@ -7094,6 +7112,36 @@ html.mq-viewport-landscape-pinned body {
   font:900 3.1em/1 "Noto Sans JP",sans-serif;touch-action:manipulation;
 }
 .collection-guide button:active{transform:translateY(.08em)}
+
+/* MQ-170: the energy capsule grows from level 5. Two pages in the frame of the guide above. */
+.capsule-news-panel{height:35em;margin-top:1.6em;padding-top:1.4em;box-sizing:border-box;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
+.capsule-news-panel p{font-size:3.1em;line-height:1.4}
+.capsule-news-change{display:flex;justify-content:center;align-items:center;gap:2.4em;height:24em}
+.capsule-news-change div{width:27em}
+.capsule-news-change img{display:block;width:9em;height:auto;margin:auto}
+.capsule-news-change small{display:block;font-size:2.7em;line-height:1.4}
+.capsule-news-change strong{display:block;font-size:6.6em;line-height:1.1}
+.capsule-news-change svg{width:9em;height:9em;fill:#ff7a1a}
+.capsule-news-change .is-before{color:#5d6b80}
+.capsule-news-change .is-before img{filter:grayscale(1);opacity:.6}
+.capsule-news-change .is-after img{width:11em;filter:drop-shadow(0 0 1.2em #29c8ff)}
+.capsule-news-change .is-after strong{color:#d94f08;font-size:8.6em;line-height:1.05}
+.capsule-news-chart{display:flex;justify-content:center;align-items:flex-end;gap:2.8em;height:23.6em;margin-bottom:.2em}
+.capsule-news-chart div{width:17em}
+.capsule-news-chart i{display:flex;align-items:center;justify-content:center;border-radius:1.2em 1.2em 0 0;background:linear-gradient(#2f9fe6,#145fae);color:#fff;font-style:normal;transform-origin:bottom}
+.capsule-news-chart b{font-size:4.2em}
+.capsule-news-chart small{display:block;font-size:2.5em;line-height:1.55;white-space:nowrap}
+.capsule-news-chart .is-now i{background:linear-gradient(#f5801f,#cf4406)}
+.capsule-news-chart .is-now small{color:#b83c04}
+@media(prefers-reduced-motion:no-preference){
+  .capsule-news-change .is-after{animation:capsule-news-pop .6s .35s cubic-bezier(.2,1.6,.4,1) backwards}
+  .capsule-news-chart i{animation:capsule-news-grow .6s cubic-bezier(.2,.9,.3,1) backwards}
+  .capsule-news-chart div:nth-child(2) i{animation-delay:.15s}
+  .capsule-news-chart div:nth-child(3) i{animation-delay:.3s}
+  .capsule-news-chart div:nth-child(4) i{animation-delay:.45s}
+}
+@keyframes capsule-news-pop{from{opacity:0;transform:scale(.4)}}
+@keyframes capsule-news-grow{from{transform:scaleY(0)}}
 
 /* MQ-51: top screen. Coordinates come from the 1448x1086 design, scaled to the 1400x1050 stage.
    The avatar frame is fixed, so tall helmets and capes never change the size of the child. */

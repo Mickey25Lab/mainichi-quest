@@ -11,6 +11,8 @@ async function start(page, url) {
   await page.evaluate(() => window.MQFusionLab && window.MQProfileStorage.createProfileStorage(localStorage).setFusionLab(window.MQFusionLab.invite()));
   // 週1回の操作説明（MQ-58）は collection-guide だけで確かめる。ほかの画面の操作と撮影を止めないため。
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCollectionGuideLastShownJst?.(new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Tokyo"}).format()));
+  // カプセルのお知らせ（MQ-170）は energy-capsule だけで確かめる。
+  await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCapsulePowerUpShownJst?.("2026-12-31"));
 }
 module.exports = [
   {id:"family-account", async run({page,url,snap}) {
@@ -1534,6 +1536,105 @@ module.exports = [
     await close.click();
     assert.equal(await acknowledged(),2);
     await page.emulateMedia({reducedMotion:"no-preference"});
+  }},
+  // MQ-170：レベル5からのカプセルのパワーアップ。お知らせの2ページと、「アイテム」の説明、使った時の量。
+  {id:"energy-capsule", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.evaluate(()=>Boolean(window.MQEnergyCapsule))){await snap("before-capsule","unavailable");return;}
+    // level のプレイヤーで開き直す。acknowledged … お祝いが済んでいるレベル。told … お知らせを見たことがある
+    const open=async(level,{acknowledged=level,told=false}={})=>{
+      await page.evaluate(([level,acknowledged,told])=>{
+        const store=window.MQProfileStorage.createProfileStorage(localStorage),key=store.keys.profiles;
+        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})));
+        store.setTopCollectionLastUsedJst(null);
+        const registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId()),total=window.MiqueLevelSystem.requiredPoints(level);
+        Object.assign(profile,{levelAcknowledged:acknowledged,energyCapsuleAwardedLevel:acknowledged,energyCapsuleCount:10,pointLedger:{schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]}});
+        profile.progress.capsulePowerUpShownJst=told?"2026-12-31":null;
+        localStorage.setItem(key,JSON.stringify(registry));
+      },[level,acknowledged,told]);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});
+    };
+    const saved=()=>page.evaluate(()=>{const p=window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile();return {told:Boolean(p.progress.capsulePowerUpShownJst),count:p.energyCapsuleCount,energy:p.progress.rewardProgressPhase1[2].energy};});
+    const news=page.locator("dialog.capsule-news[open]");
+    const still=()=>page.waitForFunction(()=>document.getAnimations().every(a=>!a.effect.target?.closest(".capsule-news")||a.playState==="finished"));
+    // はみ出し、重なり、おおわれたボタンがないこと。
+    const fits=(root,parts)=>page.evaluate(([root,parts])=>{
+      const card=document.querySelector(root),box=card.getBoundingClientRect(),wrong=[];
+      if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight||card.scrollHeight>card.clientHeight+1||card.scrollWidth>card.clientWidth+1)wrong.push("card");
+      let last=-Infinity;
+      for(const e of card.querySelectorAll(parts)){
+        if(!e.offsetWidth)continue;
+        const range=document.createRange();range.selectNodeContents(e);const r=range.getBoundingClientRect();
+        if(r.left<box.left||r.right>box.right||r.top<last-2)wrong.push(e.textContent);
+        last=r.bottom;
+      }
+      for(const b of card.querySelectorAll("button")){const r=b.getBoundingClientRect();if(!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))||r.bottom>box.bottom)wrong.push("button");}
+      return wrong;
+    },[root,parts]);
+    const readNews=async(level,amount,bars)=>{
+      await news.waitFor();await still();
+      assert.deepEqual(await news.locator("strong").allTextContents(),["20",String(amount)]);
+      assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+      await snap("news-level-"+level+"-page-1");
+      await news.getByRole("button",{name:"つぎへ"}).click();await still();
+      assert.deepEqual(await news.locator("small").allTextContents(),bars);
+      assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
+      await snap("news-level-"+level+"-page-2");
+      assert.equal((await saved()).told,false,"最後まで見るまでは、見たことにしない");
+      await news.getByRole("button",{name:"わかった！"}).click();
+      await news.waitFor({state:"detached"});
+      assert.equal((await saved()).told,true);
+    };
+    const garage=async()=>{
+      await page.locator("#top-collection-button").click();
+      await page.locator("#collection-screen.active").waitFor({timeout:45000});
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+      await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+      await page.locator("#collection-item-button").click();
+      await page.locator(".collection-item-capsule").evaluate(image=>image.decode());
+    };
+    // レベル5になった時は、レベルアップの画面のすぐ後に出る。
+    await open(5,{acknowledged:4});
+    await page.locator("#level-up-close").waitFor();
+    assert.equal(await news.count(),0);
+    await page.waitForFunction(()=>document.getElementById("level-up-overlay").getAnimations({subtree:true}).every(a=>a.effect.getTiming().iterations===Infinity||a.playState==="finished"));
+    await page.locator("#level-up-close").click();
+    await readNews(5,25,["いまの きみ 5","レベル 10","レベル 20","レベル 30"]);
+    // すでにレベル5をこえている子には、開いた時に自分のレベルの数字で出る。見た後は出ない。
+    await open(50);
+    await readNews(50,250,["レベル 20","レベル 30","レベル 40","いまの きみ 50"]);
+    await open(14);
+    await readNews(14,70,["いまの きみ 14","レベル 20","レベル 30","レベル 40"]);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});await page.waitForTimeout(300);
+    assert.equal(await news.count(),0,"同じ子には1回だけ");
+    await garage();
+    assert.equal(await page.locator("#collection-item-panel h4").textContent(),"エネルギーカプセル 10個こ");
+    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    await snap("item-level-14");
+    await page.locator("#collection-item-use").click();
+    assert.deepEqual(await fits("#collection-item-target-panel","h2,p"),[]);
+    assert.equal(await page.locator("#collection-item-target-panel h2").evaluate(e=>Math.round(e.offsetHeight/parseFloat(getComputedStyle(e).fontSize))),1,"見出しは1行");
+    await snap("item-level-14-choose");
+    await page.locator("#collection-item-select-start").click();
+    const before=await saved();
+    await page.locator('#collection-grid .collection-card[data-vehicle="2"]').click();
+    assert.match(await page.locator("#collection-item-toast").textContent(),/エネルギーを70チャージ！$/);
+    const after=await saved();
+    assert.deepEqual([after.energy-before.energy,after.count-before.count],[70,-1]);
+    assert.deepEqual(await page.locator("#collection-item-toast").evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);return new Set([...r.getClientRects()].map(b=>Math.round(b.top))).size;}),2,"知らせは2行");
+    await snap("item-level-14-charged");
+    // レベル4までは今までと同じ20。お知らせは出ない。
+    await open(4);
+    assert.equal(await news.count(),0);
+    await garage();
+    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    await snap("item-level-4");
+    await open(50,{told:true});await garage();
+    assert.deepEqual(await fits("#collection-item-panel","h3,h4,p,button"),[]);
+    await snap("item-level-50");
   }},
   // MQ-142：コレクション上部のプレートとアバター、押すと開くプレイヤー詳細。
   {id:"collection-player", async run({page,url,snap}) {

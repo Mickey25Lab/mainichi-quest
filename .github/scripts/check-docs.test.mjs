@@ -111,8 +111,8 @@ test("ボーナスの量と時間が、アプリと同じ", () => {
   const phonics = master("learning/フォニックス.md");
   for (const value of [normal, low]) assert.ok(phonics.includes(`「なかよし +${value.friendship}」または「エネルギー +${value.energy}」`), "フォニックス.md の成長量");
 
-  const capsule = app.match(/applyEnergyGain\(progress, chosen, (\d+), \{ source: "energy_capsule" \}\)/)?.[1];
-  assert.ok(capsule && master("game/アイテム.md").includes(`エネルギーを **${capsule}** 加える`), "エネルギーカプセルの量");
+  const capsule = require(path.join(root, "dist/scripts/energy-capsule.js"));
+  assert.deepEqual(table(master("game/アイテム.md"), "使った時のレベル", "たまるエネルギー").map((row) => row.map(number)), [1, 4, 5, 14, 30, 50].map((level) => [level, capsule.amount(level)]), "エネルギーカプセルの量");
 });
 
 test("インキュベーターの条件が、アプリと同じ", () => {

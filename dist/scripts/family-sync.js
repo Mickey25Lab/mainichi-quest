@@ -100,6 +100,7 @@
       delete copy.progress.recentVehicles;
       delete copy.progress.openingMovieLastPlayedJst;
       delete copy.progress.collectionGuideLastShownJst;
+      delete copy.progress.capsulePowerUpShownJst;
       return { core: digest(JSON.stringify(copy)), mission };
     }
     // 日付が変わって「今日のミッション」が空に戻っただけなら、変わっていない。

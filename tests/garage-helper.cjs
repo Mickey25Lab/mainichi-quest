@@ -58,6 +58,7 @@ function loadGarage({ events = [], before = () => {}, closed = false, entries = 
     // The guide to the three touches has its own days; it was read today. The invitation to the fusion lab came earlier, too.
     flow.store.setCollectionGuideLastShownJst(flow.get("japanDateKey")());
     flow.store.setFusionLab(fusionLab.invite());
+    flow.store.setCapsulePowerUpShownJst("2026-12-31");
     for (const [vehicle, acquisitionType] of events) flow.store.appendAcquisitionHistory({ vehicleId:vehicles[vehicle].stem, acquisitionType, mode:"normal", displayStage:1 });
     flow.events.length = 0;
     const scene = el("collection-category-scene"), items = el("collection-category-items");

@@ -7401,8 +7401,15 @@
     $("collection-item-count").textContent = String(count);
     $("collection-item-count").setAttribute("data-empty", String(count === 0));
     $("collection-item-button").setAttribute("aria-label", `アイテム（${count}個）`);
-    $("collection-item-owned").textContent = "× " + count;
+    $("collection-item-owned").innerHTML = count + "<ruby>個<rt>こ</rt></ruby>";
+    // MQ-170: the numbers on the page are always what the capsule would give right now.
+    const level = currentPlayerLevel();
+    document.querySelectorAll("[data-capsule-amount]").forEach((node) => { node.textContent = String(window.MQEnergyCapsule.amount(level)); });
+    $("collection-item-rule").innerHTML = window.MQEnergyCapsule.ruleHtml(level);
     $("collection-item-use").disabled = !count || !capsuleEligibleIndexes().length;
+  }
+  function currentPlayerLevel() {
+    return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function clearCapsuleChoiceTimer() {
     if (capsuleChoiceTimer !== null) window.clearInterval(capsuleChoiceTimer);
@@ -7473,11 +7480,12 @@
       if (!availableEnergyCapsuleCount()) throw new Error("capsule inventory empty");
       capsuleSpendPending = true;
       const progress = vehicleProgress(chosen);
-      const result = applyEnergyGain(progress, chosen, 20, { source: "energy_capsule" });
+      const amount = window.MQEnergyCapsule.amount(currentPlayerLevel());
+      const result = applyEnergyGain(progress, chosen, amount, { source: "energy_capsule" });
       if (!result.reward) saveCollectionProgress();
       if (capsuleSpendPending) throw new Error("capsule change was not saved");
       const toast = $("collection-item-toast");
-      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを20チャージ！";
+      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
       toast.hidden = false;
       $("collection-item-dialog").hidden = true;
       if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
@@ -9347,7 +9355,8 @@
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
-    if (!pendingLevelCelebration || (qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
+    if (!pendingLevelCelebration) { showCapsulePowerUp(); return; }
+    if ((qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
     levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
@@ -9376,19 +9385,55 @@
     closeAdminPanel();
     $("level-up-capsule-award").hidden = false;
     $("level-up-capsule-award").textContent = "エネルギーカプセル +1 ゲット！";
-    pendingLevelCelebration = { sample: true };
+    pendingLevelCelebration = { sample: true, current: level };
     levelUpCelebration.prepare({ previous: level - 1, current: level, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     openPendingLevelCelebration();
   }
   function closeLevelCelebration() {
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
+    const { sample, current } = pendingLevelCelebration;
     try {
-      if (!pendingLevelCelebration.sample) profileStore.setLevelAcknowledged(pendingLevelCelebration.current);
+      if (!sample) profileStore.setLevelAcknowledged(current);
       pendingLevelCelebration = null;
       levelFanfareDeferred = false;
       levelUpCelebration.close();
+      if (!sample) showCapsulePowerUp();
+      else if (current === window.MQEnergyCapsule.powerUpLevel) showCapsulePowerUp({ sampleLevel: current });
     } catch (error) { console.error("Level notice save failed",error); }
+  }
+  // MQ-170: from level 5 the energy capsule grows with the level. Each player is told
+  // once on the top screen: right after the level-up picture, or, for a player who is
+  // already past level 5, the next time the top screen is calm.
+  // sampleLevel … a replay for developers. It is never written to the child's record.
+  function capsulePowerUpAllowed(sampleLevel) {
+    if (activeScreenId() !== "start-screen" || !$("startup-loader")?.hidden || pendingLevelCelebration) return false;
+    if ([...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden) || document.querySelector("dialog[open]")) return false;
+    if (sampleLevel) return true;
+    return Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
+      && currentPlayerLevel() >= window.MQEnergyCapsule.powerUpLevel && !profileStore.getCapsulePowerUpShownJst();
+  }
+  async function showCapsulePowerUp({ sampleLevel = null } = {}) {
+    if (!capsulePowerUpAllowed(sampleLevel)) return;
+    const profileId = profileStore.getActiveProfileId();
+    const dialog = document.createElement("dialog");
+    dialog.className = "collection-guide capsule-news";
+    dialog.setAttribute("aria-labelledby", "capsule-news-title");
+    document.body.append(dialog);
+    try {
+      for (const page of window.MQEnergyCapsule.newsPages(sampleLevel || currentPlayerLevel())) {
+        dialog.innerHTML = `${page.html}<button type="button">${page.button}</button>`;
+        if (!dialog.open) dialog.showModal();
+        dialog.querySelector("button").focus();
+        await waitIncubatorDialog(dialog);
+      }
+      // Closing the app halfway leaves it unread, so it comes again.
+      if (!sampleLevel && profileId === profileStore.getActiveProfileId()) profileStore.setCapsulePowerUpShownJst(japanDateKey());
+    } catch (error) { console.error("Capsule notice failed", error); }
+    finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
   }
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {

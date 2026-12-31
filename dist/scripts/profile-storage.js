@@ -202,6 +202,7 @@
         topCollectionLastUsedJst: null,
         openingMovieLastPlayedJst: null,
         collectionGuideLastShownJst: null,
+        capsulePowerUpShownJst: null,
         dailyMission: { date: null, completedCounts: {} },
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
@@ -283,6 +284,7 @@
     profile.progress.topCollectionLastUsedJst = typeof value.progress?.topCollectionLastUsedJst === "string" ? value.progress.topCollectionLastUsedJst : null;
     profile.progress.openingMovieLastPlayedJst = typeof value.progress?.openingMovieLastPlayedJst === "string" ? value.progress.openingMovieLastPlayedJst : null;
     profile.progress.collectionGuideLastShownJst = typeof value.progress?.collectionGuideLastShownJst === "string" ? value.progress.collectionGuideLastShownJst : null;
+    profile.progress.capsulePowerUpShownJst = typeof value.progress?.capsulePowerUpShownJst === "string" ? value.progress.capsulePowerUpShownJst : null;
     profile.progress.questBonusClaimDate = typeof value.progress?.questBonusClaimDate === "string" ? value.progress.questBonusClaimDate : null;
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
@@ -752,6 +754,8 @@
     function setOpeningMovieLastPlayedJst(value) { return mutateActiveProfile((profile) => { profile.progress.openingMovieLastPlayedJst = value ? String(value) : null; }); }
     function getCollectionGuideLastShownJst() { return getActiveProfile()?.progress.collectionGuideLastShownJst ?? null; }
     function setCollectionGuideLastShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.collectionGuideLastShownJst = value ? String(value) : null; }); }
+    function getCapsulePowerUpShownJst() { return getActiveProfile()?.progress.capsulePowerUpShownJst ?? null; }
+    function setCapsulePowerUpShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.capsulePowerUpShownJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
     function getDailyMission() {
       const mission = getActiveProfile()?.progress.dailyMission;
@@ -858,7 +862,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, capsulePowerUpShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -899,6 +903,7 @@
       getProgressSnapshot, restoreProgressSnapshot,
       getRecentVehicles, setRecentVehicles, getBestTime, setBestTime,
       getTopCollectionLastUsedJst, setTopCollectionLastUsedJst, getCollectionGuideLastShownJst, setCollectionGuideLastShownJst,
+      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst,
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,

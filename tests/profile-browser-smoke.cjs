@@ -322,6 +322,7 @@ test("a full device at the end of a round still shows the result, and the round 
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     store.commitRewardProgressWithPoints(window.MQVehicleMaster.vehicles.map(() => ({ discovered:true, friendship:5, friendly:true, stage:3, energy:10, masterMedal:false })));
     store.setLevelAcknowledged(50); // レベルアップの画面は、このテストの対象ではない。
+    store.setCapsulePowerUpShownJst("2026-12-31"); // カプセルのお知らせ（MQ-170）も同じ。
   });
   await page.reload();
   await page.locator("#startup-loader").waitFor({ state: "hidden", timeout: 30000 });

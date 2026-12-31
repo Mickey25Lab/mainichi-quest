@@ -4,14 +4,14 @@ const {runApp}=require("./app-runtime-helper.cjs");
 const css=read("dist/styles.css");
 test("MQ-67: one live count used for visual, accessible and dialog display",()=>{
   for(const [count,friends] of [[0,[0]],[1,[0]],[9,[0]],[10,[0]],[99,[0]],[3,[]]]){
-    const globals=()=>({refreshIncubatorButton(){},availableEnergyCapsuleCount:()=>count,capsuleEligibleIndexes:()=>friends,collectionPlayer:{refresh(){}}});
+    const globals=()=>({window:{MQEnergyCapsule:require("../dist/scripts/energy-capsule.js")},refreshIncubatorButton(){},currentPlayerLevel:()=>1,availableEnergyCapsuleCount:()=>count,capsuleEligibleIndexes:()=>friends,collectionPlayer:{refresh(){}}});
     runApp({take:["$","updateCapsuleHeader"],globals},({document,get})=>{
       get("updateCapsuleHeader")();
       const $=id=>document.getElementById(id);
       assert.equal($("collection-item-count").textContent,String(count));
       assert.equal($("collection-item-count").getAttribute("data-empty"),String(count===0));
       assert.equal($("collection-item-button").getAttribute("aria-label"),"アイテム（"+count+"個）");
-      assert.equal($("collection-item-owned").textContent,"× "+count);
+      assert.equal($("collection-item-owned").textContent,count+"個こ","数のうしろに「個」と読みを付ける。「×」はレベルの計算とまぎれるため使わない（MQ-170）");
       assert.equal($("collection-item-use").disabled,count===0||friends.length===0);
     });
   }

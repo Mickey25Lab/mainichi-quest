@@ -434,13 +434,15 @@
             <h3>アイテム</h3>
             <img loading="lazy" class="collection-item-capsule" src="./assets/ui/items/energy-capsule.webp" width="160" height="160" decoding="async" alt="">
             <h4>エネルギーカプセル <span id="collection-item-owned"></span></h4>
-            <p>好きなのりものにエネルギーを20チャージ！</p>
+            <p class="collection-item-effect">すきな のりものに エネルギーを <b data-capsule-amount>20</b> チャージ！</p>
+            <p class="collection-item-rule" id="collection-item-rule"></p>
             <p id="collection-item-status" aria-live="polite"></p>
             <button type="button" id="collection-item-use">つかう</button>
           </div>
           <div class="answer-confirm-card quit-confirm-card collection-capsule-intro" id="collection-item-target-panel" hidden>
             <h2>どののりものにチャージする？</h2>
-            <p>エネルギーを20チャージ！</p>
+            <p>エネルギーを <b data-capsule-amount>20</b> チャージ！</p>
+            <p class="collection-capsule-note">のこりが すくない のりものだと、<br>あまった ぶんは きえるよ</p>
             <div class="answer-confirm-actions quit-confirm-actions">
               <button type="button" class="quit-confirm-cancel" id="collection-item-cancel">やめる</button>
               <button type="button" class="quit-confirm-continue" id="collection-item-select-start">のりものを<br>えらぶ</button>
@@ -829,6 +831,7 @@
   })();
   </script>
   <script src="./scripts/level-system.js"></script>
+  <script src="./scripts/energy-capsule.js"></script>
   <script src="./scripts/player-avatar.js"></script>
   <script src="./scripts/avatar-blink.js"></script>
   <script src="./scripts/level-up-notice.js"></script>
