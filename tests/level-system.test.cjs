@@ -34,7 +34,7 @@ test("startup celebration uses existing fanfare and waits until next launch",asy
     await finishLoading();
     assert.deepEqual([shown(),fanfares()],[true,1]);
     assert.equal(store.getLevelAcknowledged(),level-2,"見終わるまで、済みにしない");
-    assert.deepEqual([el("level-up-capsule-award").hidden,el("level-up-capsule-award").textContent,store.getEnergyCapsuleCount()],[false,"エネルギーカプセル +2 ゲット！",2]);
+    assert.deepEqual([el("level-up-capsule-award").hidden,el("level-up-capsule-award").textContent,store.getEnergyCapsuleCount()],[false,"エネルギーカプセル\n2こ ゲット！",2]);
     el("level-up-close").click();
     assert.deepEqual([shown(),fanfares(),store.getLevelAcknowledged()],[false,1,level]);
     texts=storedTexts();

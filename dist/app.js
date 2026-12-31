@@ -6978,13 +6978,7 @@
           }
           updateEgg(card, "card-egg", idx, progress.egg);
           updateCardMode(card, progress);
-          const correctStage = progress.masterMedal ? 5 : Math.max(2,Math.min(5,progress.stage));
-          if (Number(card.dataset.stage) !== correctStage) {
-            card.dataset.stage = String(correctStage);
-            const art = card.querySelector(".card-vehicle");
-            if (art) art.src = answerArtworkPath(idx,correctStage);
-          }
-          card.querySelector(".card-vehicle")?.classList.toggle("is-pre-friendship",!progress.friendly && correctStage === 2);
+          updateCardArtwork(card, idx, progress);
         }
       });
       sizeCollectionStage();
@@ -7627,64 +7621,66 @@
   // MQ-170: the charge is already saved here. The capsule flies from the tray into the card, the
   // meter fills, and only then an evolution is shown. The normal clock resumes after all of it.
   function playCapsuleCharge(chosen, amount, reward, from, before) {
-    const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
-    const toast = $("collection-item-toast"), { burstMs, landMs, endMs } = window.MQEnergyCapsule;
-    toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
-    // Keep the message off the card: below it for the upper two rows, above it for the lower two.
-    toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
-    capsuleChargeEffect = window.MQEnergyCapsule.playCharge(card, from, {
-      amount, name:vehicles[chosen].nameJa,
-      // The same picture as the card: the egg or buddy, the new equipment over its shadowy robot, or the vehicle.
-      art:[[".card-egg"], [".card-super-robot-ghost", ".card-equipment-feature"], [".card-vehicle"]]
-        .map((names) => names.map((each) => card?.querySelector(each)?.src).filter(Boolean)).find((found) => found.length) || [],
-      gauge:{ from:Math.min(1, activeEnergy(before) / requiredEnergyForProgress(before)), to:reward ? 1 : Math.min(1, activeEnergy(vehicleProgress(chosen)) / requiredEnergyForProgress(vehicleProgress(chosen))) }
-    });
-    const land = () => {
-      toast.hidden = false;
-      if (card) {
-        card.classList.remove("is-capsule-charged");
-        void card.offsetWidth;
-        card.classList.add("is-capsule-charged");
-        const fill = card.querySelector(".collection-card-energy i");
-        if (reward && fill) fill.style.height = "100%"; // The new form stays a surprise until the reward screen.
-      }
-      if (!reward) refreshChargedCard(chosen);
-      capsuleToastTimer = window.setTimeout(() => {
-        toast.hidden = true;
-        capsuleToastTimer = null;
-        capsuleChargeEffect?.remove();
-        capsuleChargeEffect = null;
-        card?.classList.remove("is-capsule-charged");
-        if (reward) {
-          // ShowReward already invokes playFanfareSound() for newly earned evolutions.
-          // Await the actual MP3 decoding so it cannot fall back to the short tone.
-          preloadFanfareSounds().then(() => showReward(reward, false, () => {
+    const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`), toast = $("collection-item-toast");
+    const { playCharge, burstMs, endMs } = window.MQEnergyCapsule, after = vehicleProgress(chosen);
+    const filled = (progress) => Math.min(1, activeEnergy(progress) / requiredEnergyForProgress(progress));
+    const removeEffect = () => { capsuleChargeEffect?.remove(); capsuleChargeEffect = null; };
+    const glow = () => {
+      document.querySelectorAll("#collection-grid .is-capsule-charged").forEach((each) => each.classList.remove("is-capsule-charged"));
+      if (!card) return;
+      void card.offsetWidth;
+      card.classList.add("is-capsule-charged");
+    };
+    const later = (step, ms) => { capsuleToastTimer = window.setTimeout(() => { capsuleToastTimer = null; step(); }, ms); };
+    const finish = () => {
+      if (reward) {
+        // ShowReward already invokes playFanfareSound() for newly earned evolutions.
+        // Await the actual MP3 decoding so it cannot fall back to the short tone.
+        // The charge stays until then, so the garage does not flash by in between.
+        preloadFanfareSounds().then(() => {
+          showReward(reward, false, () => {
             refreshChargedCard(chosen);
             showScreen("collection-screen");
             updateCapsuleHeader();
             resumeCapsuleCollectionClock();
-          }));
-        } else {
-          resumeCapsuleCollectionClock();
-        }
-      }, capsuleChargeEffect ? endMs - landMs : 2000);
+          });
+          removeEffect();
+        });
+        return;
+      }
+      removeEffect();
+      resumeCapsuleCollectionClock();
     };
     if (capsuleToastTimer !== null) window.clearTimeout(capsuleToastTimer);
-    if (!capsuleChargeEffect) { land(); return; }
+    capsuleChargeEffect = playCharge(from, {
+      amount, name:vehicles[chosen].nameJa,
+      // The same picture as the card: the egg or buddy, the new equipment over its shadowy robot, or the vehicle.
+      art:[[".card-egg"], [".card-super-robot-ghost", ".card-equipment-feature"], [".card-vehicle"]]
+        .map((names) => names.map((each) => card?.querySelector(each)?.src).filter(Boolean)).find((found) => found.length) || [],
+      gauge:{ from:filled(before), to:reward ? 1 : filled(after) }
+    });
+    if (!capsuleChargeEffect) {
+      // Reduced motion: the card glows and a message says what happened.
+      toast.textContent = vehicles[chosen].nameJa + " に\nエネルギーを" + amount + "チャージ！";
+      // Keep the message off the card: below it for the upper two rows, above it for the lower two.
+      toast.style.top = collectionDisplayOrder.indexOf(chosen) < 10 ? "62%" : "18%";
+      toast.hidden = false;
+      glow();
+      if (!reward) refreshChargedCard(chosen);
+      later(() => { toast.hidden = true; card?.classList.remove("is-capsule-charged"); finish(); }, 2000);
+      return;
+    }
     playCapsuleChargeSound(false);
-    capsuleToastTimer = window.setTimeout(() => {
+    later(() => {
       playCapsuleChargeSound(true);
-      capsuleToastTimer = window.setTimeout(land, landMs - burstMs);
+      // The charge ends with a cut straight back to the garage, where the charged card glows once.
+      later(() => { if (!reward) { refreshChargedCard(chosen); glow(); } finish(); }, endMs - burstMs);
     }, burstMs);
   }
   function playCapsuleChargeSound(landed) {
     try {
-      // Before the burst: a rising run that speeds up. After it: a boom, the number counting up, then a bright chord.
-      if (!landed) { [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319, 1568].forEach((hz, n) => tone(hz, .1 + 1.7 * (1 - (1 - n / 14) ** 1.6), .22, "triangle", .07 + n * .005)); return; }
-      tone(65, 0, 1.1, "sine", .3); tone(98, 0, .7, "triangle", .2);
-      [1047, 1319, 1568, 2093].forEach((hz, n) => tone(hz, n * .05, .8, "sine", .07));
-      for (let n = 0; n < 12; n += 1) tone(523 * 2 ** (n / 12), .35 + n * .09, .1, "square", .03);
-      [523, 659, 784, 1047, 1319].forEach((hz) => tone(hz, 1.5, 1.4, "triangle", .08));
+      const ctx = audioContext();
+      window.MQEnergyCapsule.playSound(ctx, ctx.mqOutput, landed);
     } catch (_) { /* Audio failure must never interrupt the charge. */ }
   }
   // Refresh only the charged card; the other names never remount.
@@ -7692,14 +7688,7 @@
     const chargedCard = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`);
     if (!chargedCard) return;
     const current = vehicleProgress(chosen);
-    const formStage = current.masterMedal ? 5 : Math.max(2, Math.min(5, current.stage));
-    chargedCard.dataset.stage = String(formStage);
-    const image = chargedCard.querySelector(".card-vehicle");
-    if (image) {
-      image.src = answerArtworkPath(chosen, formStage);
-      image.classList.remove("is-vehicle-form", "is-evolved-form", "is-robot-form", "is-equipped-super-robot");
-      image.classList.add(...(formStage === 2 ? ["is-vehicle-form"] : formStage === 3 ? ["is-evolved-form", "is-robot-form"] : formStage === 5 ? ["is-evolved-form", "is-equipped-super-robot"] : ["is-evolved-form"]));
-    }
+    updateCardArtwork(chargedCard, chosen, current);
     if (!current.hatched || isFused(current)) updateEgg(chargedCard, "card-egg", chosen, current.egg);
     updateCardMode(chargedCard, current);
     const meter = chargedCard.querySelector(".collection-card-energy");
@@ -7727,6 +7716,7 @@
     });
   }
   function startCapsuleSelection() {
+    window.MQEnergyCapsule.preload();
     if (capsuleSelecting || !state.collectionUsed || state.collectionClosing
       || state.collectionMode !== "browse"
       || !availableEnergyCapsuleCount()) return;
@@ -8703,6 +8693,32 @@
     card.querySelector(".card-mode-medals")?.remove();
     card.insertAdjacentHTML("beforeend", cardModeMedals(progress));
   }
+  function cardFormStage(progress) { return progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage)); }
+  // The picture on a garage card. Each form has its own images and scale, so a card that evolves needs all of this again,
+  // not only a new image address (MQ-188).
+  function cardArtwork(index, progress) {
+    const { discovered, masterMedal:complete } = progress, formStage = cardFormStage(progress);
+    if (!discovered) return `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
+    // Stage 5 summary: standalone equipment in front, with a transparent bust
+    // of its unequipped super robot behind. Master-medal cards keep their
+    // equipped robot and medal composition instead.
+    if (formStage === 5 && !complete) return `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(index)}" alt="" decoding="async">`;
+    const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
+    const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
+    const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(index)}" alt="" decoding="async">` : "";
+    return `${medal}<img class="card-vehicle ${formClass}${grayscaleClass}" src="${answerArtworkPath(index, formStage)}" alt="" decoding="async">`;
+  }
+  // Brings one mounted card to the vehicle's current form, exactly as a fresh render would draw it.
+  function updateCardArtwork(card, index, progress) {
+    const area = card.querySelector(".vehicle-area"), fresh = document.createElement("span");
+    fresh.innerHTML = cardArtwork(index, progress);
+    card.dataset.stage = String(cardFormStage(progress));
+    card.classList.toggle("complete", Boolean(progress.masterMedal));
+    card.setAttribute("aria-label", `${vehicles[index].nameJa}、進捗${cardFormStage(progress)}`);
+    // Unchanged pictures stay mounted, so they never blink.
+    const same = (image, other) => image.getAttribute("src") === other?.getAttribute("src") && image.className === other.className;
+    if (area && !(area.children.length === fresh.children.length && [...fresh.children].every((image, n) => same(image, area.children[n])))) area.replaceChildren(...fresh.children);
+  }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
     $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
@@ -8710,22 +8726,10 @@
       const vehicle = vehicles[vehicleIndex];
       const progress = vehicleProgress(vehicle.index);
       const discovered = progress.discovered, complete = progress.masterMedal;
-      const formStage = complete ? 5 : Math.max(2, Math.min(5, progress.stage));
+      const formStage = cardFormStage(progress);
       const status = !discovered ? "" : !progress.friendly
         ? `<span class="collection-card-status collection-card-hearts" aria-label="なかよし ${progress.friendship} / 5">${[5,4,3,2,1].map((level) => `<i class="${level <= progress.friendship ? "is-earned" : ""}">♥</i>`).join("")}</span>`
         : `<span class="collection-card-status collection-card-energy" aria-label="エネルギー ${activeEnergy(progress)} / ${requiredEnergyForProgress(progress)}"><i style="height:${Math.min(100, activeEnergy(progress) / (requiredEnergyForProgress(progress)) * 100)}%"></i></span>`;
-      const artPath = discovered ? answerArtworkPath(vehicle.index, formStage) : vehicleArtworkPath(0);
-      const formClass = formStage === 2 ? "is-vehicle-form" : formStage === 3 ? "is-evolved-form is-robot-form" : formStage === 5 ? "is-evolved-form is-equipped-super-robot" : "is-evolved-form";
-      const grayscaleClass = formStage === 2 && !progress.friendly ? " is-pre-friendship" : "";
-      const artwork = discovered ? `<img class="card-vehicle ${formClass}${grayscaleClass}" src="${artPath}" alt="" decoding="async">`
-        : `<img class="card-vehicle card-silhouette-image" src="${vehicleArtworkPath(0)}" alt="" decoding="async">`;
-      // Stage 5 summary: standalone equipment in front, with a transparent bust
-      // of its unequipped super robot behind. Master-medal cards keep their
-      // equipped robot and medal composition instead.
-      const equipmentComposition = discovered && formStage === 5 && !complete
-        ? `<img class="card-super-robot-ghost" src="${superRobotArtworkPath(vehicle.index)}" alt="" decoding="async"><img class="card-equipment-feature" src="${equipmentArtworkPath(vehicle.index)}" alt="" decoding="async">`
-        : "";
-      const medal = complete ? `<img class="card-master-medal-bg" src="${masterMedalArtworkPath(vehicle.index)}" alt="" decoding="async">` : "";
       const isNew = showSessionMarkers && state.collectionNewVehicleIndexes.has(vehicle.index);
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const friendshipGrew = progress.friendship > before.friendship;
@@ -8734,7 +8738,7 @@
       const capsuleDisabled = capsuleSelecting && !capsuleEligibleIndexes().includes(vehicle.index);
       const selectionDisabled = rewardCardsLocked() || (state.collectionMode === "phonics-reward-select" && !discovered) || capsuleDisabled;
       return `<button class="collection-card ${discovered ? "" : "locked"} ${complete ? "complete" : ""} ${isNew ? "is-new" : ""} ${isUp ? "is-up" : ""} ${capsuleDisabled ? "is-capsule-disabled" : ""}" data-vehicle="${vehicle.index}" data-stage="${formStage}" aria-label="${discovered ? `${vehicle.nameJa}、進捗${formStage}` : "未発見"}" ${selectionDisabled ? 'disabled aria-disabled="true"' : ""} style="--card-color:${vehicle.color};${Object.entries(cardPortrait(vehicle.index, progress)).map(([name, value]) => `${name}:${value}`).join(";")}">
-        <span class="card-garage"></span><span class="vehicle-area">${medal}${equipmentComposition || artwork}</span>
+        <span class="card-garage"></span><span class="vehicle-area">${cardArtwork(vehicle.index, progress)}</span>
         ${progress.egg && !isFused(progress) ? `<img class="card-egg${progress.hatched ? " is-buddy" : ""}" src="${progress.hatched ? window.BuddyHatch.get(vehicle.index).src : eggArtworkPath(vehicle.index)}" alt="">` : ""}
         <span class="name-band"><span class="name-band-text">${discovered ? vehicle.nameJa : "???"}</span></span>
         ${discovered ? `<span class="card-rarity rarity-${vehicle.rarityStars.length}" aria-label="レアリティ ${vehicle.rarityStars.length}つ星">${[...vehicle.rarityStars].map(() => `<i aria-hidden="true">★</i>`).join("")}</span>` : ""}${status}${cardModeMedals(progress)}${bonusRemainingLabel(progress)}${isNew ? '<span class="collection-card-new-ribbon"><i>NEW</i></span>' : isUp ? '<span class="collection-card-up-ribbon"><i>UP</i></span>' : ""}</button>`;
@@ -9506,7 +9510,7 @@
     const awardNoticeCount = capsulesAdded || previousAward;
     const awardLabel = $("level-up-capsule-award");
     awardLabel.hidden = !awardNoticeCount;
-    awardLabel.textContent = awardNoticeCount ? "エネルギーカプセル +" + awardNoticeCount + " ゲット！" : "";
+    awardLabel.textContent = awardNoticeCount ? window.MQEnergyCapsule.awardText(awardNoticeCount) : "";
     if (previous === null) {
       profileStore.setLevelAcknowledged(current); // First install: existing points are baseline, not a new level-up.
       return;
@@ -9546,7 +9550,7 @@
     if (pendingLevelCelebration) return;
     closeAdminPanel();
     $("level-up-capsule-award").hidden = false;
-    $("level-up-capsule-award").textContent = "エネルギーカプセル +1 ゲット！";
+    $("level-up-capsule-award").textContent = window.MQEnergyCapsule.awardText(1);
     pendingLevelCelebration = { sample: true, current: level };
     levelUpCelebration.prepare({ previous: level - 1, current: level, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     openPendingLevelCelebration();

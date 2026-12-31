@@ -5,6 +5,11 @@
   const WAIT = 1500; // 絵と文字を待つ時間の上限。届かなくても、画面を先へ進める
   const COLORS = ["#ffe066", "#7fe9ff", "#fff", "#ff9ecb"];
 
+  // 称号。字の数を styles.css に渡し、長い称号だけ小さくして、前と今の姿の間に収める。
+  function showTitle(element, html) {
+    element.innerHTML = html;
+    element.style.setProperty("--letters", String(html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]*>/g, "").length));
+  }
   function create({ $, title, createImage = () => new Image() }) {
     const avatars = window.MQPlayerAvatar, overlay = $("level-up-overlay"), before = $("level-up-old-avatar"), after = $("level-up-new-avatar");
     const showBefore = avatars.createView(before);
@@ -28,8 +33,8 @@
     function prepare({ previous, current, person }) {
       $("level-up-from").textContent = `Level ${previous}`;
       $("level-up-to").textContent = String(current);
-      $("level-up-old-title").innerHTML = title(previous);
-      $("level-up-new-title").innerHTML = title(current);
+      showTitle($("level-up-old-title"), title(previous));
+      showTitle($("level-up-new-title"), title(current));
       showBefore(person, previous);
       showAfter(person, current);
       const fonts = ['900 20px "Mique Level Up Text"', '800 20px "Mique Level Up Number"'].map((font) => document.fonts?.load(font, "0"));
@@ -50,5 +55,5 @@
     }
     return Object.freeze({ prepare, open, close });
   }
-  window.MQLevelUpCelebration = Object.freeze({ create });
+  window.MQLevelUpCelebration = Object.freeze({ create, showTitle });
 })();

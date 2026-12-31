@@ -4,7 +4,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
 function setup(){
   const elements={},timers=[],images=[],shown={before:[],after:[]};
-  const $=id=>elements[id]??={hidden:true,replaceChildren(...pieces){this.pieces=pieces;},classes:new Set(),classList:{add:name=>elements[id].classes.add(name),remove:name=>elements[id].classes.delete(name)}};
+  const $=id=>elements[id]??={hidden:true,style:{setProperty(name,value){this[name]=value;}},replaceChildren(...pieces){this.pieces=pieces;},classes:new Set(),classList:{add:name=>elements[id].classes.add(name),remove:name=>elements[id].classes.delete(name)}};
   const context={console,Promise,document:{createElement:()=>({style:{}}),fonts:{load:async()=>[]}},setTimeout:callback=>timers.push(callback)};
   context.window=context;
   context.MQAvatarBlink={createBlinker:()=>({})};
@@ -19,6 +19,7 @@ test("前の姿と新しい姿、レベル、称号を出す",()=>{
   screen.prepare({previous:14,current:16,person:"Sumire"});
   assert.deepEqual(["level-up-from","level-up-to"].map(id=>$(id).textContent),["Level 14","16"]);
   assert.deepEqual(["level-up-old-title","level-up-new-title"].map(id=>$(id).innerHTML),["称号14","称号16"]);
+  assert.equal($("level-up-new-title").style["--letters"],"4");
   assert.deepEqual(shown,{before:[["Sumire",14]],after:[["Sumire",16]]});
   assert.deepEqual(images.map(image=>image.src),["Sumire-14","Sumire-16"]);
 });

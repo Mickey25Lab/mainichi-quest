@@ -39,29 +39,61 @@
   }
   // 使った時の動き。全画面で約5秒（MQ-170）。
   // カプセルが下の箱（from）から真ん中へ飛んで大きくなり、光をためて（burstMs で）はじけ、乗り物に「+75」がたまり、
-  // 最後に（landMs で）乗り物がカードへ戻る。gauge は、たまる前と後の割合（0〜1）。
+  // （endMs で）そのままガレージに切りかわる。gauge は、たまる前と後の割合（0〜1）。
   // 動かせない環境と、動きを減らす設定では null を返す。返した要素は、呼んだ側が消す。その間は画面をさわれない。
-  const burstMs = 1900, landMs = 4400, endMs = 5200;
-  // アイコンの絵は128ドットで、大きくするとぼやけるため、同じ形を線で描く。
-  const bigCapsule = `<svg class="is-capsule" viewBox="0 0 200 360" aria-hidden="true"><defs>
-    <linearGradient id="capsule-metal"><stop offset="0" stop-color="#8fa3c4"/><stop offset=".28" stop-color="#fff"/><stop offset=".62" stop-color="#e3ebf8"/><stop offset="1" stop-color="#6d80a6"/></linearGradient>
-    <linearGradient id="capsule-steel"><stop offset="0" stop-color="#0d1c40"/><stop offset=".35" stop-color="#4a669c"/><stop offset="1" stop-color="#0a1633"/></linearGradient>
-    <radialGradient id="capsule-core"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#b9fbff"/><stop offset=".65" stop-color="#25c8ff"/><stop offset="1" stop-color="#0668d8"/></radialGradient></defs>
-    <rect x="38" y="82" width="124" height="196" rx="16" fill="url(#capsule-core)" stroke="#d6fbff" stroke-width="5"/>
-    <g fill="none" stroke="#fff" stroke-linecap="round" opacity=".9"><path stroke-width="7" d="M100 180c0-14 22-14 24 2 2 22-30 32-46 14-20-24 2-62 38-56"/><path stroke-width="4" d="M52 238c30 24 78 12 96-22M52 124c22-24 70-22 92 0"/></g>
-    <rect x="50" y="94" width="14" height="172" rx="7" fill="#fff" opacity=".55"/>
-    <g id="capsule-cap"><path fill="url(#capsule-steel)" d="M30 72h140v24H30z"/><path fill="url(#capsule-metal)" stroke="#33466f" stroke-width="4" d="M44 22h112l22 24v32H22V46z"/><path fill="url(#capsule-steel)" d="M66 6h68l10 16H56zM84 40h32l8 18-8 20H84l-8-20z"/><circle cx="100" cy="58" r="10" fill="#4ff0ff"/><path fill="#4ff0ff" d="M36 54h26v8H36zM138 54h26v8h-26z"/></g>
-    <use href="#capsule-cap" transform="rotate(180 100 180)"/></svg>`;
-  function playCharge(card, from, { amount:gained, name, art, gauge }) {
-    if (!card?.animate || typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion:reduce)").matches) return null;
-    const box = card.getBoundingClientRect(), middleX = innerWidth / 2, middleY = innerHeight / 2;
+  const burstMs = 1900, endMs = 5000;
+  // アイテムのアイコン（128ドット）と同じ絵の、大きい版。
+  const largeArt = "./assets/ui/items/energy-capsule-large.webp";
+  // 使う前に読みこんでおき、動きの最初から絵が出るようにする。
+  function preload() { if (typeof Image === "function") new Image().src = largeArt; }
+  // 音。低いうなりがだんだん高く、明るく、速くふるえて、たまっていく。はじけた後（burst）は、おなかにひびく低い音、
+  // 数字と一緒にのぼる低い音、最後の低い和音。iPadの小さなスピーカーでも聞こえるよう、倍音のある波を使う。
+  function playSound(ctx, output, burst) {
+    const now = ctx.currentTime + .02;
+    const voice = (type, from, to, at, length, volume, { attack = .03, open = [900, 900], pulse = null } = {}) => {
+      const wave = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), start = now + at, end = start + length;
+      wave.type = type;
+      wave.frequency.setValueAtTime(from, start); wave.frequency.exponentialRampToValueAtTime(to, end);
+      filter.type = "lowpass"; filter.Q.value = 3;
+      filter.frequency.setValueAtTime(open[0], start); filter.frequency.exponentialRampToValueAtTime(open[1], end);
+      gain.gain.setValueAtTime(attack > .1 ? volume * .25 : .001, start);
+      gain.gain.linearRampToValueAtTime(volume, start + attack);
+      gain.gain.exponentialRampToValueAtTime(.001, end);
+      wave.connect(filter).connect(gain);
+      let last = gain;
+      if (pulse) {
+        // ふるえ。0.55を中心に0.1〜1.0。
+        const shake = ctx.createOscillator(), depth = ctx.createGain(), level = ctx.createGain();
+        shake.frequency.setValueAtTime(pulse[0], start); shake.frequency.exponentialRampToValueAtTime(pulse[1], end);
+        depth.gain.value = .45; level.gain.value = .55;
+        shake.connect(depth).connect(level.gain); gain.connect(level); last = level;
+        shake.start(start); shake.stop(end);
+      }
+      last.connect(output);
+      wave.start(start); wave.stop(end);
+    };
+    if (!burst) {
+      const length = burstMs / 1000, attack = length * .85;
+      voice("sawtooth", 55, 165, 0, length, .34, { attack, open:[180, 1500], pulse:[4, 18] });
+      voice("sawtooth", 55.6, 166.5, 0, length, .26, { attack, open:[180, 1300], pulse:[4, 18] });
+      voice("sine", 82, 247, 0, length, .3, { attack, open:[2000, 2000] });
+      return;
+    }
+    voice("sine", 150, 38, 0, 1.2, .7, { attack:.01, open:[2000, 2000] });
+    voice("sawtooth", 110, 41, 0, .9, .4, { attack:.01, open:[1600, 120] });
+    voice("sawtooth", 82, 196, .3, 1.2, .24, { attack:1, open:[260, 1100], pulse:[9, 16] });
+    [65.4, 130.8, 196, 261.6, 329.6].forEach((hz) => voice("sawtooth", hz, hz, 1.5, 1.5, .13, { attack:.02, open:[1800, 260] }));
+  }
+  function playCharge(from, { amount:gained, name, art, gauge }) {
+    if (typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion:reduce)").matches) return null;
+    const middleX = innerWidth / 2, middleY = innerHeight / 2;
     const effect = document.createElement("div");
     // 光の粒は、向き・距離・出る順をずらして並べる。
     const spread = (count, kind) => Array.from({ length:count }, (_, index) => `<i class="${kind}" style="--turn:${(360 / count * index + index * 47 % 13).toFixed(1)}deg;--far:${(.7 + index * 37 % 11 / 18).toFixed(2)};--wait:${index * 53 % 17 * 40}ms"></i>`).join("");
     effect.className = "capsule-charge";
     effect.setAttribute("aria-hidden", "true");
-    effect.style.cssText = `--card-x:${box.left + box.width / 2 - middleX}px;--card-y:${box.top + box.height / 2 - middleY}px;--from-x:${from.left + from.width / 2 - middleX}px;--from-y:${from.top + from.height / 2 - middleY}px;--gauge-from:${gauge.from};--gauge-to:${gauge.to};--burst:${burstMs}ms;--land:${landMs}ms`;
-    effect.innerHTML = `<div class="is-night"></div><div class="is-stage"><div class="is-shine-wheel"></div><div class="is-pillar"></div>${spread(28, "is-line")}${spread(26, "is-mote")}<i class="is-glow"></i>${bigCapsule}
+    effect.style.cssText = `--from-x:${from.left + from.width / 2 - middleX}px;--from-y:${from.top + from.height / 2 - middleY}px;--gauge-from:${gauge.from};--gauge-to:${gauge.to};--burst:${burstMs}ms;--end:${endMs}ms`;
+    effect.innerHTML = `<div class="is-night"></div><div class="is-stage"><div class="is-shine-wheel"></div><div class="is-pillar"></div>${spread(28, "is-line")}${spread(26, "is-mote")}<i class="is-glow"></i><img class="is-capsule" src="${largeArt}" alt="">
       <i class="is-ring"></i><i class="is-ring is-second"></i><i class="is-ring is-third"></i>${spread(34, "is-spark")}<div class="is-hero"></div>${spread(22, "is-star")}
       <p></p><b>+0</b><div class="is-gauge"><i></i></div></div><div class="is-white"></div>`;
     // art は1枚か、うっすら見せるロボットと装備の2枚。
@@ -85,5 +117,7 @@
     }, burstMs + 350);
     return effect;
   }
-  return Object.freeze({ powerUpLevel, burstMs, landMs, endMs, amount, ruleHtml, chartLevels, newsPages, playCharge });
+  // レベルアップの画面の言葉（MQ-184）。ふだんは1個なので数を書かない。
+  function awardText(count) { return `エネルギーカプセル\n${count > 1 ? count + "こ " : ""}ゲット！`; }
+  return Object.freeze({ powerUpLevel, burstMs, endMs, amount, ruleHtml, chartLevels, newsPages, preload, playSound, playCharge, awardText });
 });

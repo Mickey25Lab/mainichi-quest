@@ -1499,7 +1499,7 @@ module.exports = [
       return;
     }
     await settled("level-15");
-    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル +1 ゲット！"]);
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 14","15","エネルギーカプセル\nゲット！"]);
     assert.match(await page.locator("#level-up-old-avatar").getAttribute("src"),/Minato-Lv14-front/);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Minato-Lv15-front/);
     // 50の称号がすべて、前の姿の側と新しい姿の側に収まり、重ならない。使う字が、入れた書体に全部ある。
@@ -1508,12 +1508,12 @@ module.exports = [
       const old=document.getElementById("level-up-old-title"),now=document.getElementById("level-up-new-title"),before=[old.innerHTML,now.innerHTML];
       const range=document.createRange(),width=e=>{range.selectNodeContents(e);const r=range.getBoundingClientRect();return [(r.left-stage.left)*k,(r.right-stage.left)*k];};
       for(let level=1;level<=50;level++){
-        old.innerHTML=now.innerHTML=window.MiqueLevelSystem.titleHtml(level);
+        [old,now].forEach(e=>window.MQLevelUpCelebration.showTitle(e,window.MiqueLevelSystem.titleHtml(level)));
         [...now.textContent].forEach(letter=>letters.add(letter));
         const [a,b]=width(old),[c,d]=width(now);
-        if(a<10||b>c||b>500||c<470||d>1390)wrong.push([level,a,b,c,d]);
+        if(a<10||b>c||b>330||c<335||d>1065)wrong.push([level,a,b,c,d]);
       }
-      [old.innerHTML,now.innerHTML]=before;
+      [old,now].forEach((e,i)=>window.MQLevelUpCelebration.showTitle(e,before[i]));
       [...document.getElementById("level-up-capsule-award").textContent+document.getElementById("level-up-close").textContent+"0123456789"].forEach(letter=>letters.add(letter));
       const g=document.createElement("canvas").getContext("2d"),draw=(letter,font)=>{g.canvas.width=g.canvas.height=60;g.font=font;g.fillText(letter,10,45);return g.canvas.toDataURL();};
       const missing=[...letters].filter(letter=>letter.trim()&&draw(letter,'900 28px "Mique Level Up Text",serif')===draw(letter,"900 28px serif"));
@@ -1526,7 +1526,7 @@ module.exports = [
     assert.equal(await acknowledged(),15);
 
     await celebrate(45,85300,true);await settled("level-48");
-    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 45","48","エネルギーカプセル +3 ゲット！"]);
+    assert.deepEqual(await text(["level-up-from","level-up-to","level-up-capsule-award"]),["Level 45","48","エネルギーカプセル\n3こ ゲット！"]);
     assert.match(await page.locator("#level-up-new-avatar").getAttribute("src"),/Sumire-Lv48-front/);
     await close.click();
     // 動きを減らす設定では、最後の形をすぐに見せる。
@@ -1644,15 +1644,14 @@ module.exports = [
     assert.deepEqual(await effect.locator(".is-hero img").evaluateAll(all=>all.map(e=>e.src)),await page.locator('#collection-grid .collection-card[data-vehicle="2"] .card-vehicle').evaluateAll(all=>all.map(e=>e.src)));
     await page.waitForFunction(()=>document.querySelector(".capsule-charge b")?.textContent==="+70");
     assert.ok(await effect.evaluate(e=>[...e.querySelectorAll("p,.is-gauge")].every(part=>{const r=part.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})),"文字とゲージが画面からはみ出す");
-    assert.match(await page.locator("#collection-item-toast").textContent(),/エネルギーを70チャージ！$/);
-    await page.locator("#collection-item-toast").waitFor();
     const after=await saved();
     assert.deepEqual([after.energy-before.energy,after.count-before.count],[70,-1]);
-    assert.deepEqual(await page.locator("#collection-item-toast").evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);return new Set([...r.getClientRects()].map(b=>Math.round(b.top))).size;}),2,"知らせは2行");
-    assert.ok(await page.evaluate(()=>{const card=document.querySelector('#collection-grid .collection-card[data-vehicle="2"]').getBoundingClientRect(),toast=document.querySelector("#collection-item-toast").getBoundingClientRect();return toast.top>=card.bottom||toast.bottom<=card.top;}),"知らせがカードにかくれる");
-    await snap("item-level-14-charged");
     await effect.waitFor({state:"detached"});
     assert.ok(Date.now()-started>4000,"動きは約5秒");
+    // 終わったら、すぐにコレクションの画面。ためたカードが光り、知らせの箱は出さない。
+    assert.ok(await page.locator('#collection-grid .collection-card[data-vehicle="2"]').evaluate(e=>e.classList.contains("is-capsule-charged")));
+    assert.equal(await page.locator("#collection-item-toast").isVisible(),false);
+    await snap("item-level-14-charged");
     // 進化する乗り物は、カプセルが入って光った後に、いつもの獲得の画面へ進む。
     await page.locator("#collection-item-button").click();await page.locator("#collection-item-use").click();await page.locator("#collection-item-select-start").click();
     await page.locator('#collection-grid .collection-card[data-vehicle="0"]').click();
