@@ -981,7 +981,7 @@
       "fusion-lab-invite": "QA：合体研究所の招待状が とどく",
       "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
       "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
-      "fusion-lab-6": "QA：合体研究所 光6 → ボーナスをもらう！（完成）",
+      "fusion-lab-4": "QA：合体研究所 光4 → ボーナスをもらう！（完成）",
       "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
     };
     for (const [key, label] of Object.entries(scenarios)) {
@@ -7348,7 +7348,7 @@
     return levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
   }
   function mountFusionScene(options, parent = $("app")) {
-    return window.MQFusionLabScene.mount(parent, { audio:audioContext, doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
+    return window.MQFusionLabScene.mount(parent, { audio:audioContext, playerName:profileStore.getActiveProfile()?.displayName || "", doneToday:questBonusClaimedDate() === japanDateKey(), ...options });
   }
   async function runFusionScene(scene) {
     setBackgroundMusicDucked(true);
