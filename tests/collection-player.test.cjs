@@ -1,4 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs");
+const {createPage}=require("./app-runtime-helper.cjs");
 require("../dist/scripts/collection-player.js");
 const {fitWidth,centerGroup}=globalThis.MQCollectionPlayer;
 
@@ -22,9 +23,9 @@ test("アバターと見出しの組は、いつも画面の中央に置く",()=
 });
 
 test("プレイヤー詳細の絵は、アプリに入っている",()=>{
-  const html=fs.readFileSync("dist/index.html","utf8");
-  for(const name of ["player-plate","player-detail-frame"]){
-    assert.ok(html.includes(`./assets/ui/collection/player/${name}.webp`));
-    assert.match(fs.readFileSync(`dist/assets/ui/collection/player/${name}.webp`).subarray(0,12).toString("latin1"),/^RIFF[^]{4}WEBP$/);
+  const {document}=createPage();
+  for(const place of ["#collection-player-plate img","#player-detail .player-detail-frame"]){
+    const src=document.querySelector(place).getAttribute("src");
+    assert.match(fs.readFileSync("dist/"+src).subarray(0,12).toString("latin1"),/^RIFF[^]{4}WEBP$/);
   }
 });

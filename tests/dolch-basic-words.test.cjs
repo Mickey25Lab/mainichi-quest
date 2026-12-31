@@ -83,6 +83,7 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
   assert.equal(top.label, "いちばん上");
   assert.equal(top.meaning, "いちばん<ruby>上<rt>うえ</rt></ruby>");
   assert.doesNotMatch(JSON.stringify(top), /こま/);
+  // Kept as text: what is drawn in the picture file itself.
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/top.svg"), "utf8");
   assert.match(svg, /<svg[\s>]/);
   assert.match(svg, /<title[^>]*>山のてっぺん<\/title>/);
@@ -91,7 +92,6 @@ test("TOP uses summit meaning with ruby only on 上 and mountain-flag illustrati
 });
 
 test("mode selection and parent settings share the same definitions, with no duplicate 14-word label", () => {
-  const html = fs.readFileSync(path.resolve(__dirname, "../dist/index.html"), "utf8");
   // MQ-155: turn every mode on and read the names the child really sees. Each
   // button's title and detail must be the table's label and detail, and the
   // buttons carry no name of their own before the table is applied.
@@ -107,10 +107,10 @@ test("mode selection and parent settings share the same definitions, with no dup
   const choiceNames = [...markup.matchAll(/<span class="mode-select-name">([^<]*)<\/span>/g)];
   assert.equal(choiceNames.length, definitions.length, "every child mode title should be sourced from parentModeDefinitions");
   assert.ok(choiceNames.every(m => m[1] === ""), "no hardcoded child mode title is permitted");
-  assert.doesNotMatch(html, /14 words/);
 });
 
 test("NEST eggs have strong gray outlines and a gray crack mark", () => {
+  // Kept as text: what is drawn in the picture file itself.
   const svg = fs.readFileSync(path.resolve(__dirname, "../dist/assets/ui/phonics-words/nest.svg"), "utf8");
   const eggs = [...svg.matchAll(/<ellipse[^>]*fill="#fcf5db"[^>]*>/g)];
   assert.equal(eggs.length, 3);

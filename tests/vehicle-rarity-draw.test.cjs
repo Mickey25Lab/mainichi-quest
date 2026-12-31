@@ -1,41 +1,27 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-const path = require("node:path");
+const { runApp } = require("./app-runtime-helper.cjs");
 
-const app = fs.readFileSync(path.resolve(__dirname, "../dist/app.js"), "utf8");
-const configStart = app.indexOf("const rarityConfig = Object.freeze(");
-const configEnd = app.indexOf("const profileStore =", configStart);
-const vehiclesStart = app.indexOf("const vehicles = window.MQVehicleMaster.vehicles.map(");
-const vehiclesEnd = app.indexOf("// Keep stable vehicle IDs", vehiclesStart);
-const drawStart = app.indexOf("function vehicleDrawWeight(");
-const drawEnd = app.indexOf("function prepareInitialVehicle()", drawStart);
-assert.ok(configStart >= 0 && configEnd > configStart, "rarity configuration exists");
-assert.ok(vehiclesStart >= 0 && vehiclesEnd > vehiclesStart, "vehicle master exists");
-assert.ok(drawStart >= 0 && drawEnd > drawStart, "vehicle drawing functions exist");
-
-function setup(medalIndexes = [], streak = 0, history = []) {
+// MQ-155: the real rarity table, vehicle list and draw of app.js run with a hand-made child.
+// stage … the growth stage of every vehicle. ctx.random.next answers for Math.random.
+function setup(medalIndexes = [], streak = 0, history = [], { stage = 1 } = {}) {
   const state = {
     correctStreak: streak,
     recentVehicleHistory: history.slice(),
     currentVehicleIndex: -1,
-    currentStage: 1,
+    currentStage: stage,
     vehicleChallengeQuestionCount: 0
   };
-  const medalSet = new Set(medalIndexes);
-  const ctx = {
-    Set, Math, Object, state, window: { MQVehicleMaster: require("../dist/scripts/vehicle-master.js") },
-    vehicleProgress(index) { return { masterMedal: medalSet.has(index) }; },
-    preloadVehicleVisuals() {}, currentStageForVehicle() { return 1; }, saveRecentVehicles() {}
-  };
-  vm.runInNewContext(
-    app.slice(configStart, configEnd).replace("const rarityConfig =", "var rarityConfig =")
-      + app.slice(vehiclesStart, vehiclesEnd).replace("const vehicles =", "var vehicles =")
-      + app.slice(drawStart, drawEnd),
-    ctx
-  );
-  return ctx;
+  const medalSet = new Set(medalIndexes), random = { next: Math.random };
+  const math = Object.create(Math);
+  math.random = () => random.next();
+  const app = runApp({ take:["rarityConfig", "vehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"], page:false, globals:() => ({
+    Math: math, state,
+    vehicleProgress: (index) => ({ masterMedal: medalSet.has(index), stage }),
+    preloadVehicleVisuals() {}, currentStageForVehicle: () => stage, saveRecentVehicles() {}
+  }) });
+  assert.deepEqual(app.autoNames, [], "nothing of the draw is left out");
+  return { state, random, ...Object.fromEntries(["vehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"].map((name) => [name, app.get(name)])) };
 }
 
 test("rarity weights and stable 20-vehicle population match approved design", () => {
@@ -85,17 +71,15 @@ test("only the last 3 selected vehicles are excluded; never backfill excluded ve
 
 test("weighted draw can select super-rare in both bands, with a smaller share below 5", () => {
   const ctx = setup([], 5);
-  const originalRandom = ctx.Math.random;
   // Deterministic random at final ticket: last eligible is airplane.
-  ctx.Math = Object.create(Math);
-  ctx.Math.random = () => 0.999999;
+  ctx.random.next = () => 0.999999;
   ctx.chooseNextVehicle();
   assert.equal(ctx.state.currentStage, 1);
   assert.equal(ctx.state.currentVehicleIndex, 19);
   const drawAt = (streak, random) => {
     ctx.state.correctStreak = streak;
     ctx.state.recentVehicleHistory = [];
-    ctx.Math.random = () => random;
+    ctx.random.next = () => random;
     ctx.chooseNextVehicle();
     return ctx.state.currentVehicleIndex;
   };
@@ -103,10 +87,17 @@ test("weighted draw can select super-rare in both bands, with a smaller share be
   // Airplane owns the last 10/1110 of tickets at 5, but only 1/1167 at 4.
   assert.equal(drawAt(5, 0.9985), 19);
   assert.equal(drawAt(4, 0.9985), 18);
-  ctx.Math.random = originalRandom;
 });
 
 test("stage-five special-case no longer exists", () => {
-  assert.doesNotMatch(app, /afterStage5/);
-  assert.doesNotMatch(app, /raritiesForDraw/);
+  // The same child, once with every vehicle at stage 1 and once at stage 5: the draw is the same.
+  const draws = (stage) => [0, 5].flatMap((streak) => Array.from({ length:40 }, (_, step) => {
+    const ctx = setup([2, 17], streak, [4, 9], { stage });
+    ctx.random.next = () => (step + .5) / 40;
+    ctx.chooseNextVehicle();
+    return ctx.state.currentVehicleIndex;
+  }));
+  assert.deepEqual(draws(5), draws(1));
+  const weights = (stage) => { const ctx = setup([2, 17], 0, [], { stage }); return Array.from(ctx.vehicles, (vehicle) => ctx.vehicleDrawWeight(vehicle)); };
+  assert.deepEqual(weights(5), weights(1));
 });

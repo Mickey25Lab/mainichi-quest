@@ -167,7 +167,7 @@ function statementDeclaring(name) {
 // Top-level statements that are not declarations (event wiring and other work
 // done while the app starts) and that use every one of the given names.
 function startupStatementsUsing(...names) {
-  const uses = (text, name) => new RegExp(`(^|[^A-Za-z0-9_$.])${name.replace(/[$]/g, "\\$")}(?![A-Za-z0-9_$])`).test(text.replace(/\/\/[^\n]*/g, ""));
+  const uses = (text, name) => new RegExp(`(^|[^A-Za-z0-9_$.]|\\.\\.\\.)${name.replace(/[$]/g, "\\$")}(?![A-Za-z0-9_$])`).test(text.replace(/\/\/[^\n]*/g, ""));
   return appStatements().filter((statement) => statement.kind === "statement" && names.every((name) => uses(statement.text, name)));
 }
 
@@ -183,9 +183,9 @@ function namesReachedFrom(entries, stop = [], statements = []) {
   const reached = new Set();
   const todo = entries.map((name) => statementDeclaring(name) && name);
   const follow = (text) => {
-    // Comments and the insides of plain strings are not code. (Quotes around ${…} are part of a template.)
+    // `...name` uses the name; `object.name` does not. Comments and the insides of plain strings are not code. (Quotes around ${…} are part of a template.)
     const code = text.replace(/\/\/[^\n]*/g, "").replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (quoted) => quoted.includes("${") ? quoted : '""');
-    for (const match of code.matchAll(/(?:^|[^A-Za-z0-9_$.])([A-Za-z_$][A-Za-z0-9_$]*)/g)) if (byName.has(match[1]) && !reached.has(match[1])) todo.push(match[1]);
+    for (const match of code.matchAll(/(?:^|[^A-Za-z0-9_$.]|\.\.\.)([A-Za-z_$][A-Za-z0-9_$]*)/g)) if (byName.has(match[1]) && !reached.has(match[1])) todo.push(match[1]);
   };
   statements.forEach((statement) => follow(statement.text));
   while (todo.length) {
@@ -316,6 +316,8 @@ function createPage({ html = indexHtml, calls = [] } = {}) {
       get(target, key) {
         if (key in target) return target[key];
         if (key in node.properties) return node.properties[key];
+        // element.src reads what the markup says until the code sets another one.
+        if (key === "src" && node.attributes.has("src")) return node.attributes.get("src");
         if (typeof key === "symbol" || key === "then") return undefined;
         return makeDummy(`<${node.localName}#${api.id}>.${key}`, calls);
       },
