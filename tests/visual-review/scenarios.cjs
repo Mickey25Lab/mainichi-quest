@@ -259,13 +259,15 @@ module.exports = [
       }
       return missing;
     }),[]);
-    // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に小さい開発者用を置く。
+    // 配置：プレートと白いパネルの中心をそろえる。右下に「おうちの人へ」、右上の端に開発者用を置く。
     const p=await box("#top-player-plate"),w=await box(".top-image-buttons"),parent=await box("#parent-settings-button"),reload=await box("#top-reload-button"),version=await box("#app-version"),gear=await box("#admin-settings-button"),sha=await box("#app-commit"),a=await box("#top-player-avatar");
     assert.ok(Math.abs((p.top+p.bottom)-(w.top+w.bottom))<2);
     assert.ok(Math.abs((p.top+p.bottom)/2-913.5)<2&&Math.abs((p.left+p.right)/2-242)<2&&Math.abs((a.left+a.right)/2-242)<2);
     assert.ok(Math.abs(parent.right-w.right)<2&&parent.left>reload.right&&reload.left>version.right,"footer order");
     assert.ok(parent.top-w.bottom>=20&&parent.bottom<=1086,JSON.stringify({w,parent}));
     assert.ok(gear.top<8&&1448-gear.right<8&&gear.bottom-gear.top<40&&sha.right<=gear.left,JSON.stringify({gear,sha}));
+    // SHAは、離れても読めるように大きく、半透明にしない（MQ-202）。
+    assert.deepEqual(await page.locator("#app-commit").evaluate(el=>{const s=getComputedStyle(el);return [s.fontSize,s.opacity];}),["24px","1"]);
     // 名前だけを押せる。レベルとアバターは押しても何も起きない。
     const picker=page.locator("#profile-manager-overlay");
     for(const selector of ["#top-level-value",".top-player-avatar","#level-up-notice"]){const r=await page.locator(selector).boundingBox();await page.mouse.click(r.x+r.width/2,r.y+r.height/2);assert.equal(await picker.isVisible(),false,selector);}
@@ -750,6 +752,7 @@ module.exports = [
     await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     await page.locator("#incubator-room-button").click();
     await page.locator("#incubator-room").waitFor({state:"visible"});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     const status=page.locator("#incubator-room .incubator-energy-digital");
     await status.nth(2).waitFor();
     const revised=await page.evaluate(()=>typeof window.MQIncubator.previousEnergy==="function");
@@ -769,6 +772,7 @@ module.exports = [
     }
     await page.locator("#incubator-room-button").click();
     await page.locator("#incubator-room").waitFor({state:"visible"});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     await status.nth(2).waitFor();
     if(revised)assert.equal(await page.locator("#incubator-room .incubator-energy-previous").count(),0);
     await snap("reopened");
@@ -2061,6 +2065,7 @@ module.exports = [
     await top();
     await page.locator("#incubator-room-button").click();
     await page.locator("#incubator-room").waitFor();
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     await check("incubator-room","#incubator-room-exit","#incubator-room-back");
     await page.locator(".incubator-chamber").first().click();
     await page.locator(".incubator-picker").waitFor();
@@ -2114,6 +2119,7 @@ module.exports = [
     await snap("garage");
     await button.click();
     await page.locator("#incubator-room:not([hidden])").waitFor();
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     assert.equal(await page.locator(".incubator-slot.is-locked").count(),0);
     // An egg in the first machine, a buddy in the second.
     for(const slot of [0,1]) {
@@ -2191,6 +2197,34 @@ module.exports = [
     assert.ok(t.fade&&t.ended,"the movie must play to its end and fade");
     assert.equal(await page.locator("#collection-screen.active").count(),1);
     await snap("garage");
+  }},
+  // MQ-200: the same movie in another colour on the way into the incubator room.
+  {id:"incubator-entry", video:true, async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:50,masterMedal:true,egg:true,hatched:false})));
+      store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#start-screen.active").waitFor();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    for(const visit of ["first","second"]){
+      const before=Number(await page.locator("#collection-seconds").textContent());
+      await page.locator("#incubator-room-button").click();
+      await page.waitForFunction(()=>document.querySelector("#garage-entry-movie video")?.currentTime>=.9,null,{timeout:10000});
+      assert.match(await page.locator("#garage-entry-movie video").evaluate(video=>getComputedStyle(video).filter),/hue-rotate/);
+      await snap(visit+"-doors");
+      await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:10000});
+      assert.equal(await page.locator("#incubator-room").isVisible(),true);
+      assert.ok(before-Number(await page.locator("#collection-seconds").textContent())<=10,"the movie takes no time");
+      await snap(visit+"-room");
+      await page.locator("#incubator-room-back").click();
+      await page.locator("#incubator-room").waitFor({state:"hidden"});
+    }
   }},
   {id:"garage-detail-fusion", video:true, async run({page,url,snap}) {
     const assert=require("node:assert/strict");
@@ -2318,6 +2352,7 @@ module.exports = [
     await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
     await page.locator("#incubator-room-button").click();
     await page.locator("#incubator-room").waitFor({timeout:20000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:20000});
     await page.locator(".incubator-energy-digital").nth(2).waitFor();
     assert.equal(await page.locator(".incubator-energy-digital").nth(2).textContent(),"22▼25300");
     await snap("room");
