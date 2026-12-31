@@ -108,12 +108,12 @@ test("別の端末に移った子を、古い端末から終わったことに�
   assert.equal((await second("POST", `users/${a.ids[0]}/quest-clear`, { day: "2027-01-20" })).status, 200);
 });
 
-test("ニックネームは全角8文字・半角16文字まで。前からある長い名前は、そのままなら保存できる", async () => {
+test("ニックネームは全角6文字・半角12文字まで。前からある長い名前は、そのままなら保存できる", async () => {
   const { db, family } = await setup();
   const a = await family("A", ["あ"]);
   const rename = async (nickname) => (await a.call("PATCH", `users/${a.ids[0]}`, { nickname, gender: "girl" })).status;
-  for (const nickname of ["クリストファーズ", "Christopher Lee1", "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀ", "みなとMinato1234"]) assert.equal(await rename(nickname), 200, nickname);
-  assert.equal(await rename("みなとMinato12345"), 400);
+  for (const nickname of ["クリスティナ", "Christopher1", "ｱｲｳｴｵｶｷｸｹｺｻｼ", "みなとMinato"]) assert.equal(await rename(nickname), 200, nickname);
+  assert.equal(await rename("みなとMinato1"), 400);
   const long = "あいうえおかきくけこ";
   db.sqlite.prepare("UPDATE users SET nickname = ?").run(long);
   assert.equal(await rename(long), 200);

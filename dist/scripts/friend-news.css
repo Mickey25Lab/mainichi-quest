@@ -1,41 +1,51 @@
 /* お友達のお知らせ（MQ-132）。ロゴと同じ、画面の中央に揃える。
    背景の絵の「きみのがんばりで冒険を進めよう！」の上に重ねて隠し、トップ画面の文字の量を増やさない。
-   押せるものではないので、下にあるものの操作をじゃましない。 */
+   アバターには絶対に重ねない（Kimi決定）。左端は、いちばん右まで広がる装備（スミレのレベル25、x=329.6）より右に置く。 */
 /* ひらがな・カタカナ・英数字だけを M PLUS Rounded 1c Black から切り出したもの（SIL OFL 1.1、friend-news-OFL.txt）。 */
 @font-face { font-family:"Mique Friend News"; src:url("../assets/ui/top/friend-news.woff2") format("woff2"); font-display:swap; }
-.friend-news {
-  position:absolute;
-  left:275px;
-  top:545px;
-  width:850px;
-  height:158px;
+.friend-news { position:absolute; left:341px; top:545px; width:718px; pointer-events:none; animation:friend-news-in .5s cubic-bezier(.2,1.4,.4,1); }
+/* ロゴと同じ中央に置くと、絵の中の文字の両端（特に右の「う！」）が帯の外に残る。そこだけを、同じ景色の絵で埋める。 */
+.friend-news-cover { position:absolute; left:-31.6px; top:-3.6px; width:850.8px; height:135.4px; background:url("../assets/ui/top/top_key_visual_v4_text_ends.webp") 0 0/100% 100%; }
+.friend-news-box {
+  position:relative;
+  width:100%;
+  min-height:158px;
   box-sizing:border-box;
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:26px;
-  padding:0 30px;
+  gap:24px;
+  margin:0;
+  padding:0 18px;
   border:7px solid #f5b52d;
   border-radius:46px;
   background:linear-gradient(#fff,#fff6dc);
   box-shadow:0 0 0 6px #101b50,0 14px 24px rgba(9,19,61,.45);
   color:#10194c;
-  font-family:"Mique Friend News","Hiragino Maru Gothic ProN",sans-serif;
-  pointer-events:none;
-  animation:friend-news-in .5s cubic-bezier(.2,1.4,.4,1);
+  font:400 35px/1.3 "Mique Friend News","Hiragino Maru Gothic ProN",sans-serif;
+  white-space:nowrap;
 }
-@keyframes friend-news-in { from { opacity:0; transform:translateY(-40px) scale(.92); } }
-@media (prefers-reduced-motion:reduce) { .friend-news { animation:none; } }
-.friend-news-faces { display:flex; flex:none; }
-.friend-news-face { position:relative; width:122px; height:122px; box-sizing:border-box; border:5px solid #2f8fe8; border-radius:50%; overflow:hidden; background:radial-gradient(#fff,#a9e0ff); }
+@keyframes friend-news-in { from { opacity:0; } }
+.friend-news-people,.friend-news-person { display:flex; align-items:center; min-width:0; }
+.friend-news-face { position:relative; flex:none; width:122px; height:122px; box-sizing:border-box; border:5px solid #2f8fe8; border-radius:50%; overflow:hidden; background:radial-gradient(#fff,#a9e0ff); }
 .friend-news-face img { position:absolute; left:-16%; top:-25%; width:125%; max-width:none; }
-.friend-news-text { min-width:0; align-items:center; margin:0; display:flex; flex-direction:column; font-weight:400; line-height:1.3; white-space:nowrap; }
-.friend-news-line { display:flex; align-items:baseline; min-width:0; max-width:100%; font-size:29px; }
-.friend-news-line,.friend-news-rest { white-space:pre; }
-.friend-news-names { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#0b67c9; font-weight:400; font-size:46px; }
-.friend-news-names.is-plain { font-family:"Hiragino Maru Gothic ProN",sans-serif; font-weight:700; -webkit-text-stroke:1px currentColor; }
-.friend-news-rest { flex:none; }
-.friend-news-message { font-size:36px; }
-.is-many .friend-news-face { width:100px; height:100px; border-width:4px; }
-.is-many .friend-news-face + .friend-news-face { margin-left:-36px; }
+.friend-news-name { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#0b67c9; font-weight:400; }
+.friend-news-name.is-plain { font-family:"Hiragino Maru Gothic ProN",sans-serif; font-weight:700; -webkit-text-stroke:1px currentColor; }
+/* 1人：左に大きな顔、右に名前と文の2行。 */
+.friend-news-box:not(.is-many) { display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; align-content:center; justify-items:center; gap:0 24px; }
+.friend-news-box:not(.is-many) :is(.friend-news-people,.friend-news-person) { display:contents; }
+.friend-news-box:not(.is-many) .friend-news-face { grid-row:1/3; }
+.friend-news-box:not(.is-many) .friend-news-name { max-width:500px; font-size:46px; }
+.friend-news-box:not(.is-many) .friend-news-name::after { content:" が"; color:#10194c; font-size:29px; white-space:pre; }
+.friend-news-box:not(.is-many) .friend-news-message { grid-column:2; }
+/* 2〜4人：顔と名前を2人ずつ並べ、いちばん下に文。3人から3行になる。 */
+.is-many { flex-direction:column; gap:4px; padding-block:9px; }
+.is-many .friend-news-people { flex-wrap:wrap; justify-content:center; gap:4px 30px; max-width:100%; }
+.is-many .friend-news-person { gap:10px; max-width:312px; font-size:39px; }
+.is-many .friend-news-face { width:64px; height:64px; border-width:3px; }
 .is-many .friend-news-message { font-size:33px; }
+/* 続きがあるとき：合体研究所の博士のせりふと同じ、下向きの矢印。帯のどこを押してもよい。 */
+button.friend-news-box { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+button.friend-news-box::after { content:""; position:absolute; right:34px; bottom:20px; border:solid transparent; border-width:24px 17px 0; border-top-color:#ff7a00; animation:friend-news-next .5s infinite alternate; }
+@keyframes friend-news-next { to { transform:translateY(7px); } }
+@media (prefers-reduced-motion:reduce) { .friend-news,button.friend-news-box::after { animation:none; } }

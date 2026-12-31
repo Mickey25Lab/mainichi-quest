@@ -132,7 +132,7 @@ test("別サイトやPreviewからの書き込みを拒否する", async () => {
 test("不正な入力を保存しない", async () => {
   const { a, db } = await setup();
   const bad = [
-    { ...CHILD, nickname: "" }, { ...CHILD, nickname: "あ".repeat(9) }, { ...CHILD, nickname: "a".repeat(17) }, { ...CHILD, nickname: "あ".repeat(8) + "a" }, { ...CHILD, nickname: "a\u202eb" }, { ...CHILD, nickname: 1 },
+    { ...CHILD, nickname: "" }, { ...CHILD, nickname: "あ".repeat(7) }, { ...CHILD, nickname: "a".repeat(13) }, { ...CHILD, nickname: "あ".repeat(6) + "a" }, { ...CHILD, nickname: "a\u202eb" }, { ...CHILD, nickname: 1 },
     { ...CHILD, gender: "x" }, { ...CHILD, birthMonth: 13 }, { ...CHILD, birthYear: "2019" },
     { ...CHILD, birthYear: 2027, birthMonth: 2 }, { ...CHILD, birthYear: 1990 }, [], "{", "null"
   ];

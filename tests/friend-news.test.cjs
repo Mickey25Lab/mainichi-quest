@@ -1,7 +1,7 @@
 // MQ-132：お友達のお知らせを、いつ送り、いつ確かめ、いつ出すか。時計は手で進める。
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createFriendNews, namesOf } = require("../dist/scripts/friend-news.js");
+const { createFriendNews, pagesOf } = require("../dist/scripts/friend-news.js");
 
 const KEY = "mq-family:friend-news-v1";
 function setup({ days = {} } = {}) {
@@ -12,7 +12,7 @@ function setup({ days = {} } = {}) {
   const create = () => createFriendNews({
     storage: s.storage, now: () => s.time, questClearDay: (id) => s.days[id] ?? null, recorder: { recordSaveFailure: () => { s.failures += 1; } },
     api: async (method, path, body) => { s.calls.push([method, path, body?.day]); if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail }); return { news: s.news }; },
-    view: { show: (group) => { s.visible = group; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
+    view: { show: (group, next) => { s.visible = group; s.next = next; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
   });
   let app = create();
   s.report = (...ids) => app.report(ids);
@@ -44,9 +44,13 @@ test("トップ画面でだけ出し、10秒で消え、同じお知らせは二
   assert.deepEqual([s.calls.length, s.shown.length], [0, 0]);
   await s.run("a", 2);
   assert.equal(s.visible.day, "today");
+  await s.run("a", 5);
+  s.next(); // 矢印を押すと、続けて、きのうの分
+  assert.equal(s.next, null);
   await s.run("a", 9);
-  assert.equal(s.visible.day, "today");
-  await s.run("a", 1); // 続けて、きのうの分
+  assert.equal(s.visible.day, "yesterday");
+  await s.run("a", 2);
+  assert.equal(s.visible, null);
   assert.deepEqual(s.shown, ["today:はると,ゆい", "yesterday:そうた"]);
   await s.run("a", 200);
   assert.deepEqual([s.shown.length, s.visible], [2, null]);
@@ -95,8 +99,16 @@ test("端末に保存できなくても止まらず、失敗を記録する。�
   assert.ok(s.failures > 0);
 });
 
-test("並べる名前の数と、残りの人数", () => {
-  const people = ["はると", "ゆい", "そうた", "めい"].map((nickname) => ({ nickname }));
-  const text = (total, count) => { const { names, rest } = namesOf(people.slice(0, total), count); return names + rest; };
-  assert.deepEqual([text(1, 1), text(3, 3), text(4, 2)], ["はると が", "はると・ゆい・そうた が", "はると・ゆい と ほか2にん が"]);
+test("4人ずつに区切り、きょうの分を先に出す", () => {
+  const news = ["1", "2", "3", "4", "5"].map((name) => item(name)).concat(item("6", "yesterday"));
+  assert.deepEqual(pagesOf(news).map(({ day, people }) => [day, people.map((person) => person.nickname).join("")]), [["today", "1234"], ["today", "5"], ["yesterday", "6"]]);
+});
+
+test("続きの矢印を押さなければ、10秒で消える。見ていない人だけ、あとでまた出る", async () => {
+  const s = setup();
+  s.news = ["1", "2", "3", "4", "5"].map((name) => item(name));
+  await s.run("a", 12);
+  assert.deepEqual([s.shown, s.visible], [["today:1,2,3,4"], null]);
+  await s.run("a", 55);
+  assert.deepEqual(s.shown, ["today:1,2,3,4", "today:5"]);
 });

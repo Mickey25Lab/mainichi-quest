@@ -1029,7 +1029,7 @@ test("お友達が今日のクエストを終えると、別の家庭のトッ�
   const band = b.locator(".friend-news");
   await band.waitFor({ timeout: 10_000 });
   assert.equal(await band.innerText().then((text) => text.replace(/\s+/g, " ")), "はると が きょうの クエスト おわったよ！");
-  const [box, logo] = [await band.boundingBox(), await b.locator("#start-screen .start-layer").boundingBox()];
+  const [box, logo] = [await band.locator(".friend-news-box").boundingBox(), await b.locator("#start-screen .start-layer").boundingBox()];
   assert.ok(Math.abs(box.x + box.width / 2 - (logo.x + logo.width / 2)) <= 1);
   await b.locator("#start-button").click(); // お知らせが出ていても、すぐに遊べる
   await band.waitFor({ state: "detached", timeout: 3_000 });

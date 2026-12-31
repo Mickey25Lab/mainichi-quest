@@ -14,7 +14,7 @@
   const MESSAGES = {
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
     account_suspended: "このアカウントは、いま利用できません。お問い合わせください。",
-    invalid_nickname: "ニックネームは、全角8文字（半角なら16文字）までで入力してください。",
+    invalid_nickname: "ニックネームは、全角6文字（半角なら12文字）までで入力してください。",
     invalid_gender: "性別を選んでください。",
     invalid_birth: "生まれた年と月を選んでください。",
     user_limit_reached: "登録できる人数がいっぱいです。",
@@ -349,7 +349,7 @@
       const month = h("select", { "aria-label": "生まれた月" }, ...options(Array.from({ length: 12 }, (_, index) => index + 1), "月", user?.birthMonth ?? ""));
       return [
         ...field("family-nickname", "ニックネーム", nickname),
-        hint("全角8文字（半角なら16文字）まで。1人目のお子さまのニックネームは、マイクエのお友達の画面にも出ます。本名のフルネームは入れないでください。"),
+        hint("全角6文字（半角なら12文字）まで。1人目のお子さまのニックネームは、マイクエのお友達の画面にも出ます。本名のフルネームは入れないでください。"),
         h("div", { class: "family-label" }, "性別"),
         h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
         hint("選んだ性別に合わせてお子さまのアバターが決まります。「回答しない」は、男の子のアバターになります。"),

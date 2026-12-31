@@ -64,8 +64,8 @@ function readLabel(value) {
   return value.trim();
 }
 
-// 全角を2、半角を1と数える。全角8文字、半角16文字まで（MQ-132）。
-const NICKNAME_WIDTH = 16;
+// 全角を2、半角を1と数える。全角6文字、半角12文字まで（Kimi決定、2027-01-01、MQ-132）。
+const NICKNAME_WIDTH = 12;
 const widthOf = (text) => [...text].reduce((sum, letter) => sum + (/[ -~\uff61-\uff9f]/.test(letter) ? 1 : 2), 0);
 
 // 前からある長い名前は、変えない限りそのまま使える。
