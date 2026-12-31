@@ -187,7 +187,7 @@ test("every row of the table says what its kind of mode needs, and nothing else"
     const needed = [...always, ...byStart[mode.start], ...(byPlay[mode.play] || [])];
     assert.deepEqual(needed.filter((field) => mode[field] === undefined), [], `${mode.id}: fields the row lacks`);
     assert.deepEqual(Object.keys(mode).filter((field) => ![...needed, ...(optional[mode.play] || [])].includes(field)), [], `${mode.id}: fields the row should not have`);
-    assert.ok(["everyone", "new-players", "nobody"].includes(mode.onFor), `${mode.id}: onFor "${mode.onFor}"`);
+    assert.ok(["everyone", "new-players"].includes(mode.onFor), `${mode.id}: onFor "${mode.onFor}"`);
     if (mode.start === "phonics-video") assert.ok(lessons.includes(mode.phonicsLesson), `${mode.id}: no video lesson "${mode.phonicsLesson}"`);
     if (mode.play === "counting") assert.ok([5, 10].includes(mode.countTo), `${mode.id}: countTo`);
     if (mode.play === "column2x2") assert.equal(typeof mode.guides, "boolean", `${mode.id}: guides`);
@@ -213,7 +213,6 @@ test("which 2x2 modes point out the digits, and which write ×20 in one row", ()
 // MQ-152: the ids exactly as they were listed in app.js. A mode added later must never be on by itself for a child who already plays.
 const onForEveryone = ["numbercards", "counting1", "counting2", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "normal", "longdivision",
   "phonics-part-1", "phonics-part-2", "phonics-part-3", "phonics-part-4", "phonics-part-5", "phonics-review"];
-const onForNobody = ["addition1", "addition2", "subtraction1", "subtraction2"];
 
 // The modes that are on for a player made now, as saved by the real profile store.
 const modesOfNewPlayer = () => runApp({ take:["parentModeDefinitions", "createNewPlayer"], page:false, globals:() => {
@@ -228,10 +227,10 @@ test("which modes are on before a parent has chosen anything", () => {
   const ids = loadModeSelect().definitions.map((mode) => mode.id);
   const { parent, child } = missionTargets({});
   assert.deepEqual(child, parent);
-  // えいごのことば パート1 is on through the test it was merged with: that one was never in the list of later modes.
+  // えいごのことば パート1 is on through the test it was merged with: that one was never in the list of later modes. Intended (Kimi, 2026-12-31).
   assert.deepEqual(ids.filter((id) => parent[id] === 1), ids.filter((id) => onForEveryone.includes(id) || id === "dolch-basic"));
   assert.deepEqual(ids.filter((id) => parent[id] !== 1 && parent[id] !== 0), []);
-  assert.deepEqual(modesOfNewPlayer(), ids.filter((id) => !onForNobody.includes(id)));
+  assert.deepEqual(modesOfNewPlayer(), ids); // Every mode, たし算 and ひき算 パート1・2 included (Kimi, 2026-12-31).
 });
 
 test("the modes that app.js still names one by one are in the table", () => {

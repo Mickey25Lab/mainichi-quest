@@ -22,16 +22,16 @@
   //   questions     … makes the questions of a round, only for start:"game"
   //   wordLessonPart … part id in word-lesson.js, only for start:"word-lesson"
   //   onFor         … who has the mode on (once a day) until a parent chooses: "new-players" (only
-  //                   players made after it was added; use this for a new mode), "everyone" or "nobody"
+  //                   players made after it was added; use this for a new mode) or "everyone"
   // docs/master/learning/学習モード.md says what else a new mode needs.
   const parentModeDefinitions = Object.freeze([
     Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards", questions:() => makeNumberCardQuestions(), onFor:"everyone" }),
     Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting", countTo:5, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
     Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting", countTo:10, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
-    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition1"), onFor:"nobody" }),
-    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition2"), onFor:"nobody" }),
-    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction1"), onFor:"nobody" }),
-    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction2"), onFor:"nobody" }),
+    Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition1"), onFor:"new-players" }),
+    Object.freeze({ id:"addition2", label:"たし算", detail:"パート2", button:"addition2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition2"), onFor:"new-players" }),
+    Object.freeze({ id:"subtraction1", label:"ひき算", detail:"パート1", button:"subtraction1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction1"), onFor:"new-players" }),
+    Object.freeze({ id:"subtraction2", label:"ひき算", detail:"パート2", button:"subtraction2", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("subtraction2"), onFor:"new-players" }),
     Object.freeze({ id:"subtraction", label:"ひき算ひっ算", detail:"まとめ その1", button:"subtraction", look:"multiplication", start:"game", play:"column", questions:() => makeSubtractionQuestions(), onFor:"new-players" }),
     Object.freeze({ id:"multiplication", label:"かけ算ひっ算", detail:"2けた×1けた", button:"multiplication", look:"multiplication", start:"game", play:"column", questions:() => makeMultiplicationQuestions(), onFor:"everyone" }),
     Object.freeze({ id:"multiplication2x2", label:"かけ算ひっ算", detail:"2けた×2けた その1（ヒントつき）", button:"multiplication-2x2", look:"multiplication-2x2", start:"game", play:"column2x2", guides:true, questions:() => makeTwoDigitMultiplicationQuestions(false, false), onFor:"everyone" }),
@@ -10309,7 +10309,8 @@
       $("profile-manager-overlay").hidden = true;
     });
   });
-  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.filter(mode => mode.onFor !== "nobody").map(mode => mode.id) });
+  // Every mode, once a day (docs/master/learning/学習モード.md).
+  const createNewPlayer = (name, store = profileStore) => store.createProfile(name, { initialModeIds:parentModeDefinitions.map(mode => mode.id) });
   window.MQCreatePlayer = createNewPlayer; // family-account.js が同じ初期設定で使う
   window.MQRefreshTopPlayer = () => { updateActiveProfileUi(); refreshTopLevel(); }; // family-account.js が、性別を確かめた後に使う
   $("profile-setup-form").addEventListener("submit", (event) => {
