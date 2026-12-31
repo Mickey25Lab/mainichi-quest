@@ -916,10 +916,10 @@ module.exports = [
     while(await page.locator("#phonics-words-action").textContent()!=="いえたよ")await page.locator("#phonics-words-action").click();
     await page.locator(".phonics-words-pictogram").waitFor();
     await snap("word");
-    // 端末の書体に頼る字がないこと。書体に字がなければ、代わりの書体で幅が変わる。
+    // 端末の書体に頼る字がないこと。書体に字がなければ、代わりの書体を変えると幅が変わる。
     const missing=await page.evaluate(()=>{
       const canvas=document.createElement("canvas").getContext("2d"),width=(font,char)=>{canvas.font="700 200px "+font;return canvas.measureText(char).width;};
-      return Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,!?'’").filter(char=>width('"Mique English",monospace',char)===width("monospace",char)||width('"Mique English",monospace',char)!==width('"Mique English",serif',char));
+      return Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,!?'’").filter(char=>width('"Mique English",monospace',char)!==width('"Mique English",serif',char));
     });
     assert.deepEqual(missing,[]);
     await page.evaluate(()=>{
