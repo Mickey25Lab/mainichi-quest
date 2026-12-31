@@ -58,7 +58,7 @@ const modeCore = [
   "$", "parentModeDefinitions", "modeSelectButtonsMarkup", "modeDefinitionById", "modePlayOf", "isColumnMode", "isColumn2x2Mode", "isCountingMode",
   "isHorizontalArithmeticMode", "wordLessonPartOf", "parentEnergyLevels", "childEnergyPresentation", "mergedModeIds",
   "activeLearningSettings", "normalizedMissionTarget", "dailyMissionState", "missionOverview", "renderModeSelectMission", "isModeAvailableForMission",
-  "activeMissionAttempt", "lastDailyMissionCompletion", "beginDailyMissionAttempt", "cancelDailyMissionAttempt", "dailyMissionCompletionTransition", "completeDailyMissionRound",
+  "activeMissionAttempt", "lastDailyMissionCompletion", "beginDailyMissionAttempt", "cancelDailyMissionAttempt", "dailyMissionCompletionTransition", "completeDailyMissionRound", "countDailyMission",
   "questStartTimer", "endQuestStart", "acceptQuestStart", "modeLaunchers",
   "parentModeSetting", "storedModeSetting", "cloneParentSettings", "parentSettingsProfileId", "parentSettingsDrafts", "parentDraftForProfile", "setAllParentTargetsToZero"
 ];

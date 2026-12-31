@@ -412,7 +412,8 @@
     state.rewardProgress = roundTransaction.rewardProgress;
     state.collection = roundTransaction.collection;
     state.recentVehicleHistory = roundTransaction.recentVehicleHistory;
-    incubatorPending = null;
+    // MQ-174: an earlier round that is not saved yet keeps its incubator state.
+    incubatorPending = roundTransaction.incubatorPending;
     roundTransaction = null;
     capsuleSpendPending = false;
   }
@@ -423,6 +424,7 @@
       rewardProgress: state.rewardProgress.map((entry) => ({ ...entry })),
       collection: [...state.collection],
       recentVehicleHistory: [...state.recentVehicleHistory],
+      incubatorPending,
       acquisitionHistory: [],
       timeEnergyAmount: 0,
       incubatorEarned: 0,
@@ -446,11 +448,13 @@
         pending.incubatorApplied = true;
       }
       saveCollectionProgress();
+      pending.progressSaved = true;
       saveRecentVehicles();
       for (const acquisition of pending.acquisitionHistory) {
         try { profileStore.appendAcquisitionHistory(acquisition); }
-        catch (error) { console.error("Acquisition history save failed", error); }
+        catch (error) { console.error("Acquisition history save failed", error); keepUnsaved({ acquisitions:[acquisition] }); }
       }
+      pending.acquisitionHistory = [];
       if (pending.timeEnergyAmount > 0) {
         profileStore.creditTimeEnergy(pending.timeEnergyAmount, pending.timeEnergyEventId);
       }
@@ -458,6 +462,56 @@
     } catch (error) {
       roundTransaction = pending;
       throw error;
+    }
+  }
+  // MQ-174: what a finished round could not save. It lives in memory only. The
+  // child plays on from state.rewardProgress, which already holds the round, so
+  // the progress is saved again as a whole and never added a second time. The
+  // parts that ARE added (time energy, missions) leave the list once saved.
+  let unsavedRound = null;
+  function keepUnsaved({ progress = false, acquisitions = [], timeCredits = [], missions = [], bestTimeMs = null }) {
+    const profileId = profileStore.getActiveProfileId(), qa = qaProgressModeEnabled();
+    unsavedRound ??= { profileId, qa, progress:false, acquisitions:[], timeCredits:[], missions:[], bestTimeMs:null };
+    // Never mix two children, or QA play and real play.
+    if (unsavedRound.profileId !== profileId || unsavedRound.qa !== qa) return;
+    unsavedRound.progress ||= progress;
+    unsavedRound.acquisitions.push(...acquisitions);
+    unsavedRound.timeCredits.push(...timeCredits);
+    unsavedRound.missions.push(...missions);
+    if (bestTimeMs !== null) unsavedRound.bestTimeMs = Math.min(bestTimeMs, unsavedRound.bestTimeMs ?? Infinity);
+  }
+  // After a failed commit: closes the round so that nothing more can be added to
+  // it, keeps what is not saved yet, and returns the incubator rewards to show.
+  function closeRoundUnsaved() {
+    const pending = roundTransaction;
+    if (!pending) return [];
+    roundTransaction = null;
+    keepUnsaved({
+      progress:!pending.progressSaved, acquisitions:pending.acquisitionHistory,
+      timeCredits:pending.timeEnergyAmount > 0 ? [{ amount:pending.timeEnergyAmount, eventId:pending.timeEnergyEventId }] : []
+    });
+    return pending.incubatorRewards || [];
+  }
+  function noteProgressSaved() {
+    if (unsavedRound?.profileId === profileStore.getActiveProfileId()) unsavedRound.progress = false;
+  }
+  // Called at calm moments only: on TOP and mode select, before the next round
+  // or bonus, and before another player is chosen.
+  function retryUnsavedRound() {
+    const unsaved = unsavedRound;
+    if (!unsaved || roundTransaction || unsaved.profileId !== profileStore.getActiveProfileId() || unsaved.qa !== qaProgressModeEnabled()) return;
+    const saveEach = (list, save) => { while (list.length) { save(list[0]); list.shift(); } };
+    try {
+      if (unsaved.progress) { saveCollectionProgress(); saveRecentVehicles(); }
+      saveEach(unsaved.acquisitions, (acquisition) => profileStore.appendAcquisitionHistory(acquisition));
+      saveEach(unsaved.timeCredits, ({ amount, eventId }) => profileStore.creditTimeEnergy(amount, eventId));
+      saveEach(unsaved.missions, (attempt) => countDailyMission(attempt.mode, attempt));
+      const best = getBestTime();
+      if (unsaved.bestTimeMs !== null && (best === null || unsaved.bestTimeMs < best)) profileStore.setBestTime(unsaved.bestTimeMs);
+      unsavedRound = null;
+    } catch (error) {
+      // The profile store has recorded the failure; what is left is tried again at the next calm moment.
+      console.warn("Unsaved round is still waiting", error);
     }
   }
   let timeEnergySelecting = false;
@@ -597,6 +651,18 @@
     // Never retry a commit if the subsequent screen throws.
     commit();
   }
+  // MQ-174: a bonus that could not be saved is not taken. It stays available on mode select.
+  function leaveUnsavedBonus() {
+    endTimeEnergyAllocationUi();
+    stopQuestBonusTimer();
+    questBonusSelecting = false;
+    questBonusSelectionDate = null;
+    questBonusSelectionProfileId = null;
+    questBonusClaimPendingDate = null;
+    dailyBonusFlow = false;
+    setCollectionPresentationMode("browse");
+    endToModeSelect();
+  }
   function endTimeEnergyAllocationUi() {
     clearTimeEnergyTimer();
     $("collection-screen").classList.remove("is-time-bonus-select");
@@ -610,7 +676,9 @@
     if (!allocation || !Number.isInteger(vehicleIndex)) return false;
     const eligible = state.rewardProgress[vehicleIndex]?.discovered;
     if (!eligible) return false;
-    const locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex);
+    let locked = null;
+    try { locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex); }
+    catch (error) { console.error("Time energy allocation was not committed", error); leaveUnsavedBonus(); return false; }
     if (!locked || locked.vehicleIndex !== vehicleIndex) return false;
     const next = state.rewardProgress.map((item) => ({ ...item }));
     const progress = next[vehicleIndex];
@@ -667,6 +735,7 @@
       return true;
     } catch (error) {
       console.error("Time energy allocation was not committed", error);
+      leaveUnsavedBonus();
       return false;
     }
   }
@@ -677,7 +746,9 @@
     if (timeEnergySelecting) {
       const allocation = timeEnergyAllocation();
       if (!allocation || timeEnergyScanRunning) return;
-      const locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex);
+      let locked = null;
+      try { locked = profileStore.lockTimeEnergyVehicle(allocation.id, vehicleIndex); }
+      catch (error) { console.error("Time energy vehicle could not be saved", error); leaveUnsavedBonus(); return; }
       if (!locked || locked.vehicleIndex !== vehicleIndex) return;
       timeEnergyScanRunning = true;
       clearTimeEnergyTimer();
@@ -988,6 +1059,7 @@
       incubatorPending = null;
       questBonusClaimPendingDate = null;
       capsuleSpendPending = false; // QA capsules are virtual and never deducted.
+      noteProgressSaved();
       return;
     }
     profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
@@ -995,6 +1067,7 @@
     incubatorPending = null;
     questBonusClaimPendingDate = null;
     capsuleSpendPending = false;
+    noteProgressSaved();
   }
   function syncCollectionFromRewardProgress() {
     state.collection = state.rewardProgress.map(collectionStageForProgress);
@@ -1147,7 +1220,7 @@
     } catch (_) { return null; }
   }
   function saveBestTime(ms) {
-    try { profileStore.setBestTime(ms); } catch (_) {}
+    try { profileStore.setBestTime(ms); } catch (_) { keepUnsaved({ bestTimeMs:ms }); }
   }
   function japanDateKey(date = new Date()) {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -1223,6 +1296,7 @@
     recordBgmDiagnostic("screen-change-request", { screenId: id });
     screens.forEach((screenId) => $(screenId).classList.toggle("active", screenId === id));
     clearRewardCurtain();
+    if (saveFailureCalmScreens.includes(id)) retryUnsavedRound();
     if (id === "start-screen" && gameInitialized) {
       prepareLevelCelebration();
       // The next TOP visit, including navigation back from another screen,
@@ -3722,6 +3796,8 @@
     cancelWrongAnswerReview();
     pendingIncorrectNextVehicleVisuals = null;
     $("incorrect-next-vehicle-notice").hidden = true;
+    discardRoundTransaction();
+    retryUnsavedRound();
     beginRoundTransaction();
     clearRetryAutoStartTimer(); clearIdleGuide();
     stopCollectionTimer();
@@ -3814,6 +3890,7 @@
   // The completion dialog must not be clipped or obscured by the iPad-scaled mode canvas.
   $("mode-select-screen").append($("mode-select-mission-complete"));
   function renderModeSelectMission() {
+    retryUnsavedRound(); // First, so that the counts below include it.
     // Single source of truth for parent settings and child mode-select labels.
     const modeById = new Map(parentModeDefinitions.map(mode => [mode.id, mode]));
     const overview = missionOverview();
@@ -3907,11 +3984,20 @@
     return items.every((entry) => entry.id === completedMode ? entry.remaining === 1 : entry.remaining === 0);
   }
   function completeDailyMissionRound(mode) {
-    const overview = missionOverview();
-    const item = overview.items.find((entry) => entry.id === mode);
     const attempt = activeMissionAttempt;
     activeMissionAttempt = null;
     lastDailyMissionCompletion = null;
+    try {
+      return countDailyMission(mode, attempt);
+    } catch (error) {
+      console.error("Daily mission completion could not be saved", error);
+      if (attempt) keepUnsaved({ missions:[attempt] });
+      return false;
+    }
+  }
+  function countDailyMission(mode, attempt) {
+    const overview = missionOverview();
+    const item = overview.items.find((entry) => entry.id === mode);
     if (!attempt || attempt.mode !== mode || attempt.date !== japanDateKey()
       || attempt.profileId !== profileStore.getActiveProfileId()
       || !item || overview.allComplete || item.remaining <= 0) return false;
@@ -3919,12 +4005,7 @@
     const mission = overview.mission;
     mission.completedCounts[mode] = item.completed + 1;
     if (isFinal && !mission.questRewardLevel) mission.questRewardLevel = levelSystem.levelAt(profileStore.getPointLedger()?.total || 0);
-    try {
-      profileStore.setDailyMission(mission);
-    } catch (error) {
-      console.error("Daily mission completion could not be saved", error);
-      return false;
-    }
+    profileStore.setDailyMission(mission);
     if (isFinal) lastDailyMissionCompletion = { date: attempt.date, profileId: attempt.profileId, mode };
     return isFinal;
   }
@@ -3972,6 +4053,8 @@
   }
   function beginDailyBonusFlow() {
     if (dailyBonusFlow || (qaProgressModeEnabled() && !qaDailyBonusScenario()) || !missionOverview().allComplete) return;
+    // The time bonus is saved only on top of saved progress.
+    retryUnsavedRound();
     const time = profileStore.getTimeEnergy();
     if (!time.allocation && time.balance <= 0 && !questBonusAvailable()) return;
     dailyBonusFlow = true;
@@ -5237,10 +5320,20 @@
       const checkpoint = roundTransaction.rewardProgress.slice();
       checkpoint[vehicleIndex] = { ...vehicleProgress(vehicleIndex) };
       const incubatorCheckpoint = window.MQIncubator.unlock(incubatorState(), checkpoint, true);
-      if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
-      else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
-      incubatorPending = null;
+      try {
+        if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), timeEnergyRewardProgress: checkpoint, incubator:incubatorCheckpoint });
+        else profileStore.commitRewardProgressWithPoints(checkpoint, { incubator:incubatorCheckpoint });
+        incubatorPending = null;
+        noteProgressSaved();
+      } catch (error) {
+        // MQ-174: the answer has been counted, so the round goes on. The egg is
+        // saved with the round, or, if the child quits, at the next calm moment.
+        console.error("Egg could not be saved yet", error);
+        incubatorPending = incubatorCheckpoint;
+        keepUnsaved({ progress:true });
+      }
       roundTransaction.rewardProgress = checkpoint;
+      roundTransaction.incubatorPending = incubatorPending;
     } else saveCollectionProgress();
     const reward = eggReward(vehicleIndex, vehicleProgress(vehicleIndex).hatched);
     addCompletedRewardToSession(reward);
@@ -6082,12 +6175,22 @@
     if (!panel.hidden) resultTimerId = window.setInterval(tick, 200);
   }
   function finishRound() {
-    const incubatorRewards = commitRoundTransaction() || [];
+    let incubatorRewards = [], sameChild = true;
+    try {
+      incubatorRewards = commitRoundTransaction() || [];
+    } catch (error) {
+      // MQ-174: the child always gets to the result screen.
+      console.error("Round could not be saved yet", error);
+      sameChild = roundTransaction !== null; // The round is dropped when another player was chosen meanwhile.
+      incubatorRewards = closeRoundUnsaved();
+    }
     completeDailyMissionRound(state.mode);
     state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
     const previousBest = getBestTime();
-    if (previousBest === null) {
+    if (!sameChild) {
+      // Not this player's time.
+    } else if (previousBest === null) {
       saveBestTime(state.finalElapsedMs);
     } else if (state.finalElapsedMs < previousBest) {
       saveBestTime(state.finalElapsedMs);
@@ -6374,17 +6477,17 @@
     progress.friendly = false;
     progress.energy = 0;
     progress.masterMedal = false;
-    saveCollectionProgress();
-    try {
-      profileStore.appendAcquisitionHistory({
-        vehicleId: vehicles[0].stem,
-        mode: "phonics",
-        source: "phonics_fallback",
-        acquisitionType: "vehicle_discovered",
-        displayForm: "vehicle",
-        displayStage: 2
-      });
-    } catch (_) {}
+    try { saveCollectionProgress(); }
+    catch (error) { console.error("First vehicle could not be saved yet", error); keepUnsaved({ progress:true }); }
+    const acquisition = {
+      vehicleId: vehicles[0].stem,
+      mode: "phonics",
+      source: "phonics_fallback",
+      acquisitionType: "vehicle_discovered",
+      displayForm: "vehicle",
+      displayStage: 2
+    };
+    try { profileStore.appendAcquisitionHistory(acquisition); } catch (_) { keepUnsaved({ acquisitions:[acquisition] }); }
   }
 
   // Pick from all discovered vehicles, regardless of rarity.
@@ -6826,7 +6929,14 @@
       reward = gain.reward;
       roundTransaction.incubatorEarned = amounts.energy;
     }
-    incubatorRewards = commitRoundTransaction() || [];
+    try {
+      incubatorRewards = commitRoundTransaction() || [];
+    } catch (error) {
+      console.error("Reward could not be saved yet", error);
+      // A quest bonus can be taken again, so it is given back. Other rewards wait like a round.
+      if (questBonusSelecting || !roundTransaction) { leaveUnsavedBonus(); return; }
+      incubatorRewards = closeRoundUnsaved();
+    }
     // The selected quest charge and its once-per-day claim are saved together.
     const completedQuestBonus = questBonusSelecting;
     if (questBonusSelecting) { questBonusSelecting = false; questBonusSelectionDate = null; questBonusSelectionProfileId = null; }
@@ -7358,6 +7468,7 @@
     // Lock input before storage and progression updates, including timer callbacks.
     capsuleSelecting = false;
     clearCapsuleChoiceTimer();
+    const progressBefore = state.rewardProgress.map((entry) => ({ ...entry })), incubatorBefore = incubatorPending;
     try {
       if (!availableEnergyCapsuleCount()) throw new Error("capsule inventory empty");
       capsuleSpendPending = true;
@@ -7388,7 +7499,12 @@
     } catch (error) {
       capsuleSpendPending = false;
       // Reload persistent progress if a write failed before it committed.
-      loadRewardProgress();
+      // MQ-174: a round that is not saved yet exists only in memory, so go back to that instead.
+      if (unsavedRound?.progress) {
+        state.rewardProgress = progressBefore;
+        incubatorPending = incubatorBefore;
+        syncCollectionFromRewardProgress();
+      } else loadRewardProgress();
       console.error("Energy capsule use failed", error);
       $("collection-item-status").textContent = "うまくつかえなかったよ。おうちの人にみせてね";
     } finally {
@@ -9311,6 +9427,7 @@
       button.setAttribute("aria-current", profile.profileId === activeId ? "true" : "false");
       button.addEventListener("click", () => {
         if (profile.profileId === activeId) { $("profile-manager-overlay").hidden = true; return; }
+        retryUnsavedRound();
         profileStore.setActiveProfile(profile.profileId);
         window.location.reload();
       });
@@ -9953,6 +10070,7 @@
   $("profile-add-form").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
+      retryUnsavedRound();
       createNewPlayer($("profile-add-name").value);
       window.location.reload();
     } catch (error) {

@@ -15,7 +15,7 @@ const flowCore = [
   "state", "screens", "activeScreenId",
   "normalCollectionDurationMs", "missionCollectionDurationMs", "questionTimeoutMs", "idleBgmTimeoutMs",
   "qaProgressModeEnabled", "qaDailyBonusScenario", "questBonusClaimedDate",
-  "roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "capsuleSpendPending", "incubatorPending",
+  "roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "unsavedRound", "noteProgressSaved", "retryUnsavedRound", "capsuleSpendPending", "incubatorPending",
   "timeEnergySelecting", "timeEnergyTimer", "timeEnergyScanRunning", "clearTimeEnergyTimer", "timeEnergyAllocation",
   "dailyBonusFlow", "questBonusSelecting", "questBonusClaimPendingDate", "questBonusSelectionDate", "questBonusSelectionProfileId", "questBonusTimerId", "questBonusDeadline", "stopQuestBonusTimer",
   "questBonusAvailable", "promptQuestBonusIfAvailable", "beginDailyBonusFlow", "finishDailyTimeBonusFlow",
