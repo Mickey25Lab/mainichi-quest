@@ -368,7 +368,7 @@
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
     mode: defaultGameModeId, longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
-    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
+    bgmBuffers: Object.create(null), bgmBufferPromises: Object.create(null), bgmSource: null, bgmGain: null, bgmEnabled: true, bgmDucked: false, bgmSilent: false, bgmGroup: null, desiredBgmGroup: null, bgmRequestId: 0, bgmTransitionId: 0, bgmFadeTimer: null
   };
 
   function emptyVehicleProgress() { return { discovered: false, friendship: 0, friendly: false, stage: 1, energy: 0, masterMedal: false }; }
@@ -6112,7 +6112,17 @@
       if (run === state.runId && onDone) onDone();
     }
   }
-  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null) {
+  // The pictures for AcquisitionMovie, in the order it numbers them.
+  function acquisitionMoviePaths(vehicleIndex) {
+    return [...[playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
+      superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+      masterMedalArtworkPath].map(path => path(vehicleIndex)),
+      collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
+      collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
+      "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp"];
+  }
+  // onShown: called when the acquisition covers the screen, so the picture before it can go.
+  function showReward({ stage, vehicleIndex, isNew, replay = false, kind = "evolution", incubatorSlot = null }, drawAfterReward = false, onDone = null, onShown = null) {
     const vehicle = vehicles[vehicleIndex];
     const runId = state.runId;
     const hasNextInitialQuestion = state.phase === "initial" && state.initialIndex + 1 < state.questions.length;
@@ -6195,12 +6205,7 @@
     }
     if (useMovie) {
       const k = stage === 1 && kind === "discovery" ? 0 : stage;
-      const paths = [playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
-        superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
-        masterMedalArtworkPath].map(path => path(vehicleIndex));
-      paths.push(collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
-        collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
-        "./assets/ui/reward_popup/reward_stage05_master-medal-get-overlay.webp");
+      const paths = acquisitionMoviePaths(vehicleIndex);
       pauseGameTimer();
       setBackgroundMusicDucked(true);
       $("reward-backplate").hidden = true;
@@ -6210,7 +6215,7 @@
       if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
-      return window.AcquisitionMovie.play({k, paths, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
+      return window.AcquisitionMovie.play({k, paths, onShown, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
         retainFrame(canvas) {
           if (keepLastPicture(canvas)) return;
           if (!outgoing?.isConnected || state.runId !== runId) return;
@@ -7750,6 +7755,7 @@
     const card = document.querySelector(`#collection-grid .collection-card[data-vehicle="${chosen}"]`), toast = $("collection-item-toast");
     const { playCharge, burstMs, endMs } = window.MQEnergyCapsule, after = vehicleProgress(chosen);
     const filled = (progress) => Math.min(1, activeEnergy(progress) / requiredEnergyForProgress(progress));
+    const movie = Boolean(reward) && reward.stage <= 5 && Boolean(window.AcquisitionMovie); // Later stages: egg, buddy and fusion.
     const removeEffect = () => { capsuleChargeEffect?.remove(); capsuleChargeEffect = null; };
     const glow = () => {
       document.querySelectorAll("#collection-grid .is-capsule-charged").forEach((each) => each.classList.remove("is-capsule-charged"));
@@ -7762,15 +7768,17 @@
       if (reward) {
         // ShowReward already invokes playFanfareSound() for newly earned evolutions.
         // Await the actual MP3 decoding so it cannot fall back to the short tone.
-        // The charge stays until then, so the garage does not flash by in between.
+        // The charge stays until the movie covers it, so the garage does not flash by in between.
+        // The other acquisitions put up their own full screen at once.
         preloadFanfareSounds().then(() => {
           showReward(reward, false, () => {
+            removeEffect();
             refreshChargedCard(chosen);
             showScreen("collection-screen");
             updateCapsuleHeader();
             resumeCapsuleCollectionClock();
-          });
-          removeEffect();
+          }, removeEffect);
+          if (!movie) removeEffect();
         });
         return;
       }
@@ -7796,6 +7804,7 @@
       later(() => { toast.hidden = true; card?.classList.remove("is-capsule-charged"); finish(); }, 2000);
       return;
     }
+    if (movie) window.AcquisitionMovie.preload({ k:reward.stage, paths:acquisitionMoviePaths(chosen), index:chosen, context:audioContext, decode:decodeAudio });
     playCapsuleChargeSound(false);
     later(() => {
       playCapsuleChargeSound(true);
@@ -9304,7 +9313,7 @@
   }
   function backgroundMusicVolume(group = state.bgmGroup || state.desiredBgmGroup) {
     const track = bgmTrack(group);
-    if (!track) return 0;
+    if (!track || state.bgmSilent) return 0;
     return track.normalVolume * (state.bgmDucked ? bgmConfig.rewardDuckMultiplier : 1);
   }
   function bgmLoopBounds(buffer, group) {
@@ -9462,13 +9471,21 @@
       if (nextGroup && state.desiredBgmGroup === nextGroup && state.bgmEnabled) startBackgroundMusic(nextGroup);
     }, bgmConfig.transitionDurationSeconds * 1000);
   }
+  function glideBackgroundMusicVolume(timeConstant = 0.025) {
+    if (!state.bgmGain) return;
+    const ctx = audioContext();
+    state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
+    state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, timeConstant);
+  }
   function setBackgroundMusicDucked(ducked) {
     state.bgmDucked = Boolean(ducked);
-    if (state.bgmGain) {
-      const ctx = audioContext();
-      state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
-      state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, 0.025);
-    }
+    glideBackgroundMusicVolume();
+  }
+  // The level-up music plays alone. The BGM keeps running at volume 0 and swells back afterwards.
+  function setBackgroundMusicSilent(silent) {
+    if (state.bgmSilent === silent) return;
+    state.bgmSilent = silent;
+    glideBackgroundMusicVolume(silent ? 0.025 : 0.5);
   }
   function canPlayBackgroundMusic(group = state.desiredBgmGroup) {
     if (document.getElementById("beast-fusion")) return false;
@@ -9481,7 +9498,7 @@
     if (!canPlayBackgroundMusic(group)) return;
     if (state.bgmSource && state.bgmGroup === group) return;
     const requestId = ++state.bgmRequestId;
-    setBackgroundMusicDucked(!$("level-up-overlay").hidden); // The level-up music keeps the BGM low.
+    setBackgroundMusicDucked(false);
     ensureBackgroundMusic(group).then((buffer) => {
       if (isBgmStartRequestObsolete(requestId, group)) return;
       startDecodedBackgroundMusic(buffer, group);
@@ -9664,7 +9681,7 @@
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
     levelFanfareDeferred = true;
-    setBackgroundMusicDucked(true);
+    setBackgroundMusicSilent(true);
     playLevelCelebrationSounds(celebration, moving).catch(() => {});
   }
   // MQ-184: the special music follows the picture, and the fanfare greets the capsule.
@@ -9676,7 +9693,9 @@
     if (context.state !== "running") await context.resume();
     if (context.state !== "running" || !watching()) return;
     levelFanfareDeferred = false;
-    if (!buffer) { playFanfareSound(); return; }
+    // The BGM comes back once the music and the fanfare (up to 2.4 seconds) are over.
+    const fanfareMs = 2400, returnBgmAt = (ms) => window.setTimeout(() => { if (watching()) setBackgroundMusicSilent(false); }, Math.max(0, ms - passed()));
+    if (!buffer) { playFanfareSound(); returnBgmAt(passed() + fanfareMs); return; }
     // When the sound could only start late, join the music where the picture is now.
     const late = passed() / 1000;
     if (late < buffer.duration) {
@@ -9685,7 +9704,9 @@
       source.connect(gain).connect(context.mqOutput); source.start(0, late);
       celebration.stopSound = () => source.stop();
     }
-    if (!celebration.awardedCapsules) return;
+    const musicEnd = buffer.duration * 1000;
+    if (!celebration.awardedCapsules) { returnBgmAt(musicEnd); return; }
+    returnBgmAt(Math.max(musicEnd, Math.max(window.MQLevelUpCelebration.capsuleAt, passed()) + fanfareMs));
     preloadFanfareSounds();
     window.setTimeout(() => { if (watching()) playFanfareSound(); }, Math.max(0, window.MQLevelUpCelebration.capsuleAt - passed()));
   }
@@ -9703,7 +9724,7 @@
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
     const { sample, current, stopSound } = pendingLevelCelebration;
-    try { stopSound?.(); setBackgroundMusicDucked(false); } catch (_) {}
+    try { stopSound?.(); setBackgroundMusicSilent(false); } catch (_) {}
     try {
       // Another window may already have shown a higher level.
       if (!sample && current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(current);

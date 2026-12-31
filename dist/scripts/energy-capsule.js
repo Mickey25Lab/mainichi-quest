@@ -30,10 +30,10 @@
     const levels = chartLevels(level), low = amount(levels[0]), top = amount(levels[levels.length - 1]);
     return [
       { button:"つぎへ", html:`<h2 id="capsule-news-title">エネルギーカプセルが <b>パワーアップ！</b></h2><div class="capsule-news-panel">
-        <div class="capsule-news-change"><div class="is-before">${image}<small>いままで</small><strong>${baseAmount}</strong></div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 13h18V3l18 17-18 17V27H2z"/></svg><div class="is-after">${image}<small>いまの きみは</small><strong>${amount(level)}</strong></div></div>
+        <div class="capsule-news-change"><div class="is-before">${image}<small>いままで</small><strong>+${baseAmount}</strong></div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 13h18V3l18 17-18 17V27H2z"/></svg><div class="is-after">${image}<small>いまの きみは</small><strong>+${amount(level)}</strong></div></div>
         <p>レベル × 5（レベルの すうじの 5ばい）の<br>エネルギーが たまるよ！</p></div>` },
       { button:"わかった！", html:`<h2 id="capsule-news-title">レベルが あがると <b>カプセルも つよくなる！</b></h2><div class="capsule-news-panel">
-        <p class="capsule-news-caption">カプセル 1こで たまる エネルギー</p><div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${((amount(each) - low) / (top - low) * 6.6 + 6.2).toFixed(1)}em"><b>${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
+        <p class="capsule-news-caption">カプセル 1こで たまる エネルギー</p><div class="capsule-news-chart">${levels.map((each) => `<div${each === level ? ' class="is-now"' : ""}>${each === level ? "<span>いまの きみ</span>" : ""}<i style="height:${((amount(each) - low) / (top - low) * 6.6 + 6.2).toFixed(1)}em"><b>+${amount(each)}</b></i><small>レベル ${each}</small></div>`).join("")}</div>
         <p>${level < maxLevel ? tipHtml(keepHtml) : "きみの カプセルは<br>いちばん つよいよ！"}</p></div>` }
     ];
   }

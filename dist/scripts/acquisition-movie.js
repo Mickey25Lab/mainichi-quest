@@ -105,20 +105,34 @@ function fit(img,id) {
   c.drawImage(img,384-(l+r+1)*scale/2,bounds[2]*768-(b+1)*scale,768*scale,768*scale);
   return out;
 }
-async function play({k,paths,name,rarity,index,context,decode,current,retainFrame}) {
+function pictures(k,paths,index) {
   const A=[];
+  return Promise.all([...layers[k],10].map(async id=>{
+    const img=new Image();
+    img.src=paths[id];
+    await img.decode();
+    A[id]=index!==0&&id>=1&&id<=4?fit(img,id):img;
+  })).then(()=>A);
+}
+// Get the next movie ready while something else is on screen, so that it can start at once.
+let ready=null;
+function preload({k,paths,index,context,decode}) {
+  const art=pictures(k,paths,index);
+  art.catch(()=>{});
+  ready={key:k+paths.join(),art};
+  Promise.resolve().then(()=>sound(context(),decode)).catch(()=>{});
+}
+async function play({k,paths,name,rarity,index,context,decode,current,retainFrame,onShown}) {
+  const early=ready?.key===k+paths.join()?ready.art:null;
+  ready=null;
+  let A;
   const audio=Promise.resolve().then(async()=>{
     const ctx=context();
     return [ctx,await sound(ctx,decode)];
   }).catch(()=>[]);
   let timer;
   try {
-    await Promise.race([Promise.all([...layers[k],10].map(async id=>{
-      const img=new Image();
-      img.src=paths[id];
-      await img.decode();
-      A[id]=index!==0&&id>=1&&id<=4?fit(img,id):img;
-    })),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("image timeout")),6000)})]);
+    A=await Promise.race([early?early.catch(()=>pictures(k,paths,index)):pictures(k,paths,index),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("image timeout")),6000)})]);
   } finally {clearTimeout(timer)}
   // Give a cold audio fetch time to finish without blocking offline play.
   try {
@@ -132,6 +146,7 @@ async function play({k,paths,name,rarity,index,context,decode,current,retainFram
   const c=canvas.getContext("2d");
   scene(c,A,k,0,name,rarity);
   document.body.append(canvas);
+  onShown?.();
   const started=performance.now(),elapsed=()=>(performance.now()-started)/1000;
   let source,frame,finished=false,timeout;
   try {
@@ -158,5 +173,5 @@ async function play({k,paths,name,rarity,index,context,decode,current,retainFram
     if(source){source.stop();source.disconnect()}
   }
 }
-window.AcquisitionMovie=Object.freeze({play});
+window.AcquisitionMovie=Object.freeze({play,preload});
 })();

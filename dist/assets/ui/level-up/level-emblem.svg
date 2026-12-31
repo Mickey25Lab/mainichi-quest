@@ -3,9 +3,9 @@
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbd6"/><stop offset=".28" stop-color="#ffdc55"/><stop offset=".52" stop-color="#f09a16"/><stop offset=".6" stop-color="#ffcf4a"/><stop offset="1" stop-color="#a85a06"/></linearGradient>
     <linearGradient id="edge" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3a8"/><stop offset=".5" stop-color="#c47208"/><stop offset="1" stop-color="#7a3b00"/></linearGradient>
     <linearGradient id="wing" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfeaff"/><stop offset="1" stop-color="#3d9be0"/></linearGradient>
-    <radialGradient id="field" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#2f9cff"/><stop offset=".5" stop-color="#0f55c4"/><stop offset="1" stop-color="#05205f"/></radialGradient>
+    <radialGradient id="field" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#1f74dc"/><stop offset=".5" stop-color="#0c469f"/><stop offset="1" stop-color="#051c55"/></radialGradient>
     <linearGradient id="gem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0dc"/><stop offset=".45" stop-color="#ff3b6b"/><stop offset="1" stop-color="#97002f"/></linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <g id="side">
       <g fill="url(#wing)" stroke="#12427f" stroke-width="5" stroke-linejoin="round">
         <path d="M112 268C70 276 42 262 26 236c26 8 52 4 84-14z"/>

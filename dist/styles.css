@@ -4461,10 +4461,13 @@ html.mq-viewport-landscape-pinned body {
 .level-up-sparks i:nth-child(3n) { background:#ffe066; }
 .level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
 /* The emblem holds one or two digits. */
-.level-up-number { left:calc(var(--u) * 925); top:calc(var(--u) * 150); width:calc(var(--u) * 400); height:calc(var(--u) * 327); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; filter:drop-shadow(0 0 calc(var(--u) * 20) rgba(127,233,255,.75)); }
+.level-up-number { left:calc(var(--u) * 925); top:calc(var(--u) * 150); width:calc(var(--u) * 400); height:calc(var(--u) * 327); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
+/* The glow and the flash are layers of their own: a filter on the emblem could leave the words washed out. */
+.level-up-number::before { content:""; position:absolute; z-index:-1; inset:-16%; background:radial-gradient(closest-side,rgba(127,233,255,.6) 35%,rgba(127,233,255,.18) 70%,transparent); }
+.level-up-number::after { content:""; position:absolute; inset:-16%; opacity:0; background:radial-gradient(closest-side,#fff 40%,transparent); }
 .level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
-.level-up-number span { top:calc(var(--u) * 78); color:#ffe78f; font-size:calc(var(--u) * 40); }
-.level-up-number strong { top:calc(var(--u) * 106); height:calc(var(--u) * 158); font-size:min(calc(var(--u) * 166),calc(var(--u) * 296) / var(--letters,1)); line-height:calc(var(--u) * 158); font-weight:800; text-shadow:0 calc(var(--u) * 7) 0 #0a3a86,0 0 calc(var(--u) * 24) #7fe9ff; }
+.level-up-number span { top:calc(var(--u) * 74); color:#ffe94f; font-size:calc(var(--u) * 46); -webkit-text-stroke:calc(var(--u) * 8) #04163f; paint-order:stroke fill; }
+.level-up-number strong { top:calc(var(--u) * 106); height:calc(var(--u) * 158); font-size:min(calc(var(--u) * 166),calc(var(--u) * 296) / var(--letters,1)); line-height:calc(var(--u) * 158); font-weight:800; -webkit-text-stroke:calc(var(--u) * 12) #04163f; paint-order:stroke fill; }
 .level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 610) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
 /* The capsule won with the level: on the centre line of the emblem, with the words just below the line of the new title. */
@@ -4491,6 +4494,7 @@ html.mq-viewport-landscape-pinned body {
   .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(4.6s + var(--wait)) infinite; }
   .is-playing .level-up-new-title { animation:level-up-pop .8s cubic-bezier(.3,1.5,.5,1) 5.3s both; }
   .is-playing .level-up-number { animation:level-up-stamp .8s ease-out 5.8s both; }
+  .is-playing .level-up-number::after { animation:level-up-emblem-flash .8s ease-out 5.8s; }
   .is-playing .level-up-capsule-award { animation:level-up-pop .8s cubic-bezier(.3,1.6,.5,1) 10.6s both; }
   .is-playing #level-up-close { animation:level-up-appear .5s 13.6s both; }
   .is-playing .level-up-capsule-award[hidden] + #level-up-close { animation-delay:10.6s; }
@@ -4504,7 +4508,8 @@ html.mq-viewport-landscape-pinned body {
 @keyframes level-up-aside { from { transform:var(--from); filter:brightness(1) saturate(1); } }
 @keyframes level-up-gather { from { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far))) scale(.4); } 70% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * 40)); } }
 @keyframes level-up-burst { from { opacity:1; transform:rotate(var(--turn)) translateX(0) scale(.6); } 60% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far) * 1.25)) rotate(180deg) scale(1.5); } }
-@keyframes level-up-stamp { from { opacity:0; transform:scale(2.6); } 45% { opacity:1; transform:scale(.9); filter:brightness(2.2) drop-shadow(0 0 calc(var(--u) * 50) #fff); } 70% { transform:scale(1.06); } }
+@keyframes level-up-stamp { from { opacity:0; transform:scale(2.6); } 45% { opacity:1; transform:scale(.9); } 70% { transform:scale(1.06); } }
+@keyframes level-up-emblem-flash { 20% { opacity:0; } 45% { opacity:.85; } }
 @keyframes level-up-flash { 0% { opacity:0; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.35); } }
 @keyframes level-up-arrive {
   0% { opacity:0; transform:scale(.8); filter:brightness(5) drop-shadow(0 0 calc(var(--u) * 60) #fff); }

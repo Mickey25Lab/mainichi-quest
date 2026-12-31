@@ -1630,13 +1630,13 @@ module.exports = [
     },[root,parts]);
     const readNews=async(level,amount,bars)=>{
       await news.waitFor();await still();
-      assert.deepEqual(await news.locator("strong").allTextContents(),["20",String(amount)]);
+      assert.deepEqual(await news.locator("strong").allTextContents(),["+20","+"+amount]);
       assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
       await snap("news-level-"+level+"-page-1");
       await news.getByRole("button",{name:"つぎへ"}).click();await still();
       assert.deepEqual(await news.locator("small").allTextContents(),bars);
       // 「いまの きみ」は、今のレベルの棒のすぐ上だけに付く。
-      assert.deepEqual(await news.locator(".capsule-news-chart div").evaluateAll(all=>all.filter(e=>e.querySelector("span")).map(e=>e.textContent)),["いまの きみ"+amount+"レベル "+level]);
+      assert.deepEqual(await news.locator(".capsule-news-chart div").evaluateAll(all=>all.filter(e=>e.querySelector("span")).map(e=>e.textContent)),["いまの きみ+"+amount+"レベル "+level]);
       assert.ok(await news.locator(".capsule-news-panel").evaluate(e=>e.querySelector("span").getBoundingClientRect().top>=e.getBoundingClientRect().top+4),"いまの きみ が切れる");
       assert.deepEqual(await fits(".capsule-news","h2,.capsule-news-panel>p,button"),[]);
       await snap("news-level-"+level+"-page-2");
@@ -1710,7 +1710,12 @@ module.exports = [
     // 進化する乗り物は、カプセルが入って光った後に、いつもの獲得の画面へ進む。
     await page.locator("#collection-item-button").click();await page.locator("#collection-item-use").click();await page.locator("#collection-item-select-start").click();
     await page.locator('#collection-grid .collection-card[data-vehicle="0"]').click();
-    await effect.waitFor();await effect.waitFor({state:"detached"});
+    await effect.waitFor();
+    // チャージの画面は、進化のムービーが上にかぶさるまで残る。途中でガレージを見せない。
+    await page.evaluate(()=>{window.garageSeen=0;const look=()=>{if(document.querySelector("#acquisition-movie"))return;if(!document.querySelector(".capsule-charge"))window.garageSeen+=1;requestAnimationFrame(look);};look();});
+    await page.locator("#acquisition-movie").waitFor({timeout:20000});
+    assert.equal(await page.evaluate(()=>window.garageSeen),0,"チャージとムービーの間にガレージが見える");
+    assert.equal(await effect.count(),0);
     await page.locator("#reward-screen.active").waitFor({timeout:15000});
     assert.equal((await saved()).count,8);
     // レベル4までは今までと同じ20。お知らせは出ない。
