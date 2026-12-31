@@ -194,17 +194,9 @@ test('--replace は、名前を挙げた変換済みの1枚だけを受け付け
   const settings = await settingsOf();
   assert.deepEqual(planReplace(ROOT, settings, ['01_wolf', '01_wolf.webp']).map((item) => item.dist), ['dist/assets/collection/11_beast_pet/01_wolf.webp']);
   assert.throws(() => planReplace(ROOT, settings, ['99_none']), /正本PNGが、変換できる種類の中にありません/);
-  for (const name of settings.broken.keys()) assert.throws(() => planReplace(ROOT, settings, [name]), /作り直せません/);
   const root = sandbox(t, { [SOURCE]: petPng() });
   assert.throws(() => planReplace(root, settings, ['21_owl']), /まだ作られていません/);
   for (const args of [['--replace'], ['--replace', '--list'], ['--force'], ['--list', '--verify']]) assert.equal((await run(root, ...args)).code, 2, args.join(' '));
-});
-
-test('作り直せない画像の表は、実在する正本だけを挙げている', async () => {
-  const { plan } = await command;
-  const settings = await settingsOf();
-  const done = new Set(plan(ROOT, settings).done.map((item) => item.name));
-  assert.deepEqual([...settings.broken.keys()].filter((name) => !done.has(name)), []);
 });
 
 test('配置は、既にあるファイルを上書きせず、途中で失敗したら元に戻す', async (t) => {
@@ -293,9 +285,8 @@ test('透過が足りない正本が1枚でもあれば、ほかの1枚も作ら
   assert.deepEqual(snapshot(root), before);
 });
 
-test('今ある全部の正本を設定表の条件で変換すると、配信中の画像と同じ見た目になる（表に載せた例外を除く）', async (t) => {
+test('今ある全部の正本を設定表の条件で変換すると、配信中の画像と同じ見た目になる', async (t) => {
   if (await skipWithoutTool(t)) return;
   const { code, text } = await run(ROOT, '--verify');
   assert.equal(code, 0, text);
-  assert.equal([...text.matchAll(/既知の違い/g)].length, (await settingsOf()).broken.size, text);
 });

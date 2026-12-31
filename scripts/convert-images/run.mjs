@@ -75,7 +75,6 @@ export function readSettings(root) {
     versions: { pillow: versions("Pillow"), libwebp: versions("libwebp") },
     kinds,
     outside: readTable(markdown, "対象外の場所", "扱い", "理由").map((row) => ({ folder: row["対象外の場所"], handling: row["扱い"], reason: row["理由"] })),
-    broken: new Map(readTable(markdown, "正本PNGから作り直せない画像", "違い").map((row) => [row["正本PNGから作り直せない画像"], row["違い"]])),
   };
 }
 
@@ -158,7 +157,6 @@ export function planReplace(root, settings, names) {
     const item = done.find((candidate) => candidate.name === given);
     if (make.some((candidate) => candidate.name === given)) throw new Error(`${given} はまだ作られていません。--replace を付けずに実行してください`);
     if (!item) throw new Error(errors.find((error) => path.posix.basename(error.source, ".png") === given)?.message ?? `${given} という正本PNGが、変換できる種類の中にありません`);
-    if (settings.broken.has(given)) throw new Error(`${given} は作り直せません。${settings.broken.get(given)}。理由を確かめてから、${DOCUMENT} 第27章の「正本PNGから作り直せない画像」の表の行を消してください`);
     const problem = nameProblem(given, item.kind, settings.kinds) ?? pngHeaderProblem(path.join(root, item.source), item.kind);
     if (problem) throw new Error(`${item.source}: ${problem}`);
     items.push(item);
@@ -236,13 +234,8 @@ function verify(settings, results, root, log) {
     const differs = mine.filter((result) => !same(result) && !result.samePixels);
     log(`${kind.name}: ${mine.length}枚中、ファイルが完全に同じ ${bytes.length}・見える画素が同じ ${pixels.length}・違う ${differs.length}`);
     for (const { item, error } of differs) {
-      const known = !error && settings.broken.get(item.name);
-      if (!known) failed = true;
-      log(`  ${known ? "既知の違い" : "エラー"}: ${item.name} — ${known || error || "正本から作った画像が、配信中の画像と違います"}`);
-    }
-    for (const { item } of [...bytes, ...pixels].filter((result) => settings.broken.has(result.item.name))) {
       failed = true;
-      log(`  エラー: ${item.name} は正本から作り直せるようになっています。文書の表の行を消してください`);
+      log(`  エラー: ${item.name} — ${error || "正本から作った画像が、配信中の画像と違います"}`);
     }
   }
   return failed ? 1 : 0;
