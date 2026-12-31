@@ -43,7 +43,7 @@ Kimiが`04_super_robot_equipped_eye_aligned_face_center_review_v4_20.png`を確�
 - metadata: EXIF / ICC / XMPを付与しない
 - 正式WebP: `asset-source/collection/04_super_robot_equipped/webp/`
 - 配信用WebP: `dist/assets/collection/04_super_robot_equipped/`
-- 生成: `python3 docs/asset-pipeline/review-records/04_super_robot_equipped/build_formal_assets.py`（画像メトリクスと記録も更新する）
+- 生成: `python3 docs/asset-pipeline/review-records/04_super_robot_equipped/build_formal_assets.py`（記録も更新する。画像メトリクスは MQ-179 で廃止した）
 - 生成・ハッシュ記録: `formal_webp_manifest.json`
 
 変更理由: 装備付きは詳細画面で約1.108倍（目線をそろえる共通係数）に拡大されるうえ、RGB Qualityが装備なし（70）より低く、装備なしより粗く見えていた。解像度を拡大率に見合う大きさへ上げ、RGB Qualityを装備なしとそろえた。Kimiがパトカー・消防車・救急車の比較を見て採用した。

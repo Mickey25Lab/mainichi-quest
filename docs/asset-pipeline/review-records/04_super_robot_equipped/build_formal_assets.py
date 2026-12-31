@@ -1,4 +1,4 @@
-"""正式PNG20枚から、装備付きスーパーロボットの正式WebP・dist・記録・画像メトリクスを作り直す。"""
+"""正式PNG20枚から、装備付きスーパーロボットの正式WebP・dist・記録を作り直す。"""
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +17,6 @@ CATEGORY = "04_super_robot_equipped"
 PNG_DIR = ROOT / "asset-source" / "collection" / CATEGORY / "png"
 WEBP_DIR = ROOT / "asset-source" / "collection" / CATEGORY / "webp"
 DIST_DIR = ROOT / "dist" / "assets" / "collection" / CATEGORY
-METRICS = ROOT / "dist" / "scripts" / "artwork-metrics.js"
 MANIFEST = Path(__file__).with_name("formal_webp_manifest.json")
 PNG_MANIFEST = Path(__file__).with_name("formal_png_manifest.json")
 
@@ -44,7 +43,6 @@ def main() -> None:
         if {path.stem for path in directory.glob("*.webp")} != {path.stem for path in sources}:
             raise RuntimeError(f"unexpected WebP set in {directory}")
 
-    metrics = METRICS.read_text(encoding="utf-8")
     records = []
     for png in sources:
         number, slug = re.fullmatch(r"(\d\d)_(.+)_super_robot_equipped", png.stem).groups()
@@ -65,11 +63,6 @@ def main() -> None:
             if output.size != OUTPUT_SIZE or output.mode != "RGBA" or metadata:
                 raise RuntimeError(f"invalid WebP: {dist.name} {output.size} {output.mode} {metadata}")
             bbox = list(output.getchannel("A").getbbox())
-        key = f'"assets/collection/{CATEGORY}/{webp.name}":'
-        metrics, count = re.subn(re.escape(key) + r"\[[^]]*\]",
-                                 key + json.dumps([*OUTPUT_SIZE, *bbox], separators=(",", ":")), metrics)
-        if count != 1:
-            raise RuntimeError(f"artwork metrics entry not found: {webp.name}")
         records.append({
             "id": number,
             "slug": slug,
@@ -88,7 +81,6 @@ def main() -> None:
             "asset_source_dist_byte_identical": sha256(webp) == sha256(dist),
         })
 
-    METRICS.write_text(metrics, encoding="utf-8")
     total = sum(record["output_webp_bytes"] for record in records)
     manifest = {
         "category": CATEGORY,
