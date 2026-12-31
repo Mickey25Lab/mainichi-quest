@@ -1,14 +1,17 @@
 name: Browser smoke tests (Playwright)
 
 on:
+  # pushのたびには動かさない（synchronizeを入れない）。レビュー可能にした時点の1回だけ動かす（MQ-137）。
+  # レビュー可能なPRにpushすると、必須チェックが未実行のままになりマージできない。下書きに戻してpushし、
+  # 仕上がってからレビュー可能にすると動く。下書きに戻したときの実行は、古いコミットの実行を止めるためだけのもの。
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# 同じPRに新しい変更が来たら、古いコミットの実行を止める。
+# 下書きに戻す・レビュー可能にし直すときに、前の実行を止める。
 concurrency:
   group: browser-smokes-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -67,7 +70,7 @@ jobs:
           name: mq-38-ui-review
           path: ui-review/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 1
       # tests/ の単体テストは、ファイル名を並べずにすべて実行する。
       # テストを足したときに、ここへの書き足しを忘れて実行されないのを防ぐ。
       - name: Run all unit tests
@@ -78,4 +81,12 @@ jobs:
         run: node --test tests/server/*.test.mjs tests/admin-browser.cjs
       - name: Run browser smoke suites
         if: steps.changes.outputs.docs_only != 'true'
-        run: node --test tests/bgm-browser-smoke.cjs tests/profile-browser-smoke.cjs tests/time-energy-browser-smoke.cjs tests/family-account-browser.cjs tests/startup-loading-browser.cjs tests/two-windows-browser.cjs
+        # 時間のかかるファイルから順に、4つ同時に動かす。長いものを最後に回すと、それだけを待つことになる（MQ-137）。
+        run: >-
+          node --test --test-concurrency=4
+          tests/profile-browser-smoke.cjs
+          tests/family-account-browser.cjs
+          tests/time-energy-browser-smoke.cjs
+          tests/two-windows-browser.cjs
+          tests/startup-loading-browser.cjs
+          tests/bgm-browser-smoke.cjs
