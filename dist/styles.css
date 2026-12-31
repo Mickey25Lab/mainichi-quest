@@ -4443,6 +4443,9 @@ html.mq-viewport-landscape-pinned body {
 .level-up-stage { position:relative; width:calc(var(--u) * 1400); height:calc(var(--u) * 1000); }
 .level-up-stage > * { position:absolute; margin:0; }
 .level-up-heading { left:0; width:100%; top:calc(var(--u) * 28); text-align:center; font:800 calc(var(--u) * 150)/1 "Mique Level Up Number","Arial Rounded MT Bold",sans-serif; letter-spacing:.02em; color:transparent; background:linear-gradient(#fffbd0 18%,#ffd84a 48%,#ff9b1c 82%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 calc(var(--u) * 5) 0 #8a3c00) drop-shadow(0 0 calc(var(--u) * 26) #ffb52e); }
+/* Why the level went up: "1600ポイント たまった！" turns over into LEVEL UP! with the burst of light. Only while things move. */
+.level-up-heading.level-up-reason { display:none; top:calc(var(--u) * 38); white-space:nowrap; font:900 calc(var(--u) * 88)/1.5 "Mique Level Up Text",sans-serif; }
+.level-up-reason b { font:800 1.55em/1 "Mique Level Up Number",sans-serif; }
 .level-up-podium { left:calc(var(--u) * 420); top:calc(var(--u) * 605); width:calc(var(--u) * 560); height:calc(var(--u) * 90); box-sizing:border-box; border:calc(var(--u) * 5) solid #63ecff; border-radius:50%; background:#0b61b8; box-shadow:0 0 calc(var(--u) * 60) #35c9f5; }
 .level-up-new-avatar { left:calc(var(--u) * 474); top:calc(var(--u) * 105); width:calc(var(--u) * 452.6); height:calc(var(--u) * 640); filter:drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); transform-origin:50% 88%; }
 .level-up-old-avatar { left:calc(var(--u) * 23.5); top:calc(var(--u) * 300); width:calc(var(--u) * 283); height:calc(var(--u) * 400); filter:brightness(.55) saturate(.6); transform-origin:50% 88%; }
@@ -4456,12 +4459,12 @@ html.mq-viewport-landscape-pinned body {
 .level-up-number { left:calc(var(--u) * 870); top:calc(var(--u) * 190); width:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; }
 .level-up-number span { display:block; color:#ffe78f; font-size:calc(var(--u) * 62); line-height:1.1; }
 .level-up-number strong { display:block; font-size:calc(var(--u) * 200); font-weight:800; line-height:.95; text-shadow:0 calc(var(--u) * 8) 0 #0a4c9d,0 0 calc(var(--u) * 40) #37c9ff; }
-.level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 720) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+.level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 640) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
-/* The capsule won with the level: a large picture on the right with the words under it. */
-.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 975); top:calc(var(--u) * 282); width:calc(var(--u) * 415); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 45); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+/* The capsule won with the level: opposite the old avatar, with the words beside the new title. */
+.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 1035); top:calc(var(--u) * 470); width:calc(var(--u) * 355); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-capsule-award[hidden] { display:none!important; }
-.level-up-capsule-award::before { content:""; display:block; width:calc(var(--u) * 330); height:calc(var(--u) * 330); margin:0 auto calc(var(--u) * -6); background:url("./assets/ui/items/energy-capsule-large.webp") center/contain no-repeat; filter:drop-shadow(0 0 calc(var(--u) * 26) #47d0ff); }
+.level-up-capsule-award::before { content:""; display:block; width:calc(var(--u) * 240); height:calc(var(--u) * 240); margin:0 auto; background:url("./assets/ui/items/energy-capsule-large.webp") center/contain no-repeat; filter:drop-shadow(0 0 calc(var(--u) * 26) #47d0ff); }
 #level-up-close { left:0; right:0; margin:0 auto; width:max-content; top:calc(var(--u) * 860); height:calc(var(--u) * 92); padding:0 calc(var(--u) * 60); border:calc(var(--u) * 4) solid #fff6cf; border-radius:calc(var(--u) * 60); color:#17305a; background:linear-gradient(#ffeaa4,#ffc13f); font:900 calc(var(--u) * 38)/1 "Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; box-shadow:0 calc(var(--u) * 8) 0 #a0690d,0 0 calc(var(--u) * 30) rgba(255,198,79,.55); cursor:pointer; }
 @keyframes level-rays { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:no-preference) {
@@ -4469,7 +4472,8 @@ html.mq-viewport-landscape-pinned body {
   .level-up-overlay:not(.is-playing) .level-up-stage { opacity:0; pointer-events:none; }
   .is-playing .level-up-rays { animation:level-rays 40s linear infinite; }
   .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(2.6s + var(--wait)) infinite; }
-  .is-playing .level-up-heading { animation:level-up-pop 1s cubic-bezier(.3,1.6,.5,1) both; }
+  .is-playing .level-up-heading { animation:level-up-turn-in .7s cubic-bezier(.3,1.7,.5,1) 2.5s both; }
+  .is-playing .level-up-heading.level-up-reason { display:block; animation:level-up-pop .7s cubic-bezier(.3,1.6,.5,1) both,level-up-turn-out .22s ease-in 2.28s forwards; }
   .is-playing .level-up-podium { animation:level-up-appear .8s both; }
   .is-playing .level-up-old-avatar { animation:level-up-leave 4.4s both; }
   .is-playing .level-up-flash { animation:level-up-flash 1.8s ease-out 1.7s both; }
@@ -4483,6 +4487,8 @@ html.mq-viewport-landscape-pinned body {
   .is-playing .level-up-capsule-award[hidden] + #level-up-close { animation-delay:6.6s; }
 }
 @keyframes level-up-pop { from { opacity:0; transform:scale(.3); } 50% { opacity:1; } }
+@keyframes level-up-turn-out { to { opacity:0; transform:perspective(900px) rotateX(90deg); } }
+@keyframes level-up-turn-in { from { opacity:0; transform:perspective(900px) rotateX(-90deg) scale(.7); } 15% { opacity:1; } }
 @keyframes level-up-appear { from { opacity:0; pointer-events:none; } 99% { pointer-events:none; } }
 @keyframes level-up-slide { from { opacity:0; transform:translateX(calc(var(--u) * -50)); } }
 /* The previous self stands on the podium first, is wrapped in light, and then stays on the left as a memory. */
@@ -4923,6 +4929,7 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
 .collection-item-panel .collection-item-rule{margin-bottom:6px;color:#bfe9ff;line-height:1.62}
 .collection-item-rule span{display:block;margin-bottom:20px;color:#fff;line-height:1.42}
+.collection-item-rule b{display:inline-block;margin-left:.75em;padding:0 .5em;border:3px solid #56dcff;border-radius:99px;background:#0d4c94;line-height:1.35}
 .collection-item-rule span::after{content:"";display:block;width:940px;height:5px;margin:24px auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,#56dcff 22%,#eafcff 50%,#56dcff 78%,transparent);filter:drop-shadow(0 0 5px #56dcff) drop-shadow(0 0 14px #27bbff)}
 .collection-item-panel p:empty{display:none}
 .collection-stage .collection-item-toast{width:max-content;max-width:94%;box-sizing:border-box;padding:30px 48px;font-size:50px;line-height:1.4}

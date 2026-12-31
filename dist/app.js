@@ -9480,7 +9480,7 @@
     if (!canPlayBackgroundMusic(group)) return;
     if (state.bgmSource && state.bgmGroup === group) return;
     const requestId = ++state.bgmRequestId;
-    setBackgroundMusicDucked(false);
+    setBackgroundMusicDucked(!$("level-up-overlay").hidden); // The level-up music keeps the BGM low.
     ensureBackgroundMusic(group).then((buffer) => {
       if (isBgmStartRequestObsolete(requestId, group)) return;
       startDecodedBackgroundMusic(buffer, group);
@@ -9539,6 +9539,15 @@
       const response = await fetch(path); if (!response.ok) throw new Error(path); return decodeAudio(ctx, await response.arrayBuffer());
     })).then((buffers) => { state.fanfareSoundBuffers = buffers; return buffers; }).catch(() => { state.fanfareSoundsLoading = null; return []; });
     return state.fanfareSoundsLoading;
+  }
+  let levelUpSound = null;
+  function loadLevelUpSound() {
+    levelUpSound ||= (async () => {
+      const response = await fetch("./assets/audio/level-up.mp3");
+      if (!response.ok) throw new Error("level-up.mp3");
+      return decodeAudio(audioContext(), await response.arrayBuffer());
+    })().catch(() => { levelUpSound = null; return null; });
+    return levelUpSound;
   }
   function preloadStartSound() { state.startSound = new Audio(startSoundPath); state.startSound.preload = "auto"; state.startSound.load(); }
   function playStartSound() { if (!state.startSound) preloadStartSound(); state.startSound.currentTime = 0; state.startSound.play().catch(() => {}); }
@@ -9644,33 +9653,40 @@
     }
     if (current <= previous) return;
     pendingLevelCelebration = { previous, current, points: ledger.total, awardedCapsules: awardNoticeCount };
-    levelUpCelebration.prepare({ previous, current, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    levelUpCelebration.prepare({ previous, current, points: levelSystem.requiredPoints(current), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     preloadFanfareSounds();
   }
   function openPendingLevelCelebration() {
     if (!pendingLevelCelebration) { showCapsulePowerUp(); return; }
     if ((qaProgressModeEnabled() && !pendingLevelCelebration.sample) || !$("level-up-overlay").hidden) return;
-    levelUpCelebration.open();
+    const celebration = pendingLevelCelebration, moving = levelUpCelebration.open();
     $("level-up-close").focus();
     // Safari may require a gesture before audio; retry on the dismissal gesture.
     levelFanfareDeferred = true;
-    preloadFanfareSounds().then(() => {
-      if (!pendingLevelCelebration || $("level-up-overlay").hidden) return;
-      try {
-        const context = audioContext();
-        if (context.state === "running") {
-          playFanfareSound();
-          levelFanfareDeferred = false;
-        } else {
-          context.resume().then(() => {
-            if (context.state === "running" && pendingLevelCelebration && !$("level-up-overlay").hidden && levelFanfareDeferred) {
-              playFanfareSound();
-              levelFanfareDeferred = false;
-            }
-          }).catch(() => {});
-        }
-      } catch (_) {}
-    });
+    setBackgroundMusicDucked(true);
+    playLevelCelebrationSounds(celebration, moving).catch(() => {});
+  }
+  // MQ-184: the special music follows the picture, and the fanfare greets the capsule.
+  async function playLevelCelebrationSounds(celebration, moving) {
+    const watching = () => pendingLevelCelebration === celebration && !$("level-up-overlay").hidden;
+    await moving;
+    const began = Date.now(), passed = () => Date.now() - began;
+    const buffer = await loadLevelUpSound(), context = audioContext();
+    if (context.state !== "running") await context.resume();
+    if (context.state !== "running" || !watching()) return;
+    levelFanfareDeferred = false;
+    if (!buffer) { playFanfareSound(); return; }
+    // When the sound could only start late, join the music where the picture is now.
+    const late = passed() / 1000;
+    if (late < buffer.duration) {
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = buffer; gain.gain.value = 0.32;
+      source.connect(gain).connect(context.mqOutput); source.start(0, late);
+      celebration.stopSound = () => source.stop();
+    }
+    if (!celebration.awardedCapsules) return;
+    preloadFanfareSounds();
+    window.setTimeout(() => { if (watching()) playFanfareSound(); }, Math.max(0, window.MQLevelUpCelebration.capsuleAt - passed()));
   }
   // 開発者ツールの再生。画面と音は本番と同じで、レベル、ポイント、カプセルは記録しない。
   function playLevelUpSample(level) {
@@ -9678,14 +9694,15 @@
     closeAdminPanel();
     $("level-up-capsule-award").hidden = false;
     $("level-up-capsule-award").textContent = window.MQEnergyCapsule.awardText(1);
-    pendingLevelCelebration = { sample: true, current: level };
-    levelUpCelebration.prepare({ previous: level - 1, current: level, person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
+    pendingLevelCelebration = { sample: true, current: level, awardedCapsules: 1 };
+    levelUpCelebration.prepare({ previous: level - 1, current: level, points: levelSystem.requiredPoints(level), sound: loadLevelUpSound(), person: window.MQPlayerAvatar.personOf(profileStore.getActiveProfile(), window.localStorage) });
     openPendingLevelCelebration();
   }
   function closeLevelCelebration() {
     if (!pendingLevelCelebration) return;
     if (levelFanfareDeferred) { try { playFanfareSound(); } catch (_) {} }
-    const { sample, current } = pendingLevelCelebration;
+    const { sample, current, stopSound } = pendingLevelCelebration;
+    try { stopSound?.(); setBackgroundMusicDucked(false); } catch (_) {}
     try {
       // Another window may already have shown a higher level.
       if (!sample && current > (profileStore.getLevelAcknowledged() ?? 0)) profileStore.setLevelAcknowledged(current);

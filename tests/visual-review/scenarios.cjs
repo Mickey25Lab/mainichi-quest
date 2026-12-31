@@ -1539,7 +1539,7 @@ module.exports = [
         [old,now].forEach(e=>window.MQLevelUpCelebration.showTitle(e,window.MiqueLevelSystem.titleHtml(level)));
         [...now.textContent].forEach(letter=>letters.add(letter));
         const [a,b]=width(old),[c,d]=width(now);
-        if(a<10||b>c||b>330||c<335||d>1065)wrong.push([level,a,b,c,d]);
+        if(a<10||b>c||b>330||c<335||d>1025)wrong.push([level,a,b,c,d]);
       }
       [old,now].forEach((e,i)=>window.MQLevelUpCelebration.showTitle(e,before[i]));
       [...document.getElementById("level-up-capsule-award").textContent+document.getElementById("level-up-close").textContent+"0123456789"].forEach(letter=>letters.add(letter));

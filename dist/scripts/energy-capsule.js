@@ -14,7 +14,7 @@
   // 「アイテム」の説明の2行目から。
   function ruleHtml(level) {
     if (level < powerUpLevel) return tipHtml(`レベル${powerUpLevel}に なると、カプセルが パワーアップするよ！`);
-    const rule = `<span>きみの レベル ${level}の 5ばい　${level} × 5 ＝ ${amount(level)}</span>`;
+    const rule = `<span>きみの レベルの 5ばい<b>レベル ${level}</b> × 5 ＝ ${amount(level)}</span>`;
     return rule + (level < maxLevel
       ? tipHtml("レベルが あがると、もっと ふえるよ！<br>" + keepHtml)
       : "いちばん つよい カプセルだよ！");

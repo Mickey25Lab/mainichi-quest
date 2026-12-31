@@ -3,6 +3,7 @@
   "use strict";
   const PIECES = 60; // 紙吹雪の数
   const WAIT = 1500; // 絵と文字を待つ時間の上限。届かなくても、画面を先へ進める
+  const CAPSULE_AT = 6600; // カプセルが出る時刻。styles.css の .level-up-capsule-award と同じ
   const COLORS = ["#ffe066", "#7fe9ff", "#fff", "#ff9ecb"];
 
   // 称号。字の数を styles.css に渡し、長い称号だけ小さくして、前と今の姿の間に収める。
@@ -29,8 +30,9 @@
       image.onload = image.onerror = resolve;
       image.src = path;
     });
-    // 画面を開く前に、文字と2人の絵を用意する。
-    function prepare({ previous, current, person }) {
+    // 画面を開く前に、文字、2人の絵、音（sound）を用意する。
+    function prepare({ previous, current, person, points, sound }) {
+      $("level-up-reason").innerHTML = `<b>${Number(points)}</b>ポイント たまった！`;
       $("level-up-from").textContent = `Level ${previous}`;
       $("level-up-to").textContent = String(current);
       showTitle($("level-up-old-title"), title(previous));
@@ -38,13 +40,14 @@
       showBefore(person, previous);
       showAfter(person, current);
       const fonts = ['900 20px "Mique Level Up Text"', '800 20px "Mique Level Up Number"'].map((font) => document.fonts?.load(font, "0"));
-      ready = Promise.allSettled([...fonts, load(avatars.frontPath(person, previous)), load(avatars.frontPath(person, current))]);
+      ready = Promise.allSettled([sound, ...fonts, load(avatars.frontPath(person, previous)), load(avatars.frontPath(person, current))]);
     }
+    // 動きが始まった時に終わる約束を返す。音をそこに合わせる。
     function open() {
       const id = ++run;
       overlay.classList.remove("is-playing");
       overlay.hidden = false;
-      Promise.race([ready, new Promise((resolve) => setTimeout(resolve, WAIT))]).then(() => { if (id === run) overlay.classList.add("is-playing"); });
+      return Promise.race([ready, new Promise((resolve) => setTimeout(resolve, WAIT))]).then(() => { if (id === run) overlay.classList.add("is-playing"); });
     }
     function close() {
       run += 1;
@@ -55,5 +58,5 @@
     }
     return Object.freeze({ prepare, open, close });
   }
-  window.MQLevelUpCelebration = Object.freeze({ create, showTitle });
+  window.MQLevelUpCelebration = Object.freeze({ create, showTitle, capsuleAt: CAPSULE_AT });
 })();

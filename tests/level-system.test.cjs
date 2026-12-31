@@ -192,7 +192,7 @@ test("使った時のレベルの量がたまり、画面の数字と一致す�
     assert.ok(level>5);
     el("collection-item-button").click();
     assert.ok(el("collection-item-panel").textContent.includes(`エネルギーを ${amount} チャージ！`));
-    assert.ok(el("collection-item-rule").textContent.includes(`きみの レベル ${level}の 5ばい　${level} × 5 ＝ ${amount}`));
+    assert.ok(el("collection-item-rule").textContent.includes(`きみの レベルの 5ばいレベル ${level} × 5 ＝ ${amount}`));
     el("collection-item-use").click();
     assert.ok(el("collection-item-target-panel").textContent.includes(`エネルギーを ${amount} チャージ！`));
     el("collection-item-select-start").click();card(3).click();
