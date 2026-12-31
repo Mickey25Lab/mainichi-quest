@@ -842,8 +842,30 @@ test("player delete needs the typed name, removes only that player, and leaves t
   await page.locator("#player-delete-name").fill(" B さん ");
   assert.equal(await confirm.isDisabled(), false);
   assert.deepEqual(await dump(), before);
+  // 文字の大きさ：プレイヤーの選択欄と入力欄は、読みやすい大きさにする。
+  for (const id of ["select", "name"]) assert.equal(await page.locator(`#player-delete-${id}`).evaluate((node) => getComputedStyle(node).fontSize), "24px");
 
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  // 「消す」を続けて2回押しても（同じ場所を押し続けても）消えない。最後の確認で「やめる」になる。
+  const finalConfirm = page.locator("#player-delete-final-confirm");
+  await confirm.click();
+  await finalConfirm.waitFor({ state: "visible" });
+  assert.equal(await page.locator("#player-delete-final-title").textContent(), "本当に「B さん」を消しますか？");
+  assert.equal(await page.locator("#player-delete-entry").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "player-delete-final-cancel"); // Enter でも消えない
+  await page.keyboard.press("Enter");
+  await overlay.waitFor({ state: "hidden" });
+  assert.deepEqual(await dump(), before);
+  await page.locator("#player-delete-open").click();
+  assert.equal(await finalConfirm.isVisible(), false);
+  assert.equal(await page.locator("#player-delete-name").inputValue(), "");
+  await page.locator("#player-delete-select").selectOption(seeded.b);
+  await page.locator("#player-delete-name").fill("B さん");
+  await confirm.click();
+  const box = async (id) => page.locator(`#${id}`).boundingBox();
+  const [no, yes] = [await box("player-delete-final-cancel"), await box("player-delete-final-confirm")];
+  assert.ok(no.x + no.width <= yes.x); // 「消す」があった左側は「やめる」
+  assert.deepEqual(await dump(), before);
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), finalConfirm.click()]);
   await page.locator("#start-screen.active").waitFor();
   const after = await dump();
   assert.ok(!JSON.stringify(after).includes(seeded.b));
@@ -859,7 +881,8 @@ test("player delete needs the typed name, removes only that player, and leaves t
   await page.locator("#player-delete-open").click();
   assert.equal(await page.locator("#player-delete-select-row").isVisible(), false);
   await page.locator("#player-delete-name").fill("A");
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), confirm.click()]);
+  await confirm.click();
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), finalConfirm.click()]);
   await page.locator("#profile-setup-overlay").waitFor({ state: "visible" });
   assert.match(await page.locator("#profile-setup-message").textContent(), /なまえをいれてね/);
   assert.deepEqual(Object.keys(await dump()).filter((key) => key.startsWith("warizan-robot:") || key.startsWith("mq.dolch") || key.startsWith("maique:")), ["maique:vehicle-requests-v1"]);

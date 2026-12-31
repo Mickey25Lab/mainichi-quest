@@ -272,12 +272,16 @@ html.mq-viewport-landscape-pinned body {
 .player-delete-card { max-height:calc(100dvh - 48px); overflow:auto; box-sizing:border-box; }
 .player-delete-card p { white-space:pre-line; margin-bottom:12px; }
 .player-delete-card ul { margin:0 0 12px; padding-left:1.4em; text-align:left; font-size:16px; line-height:1.6; }
-.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font:700 20px/1.2 inherit; }
-.player-delete-card #player-delete-warning { color:#b42318; }
+.player-delete-card select { box-sizing:border-box; width:100%; min-height:48px; margin-bottom:14px; padding:6px 12px; border:2px solid #8eb8d5; border-radius:12px; background:#fff; color:#153954; font-family:inherit; font-size:24px; font-weight:700; line-height:1.2; }
+.player-delete-card input { font-family:inherit; font-size:24px; font-weight:700; line-height:1.2; }
+.player-delete-card button { font-family:inherit; font-size:20px; font-weight:800; line-height:1.2; }
+.player-delete-card #player-delete-warning, .player-delete-card #player-delete-final-warning { color:#b42318; }
+.player-delete-card #player-delete-final p { text-align:center; font-size:20px; line-height:1.6; }
+.player-delete-card #player-delete-final h2 { margin-bottom:18px; line-height:1.4; overflow-wrap:anywhere; }
 .player-delete-card .admin-confirm-actions { margin-top:16px; }
-.profile-card #player-delete-confirm { background:#c92f38; }
-.profile-card #player-delete-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
-.profile-card #player-delete-cancel { background:#60768a; }
+.profile-card #player-delete-confirm, .profile-card #player-delete-final-confirm { background:#c92f38; }
+.profile-card #player-delete-confirm:disabled, .profile-card #player-delete-final-confirm:disabled { background:#d9b3b6; cursor:not-allowed; }
+.profile-card #player-delete-cancel, .profile-card #player-delete-final-cancel { background:#60768a; }
 
 
 /* Parent learning settings */
