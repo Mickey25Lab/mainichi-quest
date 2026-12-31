@@ -2,8 +2,9 @@
 (function () {
   "use strict";
   const PIECES = 60; // 紙吹雪の数
+  const SPARKS = 36; // 新しい姿に集まり、はじける光の数
   const WAIT = 1500; // 絵と文字を待つ時間の上限。届かなくても、画面を先へ進める
-  const CAPSULE_AT = 6600; // カプセルが出る時刻。styles.css の .level-up-capsule-award と同じ
+  const CAPSULE_AT = 10600; // カプセルが出る時刻。styles.css の .level-up-capsule-award と同じ
   const COLORS = ["#ffe066", "#7fe9ff", "#fff", "#ff9ecb"];
 
   // 称号。字の数を styles.css に渡し、長い称号だけ小さくして、前と今の姿の間に収める。
@@ -24,6 +25,12 @@
       return piece;
     }));
 
+    $("level-up-sparks").replaceChildren(...Array.from({ length: SPARKS }, (_, index) => {
+      const spark = document.createElement("i");
+      spark.style.cssText = `--turn:${360 / SPARKS * index + index * 47 % 9}deg;--far:${330 + index * 71 % 9 * 38};--size:${14 + index * 5 % 7 * 5};--wait:${index * 53 % 12 * 70}ms`;
+      return spark;
+    }));
+
     const load = (path) => new Promise((resolve) => {
       if (!path) { resolve(); return; }
       const image = createImage();
@@ -35,6 +42,7 @@
       $("level-up-reason").innerHTML = `<b>${Number(points)}</b>ポイント たまった！`;
       $("level-up-from").textContent = `Level ${previous}`;
       $("level-up-to").textContent = String(current);
+      $("level-up-to").style.setProperty("--letters", String(String(current).length));
       showTitle($("level-up-old-title"), title(previous));
       showTitle($("level-up-new-title"), title(current));
       showBefore(person, previous);

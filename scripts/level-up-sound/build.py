@@ -16,11 +16,11 @@ import mido
 import numpy as np
 
 RATE = 44100
-LENGTH = 6.9
-HUSH = 2.28  # 溜めが止まる
-HIT = 2.5  # 新しい姿が、光の中から出る
-NUMBER = 3.3  # レベルの数字
-TITLE = 3.8  # 称号
+LENGTH = 9.9
+HUSH = 4.28  # 溜めが止まる
+HIT = 4.5  # 新しい姿が、光の中から出る
+TITLE = 5.3  # 称号
+NUMBER = 5.8  # レベルのエンブレム
 SOUNDFONT = "/usr/share/sounds/sf2/FluidR3_GM.sf2"
 # 楽器の番号（General MIDI）
 TIMPANI, TREMOLO, STRINGS, CHOIR = 47, 44, 48, 52
@@ -39,29 +39,29 @@ def play(instrument, at, length, pitches, strength):
 play(TIMPANI, 0, 1, 36, 115)
 play(TAIKO, 0, 1, [36, 43], 110)
 play("drums", 0, 1, 35, 110)
-play(TUBA, 0, .85, 36, 95)
-for at, end, low, chord in [(0, .85, 36, [60, 63, 67]), (.85, 1.6, 41, [60, 65, 68]), (1.6, HUSH, 43, [62, 67, 71])]:
+play(TUBA, 0, 1.7, 36, 95)
+for at, end, low, chord in [(0, 1.7, 36, [60, 63, 67]), (1.7, 2.9, 41, [60, 65, 68]), (2.9, HUSH, 43, [62, 67, 71])]:
     play(TREMOLO, at, end - at, chord + [chord[0] + 12], 100)
     play(TROMBONE, at, end - at, [low, low + 12], 92)
     play(HORN, at, end - at, [low + 12, chord[1]], 100)
-play(TRUMPET, 1.6, HUSH - 1.6, [67, 74], 96)
+play(TRUMPET, 2.9, HUSH - 2.9, [67, 74], 96)
 swells[TREMOLO] = swells[TROMBONE] = swells[HORN] = swells[TRUMPET] = (0, HUSH, 45, 122)
-at, step, count = .3, .2, 0
+at, step, count = .4, .3, 0
 scale = [60, 63, 67, 72, 63, 67, 72, 75, 65, 68, 72, 77, 67, 71, 74, 79]
 while at < HUSH - .03:
     rise = at / HUSH
     play(STRINGS, at, step * .8, scale[count % 16], 60 + int(55 * rise))
     play(TAIKO, at, .3, 38 + count % 3 * 3, 45 + int(75 * rise))
-    if at > 1:
+    if at > 2.6:
         play(TIMPANI, at, .2, 43, 40 + int(75 * rise))
-    at, step, count = at + step, max(.06, step * .93), count + 1
+    at, step, count = at + step, max(.06, step * .94), count + 1
 for index in range(22):  # 小太鼓の連打
-    play("drums", 1.3 + index * .044, .05, 38, 25 + index * 4)
+    play("drums", 3.3 + index * .044, .05, 38, 25 + index * 4)
 
 # 2. はじける。変イ長調、変ロ長調、ハ長調と、画面の3つの動きに合わせて1段ずつのぼる。
-for at, end, root, chord, high in [(HIT, NUMBER - .04, 32, [60, 63, 68], 75), (NUMBER, TITLE - .04, 34, [62, 65, 70], 77), (TITLE, 5.9, 36, [64, 67, 72], 79)]:
-    last = at == TITLE
-    play("drums", at, 2, [35, 49] + ([57] if at != NUMBER else []), 122)
+for at, end, root, chord, high in [(HIT, TITLE - .04, 32, [60, 63, 68], 75), (TITLE, NUMBER - .04, 34, [62, 65, 70], 77), (NUMBER, 8.4, 36, [64, 67, 72], 79)]:
+    last = at == NUMBER
+    play("drums", at, 2, [35, 49] + ([57] if at != TITLE else []), 122)
     play(TIMPANI, at, 1, root + 12, 125)
     play(TAIKO, at, 1, [36, 43], 125)
     play(TUBA, at, end - at, root, 118)
@@ -73,19 +73,19 @@ for at, end, root, chord, high in [(HIT, NUMBER - .04, 32, [60, 63, 68], 75), (N
     if not last:
         play(TRUMPET, at, end - at - .26, [high, high - 12], 120)
 # 旋律のつなぎ「タタ・ターン」
-play(TRUMPET, 3.06, .1, [75, 63], 108)
-play(TRUMPET, 3.18, .1, [75, 63], 114)
-play(TRUMPET, 3.56, .1, [77, 65], 112)
-play(TRUMPET, 3.68, .1, [77, 65], 118)
-play(TRUMPET, TITLE, .42, [79, 67], 122)
-play(TRUMPET, 4.25, .13, [79, 67], 116)
-play(TRUMPET, 4.4, 1.5, [84, 72, 76], 125)
-play("drums", 4.4, 2, [49, 35], 105)
-play(TIMPANI, 4.4, 1, 48, 118)
+play(TRUMPET, 5.06, .1, [75, 63], 108)
+play(TRUMPET, 5.18, .1, [75, 63], 114)
+play(TRUMPET, 5.56, .1, [77, 65], 112)
+play(TRUMPET, 5.68, .1, [77, 65], 118)
+play(TRUMPET, NUMBER, .42, [79, 67], 122)
+play(TRUMPET, 6.25, .13, [79, 67], 116)
+play(TRUMPET, 6.4, 2, [84, 72, 76], 125)
+play("drums", 6.4, 2, [49, 35], 105)
+play(TIMPANI, 6.4, 1, 48, 118)
 play(BELL, HIT, 2, 68, 90)
-play(BELL, TITLE, 2.5, [72, 79], 105)
+play(BELL, NUMBER, 2.5, [72, 79], 105)
 for index, pitch in enumerate([72, 76, 79, 84, 88, 91, 96, 91, 96, 100, 103, 108]):  # きらめき
-    play(GLOCKENSPIEL, 4.4 + index * .07, .6, pitch, 92 - index * 3)
+    play(GLOCKENSPIEL, 6.4 + index * .07, .6, pitch, 92 - index * 3)
 for index, pitch in enumerate([56, 60, 63, 68, 72, 75, 80, 84, 87, 92]):  # はじける時のハープ
     play(HARP, HIT + index * .028, .8, pitch, 100)
 
@@ -134,9 +134,9 @@ def band(sound, low, high):
     return np.fft.irfft(spectrum / (1 + (low / np.maximum(freq, 1)) ** 4) / (1 + (freq / high) ** 4), len(sound))
 
 
-wind = np.where(time < HIT - .03, np.clip((time - .4) / (HIT - .43), 0, 1) ** 3, 0)
+wind = np.where(time < HIT - .03, np.clip((time - 1.6) / (HIT - 1.63), 0, 1) ** 3, 0)
 dry += ((band(noise, 1500, 9000) * wind * .28) + (band(noise, 250, 1200) * wind * .2))[:, None]
-for at, volume in [(HIT, .85), (NUMBER, .4), (TITLE, .7)]:
+for at, volume in [(HIT, .85), (TITLE, .4), (NUMBER, .7)]:
     since = np.maximum(time - at, 0)
     hz = 38 + 70 * np.exp(-since * 9)
     dry += (np.sin(2 * np.pi * np.cumsum(hz) / RATE) * np.exp(-since * 3.2) * (time >= at) * volume * .5)[:, None]
@@ -152,7 +152,7 @@ for side in (0, 1):
     wet[:, side] = np.fft.irfft(np.fft.rfft(dry[:, side], points) * np.fft.rfft(room, points), points)[:len(dry)]
 gate = np.interp(time, [0, HUSH, HUSH + .1, HIT - .005, HIT, LENGTH], [1, 1, .25, .25, 1, 1])
 sound = (dry + wet * .38) * gate[:, None]
-sound *= np.interp(time, [0, 5.9, LENGTH - .02, LENGTH], [1, 1, .0, 0])[:, None]
+sound *= np.interp(time, [0, 8.4, LENGTH - .02, LENGTH], [1, 1, .0, 0])[:, None]
 
 # 5. 頭だけをやわらかく押さえて、いちばん大きい所を -1dB にする。
 sound /= np.percentile(np.abs(sound), 99.9)

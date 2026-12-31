@@ -26,8 +26,9 @@ test.before(async () => {
 test.after(async () => { await browser?.close(); server?.closeAllConnections(); server?.close(); });
 
 // 1つのページを開く。loads は、ページを開いた回数。
-async function openPage(context) {
+async function openPage(context, prepare = null) {
   const page = await context.newPage();
+  if (prepare) await page.addInitScript(prepare);
   page.loads = 0;
   page.errors = [];
   page.on("domcontentloaded", () => { page.loads += 1; });
@@ -41,7 +42,9 @@ async function openTwo(t, { asleep = false } = {}) {
   const context = await browser.newContext({ viewport:{ width:1194, height:834 } });
   t.after(() => context.close());
   if (asleep) await context.addInitScript(() => window.addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
-  const here = await openPage(context);
+  // 同じ乗り物が両方の画面で育つと、決まりどおり片方の分は入らない。くじで重なると数が合わなくなるので、
+  // 一方は並びの前から、もう一方は後ろから乗り物が出るようにする。
+  const here = await openPage(context, () => { const random = Math.random; Math.random = () => random() * 0.3; });
   await here.locator("#profile-setup-name").fill("そら");
   await here.locator("#profile-setup-form button[type=submit]").click();
   await here.locator("#profile-setup-overlay").waitFor({ state:"hidden" });
@@ -58,7 +61,7 @@ async function openTwo(t, { asleep = false } = {}) {
   });
   await here.reload();
   await started(here);
-  const there = await openPage(context);
+  const there = await openPage(context, () => { const random = Math.random; Math.random = () => 0.7 + random() * 0.3; });
   await started(there);
   here.loads = there.loads = 0;
   return { here, there, ...ids };

@@ -4448,21 +4448,27 @@ html.mq-viewport-landscape-pinned body {
 .level-up-reason b { font:800 1.55em/1 "Mique Level Up Number",sans-serif; }
 .level-up-podium { left:calc(var(--u) * 420); top:calc(var(--u) * 605); width:calc(var(--u) * 560); height:calc(var(--u) * 90); box-sizing:border-box; border:calc(var(--u) * 5) solid #63ecff; border-radius:50%; background:#0b61b8; box-shadow:0 0 calc(var(--u) * 60) #35c9f5; }
 .level-up-new-avatar { left:calc(var(--u) * 474); top:calc(var(--u) * 105); width:calc(var(--u) * 452.6); height:calc(var(--u) * 640); filter:drop-shadow(0 0 calc(var(--u) * 24) #7fe9ff); transform-origin:50% 88%; }
-.level-up-old-avatar { left:calc(var(--u) * 23.5); top:calc(var(--u) * 300); width:calc(var(--u) * 283); height:calc(var(--u) * 400); filter:brightness(.55) saturate(.6); transform-origin:50% 88%; }
+.level-up-old-avatar { left:calc(var(--u) * 23.5); top:calc(var(--u) * 300); width:calc(var(--u) * 283); height:calc(var(--u) * 400); --from:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.6); transform-origin:50% 88%; }
 .level-up-stage :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
 .level-up-stage :is(img,canvas)[hidden] { display:none; }
-.level-up-old-label { left:calc(var(--u) * 5); top:calc(var(--u) * 697); width:calc(var(--u) * 320); text-align:center; color:#a9c0e0; white-space:nowrap; }
+.level-up-old-label { left:calc(var(--u) * 5); top:calc(var(--u) * 697); width:calc(var(--u) * 320); text-align:center; color:#d6e6ff; transform-origin:50% 0; --from:translate(calc(var(--u) * 535),calc(var(--u) * 15)) scale(1.5); white-space:nowrap; }
 .level-up-old-label span { display:block; font-size:min(calc(var(--u) * 32),calc(var(--u) * 298) / var(--letters,1)); line-height:1.7; }
 .level-up-old-label #level-up-from { font:800 calc(var(--u) * 48)/1 "Mique Level Up Number",sans-serif; }
 .level-up-arrow { left:calc(var(--u) * 300); top:calc(var(--u) * 420); width:calc(var(--u) * 170); height:calc(var(--u) * 134); overflow:visible; fill:#ffd84a; stroke:#fff6cf; stroke-width:6; stroke-linejoin:round; }
 .level-up-flash { left:calc(var(--u) * 250); top:calc(var(--u) * -25); width:calc(var(--u) * 900); height:calc(var(--u) * 900); border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle,#fff 0 30%,rgba(160,240,255,.75) 45%,transparent 70%); }
-.level-up-number { left:calc(var(--u) * 870); top:calc(var(--u) * 190); width:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; }
-.level-up-number span { display:block; color:#ffe78f; font-size:calc(var(--u) * 62); line-height:1.1; }
-.level-up-number strong { display:block; font-size:calc(var(--u) * 200); font-weight:800; line-height:.95; text-shadow:0 calc(var(--u) * 8) 0 #0a4c9d,0 0 calc(var(--u) * 40) #37c9ff; }
+.level-up-sparks { display:none; left:calc(var(--u) * 700); top:calc(var(--u) * 425); }
+.level-up-sparks i { position:absolute; width:calc(var(--u) * var(--size)); height:calc(var(--u) * var(--size)); margin:calc(var(--u) * var(--size) / -2); background:#fff; clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%); }
+.level-up-sparks i:nth-child(3n) { background:#ffe066; }
+.level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
+/* The emblem holds one or two digits. */
+.level-up-number { left:calc(var(--u) * 925); top:calc(var(--u) * 150); width:calc(var(--u) * 400); height:calc(var(--u) * 327); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; filter:drop-shadow(0 0 calc(var(--u) * 20) rgba(127,233,255,.75)); }
+.level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
+.level-up-number span { top:calc(var(--u) * 78); color:#ffe78f; font-size:calc(var(--u) * 40); }
+.level-up-number strong { top:calc(var(--u) * 106); height:calc(var(--u) * 158); font-size:min(calc(var(--u) * 166),calc(var(--u) * 296) / var(--letters,1)); line-height:calc(var(--u) * 158); font-weight:800; text-shadow:0 calc(var(--u) * 7) 0 #0a3a86,0 0 calc(var(--u) * 24) #7fe9ff; }
 .level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 640) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
 /* The capsule won with the level: opposite the old avatar, with the words beside the new title. */
-.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 1035); top:calc(var(--u) * 470); width:calc(var(--u) * 355); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
+.level-up-stage .level-up-capsule-award { left:calc(var(--u) * 1035); top:calc(var(--u) * 425); width:calc(var(--u) * 355); text-align:center; white-space:pre-line; color:#fff1a1; font-size:calc(var(--u) * 38); line-height:1.25; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-capsule-award[hidden] { display:none!important; }
 .level-up-capsule-award::before { content:""; display:block; width:calc(var(--u) * 240); height:calc(var(--u) * 240); margin:0 auto; background:url("./assets/ui/items/energy-capsule-large.webp") center/contain no-repeat; filter:drop-shadow(0 0 calc(var(--u) * 26) #47d0ff); }
 #level-up-close { left:0; right:0; margin:0 auto; width:max-content; top:calc(var(--u) * 860); height:calc(var(--u) * 92); padding:0 calc(var(--u) * 60); border:calc(var(--u) * 4) solid #fff6cf; border-radius:calc(var(--u) * 60); color:#17305a; background:linear-gradient(#ffeaa4,#ffc13f); font:900 calc(var(--u) * 38)/1 "Mique Level Up Text","Hiragino Maru Gothic ProN",sans-serif; box-shadow:0 calc(var(--u) * 8) 0 #a0690d,0 0 calc(var(--u) * 30) rgba(255,198,79,.55); cursor:pointer; }
@@ -4471,20 +4477,23 @@ html.mq-viewport-landscape-pinned body {
   /* Wait for the pictures and fonts (level-up-celebration.js), so nothing of the change is missed. */
   .level-up-overlay:not(.is-playing) .level-up-stage { opacity:0; pointer-events:none; }
   .is-playing .level-up-rays { animation:level-rays 40s linear infinite; }
-  .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(2.6s + var(--wait)) infinite; }
-  .is-playing .level-up-heading { animation:level-up-turn-in .7s cubic-bezier(.3,1.7,.5,1) 2.5s both; }
-  .is-playing .level-up-heading.level-up-reason { display:block; animation:level-up-pop .7s cubic-bezier(.3,1.6,.5,1) both,level-up-turn-out .22s ease-in 2.28s forwards; }
+  /* 1. Why, and who it was: the old avatar with its name. 2. It steps aside, then the arrow. 3. Light gathers and bursts into the new avatar.
+     4. Its title, then the emblem. 5. Time to enjoy it, the capsule, the button. The music (scripts/level-up-sound/build.py) follows these times. */
+  .is-playing .level-up-heading.level-up-reason { display:block; animation:level-up-pop .7s cubic-bezier(.3,1.6,.5,1) both,level-up-turn-out .22s ease-in 4.28s forwards; }
   .is-playing .level-up-podium { animation:level-up-appear .8s both; }
-  .is-playing .level-up-old-avatar { animation:level-up-leave 4.4s both; }
-  .is-playing .level-up-flash { animation:level-up-flash 1.8s ease-out 1.7s both; }
-  .is-playing .level-up-new-avatar { animation:level-up-arrive 1.5s ease-out 2.5s both; }
-  .is-playing .level-up-number { animation:level-up-pop .9s cubic-bezier(.3,1.7,.5,1) 3.3s both; }
-  .is-playing .level-up-new-title { animation:level-up-pop .8s cubic-bezier(.3,1.5,.5,1) 3.8s both; }
-  .is-playing :is(.level-up-old-label,.level-up-arrow) { animation:level-up-slide .8s ease-out 3.8s both; }
-  /* The change ends at 4.6s. Two seconds later the capsule arrives, and two seconds after that the button. */
-  .is-playing .level-up-capsule-award { animation:level-up-pop .8s cubic-bezier(.3,1.6,.5,1) 6.6s both; }
-  .is-playing #level-up-close { animation:level-up-appear .5s 8.6s both; }
-  .is-playing .level-up-capsule-award[hidden] + #level-up-close { animation-delay:6.6s; }
+  .is-playing :is(.level-up-old-avatar,.level-up-old-label) { animation:level-up-appear .8s both,level-up-aside 1.1s ease-in-out 1.7s both; }
+  .is-playing .level-up-arrow { animation:level-up-slide .6s ease-out 2.9s both; }
+  .is-playing .level-up-sparks { display:block; }
+  .is-playing .level-up-sparks i { animation:level-up-gather .7s ease-in calc(3s + var(--wait)) both,level-up-burst 1.7s cubic-bezier(.1,.7,.3,1) 4.5s forwards; }
+  .is-playing .level-up-flash { animation:level-up-flash 1.8s ease-out 3.7s both; }
+  .is-playing .level-up-heading { animation:level-up-turn-in .7s cubic-bezier(.3,1.7,.5,1) 4.5s both; }
+  .is-playing .level-up-new-avatar { animation:level-up-arrive 1.5s ease-out 4.5s both; }
+  .is-playing .level-up-confetti i { animation:level-up-fall var(--time) linear calc(4.6s + var(--wait)) infinite; }
+  .is-playing .level-up-new-title { animation:level-up-pop .8s cubic-bezier(.3,1.5,.5,1) 5.3s both; }
+  .is-playing .level-up-number { animation:level-up-stamp .8s ease-out 5.8s both; }
+  .is-playing .level-up-capsule-award { animation:level-up-pop .8s cubic-bezier(.3,1.6,.5,1) 10.6s both; }
+  .is-playing #level-up-close { animation:level-up-appear .5s 13.6s both; }
+  .is-playing .level-up-capsule-award[hidden] + #level-up-close { animation-delay:10.6s; }
 }
 @keyframes level-up-pop { from { opacity:0; transform:scale(.3); } 50% { opacity:1; } }
 @keyframes level-up-turn-out { to { opacity:0; transform:perspective(900px) rotateX(90deg); } }
@@ -4492,14 +4501,10 @@ html.mq-viewport-landscape-pinned body {
 @keyframes level-up-appear { from { opacity:0; pointer-events:none; } 99% { pointer-events:none; } }
 @keyframes level-up-slide { from { opacity:0; transform:translateX(calc(var(--u) * -50)); } }
 /* The previous self stands on the podium first, is wrapped in light, and then stays on the left as a memory. */
-@keyframes level-up-leave {
-  0% { opacity:0; transform:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.6); filter:brightness(1) saturate(1); }
-  12%,28% { opacity:1; transform:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.6); filter:brightness(1) saturate(1); }
-  54% { opacity:1; transform:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.64); filter:brightness(5) saturate(.3); }
-  58% { opacity:0; transform:translate(calc(var(--u) * 535.3),calc(var(--u) * 16)) scale(1.64); filter:brightness(5) saturate(.3); }
-  58.1% { opacity:0; transform:none; filter:brightness(.55) saturate(.6); }
-  84% { opacity:0; }
-}
+@keyframes level-up-aside { from { transform:var(--from); } }
+@keyframes level-up-gather { from { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far))) scale(.4); } 70% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * 40)); } }
+@keyframes level-up-burst { from { opacity:1; transform:rotate(var(--turn)) translateX(0) scale(.6); } 60% { opacity:1; } to { opacity:0; transform:rotate(var(--turn)) translateX(calc(var(--u) * var(--far) * 1.25)) rotate(180deg) scale(1.5); } }
+@keyframes level-up-stamp { from { opacity:0; transform:scale(2.6); } 45% { opacity:1; transform:scale(.9); filter:brightness(2.2) drop-shadow(0 0 calc(var(--u) * 50) #fff); } 70% { transform:scale(1.06); } }
 @keyframes level-up-flash { 0% { opacity:0; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.35); } }
 @keyframes level-up-arrive {
   0% { opacity:0; transform:scale(.8); filter:brightness(5) drop-shadow(0 0 calc(var(--u) * 60) #fff); }
@@ -4929,7 +4934,8 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-effect b{color:#ffe76d;font-size:1.35em;line-height:1}
 .collection-item-panel .collection-item-rule{margin-bottom:6px;color:#bfe9ff;line-height:1.62}
 .collection-item-rule span{display:block;margin-bottom:20px;color:#fff;line-height:1.42}
-.collection-item-rule b{display:inline-block;margin-left:.75em;padding:0 .5em;border:3px solid #56dcff;border-radius:99px;background:#0d4c94;line-height:1.35}
+.collection-item-rule .is-next{display:inline-block;width:.62em;height:.86em;margin:0 .6em;vertical-align:-.06em;background:#ffe76d;clip-path:polygon(0 0,100% 50%,0 100%)}
+.collection-item-rule b{display:inline-block;padding:0 .5em;border:3px solid #56dcff;border-radius:99px;background:#0d4c94;line-height:1.35}
 .collection-item-rule span::after{content:"";display:block;width:940px;height:5px;margin:24px auto 0;border-radius:99px;background:linear-gradient(90deg,transparent,#56dcff 22%,#eafcff 50%,#56dcff 78%,transparent);filter:drop-shadow(0 0 5px #56dcff) drop-shadow(0 0 14px #27bbff)}
 .collection-item-panel p:empty{display:none}
 .collection-stage .collection-item-toast{width:max-content;max-width:94%;box-sizing:border-box;padding:30px 48px;font-size:50px;line-height:1.4}
