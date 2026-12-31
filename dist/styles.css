@@ -4449,7 +4449,7 @@ html.mq-viewport-landscape-pinned body {
 .level-up-stage :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; }
 .level-up-stage :is(img,canvas)[hidden] { display:none; }
 .level-up-old-label { left:calc(var(--u) * 5); top:calc(var(--u) * 697); width:calc(var(--u) * 320); text-align:center; color:#a9c0e0; white-space:nowrap; }
-.level-up-old-label span { display:block; font-size:min(calc(var(--u) * 32),calc(var(--u) * 310) / var(--letters,1)); line-height:1.7; }
+.level-up-old-label span { display:block; font-size:min(calc(var(--u) * 32),calc(var(--u) * 298) / var(--letters,1)); line-height:1.7; }
 .level-up-old-label #level-up-from { font:800 calc(var(--u) * 48)/1 "Mique Level Up Number",sans-serif; }
 .level-up-arrow { left:calc(var(--u) * 300); top:calc(var(--u) * 420); width:calc(var(--u) * 170); height:calc(var(--u) * 134); overflow:visible; fill:#ffd84a; stroke:#fff6cf; stroke-width:6; stroke-linejoin:round; }
 .level-up-flash { left:calc(var(--u) * 250); top:calc(var(--u) * -25); width:calc(var(--u) * 900); height:calc(var(--u) * 900); border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle,#fff 0 30%,rgba(160,240,255,.75) 45%,transparent 70%); }
