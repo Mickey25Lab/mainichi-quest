@@ -5,7 +5,7 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 let state=null, timer=0, stepTimer=0, speechDelay=0, speechToken=0;
 function stopSpeech(){speechToken++;clearTimeout(speechDelay);speechDelay=0;window.MQEnglishVoice.stop();}
 function stop(){stopSpeech();clearInterval(timer);clearTimeout(stepTimer);timer=stepTimer=0;}
-function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph"+(["Q","t","y"].includes(ch)?" dt-jost":"");span.textContent=ch;node.append(span);}return node;}
+function glyphs(word){const node=document.createElement("span");for(const ch of word){const span=document.createElement("span");span.className="dt-glyph";span.textContent=ch;node.append(span);}return node;}
 // Expand native ruby into explicit reading + base spans for stable iPad Safari glyph painting.
 function meaningMarkup(markup){
  const aligned=markup.replace(/<\/ruby>の<ruby>/g,'</ruby><ruby>の<rt>　</rt></ruby><ruby>');
@@ -13,24 +13,7 @@ function meaningMarkup(markup){
   '<span class="dt-inline-ruby"><span class="dt-ruby-base">'+base+'</span><span class="dt-ruby-reading">'+reading+'</span></span>') + '</span>';
 }
 
-// Load the actual alphabet stylesheet before asking FontFaceSet for the exact glyphs.
-// The images and Japanese ruby are also prepared offscreen before the meaning phase.
-async function prepareEnglishFonts(vocab){
- try{
-  await window.MQPhonicsWords.alphabetFontsReady;
-  const fonts=document.fonts;
-  if(!fonts)return;
-  const alphabet=vocab.map(item=>item.word+" "+item.word.toLowerCase()).join(" ");
-  await Promise.all([
-   fonts.load('700 60px "Andika"',alphabet),
-   fonts.load('700 26px "Andika"',alphabet),
-   fonts.load('700 56px "Andika"',alphabet),
-   fonts.load('700 60px "Jost"',"Q t y"),
-   fonts.load('700 26px "Jost"',"Q t y")
-  ]);
-  await fonts.ready;
- }catch(error){console.warn("Dolch alphabet font preparation failed",error);}
-}
+// The images and Japanese ruby are prepared offscreen before the meaning phase.
 function prepareMeaning(vocab){
  const images=vocab.map(item=>{
   const image=new Image();
@@ -179,7 +162,7 @@ function start({profileId,onComplete,onQuit,onQuitRequest,onResult,day,record=tr
  // Start speech in the same user gesture that selected the test mode (iPad Safari).
  // leadMs があるときは、端末の音声出力が起きるまで待つ。
  if(leadMs)speechDelay=setTimeout(()=>speakThree({first:true}),leadMs);else speakThree({first:true});
- return prepareEnglishFonts(vocab);
+ return window.MQPhonicsWords.prepareReadingFonts(vocab);
 }
 const screen=document.createElement("section");screen.id="dolch-test-screen";screen.className="screen phonics-intro-screen";screen.setAttribute("aria-label","えいごのことばテスト");
 screen.innerHTML='<div class="dt-stage"><img class="dt-background" id="dolch-test-background" alt=""><div class="phonics-intro-card dt-white"><div id="dolch-test-board" class="dt-grid"></div><div id="dolch-test-summary" class="dt-summary" hidden><div id="dolch-test-confetti" class="dt-confetti" aria-hidden="true"></div><h2 id="dolch-test-title"></h2><div class="dt-rings"><div id="dolch-test-ring-spelling"><b>えいご</b><span id="dolch-test-score-spelling"></span></div><div id="dolch-test-ring-meaning"><b>いみ</b><span id="dolch-test-score-meaning"></span></div></div><div id="dolch-test-goal" class="dt-goal" hidden><div id="dolch-test-stamp-1" class="dt-stamp">1日め</div><div id="dolch-test-stamp-2" class="dt-stamp">2日め</div><p id="dolch-test-goal-text"></p></div><button id="dolch-test-finish" type="button">のりものをそだてる</button></div></div><button class="lesson-close collection-close-icon" id="dolch-test-quit" type="button" aria-label="やめる"><span aria-hidden="true"></span></button><header class="topbar"><div class="progress-badge"><span id="dolch-test-progress">1 / 12</span></div><div class="elapsed-time" id="dolch-test-time">0秒</div></header><div id="dolch-test-word" class="dt-word" hidden></div><button id="dolch-test-replay" type="button" hidden>もういちどきく</button></div>';

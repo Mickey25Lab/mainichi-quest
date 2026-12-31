@@ -293,7 +293,7 @@ function lessonHarness({ storage, recorder }) {
   const window = {
     setTimeout, clearTimeout, addEventListener() {},
     MQPhonicsWords: {
-      alphabetFontsReady: Promise.resolve(), prepareReadingFonts: () => Promise.resolve(), appendSpelledWord() {}, shuffle: (items) => [...items],
+      prepareReadingFonts: () => Promise.resolve(), appendSpelledWord() {}, shuffle: (items) => [...items],
       getBasicVocabulary: vocabulary, getPart2Vocabulary: vocabulary, getPart3Vocabulary: vocabulary
     },
     MQEnglishVoice: {

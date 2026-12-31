@@ -36,14 +36,13 @@ function fixedSequence(seed = 20260105) {
 //   scripts      which of the page's scripts to run (default: the voice, the word list and the test)
 //   random       replaces Math.random inside the page
 //   fonts        "auto" (ready at once) or "manual" (ready when the test calls releaseFonts())
-//   stylesheet   "auto" (the alphabet stylesheet loads at once) or "manual" (loadStylesheets())
 //   pictures     "auto" (decoded at once), "manual" (releasePictures()), "fail" (decoding is refused),
 //                or "legacy" (a browser without decode(): the test fires onload / onerror itself)
 //   store        what is already saved, as { key: text }
-function loadWordPage({ scripts = WORD_SCRIPTS, random = fixedSequence(), fonts = "auto", stylesheet = "auto", pictures = "auto", store = {} } = {}) {
+function loadWordPage({ scripts = WORD_SCRIPTS, random = fixedSequence(), fonts = "auto", pictures = "auto", store = {} } = {}) {
   const all = [], timers = new Map(), storage = new Map(Object.entries(store));
   const spoken = [], fontLoads = [], images = [], warnings = [], listeners = { window:{}, document:{} };
-  const waitingFonts = [], waitingPictures = [], waitingStylesheets = [];
+  const waitingFonts = [], waitingPictures = [];
   const canceled = { count:0 };
   let timerId = 0, now = START_TIME;
 
@@ -65,8 +64,6 @@ function loadWordPage({ scripts = WORD_SCRIPTS, random = fixedSequence(), fonts 
       for (const node of nodes) {
         node.parent = this;
         this.children.push(node);
-        // A stylesheet link starts loading when it joins the page.
-        if (node.tagName === "LINK") { if (stylesheet === "auto") node.fire("load"); else waitingStylesheets.push(node); }
       }
     }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter((node) => node !== this); this.parent = null; }
@@ -219,8 +216,7 @@ function loadWordPage({ scripts = WORD_SCRIPTS, random = fixedSequence(), fonts 
     },
     saved:(key) => storage.has(key) ? JSON.parse(storage.get(key)) : null,
     releaseFonts:() => release(waitingFonts),
-    releasePictures:() => release(waitingPictures),
-    loadStylesheets() { waitingStylesheets.splice(0).forEach((link) => link.fire("load")); return flush(); }
+    releasePictures:() => release(waitingPictures)
   };
 }
 

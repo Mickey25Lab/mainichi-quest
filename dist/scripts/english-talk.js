@@ -208,8 +208,6 @@
   function quit() { if (run) close().onQuit(); }
 
   /* ---- 画面 ---- */
-  // Q・t・y は、学校で習う形に近い字形（Jost）にする。
-  const english = text => text.replace(/[Qty]/g, "<i>$&</i>");
   const icon = name => `<img src="./assets/ui/english-talk/${name}.svg" alt="">`;
   const portrait = a => `<div class="et-art">${face("boy", a.mood)}<b>${icon(a.icon)}</b></div>`;
   const body = (name, html) => { get("english-talk-body").innerHTML = `<div class="et-card et-is-${name}">${html}</div>`; };
@@ -220,12 +218,12 @@
       body("home", `<h1>えいごで おはなし</h1><div class="et-duo">${face("teacher", "happy")}${face("boy", "happy")}</div><button id="english-talk-start" type="button"><span>あいさつ</span>${lesson.map(item => icon(item.icon)).join("")}</button>`);
       get("english-talk-start").addEventListener("click", startLesson);
     } else if (screen === "choose") {
-      body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="et-en">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${english(a.en)}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
+      body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="et-en">${q.en}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${a.en}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
       // カードは、答えを選ぶときだけ反応する。ほかのときは押しても何も起きない。先生の案内の途中で押したら、案内を切って進む。
       all(".et-answer").forEach((button, i) => button.addEventListener("click", () => { if (canPick()) pick(i); }));
     } else if (screen === "talk") body("talk", `<div id="english-talk-duel"></div>`);
     else {
-      body("done", `<h1><span class="et-en">${english(run.praise[1])}</span><span>${run.praise[2]}</span></h1><div class="et-cheer" id="english-talk-cheer"><u></u><img src="${run.friend.src}" alt="">${Array.from({ length:6 }, (_, i) => `<i style="--angle:${i * 36 - 180}deg"></i>`).join("")}</div><div class="et-list">${lesson.map((item, i) => { const a = item.answers[run.picks[i] || 0]; return `<div>${icon(a.icon)}<span><span class="et-en">${english(item.en)}</span><span class="et-en">${english(a.en)}</span></span></div>`; }).join("")}</div>${Array.from({ length:26 }, (_, i) => `<span class="et-confetti" style="left:${(i * 41) % 100}%;background:${["#ff7a62", "#ffc21f", "#3f97e8", "#58c48a"][i % 4]};animation-duration:${3 + (i % 5) * .6}s;animation-delay:-${(i % 7) * .5}s"></span>`).join("")}`);
+      body("done", `<h1><span class="et-en">${run.praise[1]}</span><span>${run.praise[2]}</span></h1><div class="et-cheer" id="english-talk-cheer"><u></u><img src="${run.friend.src}" alt="">${Array.from({ length:6 }, (_, i) => `<i style="--angle:${i * 36 - 180}deg"></i>`).join("")}</div><div class="et-list">${lesson.map((item, i) => { const a = item.answers[run.picks[i] || 0]; return `<div>${icon(a.icon)}<span><span class="et-en">${item.en}</span><span class="et-en">${a.en}</span></span></div>`; }).join("")}</div>${Array.from({ length:26 }, (_, i) => `<span class="et-confetti" style="left:${(i * 41) % 100}%;background:${["#ff7a62", "#ffc21f", "#3f97e8", "#58c48a"][i % 4]};animation-duration:${3 + (i % 5) * .6}s;animation-delay:-${(i % 7) * .5}s"></span>`).join("")}`);
       get("english-talk-cheer").style.setProperty("--foot", run.friend.foot);
     }
     show(null);
@@ -241,9 +239,9 @@
     run.duel = key;
     const long = text => "et-en" + (text.length > 16 ? " is-long" : "");
     const cards = q.answers.length > 1 && (stage === "said" || stage === "all") ? order(q, picked).slice(0, stage === "all" ? undefined : 1) : [];
-    const card = (n, place) => { const x = q.answers[n]; return `<div class="et-option ${stage === "all" && !place ? "is-still" : ""}" data-card="${n}">${portrait(x)}<span><span class="et-en">${english(x.en)}</span><span class="et-ja">${x.ja}</span></span></div>`; };
-    get("english-talk-duel").innerHTML = (blank ? "" : `<div class="et-bubble et-down et-left ${stage === "teacher" ? "is-new" : ""}" data-on="q"><div class="${long(q.en)}">${english(q.en)}</div><div class="et-ja">${q.ja}</div></div>`)
-      + (quiet || cards.length ? "" : `<div class="et-bubble et-down et-right is-new" data-on="a">${stage === "said" ? `<div class="${long(a.en)}">${english(a.en)}</div>` : `<div class="et-question">？</div>`}<div class="et-ja">${a.ja}</div></div>`)
+    const card = (n, place) => { const x = q.answers[n]; return `<div class="et-option ${stage === "all" && !place ? "is-still" : ""}" data-card="${n}">${portrait(x)}<span><span class="et-en">${x.en}</span><span class="et-ja">${x.ja}</span></span></div>`; };
+    get("english-talk-duel").innerHTML = (blank ? "" : `<div class="et-bubble et-down et-left ${stage === "teacher" ? "is-new" : ""}" data-on="q"><div class="${long(q.en)}">${q.en}</div><div class="et-ja">${q.ja}</div></div>`)
+      + (quiet || cards.length ? "" : `<div class="et-bubble et-down et-right is-new" data-on="a">${stage === "said" ? `<div class="${long(a.en)}">${a.en}</div>` : `<div class="et-question">？</div>`}<div class="et-ja">${a.ja}</div></div>`)
       + `<div class="et-who et-left">${face("teacher", "smile")}</div>`
       + (stage === "all" ? "" : `<div class="et-who et-right">${face("boy", quiet ? "smile" : a.mood)}${quiet ? "" : `<b>${icon(a.icon)}</b>`}</div>`)
       + (cards.length ? `<div class="et-options">${cards.map(card).join("")}</div>` : "");
