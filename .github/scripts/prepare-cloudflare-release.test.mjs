@@ -20,8 +20,11 @@ test("semantic numeric versions follow main only; previews never advance the ver
     run("git", ["config", "user.name", "CI"], clone);
     run("git", ["config", "user.email", "ci@example.test"], clone);
     run("git", ["checkout", "-b", "main"], clone);
-    mkdirSync(join(clone, "dist"));
+    mkdirSync(join(clone, "dist/scripts"), { recursive: true });
     writeFileSync(join(clone, "test.txt"), "one");
+    const page = "<title>マイクエ｜毎日クエスト</title><body><p>本文</p></body>";
+    writeFileSync(join(clone, "dist/index.html"), page);
+    writeFileSync(join(clone, "dist/app.js"), "");
     run("git", ["add", "."], clone);
     run("git", ["commit", "-m", "initial"], clone);
     run("git", ["tag", "mq-prod-v0.3.61"], clone);
@@ -35,18 +38,22 @@ test("semantic numeric versions follow main only; previews never advance the ver
       return JSON.parse(readFileSync(join(clone, "dist/release-meta.json"), "utf8"));
     }
     const prod = generate("main", first);
+    const shown = () => readFileSync(join(clone, "dist/index.html"), "utf8");
     assert.equal(prod.version, "0.3.62");
+    assert.equal(shown(), page, "production keeps its title");
     assert.equal(prod.environment, "production");
     assert.equal(prod.commit, first);
     run("git", ["checkout", "-b", "feature/example"], clone);
     writeFileSync(join(clone, "test.txt"), "preview");
-    run("git", ["commit", "-am", "preview only"], clone);
+    run("git", ["commit", "-am", "MQ-1 preview only\n\nPreviewのタブ名: 合体<$&>"], clone);
     const previewSha = run("git", ["rev-parse", "HEAD"], clone);
     const preview = generate("feature/example", previewSha);
     assert.equal(preview.version, "0.3.62");
     assert.equal(preview.environment, "preview");
     assert.equal(preview.commit, previewSha);
     assert.equal(preview.releaseCommit, first);
+    assert.match(shown(), /^<title>合体&lt;\$&amp;&gt;｜マイクエ<\/title><body><p>本文<\/p><script>[^]*"テスト"[^]*<\/script>\n<\/body>$/);
+    run("git", ["checkout", "--", "dist/index.html"], clone);
     run("git", ["checkout", "main"], clone);
     writeFileSync(join(clone, "test.txt"), "third");
     run("git", ["commit", "-am", "second release"], clone);

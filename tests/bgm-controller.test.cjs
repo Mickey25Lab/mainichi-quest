@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadBgm } = require("./bgm-helper.cjs");
+const { plain } = require("./page-lifecycle-helper.cjs");
 
 const root = path.resolve(__dirname, "..");
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
@@ -316,5 +317,114 @@ test("MQ-128: a failed BGM load is retried, while a pending or loaded one is sha
     await page.settle();
     assert.deepEqual(page.playing(), [page.file("heroic")]);
     assert.deepEqual(page.sound.fetched.map((url) => path.basename(url)), [page.file("heroic"), page.file("heroic"), page.file("collection")]);
+  });
+});
+
+// MQ-205: nobody has touched the screen for a while. The music fades for three seconds, and only then stops.
+const idleEntries = { entries:["silenceBackgroundMusicForIdle", "recordIdleBgmInteraction"] };
+const idleFade = (page) => page.gain().gain.changes.filter((change) => change[0] === "ramp" && change[1] === 0);
+
+test("MQ-205: idle music fades out over three seconds before it stops", async () => {
+  await loadBgm(idleEntries, async (page) => {
+    page.get("silenceBackgroundMusicForIdle")();
+    assert.deepEqual(plain(idleFade(page)), [["ramp", 0, page.in(3)]]);
+    // The ramp starts from the level of this moment. Without that mark it would start at the last change, minutes ago, and cut the music at once.
+    const changes = plain(page.gain().gain.changes);
+    assert.deepEqual(changes.at(-2), ["set", page.volume("heroic"), page.in(0)]);
+    page.run(2999);
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    page.run(1);
+    assert.deepEqual(page.playing(), []);
+    // The next touch starts the music again.
+    page.get("recordIdleBgmInteraction")();
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+  });
+});
+
+test("MQ-205: a touch during the idle fade brings the same music back", async () => {
+  await loadBgm(idleEntries, async (page) => {
+    page.get("silenceBackgroundMusicForIdle")();
+    page.run(1500);
+    page.get("recordIdleBgmInteraction")();
+    await page.settle();
+    assert.equal(page.lastFade()[1], page.volume("heroic"));
+    page.run(10000);
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+    assert.equal(page.sources().length, 1, "it never restarted");
+  });
+});
+
+// A question is on screen with its own music, and the last input was five minutes ago.
+const abandonedQuestion = (body) => loadBgm({ entries:[...idleEntries.entries, "checkAllModeIdleTimeout", "recordModeInput"] }, async (page) => {
+  Object.assign(page.get("state"), { phase:"initial", current:{} });
+  await page.show("play-screen");
+  page.run(500);
+  await page.settle();
+  assert.deepEqual(page.playing(), [page.file("game")]);
+  const closed = [];
+  Object.assign(page.context, { endToStart:() => { closed.push(page.playing()); page.get("showScreen")("start-screen"); } });
+  page.get("checkAllModeIdleTimeout")();
+  page.get("lastModeInputAt = Date.now() - 5 * 60 * 1000");
+  page.get("checkAllModeIdleTimeout")();
+  await body(page, closed);
+});
+
+test("MQ-205: an abandoned question fades its own music, and opens TOP in silence", async () => {
+  await abandonedQuestion(async (page, closed) => {
+    page.run(2999);
+    page.get("checkAllModeIdleTimeout")(); // The once-a-second check goes on meanwhile.
+    assert.deepEqual(closed, []);
+    assert.deepEqual(page.playing(), [page.file("game")]);
+    assert.equal(idleFade(page).length, 1);
+    page.run(1);
+    await page.settle();
+    assert.deepEqual(plain(closed), [[]], "TOP opens once, after the music has stopped");
+    page.run(5000);
+    await page.settle();
+    assert.equal(page.sources().length, 2, "the music of TOP does not start");
+    page.get("recordIdleBgmInteraction")();
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
+  });
+});
+
+test("MQ-205: a touch during the fade keeps the child at the question, with its music", async () => {
+  await abandonedQuestion(async (page, closed) => {
+    page.run(2000);
+    page.get("recordIdleBgmInteraction")(); page.get("recordModeInput")();
+    page.run(10000);
+    page.get("checkAllModeIdleTimeout")();
+    await page.settle();
+    assert.deepEqual(closed, []);
+    assert.deepEqual(page.playing(), [page.file("game")]);
+    assert.equal(page.lastFade()[1], page.volume("game"));
+  });
+});
+
+test("MQ-205: nothing lifts the idle fade by itself", async () => {
+  await loadBgm(idleEntries, async (page) => {
+    page.get("silenceBackgroundMusicForIdle")();
+    page.get("setBackgroundMusicDucked")(false);
+    await page.show("collection-screen");
+    assert.equal(page.gain().gain.changes.at(-1)[1], 0);
+    page.run(3000);
+    await page.settle();
+    assert.deepEqual(page.playing(), []);
+  });
+});
+
+test("MQ-205: leaving the app during the idle fade does not bring the music back on return", async () => {
+  await loadBgm(idleEntries, async (page) => {
+    page.get("silenceBackgroundMusicForIdle")();
+    page.run(1000);
+    page.hide();
+    page.run(5000);
+    await page.unhide();
+    page.run(5000);
+    assert.deepEqual(page.playing(), []);
+    page.get("recordIdleBgmInteraction")();
+    await page.settle();
+    assert.deepEqual(page.playing(), [page.file("heroic")]);
   });
 });

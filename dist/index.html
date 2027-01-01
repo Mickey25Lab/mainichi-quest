@@ -809,8 +809,14 @@
       if (finished) return;
       await animate([{transform:pos(0)},{transform:pos(window.innerWidth)}], 1200, "linear");
     }
+    // MQ-206: a developer reloads again and again in QA mode. Skip the vehicle and its waiting time there, and only
+    // there; the pictures and styles are still waited for. Children always see the whole show.
+    const qaMode = (() => {
+      try { return window.MQProfileStorage.createProfileStorage(window.localStorage).getActiveQaState().qaEnabled === true; } catch (_) { return false; }
+    })();
     const start=performance.now();
-    car.src=chosen;
+    if (qaMode) document.getElementById("startup-loader-label").hidden = true;
+    else car.src=chosen;
     const domReady = new Promise((resolve) => document.addEventListener("DOMContentLoaded", resolve, {once:true}));
     // app.js has chosen which collection button to show today by the time the DOM is ready.
     const collectionButtonReady = domReady.then(() => prepare(document.getElementById("top-collection-button-image").src));
@@ -818,12 +824,12 @@
     // slow but working connection still gets a complete first screen.
     const assetsTimedOut = domReady.then(() => new Promise((resolve) => setTimeout(resolve, assetTimeoutMs)));
     const assetsReady=Promise.race([Promise.all([...preloadPaths.map(prepare), collectionButtonReady]), assetsTimedOut]);
-    const motionReady = move().catch((error) => {
+    const motionReady = (qaMode ? Promise.resolve() : move()).catch((error) => {
       console.error("Startup loading animation failed", error);
       // On animation errors, put the vehicle offscreen before hiding the loader.
       car.style.transform = pos(window.innerWidth);
     });
-    const minimumReady = new Promise((resolve) => setTimeout(resolve, Math.max(0, 3000 - (performance.now() - start))));
+    const minimumReady = qaMode ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, Math.max(0, 3000 - (performance.now() - start))));
     // Never reveal the top while the vehicle is still on screen.
     Promise.all([assetsReady, minimumReady, motionReady, window.__startupStylesReady])
       .then(() => { finished = true; if (animation) animation.cancel(); loader.hidden = true; window.dispatchEvent(new Event("mique-startup-finished")); })

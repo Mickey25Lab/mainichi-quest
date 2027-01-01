@@ -13,7 +13,7 @@ const copy = (value) => value === undefined || value === null ? value : JSON.par
 // Their real code always runs; a flag left to a dummy would read as "on".
 const flowCore = [
   "state", "screens", "activeScreenId",
-  "normalCollectionDurationMs", "missionCollectionDurationMs", "questionTimeoutMs", "idleBgmTimeoutMs",
+  "normalCollectionDurationMs", "missionCollectionDurationMs", "activityIdleTimeoutMs", "idleBgmTimeoutMs",
   "qaProgressModeEnabled", "qaDailyBonusScenario", "questBonusClaimedDate",
   "roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "unsavedRound", "noteProgressSaved", "retryUnsavedRound", "capsuleSpendPending", "incubatorPending",
   "timeEnergySelecting", "timeEnergyTimer", "timeEnergyScanRunning", "clearTimeEnergyTimer", "timeEnergyAllocation",

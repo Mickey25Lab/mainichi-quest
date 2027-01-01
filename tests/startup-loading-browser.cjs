@@ -119,3 +119,50 @@ test("an old or cut-off styles.css is fetched once more, and startup never loops
     assert.equal(mark, always ? "" : "1");
   }
 });
+
+test("QA mode opens the top screen without the vehicle; everyone else still sees it", async (t) => {
+  const page = await openRegistered(t);
+  await page.addInitScript(() => window.addEventListener("mique-startup-finished", () => { window.startupFinishedAt = performance.now(); }));
+  const startup = async () => {
+    await page.goto(baseUrl);
+    await opened(page);
+    assert.equal(await page.locator("#top-start-button-image").evaluate((image) => image.complete && image.naturalWidth > 0), true, "the top screen is ready");
+    return page.evaluate(() => ({ time:window.startupFinishedAt, vehicle:document.getElementById("startup-loader-car").hasAttribute("src") }));
+  };
+  const setQa = (qaEnabled) => page.evaluate((enabled) => window.MQProfileStorage.createProfileStorage(localStorage).setActiveQaState(enabled ? { qaEnabled:true } : {}), qaEnabled);
+  const usual = await startup();
+  assert.ok(usual.vehicle && usual.time >= 3000, `the whole show (${usual.time} ms)`);
+  await setQa(true);
+  const qa = await startup();
+  assert.equal(qa.vehicle, false);
+  assert.ok(qa.time < 3000, `no waiting for the show (${qa.time} ms)`);
+  t.diagnostic(`usual ${Math.round(usual.time)} ms, QA ${Math.round(qa.time)} ms`);
+  await setQa(false);
+  assert.equal((await startup()).vehicle, true);
+});
+
+test("a Preview starts as the player テスト, and leaves an existing player alone", async (t) => {
+  const { preparePreviewPage } = await import("../.github/scripts/preview-page.mjs");
+  const dist = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mq-preview-"));
+  fs.copyFileSync(path.join(root, "index.html"), path.join(dist, "index.html"));
+  preparePreviewPage(dist, []);
+  const body = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+  const names = (page) => page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).listProfiles().map((profile) => profile.displayName));
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  for (const [page, expected] of [[await context.newPage(), "テスト"], [await openRegistered(t), "きどう"]]) {
+    await page.route((url) => url.pathname === "/", (route) => route.fulfill({ contentType:"text/html", body }));
+    for (let visit = 0; visit < 2; visit += 1) {
+      await page.goto(baseUrl);
+      await opened(page);
+      assert.equal(await page.locator("#profile-setup-overlay").isHidden(), true);
+      assert.equal(await page.locator("#active-profile-name").innerText(), expected);
+      assert.deepEqual(await names(page), [expected]);
+    }
+  }
+  // The same quests as a player made by hand.
+  const page = await openRegistered(t);
+  await page.goto(baseUrl);
+  const settings = (target) => target.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage); return JSON.stringify(store.getProfileLearningSettings(store.getActiveProfileId())); });
+  assert.equal(await settings(context.pages()[0]), await settings(page));
+});

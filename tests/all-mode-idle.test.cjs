@@ -27,7 +27,7 @@ test("all activity screens share a 5-minute input-based timeout", () => {
   // Every screen other than TOP and mode select times out after exactly five minutes without input.
   idle((runtime) => {
     assert.ok(activityScreens(runtime).length >= 8);
-    assert.equal(runtime.get("questionTimeoutMs"), 5 * minute);
+    assert.equal(runtime.get("activityIdleTimeoutMs"), 5 * minute);
     for (const screenId of [...activityScreens(runtime)]) {
       const before = runtime.timedOut();
       runtime.show("start-screen"); runtime.second();
@@ -99,9 +99,10 @@ test("mode timeout cancels lesson playback and routes to TOP with BGM silent", (
     assert.equal(runtime.get("roundTransaction"), null);
     assert.equal(runtime.get("state").rewardProgress[0].energy, 10, "the unfinished round's rewards are undone");
     assert.deepEqual(runtime.eventNames().filter((name) => /^(save|commit|credit)-/.test(name)), [], "nothing is saved");
-    // …then the app goes to TOP, and only after that the music is silenced.
+    // The music is silenced before anything else, and the app goes to TOP at the end.
     assert.deepEqual(runtime.spies.endToStart.calls, [[]]);
-    assert.deepEqual(runtime.eventNames().slice(-2), ["endToStart", "silenceBackgroundMusicForIdle"]);
+    assert.equal(runtime.eventNames()[0], "silenceBackgroundMusicForIdle");
+    assert.equal(runtime.eventNames().at(-1), "endToStart");
     // The game screen belongs to no lesson, so no lesson is told to quit.
     assert.deepEqual(runtime.eventNames().filter((name) => name.endsWith(".quit")), []);
   });
@@ -111,7 +112,7 @@ test("mode timeout cancels lesson playback and routes to TOP with BGM silent", (
       const names = runtime.eventNames();
       assert.deepEqual(names.filter((name) => name.endsWith(".quit")), [lesson + ".quit"], screenId);
       assert.ok(names.indexOf(lesson + ".quit") < names.indexOf("endToStart"), screenId);
-      assert.deepEqual(names.slice(-2), ["endToStart", "silenceBackgroundMusicForIdle"], screenId);
+      assert.deepEqual([names[0], names.at(-1)], ["silenceBackgroundMusicForIdle", "endToStart"], screenId);
     });
   }
 });

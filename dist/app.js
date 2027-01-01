@@ -288,8 +288,9 @@
   const medalCollectionSlots = Object.freeze([805,615,420,230].flatMap((centerY) =>
     [230,465,700,935,1170].map((x) => Object.freeze({ x, contactY:centerY, size:140, anchorY:.5 }))
   ));
-  const questionTimeoutMs = 5 * 60 * 1000;
-  const idleBgmTimeoutMs = 5 * 60 * 1000;
+  const activityIdleTimeoutMs = 5 * 60 * 1000;
+  const idleBgmTimeoutMs = 2 * 60 * 1000;
+  const idleBgmFadeSeconds = 3;
   const rarityConfig = Object.freeze({
     normal: { label: "ノーマル", stars: "★", weight: 100, fivePlusWeight: 50 },
     special: { label: "スペシャル", stars: "★★", weight: 30, fivePlusWeight: 100 },
@@ -355,7 +356,7 @@
     collection: Array(vehicles.length).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
     recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
-    questionDeadline: 0, questionTimeoutId: null, idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
+    idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
     collectionMode: "browse", rewardCardInputLocked: false, rewardScreenInputLocked: false, phonicsRewardSelectedVehicleIndex: null, phonicsLastRewardVehicleIndex: null, phonicsScanInProgress: false,
     mode: defaultGameModeId, longDivision: null, numberCards: null, multiplication: null, multiplication2x2: null,
@@ -3915,7 +3916,6 @@
       await playPreparedCharacterEntry(prepared, shouldAnimateCharacter);
       if (runId !== state.runId || state.current !== question) return;
       if (onRevealed) onRevealed();
-      startQuestionTimeout();
       state.transitioning = false;
       recordVisualDiagnostic("display-question-transitioning-false", { vehicleIndex: question.vehicleIndex, durationMs: Math.round(performance.now() - displayStartedAt) });
       if (state.phase === "initial" || state.phase === "retry") startBackgroundMusic();
@@ -4394,7 +4394,7 @@
   }
   function completeNumberCardQuestion() {
     if (state.transitioning || !state.current) return;
-    state.transitioning = true; stopQuestionTimeout(); setKeypadDisabled(true); renderNumberCards();
+    state.transitioning = true; setKeypadDisabled(true); renderNumberCards();
     setQuestionCardState("correct");
     recordMathAnswer("o");
     const assistedCorrect = state.phase === "initial" && state.current.hintUsed;
@@ -4934,7 +4934,6 @@
     if (state.transitioning || state.confirmingQuit) return;
     state.confirmingQuit = true;
     pauseGameTimer();
-    stopQuestionTimeout();
     setKeypadDisabled(true);
     $("quit-confirm").hidden = false;
     $("quit-confirm-continue").focus();
@@ -4945,7 +4944,6 @@
     $("quit-confirm").hidden = true;
     setKeypadDisabled(false);
     resumeGameTimer();
-    if (state.current && (state.phase === "initial" || state.phase === "retry") && !state.transitioning) startQuestionTimeout();
     $("quit-button").focus();
   }
   function confirmQuitToModeSelect() {
@@ -4986,7 +4984,6 @@
   }
   function revealAnswer() {
     if (!state.current || state.transitioning) return;
-    stopQuestionTimeout();
     const question = state.current, isReview = question.isReview || state.phase === "retry";
     state.confirmingAnswer = false; $("answer-confirm").hidden = true;
     question.answerRevealed = true; question.resultType = "answer_revealed"; state.transitioning = true;
@@ -5908,7 +5905,7 @@
     state.transitioning = true;
     try {
     if (state.current.answerRevealed) { state.transitioning = false; return; }
-    stopQuestionTimeout(); setKeypadDisabled(true); if (isLongDivisionMode(state.mode)) renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
+    setKeypadDisabled(true); if (isLongDivisionMode(state.mode)) renderLongDivision(); else $("answer-text").textContent = formatAnswer(answer);
     const hintInputTypeMatches = !state.current.hintUsed || Boolean(answer.usedRemainder) === (state.current.remainder !== 0);
     const correct = answer.quotient === state.current.quotient && answer.remainder === state.current.remainder && hintInputTypeMatches;
     const assistedCorrect = correct && state.phase === "initial" && (state.current.hintUsed || state.current.stepCorrectionUsed);
@@ -6364,7 +6361,7 @@
       incubatorRewards = closeRoundUnsaved();
     }
     completeDailyMissionRound(state.mode);
-    state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopQuestionTimeout(); stopTimer();
+    state.transitioning = true; state.phase = "result"; state.finalElapsedMs = getElapsedTime(); stopTimer();
     $("elapsed-time").textContent = formatTime(state.finalElapsedMs); $("result-time").textContent = formatTime(state.finalElapsedMs);
     if (sameChild) recordMathRound();
     const previousBest = getBestTime();
@@ -6471,18 +6468,6 @@
     state.timerPausedAt = 0;
     if (state.startedAt && state.phase !== "start" && state.phase !== "result") startTimer();
   }
-  function startQuestionTimeout() {
-    stopQuestionTimeout();
-    state.questionDeadline = Date.now() + questionTimeoutMs;
-    const runId = state.runId;
-    state.questionTimeoutId = window.setTimeout(() => {
-      if (runId === state.runId) checkQuestionTimeout();
-    }, questionTimeoutMs + 50);
-  }
-  function stopQuestionTimeout() {
-    if (state.questionTimeoutId !== null) { window.clearTimeout(state.questionTimeoutId); state.questionTimeoutId = null; }
-    state.questionDeadline = 0;
-  }
   function clearRetryAutoStartTimer() {
     if (state.retryAutoStartTimer !== null) { window.clearTimeout(state.retryAutoStartTimer); state.retryAutoStartTimer = null; }
   }
@@ -6528,27 +6513,10 @@
     clearIdleGuide();
     if (!state.transitioning && state.current) resetIdleGuideTimer();
   }
-  function checkQuestionTimeout() {
-    if (!state.questionDeadline || Date.now() < state.questionDeadline) return;
-    if ((state.phase !== "initial" && state.phase !== "retry") || state.transitioning || !state.current) return;
-    handleQuestionTimeout();
-  }
-  function handleQuestionTimeout() {
-    stopQuestionTimeout(); saveCollection();
-    silenceBackgroundMusicForIdle();
-    state.preparedNextQuestionVisual = null;
-    state.runId += 1; state.phase = "start"; state.transitioning = false; state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0; state.current = null;
-    state.confirmingAnswer = false; state.quotientInput = ""; state.remainderInput = ""; state.inputMode = "quotient";
-    state.preparedInitialVehicleIndex = null;
-    prepareInitialVehicle();
-    clearRetryAutoStartTimer(); clearIdleGuide(); stopTimer(); stopCollectionTimer(); state.collectionUsed = false; setKeypadDisabled(false);
-    $("answer-confirm").hidden = true; $("quit-confirm").hidden = true; $("time-up").hidden = true;
-    showFixedScreenWhenReady("start-screen");
-  }
   function endToStart({ keepTimeUp = false } = {}) {
     resetCapsuleDialog();
     state.preparedNextQuestionVisual = null;
-    state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
+    state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
     setCollectionPresentationMode("browse");
     window.MQEnglishVoice.stop();
@@ -6572,7 +6540,7 @@
     stopResultTimer();
     resetCapsuleDialog();
     state.preparedNextQuestionVisual = null;
-    state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopQuestionTimeout(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
+    state.runId += 1; state.phase = "start"; clearRetryAutoStartTimer(); clearIdleGuide(); stopTimer(); stopCollectionTimer(); state.startedAt = 0; state.timerPaused = false; state.timerPausedAt = 0; state.pausedTimerMs = 0;
     state.confirmingAnswer = false; state.confirmingQuit = false; state.current = null; state.collectionUsed = false; state.collectionNewVehicleIndexes = new Set(); state.preparedInitialVehicleIndex = null;
     window.MQEnglishVoice.stop();
     prepareInitialVehicle();
@@ -9219,6 +9187,8 @@
   // gain restoration as soon as Web Audio actually becomes running.
   function restoreForegroundBackgroundMusic() {
     if (audioHandoffActive) return;
+    // The app was left during the idle fade. Stop that music before the output is audible again.
+    if (idleBgmSilenced && state.bgmSource) stopBackgroundMusic({ clearDesired: false });
     restoreAudioGainAfterVisibility();
     if (!document.hidden) syncBackgroundMusicForActiveScreen();
   }
@@ -9295,14 +9265,22 @@
   function silenceBackgroundMusicForIdle() {
     if (idleBgmSilenced) return;
     idleBgmSilenced = true;
-    stopBackgroundMusic({ clearDesired: false });
     recordBgmDiagnostic("idle-bgm-silenced");
+    if (!state.bgmSource || audioMutedForBackground) { stopBackgroundMusic({ clearDesired: false }); return; }
+    // MQ-205: music that is cut off startles the listener. Fade it out first.
+    cancelBgmTransitionForLifecycle();
+    rampAudioParam(audioContext(), ensureBgmGain().gain, 0, idleBgmFadeSeconds);
+    state.bgmFadeTimer = window.setTimeout(() => {
+      stopBackgroundMusic({ clearDesired: false });
+      checkAllModeIdleTimeout(); // An activity that waited for the silence closes now.
+    }, idleBgmFadeSeconds * 1000);
   }
   function recordIdleBgmInteraction() {
     lastIdleInteractionAt = Date.now();
     if (!idleBgmSilenced) return;
     idleBgmSilenced = false;
     recordBgmDiagnostic("idle-bgm-resume");
+    if (state.bgmFadeTimer !== null) syncBackgroundMusicForActiveScreen(); // Touched during the fade: swell back.
     if (state.bgmEnabled && isIdleBgmScreen()) primeBackgroundMusicFromGesture(activeBgmGroup());
   }
   function checkIdleBgmTimeout() {
@@ -9481,7 +9459,7 @@
     }, bgmConfig.transitionDurationSeconds * 1000);
   }
   function glideBackgroundMusicVolume(timeConstant = 0.025) {
-    if (!state.bgmGain) return;
+    if (!state.bgmGain || idleBgmSilenced) return; // Never lift the idle fade.
     const ctx = audioContext();
     state.bgmGain.gain.cancelScheduledValues(ctx.currentTime);
     state.bgmGain.gain.setTargetAtTime(backgroundMusicVolume(), ctx.currentTime, timeConstant);
@@ -9517,6 +9495,7 @@
     const normalized = bgmTrack(group) && !(garageEntryBgmBlocked && group === "collection") ? group : null;
     state.desiredBgmGroup = normalized;
     document.documentElement.dataset.bgmDesiredGroup = normalized || "";
+    if (idleBgmSilenced) return; // A timeout also changes the screen. The idle fade goes on; the next touch starts the music.
     if (state.bgmSource && state.bgmGroup === normalized && state.bgmFadeTimer !== null) {
       invalidateBgmFadeTransition();
       const ctx = audioContext();
@@ -9526,7 +9505,7 @@
       return;
     }
     if (state.bgmSource && state.bgmGroup !== normalized) { transitionBackgroundMusic(normalized); return; }
-    if (!normalized || !state.bgmEnabled || idleBgmSilenced) return;
+    if (!normalized || !state.bgmEnabled) return;
     startBackgroundMusic(normalized);
   }
   function syncBackgroundMusicForActiveScreen() {
@@ -10233,7 +10212,10 @@
       lastModeInputAt = Date.now();
       return;
     }
-    if (Date.now() - lastModeInputAt < questionTimeoutMs) return;
+    if (Date.now() - lastModeInputAt < activityIdleTimeoutMs) return;
+    // MQ-205: first the music of this screen fades out, then TOP opens in silence. A touch during the fade keeps the child here.
+    silenceBackgroundMusicForIdle();
+    if (state.bgmFadeTimer !== null) return;
     lastModeInputAt = Date.now();
     // Invalidate in-flight lesson artwork before it can reopen an abandoned mode.
     ++visualRequestId;
@@ -10249,12 +10231,12 @@
     cancelDailyMissionAttempt();
     discardRoundTransaction();
     endToStart();
-    silenceBackgroundMusicForIdle();
   }
   window.setInterval(checkAllModeIdleTimeout, 1000);
   document.addEventListener("pointerdown", recordModeInput, { passive:true });
   document.addEventListener("touchstart", recordModeInput, { passive:true });
   document.addEventListener("keydown", recordModeInput);
+  document.addEventListener("keydown", recordIdleBgmInteraction);
 
   window.addEventListener("resize", () => {
     recordViewportDiagnostic("window.resize");
@@ -10519,7 +10501,6 @@
       resumeAudioAfterVisible("visibilitychange:visible");
       if (!recoverAbnormalPwaZoom("visibilitychange:visible")) schedulePlayStageSize("visibilitychange:visible");
       updateTopCollectionButton();
-      checkQuestionTimeout();
       checkIdleBgmTimeout();
     }
   });
@@ -10532,7 +10513,6 @@
     recordViewportDiagnostic("focus");
     resumeAudioAfterVisible("focus");
     recoverAbnormalPwaZoom("focus");
-    checkQuestionTimeout();
     checkIdleBgmTimeout();
   });
   // WebKit can leave double-tap smart zoom enabled on non-interactive hit targets
