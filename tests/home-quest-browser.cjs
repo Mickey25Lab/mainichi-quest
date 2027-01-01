@@ -51,7 +51,7 @@ async function morning(page, { done, total, stage }) {
     for (let i = 0; i < total; i += 1) state = rules.saveQuest(state, { ...rules.TEMPLATES[i], startDate:before }, before, "q" + i).state;
     for (let i = 0; i < done; i += 1) state = rules.report(state, "q" + i, before, 1).state;
     store.updateHomeQuests(id, () => ({ state }));
-    store.setRewardProgress(Array.from({ length:20 }, (_, index) => index < 3 ? { discovered:true, friendly:true, friendship:5, stage, energy:0, masterMedal:false } : { discovered:false, friendly:false, friendship:0, stage:1, energy:0, masterMedal:false }));
+    store.setRewardProgress(Array.from({ length:20 }, (_, index) => index < 3 && stage ? { discovered:true, friendly:true, friendship:5, stage, energy:0, masterMedal:false } : { discovered:false, friendly:false, friendship:0, stage:1, energy:0, masterMedal:false }));
     store.commitRewardProgressWithPoints(store.getRewardProgress());
     store.setLevelAcknowledged(20); // ポイントの多い合成データなので、レベルアップのお知らせは出さない
   }, { done, total, stage });
@@ -134,6 +134,48 @@ test("朝のごほうび：満タンになったら、進化の演出のあと�
   assert.equal((await saved(page)).progress.slice(0, 3).filter((item) => item.stage === 3).length, 1);
   await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
   await page.waitForTimeout(600); await page.shot("after");
+  assert.deepEqual(page.errors, []);
+});
+
+test("朝のごほうび：車がまだ1台もないときは、パトカーに出会って、なかよしになる", async (t) => {
+  const page = await open(t);
+  await morning(page, { done:3, total:3, stage:0 });
+  await page.waitForTimeout(500); await page.shot("first");
+  const cars = page.locator(".home-quest-gift-car");
+  assert.deepEqual(await cars.locator("strong").allInnerTexts(), ["パトカー"]);
+  await cars.click();
+  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
+  await page.waitForTimeout(1500); await page.shot("friend");
+  const met = (await saved(page)).progress.filter((item) => item.discovered);
+  assert.deepEqual(met.map(({ friendly, friendship, stage }) => [friendly, friendship, stage]), [[true, 5, 2]]);
+  await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
+  assert.deepEqual(page.errors, []);
+});
+
+test("QA：全車種が進化の直前で、ごほうびから進化まで進み、QAを終えると元の記録に戻る", async (t) => {
+  const page = await open(t);
+  const before = await saved(page);
+  const admin = async () => { await page.click("#admin-settings-button"); for (const digit of "3710") await page.click(`[data-admin-pin-digit="${digit}"]`); };
+  await admin(); await page.click("#admin-qa-toggle");
+  await Promise.all([page.waitForEvent("load"), page.click('[data-qa-scenario="home-quest-gift"]')]);
+  await page.locator(".home-quest-gift").waitFor();
+  const preset = (await saved(page)).progress;
+  const kind = (item) => item.fusionEnergy === 300 ? "beast" + item.beastEnergy : item.hatched ? "buddy" + item.fusionEnergy : item.egg ? "egg" + item.energy : item.masterMedal ? "medal" + item.energy : item.friendly ? item.stage + ":" + item.energy : "heart" + item.friendship;
+  assert.ok(preset.every((item) => item.discovered));
+  assert.deepEqual([...new Set(preset.map(kind))].sort(), ["2:29", "3:49", "4:99", "5:199", "beast0", "buddy299", "egg199", "heart4", "medal499"]);
+  await page.waitForTimeout(500); await page.shot("qa");
+  assert.equal(await page.locator(".home-quest-gift-car").count(), 3);
+  await page.locator(".home-quest-gift-car").nth(1).click();
+  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
+  await page.waitForTimeout(1500); await page.shot("qa-evolve");
+  const after = await saved(page);
+  assert.equal(after.progress.filter((item, index) => kind(item) !== kind(preset[index])).length, 1);
+  assert.deepEqual(after.quests, before.quests);
+  await page.locator("#mode-select-screen.active").waitFor({ timeout:60000 });
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await admin();
+  await Promise.all([page.waitForEvent("load"), page.click("#admin-qa-toggle")]);
+  assert.deepEqual(await saved(page), before);
   assert.deepEqual(page.errors, []);
 });
 

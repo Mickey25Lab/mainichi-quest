@@ -928,16 +928,6 @@
       if (!menu.hidden) playLevelUpSample(Number(levelPicker.value));
     });
     menu.append(levelPicker, levelUp);
-    const giftSample = document.createElement("button");
-    giftSample.type = "button";
-    giftSample.textContent = "QA：おうちクエストの朝のごほうび（5こ、＋30）を再生";
-    giftSample.addEventListener("click", () => {
-      if (menu.hidden || homeQuestGiftOpen) return;
-      closeAdminPanel();
-      const items = window.MQHomeQuest.TEMPLATES.slice(0, 5);
-      void openHomeQuestGift({ items, amount:window.MQHomeQuest.DAY_REWARD, days:[{ date:window.MQHomeQuest.previousDate(japanDateKey()) }] }, { sample:true });
-    });
-    menu.append(giftSample);
     const exportVotes = document.createElement("button");
     exportVotes.type = "button";
     exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
@@ -966,6 +956,7 @@
       "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA",
+      "home-quest-gift": "QA：おうちクエストの朝のごほうび（5こ、＋30）→ 全車種が進化の直前",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
@@ -1021,6 +1012,10 @@
           return;
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
+        if (key === "home-quest-gift") {
+          void openHomeQuestGift({ items:window.MQHomeQuest.TEMPLATES.slice(0, 5), amount:window.MQHomeQuest.DAY_REWARD, days:[{ date:window.MQHomeQuest.previousDate(japanDateKey()) }] });
+          return;
+        }
         if (key.startsWith("fusion-lab-")) {
           const today = japanDateKey(), charge = /[0-6]$/.test(key);
           profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
@@ -1265,24 +1260,26 @@
         return collectionDisplayOrder[0];
       }
       const preset = Array.from({ length: vehicles.length }, emptyVehicleProgress);
-      const qaVehicleIndexes = collectionDisplayOrder.slice(0, 20);
+      // Every vehicle is met, and every stage is one step before its next change. A new Beast starts from 0.
+      const friend = { discovered:true, friendship:5, friendly:true }, medal = { ...friend, stage:5, masterMedal:true };
       const progressStates = [
-        null,
-        { discovered: true, friendship: 4, friendly: false, stage: 2, energy: 0, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 2, energy: 23, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 3, energy: 39, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 4, energy: 79, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 5, energy: 179, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 5, energy: 100, masterMedal: true }
+        { discovered:true, friendship:4, friendly:false, stage:2, energy:0, masterMedal:false },
+        { ...friend, stage:2, energy:29, masterMedal:false },
+        { ...friend, stage:3, energy:49, masterMedal:false },
+        { ...friend, stage:4, energy:99, masterMedal:false },
+        { ...friend, stage:5, energy:199, masterMedal:false },
+        { ...medal, energy:499 },
+        { ...medal, egg:true, energy:199 },
+        { ...medal, egg:true, energy:200, hatched:true, fusionEnergy:299 },
+        { ...medal, egg:true, energy:200, hatched:true, fusionEnergy:300, beastEnergy:0 }
       ];
-      qaVehicleIndexes.forEach((vehicleIndex, displayIndex) => {
-        const progress = progressStates[displayIndex % progressStates.length];
-        if (progress) preset[vehicleIndex] = progress;
-      });
+      collectionDisplayOrder.forEach((vehicleIndex, place) => { preset[vehicleIndex] = normalizeVehicleProgress(progressStates[place % progressStates.length]); });
       profileStore.setRewardProgress(preset);
       qaState.presetApplied = true;
+      // The preset already has eggs, so the incubators are open. These scenarios bring their own vehicles.
+      if (!["egg", "hatch", "fusion", "buddy"].includes(qaState.launchScenario)) qaState.incubator = window.MQIncubator.qaScenario("incubator-all").state;
       profileStore.setActiveQaState(qaState);
-      return qaVehicleIndexes[3];
+      return collectionDisplayOrder[1];
     } catch (_) { return null; }
   }
   function loadRecentVehicles() {
@@ -4190,7 +4187,8 @@
   // MQ-71: yesterday's home quests are given on the first START of the day, before mode select.
   let homeQuestGiftOpen = false;
   function homeQuestGiftVehicles(seed) {
-    const met = vehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
+    let met = vehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
+    if (!met.length) met = [collectionDisplayOrder[0]]; // No vehicle yet: the first one (the police car) comes to meet the child.
     const growing = met.filter((index) => !isBeastEnergyFull(vehicleProgress(index)));
     return window.MQHomeQuest.shuffled(growing.length ? growing : met, seed).slice(0, 3).map((index) => {
       const progress = vehicleProgress(index);
@@ -4203,9 +4201,10 @@
     takeSavedProgress();
     beginRoundTransaction();
     roundTransaction.deferEggCheckpoint = true;
-    homeQuestGiftPending = gift;
+    homeQuestGiftPending = qaProgressModeEnabled() ? null : gift; // QA never touches the real home quests.
     const progress = vehicleProgress(vehicleIndex);
     let reward = null, incubatorRewards = [];
+    if (!progress.discovered) reward = commitAcquisition({ vehicleIndex, acquisitionType:"vehicle_discovered", stage:1, source:"home_quest" });
     if (!progress.friendly) {
       progress.friendship = Math.min(5, progress.friendship + gift.amount);
       if (progress.friendship === 5) reward = commitAcquisition({ vehicleIndex, acquisitionType:"friendship_complete", stage:1, source:"home_quest" });
@@ -4219,25 +4218,25 @@
     }
     return { reward, incubatorRewards };
   }
-  async function openHomeQuestGift(gift, { sample = false } = {}) {
+  async function openHomeQuestGift(gift) {
     homeQuestGiftOpen = true;
     const today = japanDateKey(), profileId = profileStore.getActiveProfileId(), runId = state.runId;
     let taken = null, shown = false;
     try {
-      const choices = homeQuestGiftVehicles(today + "|" + profileId);
+      const choices = homeQuestGiftVehicles(qaProgressModeEnabled() ? String(Date.now()) : today + "|" + profileId);
       setBackgroundMusicDucked(true);
       shown = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
-        choose:(index) => { if (sample) return true; if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
+        choose:(index) => { if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
     } catch (error) { console.error("Home quest gift could not be shown", error); }
     finally { setBackgroundMusicDucked(false); homeQuestGiftOpen = false; }
-    if (sample || runId !== state.runId) return;
+    if (runId !== state.runId) return;
     const next = () => playIncubatorAchievements(taken?.incubatorRewards, () => openModeSelect({ gift:false }));
     if (shown && taken?.reward) showReward(taken.reward, false, next); else next();
   }
   function openModeSelect({ gift:askGift = true } = {}) {
     if (!windowStaysOpen() || homeQuestGiftOpen) return;
     const gift = askGift && !qaProgressModeEnabled() && !unsavedRound ? window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) : null;
-    if (gift && state.rewardProgress.some((progress) => progress.discovered)) { void openHomeQuestGift(gift); return; }
+    if (gift) { void openHomeQuestGift(gift); return; }
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     homeQuestScreen.closeList();
     renderModeSelectMission();
