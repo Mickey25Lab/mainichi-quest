@@ -267,7 +267,7 @@ test("MQ-92: leaving the app silences BGM and effects before page timers slow do
   }
 });
 
-test("MQ-205: after five idle minutes the real sound sinks for three seconds, then a touch brings it back", async (t) => {
+test("MQ-205: after two idle minutes the real sound sinks for three seconds, then a touch brings it back", async (t) => {
   const browser = await chromium.launch({ headless: true, ...(browserExecutable ? { executablePath: browserExecutable } : {}), args: ["--autoplay-policy=no-user-gesture-required"] });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1400, height: 1050 } });
@@ -298,7 +298,7 @@ test("MQ-205: after five idle minutes the real sound sinks for three seconds, th
   await page.waitForTimeout(4500); // The opening of the top music has settled.
   const levels = await page.evaluate(async () => {
     const usual = window.testLevel(), seen = [];
-    window.testSkip = 5 * 60 * 1000;
+    window.testSkip = 2 * 60 * 1000;
     const from = performance.now();
     while (!window.testMusicEnded && performance.now() - from < 8000) {
       seen.push([performance.now(), window.testLevel()]);
@@ -313,6 +313,30 @@ test("MQ-205: after five idle minutes the real sound sinks for three seconds, th
   assert.ok(levels.half >= 3 && levels.largestStep < levels.usual * 0.3, "it sinks step by step: " + JSON.stringify(levels));
   assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "");
   t.diagnostic(JSON.stringify(levels));
+  await page.locator("#start-title").click({ position: { x: 20, y: 20 } });
+  await waitForBgmGroup(page, "heroic");
+
+  // A question left alone for five minutes: its music sinks first, then TOP opens in silence.
+  await page.locator("#start-button").click();
+  await page.locator("#mode-select-normal").click();
+  await page.locator("#play-screen.active").waitFor();
+  await waitForBgmGroup(page, "game");
+  await page.waitForTimeout(2500);
+  const question = await page.evaluate(async () => {
+    const usual = window.testLevel(), seen = [];
+    window.testMusicEnded = 0;
+    window.testSkip += 5 * 60 * 1000;
+    const from = performance.now();
+    while (!document.querySelector("#start-screen.active") && performance.now() - from < 8000) {
+      if (!window.testMusicEnded) seen.push(window.testLevel());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return { usual, lastLevel:seen.at(-1), seconds:seen.filter((level) => level < usual * 0.99).length * 0.05, top:Boolean(document.querySelector("#start-screen.active")), endedFirst:window.testMusicEnded > 0 };
+  });
+  t.diagnostic(JSON.stringify(question));
+  assert.ok(question.top && question.endedFirst && question.usual > 0 && question.lastLevel < question.usual * 0.1 && question.seconds > 2, JSON.stringify(question));
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.bgmGroup), "", "TOP stays silent");
   await page.locator("#start-title").click({ position: { x: 20, y: 20 } });
   await waitForBgmGroup(page, "heroic");
 });

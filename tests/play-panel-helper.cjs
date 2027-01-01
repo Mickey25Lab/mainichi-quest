@@ -22,7 +22,7 @@ const playPanelSpies = [
   "playWrongSound", "playSimpleCorrectSound", "progressCollectionForCorrect", "showReward", "showFiveQuestionClearTransition",
   "recordVisualDiagnostic", "visualVehicleSnapshot", "clearIdleGuide", "clearRobotDissolveSparkle", "currentCharacterNeedsExit", "playCurrentCharacterExit",
   "transitionQuestionBackground", "commitQuestionVisuals", "renderVehicleProgressUi", "showScreen", "updateTimeEnergyHourglass", "playPreparedCharacterEntry",
-  "startQuestionTimeout", "stopQuestionTimeout", "startBackgroundMusic", "updateAssistButton", "resumeGameTimer", "pauseGameTimer", "resetIdleGuideTimer", "noteQuestionActivity",
+  "startBackgroundMusic", "updateAssistButton", "resumeGameTimer", "pauseGameTimer", "resetIdleGuideTimer", "noteQuestionActivity",
   "setupLongDivision", "setupNumberCards", "setupCounting", "renderNumberCards", "renderCounting", "renderLongDivision", "playEnergyOrbFlight", "playProgressGainAnimation",
   "preloadRewardVisuals", "playTimeBonusSequence", "flashFullGauge", "showProgressSpeechBubbleForCurrentQuestion", "showTimeBonusFastLabel",
   "renderInput", "inputLongDivisionNumber", "clearLongDivisionInput"
@@ -121,13 +121,11 @@ function loadPlayPanel({ real = [], spies = [], spyResult = () => undefined, glo
       runtime.context.__questions = JSON.stringify(questions);
       runtime.set("state.mode", mode); runtime.set("state.phase", phase); runtime.set("state.initialIndex", index); runtime.set("state.transitioning", true);
       runtime.get("state.questions = JSON.parse(__questions); state.runId += 1; state.missed = []; state.queue = []; state.vehicleChallengeQuestionCount = 0; state.gaugeFlashUntil = 0;");
-      const shownBefore = runtime.spies.startQuestionTimeout.calls.length;
       // displayQuestion shows the question after a promise. A name it uses there that is neither in app.js nor
       // supplied by this helper fails the test as an unhandled rejection that says which name is missing.
       runtime.get(`displayQuestion(state.questions[${index}])`);
       await settle();
-      assert.equal(runtime.spies.startQuestionTimeout.calls.length, shownBefore + 1, "the question was not shown");
-      assert.equal(state("transitioning"), false, "the keypad must be unlocked once the question is shown");
+      assert.equal(state("transitioning"), false, "the question was not shown, or the keypad stayed locked");
     };
     const key = (digit) => {
       const found = document.querySelectorAll(".number-key").find((button) => button.dataset.number === String(digit));
