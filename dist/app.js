@@ -26,6 +26,7 @@
   // docs/master/learning/学習モード.md says what else a new mode needs.
   const parentModeDefinitions = Object.freeze([
     Object.freeze({ id:"numbercards", label:"すうじあつめ", detail:"", button:"number-cards", look:"number-cards", start:"game", play:"numbercards", questions:() => makeNumberCardQuestions(), onFor:"everyone" }),
+    Object.freeze({ id:"countfive", label:"かずかぞえ 5まで", detail:"", button:"count-five", look:"count-five", start:"game", play:"counting", countTo:5, questions:(mode) => makeCountingQuestions(mode.countTo, true), onFor:"new-players" }),
     Object.freeze({ id:"counting1", label:"かずかぞえ1", detail:"", button:"counting-1", look:"counting-1", start:"game", play:"counting", countTo:5, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
     Object.freeze({ id:"counting2", label:"かずかぞえ2", detail:"", button:"counting-2", look:"counting-2", start:"game", play:"counting", countTo:10, questions:(mode) => makeCountingQuestions(mode.countTo), onFor:"everyone" }),
     Object.freeze({ id:"addition1", label:"たし算", detail:"パート1", button:"addition1", look:"multiplication", start:"game", play:"column", horizontal:true, questions:() => makeBasicArithmeticQuestions("addition1"), onFor:"new-players" }),
@@ -3538,7 +3539,16 @@
       hintUsed:false, answerRevealed:false, assistedCorrect:false, resultType:null, isReview:false
     }));
   }
-  function makeCountingQuestions(maxValue = 10) {
+  function makeCountingQuestions(maxValue = 10, introduction = false) {
+    if (introduction) {
+      const steps = ["B", "C", "D", "E", "F"].flatMap(step =>
+        [1,2,3,4,5].map(value => ({ step, value })));
+      steps[0].step = "A";
+      steps.push({step:"G1",value:5}, {step:"G2",value:5});
+      return steps.map(({step,value}) => ({
+        kind:"counting", id:"countfive-"+step+"-"+value, step, value, quotient:value, remainder:0
+      }));
+    }
     let values = [];
     if (maxValue === 5) {
       const baseValues = [...Array.from({ length: 5 }, (_, index) => index + 1), ...Array.from({ length: 5 }, (_, index) => index + 1)];
@@ -3763,6 +3773,7 @@
     state.mode = modePlayOf(mode) ? mode : defaultGameModeId;
     state.longDivision = null;
     state.numberCards = null;
+    if (state.counting?.cancel) clearFive();
     state.counting = null;
     state.multiplication = null;
     state.multiplication2x2 = null;
@@ -3828,7 +3839,7 @@
   function setProgress() {
     const isRetry = state.phase === "retry";
     const number = isRetry ? state.retrySetPosition : state.initialIndex + 1;
-    const total = isRetry ? state.retrySetTotal : isColumn2x2Mode(state.mode) ? state.questions.length : 10;
+    const total = isRetry ? state.retrySetTotal : (isColumn2x2Mode(state.mode) || state.current?.step) ? state.questions.length : 10;
     $("progress-mode").hidden = !isRetry;
     $("progress-badge").classList.toggle("is-retry", isRetry);
     $("progress-count").textContent = `${Math.min(number, total)} / ${total}`;
@@ -3926,6 +3937,7 @@
       // locked. Reflect the unlock immediately, independently of hint rendering.
       if (isNumberCardsMode(state.mode)) renderNumberCards();
       if (isCountingMode(state.mode)) renderCounting();
+      state.counting?.start?.();
       updateAssistButton();
       resumeGameTimer();
       resetIdleGuideTimer();
@@ -4244,7 +4256,256 @@
     if (!state.quotientInput) { $("answer-text").textContent = ""; return; }
     $("answer-text").textContent = state.inputMode === "remainder" ? `${state.quotientInput}…${state.remainderInput || "_"}` : state.quotientInput;
   }
+  // The intro and the three counting passes live inside a question. Only a
+  // completed question reaches judge(), so demonstrations never earn rewards.
+  function setupFive(question) {
+    const model = { step: question.step, picked: 0, pass: 0, busy: false, serial: 0 };
+    state.counting = model;
+    const stage = $("play-stage");
+    const face = $("counting-dots");
+    const pad = document.createElement("div");
+    pad.id = "five-pad";
+    $("keypad").append(pad);
+    $("counting-keypad-grid").hidden = true;
+    stage.classList.add("five-mode");
+    const words = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう", "じゅう"];
+    const values = [1, 2, 3, 4, 5];
+    const value = question.value;
+    const run = state.runId;
+    const synth = window.speechSynthesis;
+    const active = () => state.runId === run && state.counting === model && state.current === question && !state.confirmingQuit;
+    function cancel() {
+      model.serial++;
+      if (model.speaking) synth?.cancel();
+      model.speaking = false;
+    }
+    function later(ms, action) {
+      const serial = model.serial;
+      window.setTimeout(() => { if (active() && serial === model.serial) action(); }, ms);
+    }
+    function speak(text, after, beat = false) {
+      cancel();
+      const serial = model.serial;
+      let done = false;
+      const finish = () => {
+        if (done || !active() || model.serial !== serial) return;
+        done = true;
+        if (model.speaking) synth?.cancel();
+        model.speaking = false;
+        after?.();
+      };
+      if (synth && window.SpeechSynthesisUtterance) {
+        const voice = new window.SpeechSynthesisUtterance(text);
+        voice.lang = "ja-JP";
+        voice.rate = beat ? 1.1 : .88;
+        voice.onend = () => {
+          if (serial !== model.serial) return;
+          model.speaking = false;
+          if (!beat) finish();
+        };
+        model.speaking = true;
+        synth.speak(voice);
+      }
+      later(beat ? 700 : Math.max(1200, text.length * 260), finish);
+    }
+    function button(label, action, allowDuringDemo = false) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "number-card";
+      item.textContent = label;
+      item.addEventListener("click", () => {
+        if (!active() || state.transitioning || (model.busy && !allowDuringDemo)) return;
+        noteQuestionActivity();
+        action(item);
+      });
+      return item;
+    }
+    function car() {
+      const image = document.createElement("img");
+      image.src = vehicleArtworkPath(value - 1);
+      image.alt = "のりもの";
+      return image;
+    }
+    function complete() {
+      cancel();
+      model.busy = true;
+      judge({ quotient:value, remainder:0, usedRemainder:false });
+    }
+    function choose(item, number) {
+      const gather = model.step.startsWith("G");
+      if (number !== (gather ? model.picked + 1 : value)) {
+        cancel();
+        model.busy = true;
+        question.hadWrong = true;
+        question.resultType = "self_wrong";
+        recordMathAnswer("x", String(number));
+        item.classList.add("is-wrong");
+        playWrongSound();
+        later(260, () => {
+          item.classList.remove("is-wrong");
+          speak("もういっかい", () => { model.busy = false; });
+        });
+        return;
+      }
+      if (!gather) return complete();
+      model.busy = true;
+      model.picked++;
+      item.disabled = true;
+      item.classList.remove("is-hinted");
+      item.classList.add("is-correct");
+      playNumberCardCorrectSound();
+      speak(words[number], () => {
+        if (number === 5) complete();
+        else model.busy = false;
+      });
+    }
+    function countPass() {
+      const pass = model.pass;
+      const cars = Array.from({length:value}, () => {
+        const tile = button("", item => {
+          if (!pass || item.disabled) return;
+          cancel();
+          item.disabled = true;
+          item.classList.add("is-last-correct");
+          model.picked++;
+          const last = model.picked === value;
+          if (pass === 1) {
+            model.busy = true;
+            speak(words[model.picked], () => {
+              if (last) advancePass();
+              else model.busy = false;
+            });
+          } else if (last) {
+            model.busy = true;
+            face.textContent = "できたね！";
+            speak("できたね！", complete);
+          }
+        });
+        tile.append(car());
+        tile.disabled = !pass;
+        return tile;
+      });
+      pad.replaceChildren(...cars);
+      function advancePass() {
+        face.textContent = "◯";
+        later(600, () => { model.pass++; model.picked = 0; render(); });
+      }
+      function demo(index) {
+        if (index === value) return advancePass();
+        cars[index].classList.add("pointing");
+        speak(words[index+1], () => later(220, () => {
+          cars[index].classList.remove("pointing");
+          demo(index+1);
+        }));
+      }
+      if (!pass) {
+        model.busy = true;
+        speak("かぞえて みよう", () => demo(0));
+      } else {
+        const prompt = pass === 1 ? "ひとつずつおしてね" : "おしながらかぞえてね";
+        speak(prompt);
+      }
+    }
+    function render() {
+      cancel();
+      model.busy = false;
+      const step = model.step;
+      stage.dataset.five = step;
+      pad.replaceChildren();
+      face.replaceChildren();
+      if (step === "A") {
+        model.busy = true;
+        const strip = document.createElement("div");
+        strip.id = "five-strip";
+        const digits = Array.from({length:10}, (_, i) => {
+          const digit = document.createElement("span");
+          digit.textContent = String(i+1);
+          strip.append(digit);
+          return digit;
+        });
+        stage.append(strip);
+        const prompts = ["かずをかぞえるね", "もういっかい", "いっしょにかぞえよう"];
+        function round(index) {
+          if (index === 3) {
+            strip.remove();
+            model.step = "B";
+            render();
+            return;
+          }
+          strip.dataset.round = "●".repeat(index+1) + "○".repeat(2-index);
+          function tick(i) {
+            if (i) digits[i-1].classList.remove("reading");
+            if (i === 10) return round(index+1);
+            digits[i].classList.add("reading");
+            speak(words[i+1], () => tick(i+1), true);
+          }
+          speak(prompts[index], () => tick(0));
+        }
+        round(0);
+        return;
+      }
+      const prompts = {
+        B:words[value]+"は？", C:["かぞえて みよう","ひとつずつおしてね","おしながらかぞえてね"][model.pass],
+        D:"これはなに？", E:words[value]+"はどれ？", F:"くるまとおなじかずはどれ？",
+        G1:"いちからじゅんばんに、おしてね", G2:"いちからじゅんばんに、おしてね"
+      };
+      if (step === "C") countPass();
+      else if (step === "D") {
+        face.textContent = String(value);
+        pad.append(button("できた！", () => { model.busy = true; speak(words[value], complete); }));
+      } else {
+        let options = values;
+        if (step === "E") {
+          face.textContent = String(value);
+          options = [value, ...shuffle(values.filter(x => x !== value)).slice(0,2)].sort((a,b) => a-b);
+        }
+        if (step === "F") for (let i=0; i<value; i++) face.append(car());
+        if (step === "G2") {
+          options = shuffle(values);
+          if (options.every((x,i) => x === i+1)) options.reverse();
+        }
+        for (const x of options) {
+          const card = button(step === "E" ? "" : String(x), item => choose(item,x));
+          card.dataset.fiveValue = String(x);
+          if (step === "E") for (let i=0; i<x; i++) card.append(car());
+          pad.append(card);
+        }
+      }
+      if (step !== "D" && !(step === "C" && model.pass === 2)) {
+        const replay = button("🔊 もういっかい", () => {
+          if (step === "C" && !model.pass) render();
+          else speak(prompts[step]);
+        }, step === "C" && !model.pass);
+        replay.className = "five-replay";
+        face.append(replay);
+      }
+      if (step === "B" && value === 1) speak("すうじをおしてね！", () => speak(prompts.B));
+      else if (step !== "C" && (step !== "F" || value === 1)) speak(prompts[step]);
+    }
+    model.target = () => {
+      if (model.busy) return null;
+      if (model.step === "C" || model.step === "D") return pad.querySelector("button:not(:disabled)");
+      const next = model.step.startsWith("G") ? model.picked + 1 : value;
+      return pad.querySelector('[data-five-value="' + next + '"]');
+    };
+    model.cancel = cancel;
+    model.resume = () => {
+      model.picked = 0;
+      render();
+    };
+    model.start = render;
+  }
+  function clearFive() {
+    if (!state.counting?.cancel) return;
+    state.counting.cancel();
+    $("five-pad")?.remove();
+    $("five-strip")?.remove();
+    $("play-stage").classList.remove("five-mode");
+    delete $("play-stage").dataset.five;
+  }
   function setupCounting(question) {
+    if (state.counting?.cancel) clearFive();
+    if (question.kind === "counting" && question.step) return setupFive(question);
     $("counting-panel").hidden = false;
     state.counting = { hinted: false };
     $("counting-dots").replaceChildren(...Array.from({ length: question.value }, () => {
@@ -4866,6 +5127,14 @@
   }
   function useHint() {
     if (state.transitioning || !state.current) return;
+    if (state.counting?.target) {
+      const target = state.counting.target();
+      if (target) {
+        target.classList.add("is-hinted");
+        state.current.hintUsed = true;
+      }
+      return;
+    }
     if (isCountingMode(state.mode)) {
       state.current.hintUsed = true;
       state.counting.hinted = true;
@@ -4933,6 +5202,7 @@
   function openQuitConfirmation() {
     if (state.transitioning || state.confirmingQuit) return;
     state.confirmingQuit = true;
+    state.counting?.cancel?.();
     pauseGameTimer();
     setKeypadDisabled(true);
     $("quit-confirm").hidden = false;
@@ -4942,6 +5212,7 @@
     if (!state.confirmingQuit) return;
     state.confirmingQuit = false;
     $("quit-confirm").hidden = true;
+    state.counting?.resume?.();
     setKeypadDisabled(false);
     resumeGameTimer();
     $("quit-button").focus();
@@ -4950,6 +5221,7 @@
     if (!state.confirmingQuit) return;
     state.confirmingQuit = false;
     $("quit-confirm").hidden = true;
+    state.counting?.cancel?.();
     recordMathQuit();
     endToModeSelect();
   }
@@ -5857,6 +6129,7 @@
   const mathOperators = { addition:"+", subtraction:"-", "basic-subtraction":"-", multiplication:"*", multiplication2x2:"*" };
   function mathProblemText(question) {
     if (question.kind === "numbercards") return `1~${question.range}`;
+    if (question.kind === "counting" && question.step) return (question.step === "A" ? "B" : question.step) + ":" + question.value;
     if (question.kind === "counting") return String(question.value);
     if (mathOperators[question.kind]) return `${question.multiplicand}${mathOperators[question.kind]}${question.multiplier}`;
     return `${question.dividend}/${question.divisor}`;
@@ -6489,7 +6762,7 @@
     state.idleGuideTimer = null;
     if (!state.current || state.transitioning || state.confirmingAnswer || !$("play-screen").classList.contains("active")) return;
     const stage = $("play-stage");
-    const target = isNumberCardsMode(state.mode)
+    const target = state.counting?.target ? state.counting.target() : isNumberCardsMode(state.mode)
       ? $("number-card-grid").querySelector(`.number-card[data-number="${state.numberCards?.nextNumber}"]`)
       : isCountingMode(state.mode)
         ? $("counting-keypad-grid").querySelector(`.counting-key[data-counting-number="${state.current?.value}"]`)

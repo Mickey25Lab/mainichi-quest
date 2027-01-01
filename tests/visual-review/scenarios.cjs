@@ -18,6 +18,31 @@ async function start(page, url) {
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCapsulePowerUpShownJst?.("2026-12-31"));
 }
 module.exports = [
+  {id:"count-five", video:true, async run({page,url,snap}) {
+    await page.route("**/app.js", async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/\}\)\(\);\s*$/, "window.reviewFive={state,setupCounting};})();");
+      await route.fulfill({response,body});
+    });
+    await start(page,url);
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-count-five").click();
+    await page.locator("#five-strip .reading").first().waitFor({timeout:30000});
+    await snap("count-five-listen");
+    await page.waitForFunction(() => document.querySelector("#play-stage").dataset.five === "B",null,{timeout:40000});
+    await snap("count-five-numbers");
+    for (const step of ["C","D","E","F","G1","G2"]) {
+      await page.evaluate(step => {
+        const {state,setupCounting} = window.reviewFive;
+        state.current = state.questions.find(q => q.step === step && q.value === 5);
+        setupCounting(state.current);
+        state.counting.start();
+      },step);
+      if (step === "C") await page.locator("#five-pad .pointing").first().waitFor();
+      await page.locator("#five-pad img, #counting-dots img").evaluateAll(images => Promise.all(images.map(img=>img.decode())));
+      await snap("count-five-"+step.toLowerCase());
+    }
+  }},
   // お友達のお知らせ（MQ-132）。ロゴと同じ中央にあり、アバターにも「あと○ポイント」の吹き出しにも重ならず、名前が全部見えること。
   {id:"friend-news", async run({page,url,snap}) {
     await start(page,url);

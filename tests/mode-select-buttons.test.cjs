@@ -17,6 +17,7 @@ const { createPlayerDelete } = require("../dist/scripts/player-delete.js");
 // The opening tags exactly as they were hand-written in index.html before MQ-147.
 const frozenButtonTags = [
   '<button class="mode-select-choice mode-select-number-cards" id="mode-select-number-cards" type="button" data-mode="numbercards">',
+  '<button class="mode-select-choice mode-select-count-five" id="mode-select-count-five" type="button" data-mode="countfive">',
   '<button class="mode-select-choice mode-select-counting-1" id="mode-select-counting-1" type="button" data-mode="counting1">',
   '<button class="mode-select-choice mode-select-counting-2" id="mode-select-counting-2" type="button" data-mode="counting2">',
   '<button class="mode-select-choice mode-select-multiplication" id="mode-select-addition1" type="button" data-mode="addition1">',
@@ -47,7 +48,7 @@ const frozenInner = '<span class="mode-select-name"></span><span class="mode-sel
 
 test("the table makes one button per mode, with unique ids", () => {
   const { definitions, buttons } = loadModeSelect();
-  assert.equal(definitions.length, 26);
+  assert.equal(definitions.length, 27);
   assert.equal(buttons.length, definitions.length);
   assert.deepEqual(buttons.map((button) => button.mode), definitions.map((mode) => mode.id));
   assert.equal(new Set(buttons.map((button) => button.id)).size, buttons.length, "button ids must be unique");
@@ -102,7 +103,7 @@ test("every mode starts through a launcher named in the table", () => {
   }
   const starts = Object.fromEntries(definitions.map((mode) => [mode.id, mode.phonicsLesson ? `${mode.start}:${mode.phonicsLesson}` : mode.start]));
   assert.deepEqual(starts, {
-    numbercards:"game", counting1:"game", counting2:"game", addition1:"game", addition2:"game", subtraction1:"game", subtraction2:"game", subtraction:"game",
+    numbercards:"game", countfive:"game", counting1:"game", counting2:"game", addition1:"game", addition2:"game", subtraction1:"game", subtraction2:"game", subtraction:"game",
     multiplication:"game", multiplication2x2:"game", "multiplication2x2-unguided":"game", "multiplication2x2-zero":"game", multiplication3x2:"game", normal:"game", longdivision:"game",
     "phonics-part-1":"phonics-video:part-1", "phonics-part-2":"phonics-video:part-2", "phonics-part-3":"phonics-video:part-3", "phonics-part-4":"phonics-video:part-4", "phonics-part-5":"phonics-video:part-5", "phonics-review":"phonics-video:review",
     "phonics-words":"phonics-words", "dolch-basic":"word-lesson", "dolch-part2":"word-lesson", "dolch-part3":"word-lesson", "english-talk-part1":"english-talk"
@@ -114,11 +115,11 @@ test("every mode starts through a launcher named in the table", () => {
 const frozenKinds = {
   column:["multiplication", "subtraction", "addition1", "addition2", "subtraction1", "subtraction2"],
   column2x2:["multiplication3x2", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero"],
-  counting:["counting1", "counting2"],
+  counting:["countfive", "counting1", "counting2"],
   longDivision:["longdivision"],
   numberCards:["numbercards"],
-  countToFive:["counting1"],
-  numberPick:["numbercards", "counting1", "counting2"],
+  countToFive:["countfive", "counting1"],
+  numberPick:["countfive", "numbercards", "counting1", "counting2"],
   calculation:["addition1", "addition2", "subtraction1", "subtraction2", "subtraction", "normal", "longdivision", "multiplication", "multiplication2x2", "multiplication2x2-unguided", "multiplication2x2-zero", "multiplication3x2"],
   horizontal:["addition1", "addition2", "subtraction1", "subtraction2"]
 };
@@ -144,7 +145,7 @@ test("every game mode has a play kind, and only game modes have one", () => {
     assert.equal(mode.start === "word-lesson", Boolean(mode.wordLessonPart), `${mode.id}: wordLessonPart`);
   }
   assert.deepEqual(Object.fromEntries(definitions.filter((mode) => mode.play).map((mode) => [mode.id, mode.play])), {
-    numbercards:"numbercards", counting1:"counting", counting2:"counting", addition1:"column", addition2:"column", subtraction1:"column", subtraction2:"column", subtraction:"column",
+    numbercards:"numbercards", countfive:"counting", counting1:"counting", counting2:"counting", addition1:"column", addition2:"column", subtraction1:"column", subtraction2:"column", subtraction:"column",
     multiplication:"column", multiplication2x2:"column2x2", "multiplication2x2-unguided":"column2x2", "multiplication2x2-zero":"column2x2", multiplication3x2:"column2x2", normal:"division", longdivision:"longdivision"
   });
 });
@@ -163,7 +164,7 @@ test("a round of each game mode takes its questions from that mode's maker", () 
   const { definitions } = loadModeSelect();
   const sources = Object.fromEntries(definitions.filter((mode) => mode.start === "game").map((mode) => [mode.id, questionSourceOf(mode.id)]));
   assert.deepEqual(sources, {
-    numbercards:["makeNumberCardQuestions"], counting1:["makeCountingQuestions", 5], counting2:["makeCountingQuestions", 10],
+    numbercards:["makeNumberCardQuestions"], countfive:["makeCountingQuestions", 5, true], counting1:["makeCountingQuestions", 5], counting2:["makeCountingQuestions", 10],
     addition1:["makeBasicArithmeticQuestions", "addition1"], addition2:["makeBasicArithmeticQuestions", "addition2"],
     subtraction1:["makeBasicArithmeticQuestions", "subtraction1"], subtraction2:["makeBasicArithmeticQuestions", "subtraction2"],
     subtraction:["makeSubtractionQuestions"], multiplication:["makeMultiplicationQuestions"],
@@ -383,7 +384,7 @@ test("energy levels saved before MQ-39 are kept but change nothing", async () =>
 
 test("a mode added to the table works from its button to the day's bonus", async () => {
   const games = loadModeSelect().definitions.filter((mode) => mode.start === "game");
-  const reviewsNothing = ["numbercards", "counting1", "counting2"];
+  const reviewsNothing = ["countfive", "numbercards", "counting1", "counting2"];
   for (const { id:model, label, detail } of games) {
     const known = await playDay(model);
     // What one round does, so that the comparison below is not between two rounds in which nothing happened.
