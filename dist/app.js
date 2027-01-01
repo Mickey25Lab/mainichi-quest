@@ -2457,6 +2457,8 @@
       const paths = [vehicleArtworkPath(vehicle.index)];
       if (progress.discovered && progress.stage >= 3) paths.push(robotArtworkPath(vehicle.index));
       if (progress.discovered) paths.push(answerArtworkPath(vehicle.index, formStage));
+      // The super-robot list mirrors two of its four places. For most vehicles this is the same picture.
+      if (progress.discovered && progress.stage >= 4) paths.push(flippedArtworkPath((progress.stage >= 5 ? equippedSuperRobotArtworkPath : superRobotArtworkPath)(vehicle.index), vehicle.index));
       if (progress.masterMedal) paths.push(
         resultArtworkPath(vehicle.index, formStage, true),
         masterMedalArtworkPath(vehicle.index),
