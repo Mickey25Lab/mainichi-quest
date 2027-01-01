@@ -4088,13 +4088,13 @@ html.mq-viewport-landscape-pinned body {
 .level-up-sparks i:nth-child(3n) { background:#ffe066; }
 .level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
 /* The emblem stands close to the new avatar and holds one or two digits. */
-.level-up-number { left:calc(var(--u) * 885); top:calc(var(--u) * 190); width:calc(var(--u) * 330); height:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
+.level-up-number { left:calc(var(--u) * 890); top:calc(var(--u) * 191); width:calc(var(--u) * 380); height:calc(var(--u) * 279.5); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
 /* The glow and the flash are layers of their own: a filter on the emblem could leave the words washed out. */
 .level-up-number::before { content:""; position:absolute; z-index:-1; inset:-16%; background:radial-gradient(closest-side,rgba(127,233,255,.6) 35%,rgba(127,233,255,.18) 70%,transparent); }
 .level-up-number::after { content:""; position:absolute; inset:-16%; opacity:0; background:radial-gradient(closest-side,#fff 40%,transparent); }
 .level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
-.level-up-number span { top:calc(var(--u) * 61); color:#ffe94f; font-size:calc(var(--u) * 38); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
-.level-up-number strong { top:calc(var(--u) * 87); height:calc(var(--u) * 130); font-size:min(calc(var(--u) * 137),calc(var(--u) * 244) / var(--letters,1)); line-height:calc(var(--u) * 130); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
+.level-up-number span { top:calc(var(--u) * 64); color:#ffe94f; font-size:calc(var(--u) * 40); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
+.level-up-number strong { top:calc(var(--u) * 94); height:calc(var(--u) * 133); font-size:min(calc(var(--u) * 140),calc(var(--u) * 249) / var(--letters,1)); line-height:calc(var(--u) * 133); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
 .level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 610) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
 /* The capsule won with the level: well to the right of the emblem, so that its words stay clear of the new title. */
