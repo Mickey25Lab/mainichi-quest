@@ -53,6 +53,10 @@ python scripts/phonics-segments/serve_review.py
 
 表示された`http://127.0.0.1:4180/review/phonics-segments/abc-phonics-chant-az-tora-teacher/review.html`を開く。
 
+## オンライン調整（MQ-159）
+専用ブランチ MQ-159-phonics-review-preview の Cloudflare Preview の /phonics-review/ で開く。本番には配置しない。Google Drive の元動画を権限のある利用者が取得し、画面のファイル選択から読み込む。動画はブラウザ内で扱い、Gitや公開サーバーへアップロードしない。Drive共有権限も変更しない。初期値は同じ設定JSONから生成する。波形はブラウザの音声デコードが対応する場合のみ表示する。保存はブラウザ内およびJSON出力であり、他の端末へ自動同期しない。
+この調整ツールの変更はアプリの再生時間・報酬・保存データを変更しない。
+
 ## 調整手順
 
 1. 左側の区間一覧から確認対象を選ぶ。
