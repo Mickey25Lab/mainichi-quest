@@ -45,15 +45,16 @@
 [data-count="2"] .friend-news-name { font-size:46px; line-height:64px; }
 [data-count="3"] .friend-news-person:last-child { grid-column:1/3; justify-self:center; }
 /* 前や続きがあるとき：右上に上向き、右下に下向きの矢印（合体研究所の博士のせりふと同じ形）。枠の端からの距離は、上下で同じ（Kimi決定）。
-   上半分を押すと前、下半分を押すと続き。矢印のない側は反応しない（Kimi決定）。
+   反応するのは矢印のまわりだけ（Kimi決定）。名前を押して、ページが替わらないようにする。指で押しやすいよう、枠の外側へ広げる。
    押したときにブラウザが帯を暗くする効果は、明滅に見えるので消す。 */
 .friend-news button { position:absolute; margin:0; padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .friend-news button[hidden] { display:none; }
-.friend-news .friend-news-previous { inset:0 0 50%; }
-.friend-news .friend-news-next { inset:50% 0 0; }
-:is(.friend-news-previous,.friend-news-next)::after { content:""; position:absolute; right:23px; border:solid transparent; animation:friend-news-next .5s infinite alternate; }
-.friend-news-previous::after { top:30px; border-width:0 15px 22px; border-bottom-color:#ff7a00; animation-name:friend-news-previous; }
-.friend-news-next::after { bottom:30px; border-width:22px 15px 0; border-top-color:#ff7a00; }
+.friend-news :is(.friend-news-previous,.friend-news-next) { right:-30px; width:104px; height:124px; }
+.friend-news .friend-news-previous { top:-16px; }
+.friend-news .friend-news-next { bottom:-16px; }
+:is(.friend-news-previous,.friend-news-next)::after { content:""; position:absolute; right:53px; border:solid transparent; animation:friend-news-next .5s infinite alternate; }
+.friend-news-previous::after { top:46px; border-width:0 15px 22px; border-bottom-color:#ff7a00; animation-name:friend-news-previous; }
+.friend-news-next::after { bottom:46px; border-width:22px 15px 0; border-top-color:#ff7a00; }
 @keyframes friend-news-previous { to { transform:translateY(-5px); } }
 @keyframes friend-news-next { to { transform:translateY(5px); } }
 @media (prefers-reduced-motion:reduce) { .friend-news,:is(.friend-news-previous,.friend-news-next)::after { animation:none; } }

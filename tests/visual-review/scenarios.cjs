@@ -53,8 +53,9 @@ module.exports = [
           aboveButtons:box.bottom+6*scale<rect("#start-button").top,
           whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
 waits, ready, kept,
-          // 上半分は前、下半分は続き。矢印のない側は反応しない。押しても暗くならない。
-          halves:[[.25,previous,"previous"],[.75,next,"next"]].every(([y,on,name]) => Boolean(document.elementFromPoint(box.left+box.width/2, box.top+box.height*y)?.closest(".friend-news-"+name)) === Boolean(on)),
+          // 反応するのは、矢印のまわりだけ。名前・文・枠の真ん中は反応しない。押しても暗くならない。
+          arrows:[[.18,previous,"previous"],[.82,next,"next"]].every(([y,on,name]) => Boolean(document.elementFromPoint(box.right-38*scale, box.top+box.height*y)?.closest(".friend-news-"+name)) === Boolean(on)),
+          quiet:[...document.querySelectorAll(".friend-news-person,.friend-news-message,.friend-news-box")].every(item => {const r=item.getBoundingClientRect(); return [.1,.3,.5,.7,.9].every(y => [.05,.5,.85].every(x => !document.elementFromPoint(r.left+r.width*x, r.top+r.height*y)?.closest(".friend-news button")));}),
           noFlash:[...document.querySelectorAll(".friend-news button")].every(item => getComputedStyle(item).webkitTapHighlightColor==="rgba(0, 0, 0, 0)"),
           sameSize:Math.abs(box.height/scale-222)<1,
           offArrows:[...document.querySelectorAll(".friend-news-person")].every(item => item.getBoundingClientRect().right<=box.right-54*scale),
