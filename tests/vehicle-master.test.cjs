@@ -90,6 +90,7 @@ test("index.html: the three cars of the startup screen are the first three vehic
   const cars = new Set(), { document } = createPage();
   const own = document.querySelectorAll("script").filter((script) => !script.getAttribute("src") && script.textContent.includes("startup-loader-car"));
   assert.equal(own.length, 1);
+  document.documentElement = document.createElement("html"); // As in production: without the Preview mark of MQ-208.
   for (let step = 0; step < 60; step += 1) {
     const math = Object.create(Math), idle = () => 0;
     math.random = () => (step + 0.5) / 60;
