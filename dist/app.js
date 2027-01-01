@@ -349,7 +349,9 @@
   });
   // MQ-14: the mail van's cannon reaches past the right edge, so it stands further left.
   // MQ-62: so do the taxi, whose hand reaches out, and the excavator with its wide jaws.
-  const equippedSuperRobotDetailX = (vehicleIndex) => ({ 4:"-4%", 21:"-4%", 22:"-6%" })[vehicleIndex] || superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
+  const equippedSuperRobotDetailX = (vehicleIndex) => ({ 4:"-4%", 21:"-4%", 22:"1%" })[vehicleIndex] || superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
+  // The excavator is as wide as the picture, so it is also a little smaller, clear of the small robot beside it.
+  const equippedSuperRobotDetailScale = (vehicleIndex) => superRobotDisplaySettings.collectionDetail.superRobotEquipped.scale * (vehicleIndex === 22 ? .92 : 1);
   const listedTwoDigitQuotientProblems = [
     [20, 2], [22, 2], [24, 2], [26, 2], [28, 2], [40, 2], [42, 2], [44, 2], [46, 2], [48, 2],
     [60, 2], [62, 2], [64, 2], [66, 2], [68, 2], [80, 2], [82, 2], [84, 2], [86, 2], [88, 2],
@@ -2425,7 +2427,7 @@
     superArt.className = "detail-character is-equipped-super-robot";
     const shared = superRobotDisplaySettings.collectionDetail.superRobotEquipped;
     superArt.dataset.displaySeries = "superRobotEquipped";
-    superArt.style.setProperty("--detail-super-scale", String(shared.scale));
+    superArt.style.setProperty("--detail-super-scale", String(equippedSuperRobotDetailScale(vehicleIndex)));
     superArt.style.setProperty("--detail-super-x", equippedSuperRobotDetailX(vehicleIndex));
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
@@ -9000,7 +9002,7 @@
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
       const pose = showsBeast && beastPoses[vehicleIndex];
-      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
+      superArt.style.setProperty("--detail-super-scale", String(superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailScale(vehicleIndex) : sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
       superArt.style.setProperty("--detail-super-x", superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailX(vehicleIndex) : sharedDisplay.x);
       superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
@@ -9799,7 +9801,7 @@
     const page = (title, slugs, words, button) => {
       const cars = slugs.map(([slug, name], index) => `<figure class="is-in" ${at(500 + index * 700)}><img src="${vehicleArtworkPath(all.findIndex((vehicle) => vehicle.slug === slug))}" alt=""><figcaption>${name}</figcaption></figure>`).join("");
       const end = 500 + slugs.length * 700;
-      return { button, buttonAt:end + 1400, sounds:[...slugs.map((_, index) => [500 + index * 700, "pop"]), [end + 200, "hint"]], html:`<h2 id="capsule-news-title">${title}</h2><div class="capsule-news-panel vehicle-news is-${slugs.length}"><div>${cars}</div><p class="is-in" ${at(end + 200)}>${words}</p></div>` };
+      return { images:slugs.map(([slug]) => vehicleArtworkPath(all.findIndex((vehicle) => vehicle.slug === slug))), button, buttonAt:end + 1400, sounds:[...slugs.map((_, index) => [500 + index * 700, "pop"]), [end + 200, "hint"]], html:`<h2 id="capsule-news-title">${title}</h2><div class="capsule-news-panel vehicle-news is-${slugs.length}"><div>${cars}</div><p class="is-in" ${at(end + 200)}>${words}</p></div>` };
     };
     return [
       page("あたらしい <b>のりものが 3だい！</b>", [["police_motorcycle", "しろバイ"], ["taxi", "タクシー"], ["excavator", "ショベルカー"]], "クエストで であって<br>なかよしに なろう！", "つぎへ"),
@@ -9815,12 +9817,16 @@
   // sample … a replay for developers. It is never written to the child's record.
   async function showVehicleNews({ sample = false } = {}) {
     if (!vehicleNewsAllowed(sample)) return;
+    // Each page waits for its pictures, so that no name appears without its vehicle.
+    const ready = vehicleNewsPages.map((page) => Promise.all(page.images.map((path) => preloadDecodedImage(path).catch(() => {}))));
+    await ready[0];
+    if (!vehicleNewsAllowed(sample)) return;
     const profileId = profileStore.getActiveProfileId(), dialog = document.createElement("dialog");
     dialog.className = "collection-guide capsule-news";
     dialog.setAttribute("aria-labelledby", "capsule-news-title");
     document.body.append(dialog);
     try {
-      for (const page of vehicleNewsPages) await showCapsuleNewsPage(dialog, page);
+      for (const [index, page] of vehicleNewsPages.entries()) { await ready[index]; await showCapsuleNewsPage(dialog, page); }
       // Closing the app halfway leaves it unread, so it comes again.
       if (!sample && profileId === profileStore.getActiveProfileId()) profileStore.setVehicleNewsShownJst(japanDateKey());
     } catch (error) { console.error("Vehicle notice failed", error); }

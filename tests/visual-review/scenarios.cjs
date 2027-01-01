@@ -1435,7 +1435,7 @@ waits, ready, kept,
     now=await read();
     assert.deepEqual([now.background,now.ids.length],["12_beast_02_jungle",1]);
 
-    await open(20,20);
+    await open(23,23);
     for(const [name,backgrounds] of [["buddy",["11_buddy_01_meadow","11_buddy_02_forest"]],["beast",["12_beast_01_canyon","12_beast_02_jungle","12_beast_03_ocean","12_beast_04_snow","12_beast_05_sky"]]]){
       await category(name);
       const pages=[],seen=[];
@@ -1447,9 +1447,9 @@ waits, ready, kept,
         await snap(name+"-page-"+(index+1));
         await page.locator("#collection-series-next").click();await settled();
       }
-      // Slots never move between backgrounds. Only the flying beasts and the giraffe leave them, upward.
-      const posed=name==="beast"?[7,16,18,19]:[],slots=[];
-      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
+      // Slots never move between backgrounds. Only the flying beasts, the orca and the giraffe leave them, upward. The crocodile (22) is smaller.
+      const posed=name==="beast"?[7,16,18,19,20]:[],slots=[];
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id)&&!(name==="beast"&&id===22))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
       for(const {ids,at} of pages)ids.forEach((id,i)=>{
         if(!posed.includes(id))return;
         const [[x,y],[baseX,baseY]]=[at[i],slots[i]].map(value=>value.match(/[\d.]+/g).map(Number));
