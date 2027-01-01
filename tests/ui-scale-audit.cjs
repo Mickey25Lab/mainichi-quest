@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,"../dist"),output=path.resolve(__dirname,"../a
 const sizes=[[1400,1050],[1024,768],[768,1024],[1280,720]];
 const targets={
 "start-screen":["#top-bgm-toggle-button","#top-reload-button","#admin-settings-button","#parent-settings-button","#profile-switch-button","#start-button","#top-collection-button"],
-"mode-select-screen":["#mode-select-back",".mode-select-choice",".mode-select-energy"],
+"mode-select-screen":["#mode-select-back",".mode-select-choice",".mode-select-remaining"],
 "phonics-intro-screen":["#phonics-intro-back","#phonics-intro-start"],
 "phonics-youtube-screen":["#phonics-youtube-back","#phonics-youtube-end"],
 "play-screen":["#quit-button","#bgm-toggle-button","#assist-button",".progress-badge",".elapsed-time"],

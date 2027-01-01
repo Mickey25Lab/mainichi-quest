@@ -133,7 +133,7 @@ test("parent can set every mode to zero without persisting before Save", () => {
       assert.equal(draft.enabledModes[mode.id], false, mode.id);
       runtime.context.__draft = JSON.stringify(draft);
       runtime.context.__mode = mode.id;
-      assert.deepEqual(plain(runtime.get("parentModeSetting(JSON.parse(__draft), __mode)")), { enabled:false, energy:mode.id === "normal" ? "large" : "medium", target:0 }, mode.id);
+      assert.deepEqual(plain(runtime.get("parentModeSetting(JSON.parse(__draft), __mode)")), { enabled:false, target:0 }, mode.id);
     }
     assert.equal(runtime.spies.renderParentModeSettings.calls.length, 1, "the parent screen shows the zeros");
     // Nothing is saved until the parent presses Save.
@@ -205,12 +205,9 @@ test("quest reward quantity and timer fallback remain separate from phonics", as
   // The quest gives 9 and the level; a phonics video gives its own fixed amounts.
   await questBonus({ saved }, async (bonus) => {
     const amounts = () => plain(bonus.get("phonicsGrowthAmounts")());
-    const video = bonus.get("phonicsYoutube");
     assert.deepEqual(amounts(), { friendship:5, energy:15 });
-    video.rewardAlmostZero = true;
-    assert.deepEqual(amounts(), { friendship:1, energy:5 });
     bonus.get("applyPhonicsRewardGrowth")(2);
-    assert.equal(bonus.onDisk().progress[2].energy, 5);
+    assert.equal(bonus.onDisk().progress[2].energy, 15);
     assert.equal(bonus.store.getQuestBonusClaimDate(), null, "a video does not use up the quest bonus");
     // Without a level fixed at the last quest, today's level counts.
     await bonus.start();

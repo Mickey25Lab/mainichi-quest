@@ -150,9 +150,6 @@
           <span>また<ruby>明日<rt>あした</rt></ruby>もいっしょにがんばろう！</span>
           <button id="quest-bonus-continue" type="button" hidden>のりものをそだてる</button>
         </div>
-        <div class="mode-select-energy-guide" aria-hidden="true">
-          <span>エネルギーの<br>たまりやすさ</span>
-        </div>
         <div class="mode-select-list" id="mode-select-list"></div>
       </div>
     </section>
@@ -681,11 +678,18 @@
         <span class="parent-settings-label">設定するプレイヤー</span>
         <div class="parent-profile-tabs" id="parent-profile-tabs"></div>
       </div>
+      <div class="parent-settings-quick">
+        <button id="parent-reenable-collection" type="button" class="parent-all-modes-off">今日もう一度コレクションを見られるようにする</button>
+        <p id="parent-collection-reset-status" role="status"></p>
+        <div class="parent-settings-quick-actions">
+          <button class="parent-settings-cancel" type="button">保存せずに戻る</button>
+          <button class="parent-settings-save" type="button">保存する</button>
+        </div>
+      </div>
       <div class="parent-settings-table">
         <div class="parent-settings-table-head" aria-hidden="true">
           <span>モード</span>
           <span>1日の目標</span>
-          <span>エネルギー</span>
         </div>
         <div class="parent-mode-settings" id="parent-mode-settings"></div>
       </div>
@@ -696,16 +700,7 @@
           <span>「全部終わった」あと、すきなものをやれる</span>
           <button class="admin-qa-toggle" id="parent-free-play-toggle" type="button" role="switch" aria-checked="false"><span>ON</span></button>
         </div>
-        <div id="parent-free-play-energy">
-          <span class="parent-settings-label">そのときのエネルギー</span>
-          <div class="parent-energy-options">
-            <button type="button" data-free-play-energy="normal">通常プレイの個別設定済み値</button>
-            <button type="button" data-free-play-energy="almost-zero">ほぼゼロ</button>
-          </div>
-        </div>
       </div>
-      <button id="parent-reenable-collection" type="button" class="parent-all-modes-off">今日もう一度コレクションを見られるようにする</button>
-      <p id="parent-collection-reset-status" role="status"></p>
       <div class="parent-settings-actions">
         <button class="parent-settings-cancel" id="parent-settings-cancel" type="button">保存せずに戻る</button>
         <button class="parent-settings-save" id="parent-settings-save" type="button">保存する</button>

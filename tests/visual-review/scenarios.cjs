@@ -581,6 +581,67 @@ waits, ready, kept, sameSize:Math.abs(box.height/scale-222)<1,
       await page.waitForFunction(()=>window.reviewDone,null,{timeout:20000});
     }
   }},
+  // MQ-39: no energy setting on the parent screen or on the quest list.
+  {id:"parent-settings", async run({page,url,snap}) {
+    await start(page,url);
+    // A child whose parent had chosen levels before the setting was removed.
+    await page.evaluate(()=>{const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId(),settings=store.getProfileLearningSettings(id);
+      store.setProfileLearningSettings(id,{...settings,energyMultipliers:{normal:"large",counting1:"almost-zero"},freePlayEnabled:true,freePlayEnergyMode:"almost-zero"});});
+    await page.reload();
+    await page.locator("#parent-settings-button").click();
+    for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+    await page.locator("#parent-settings-overlay").waitFor();
+    await snap("parent-top");
+    // The collection button and both ways out are usable without scrolling, and work.
+    await page.locator("#parent-reenable-collection").click();
+    const quick=page.locator(".parent-settings-quick-actions");
+    const low=await quick.evaluate(row=>row.getBoundingClientRect().bottom>document.querySelector(".parent-settings-card").getBoundingClientRect().bottom);
+    if(low)throw Error("The top buttons need scrolling");
+    await snap("parent-collection-done");
+    const target=()=>page.evaluate(()=>{const store=window.MQProfileStorage.createProfileStorage(localStorage);return store.getProfileLearningSettings(store.getActiveProfileId()).dailyTargetCounts.numbercards;});
+    const plus=page.locator('.parent-mode-row[data-mode="numbercards"] .parent-target-control button').last();
+    const before=await target();
+    for(const [exit,saved] of [["cancel",false],["save",true]]){
+      if(!await page.locator("#parent-settings-overlay").isVisible()){
+        await page.locator("#parent-settings-button").click();
+        for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+      }
+      await plus.click();
+      await quick.locator(".parent-settings-"+exit).click();
+      await page.locator("#parent-settings-overlay").waitFor({state:"hidden"});
+      if((await target()!==before)!==saved)throw Error(exit+": wrong target "+await target());
+    }
+    await page.locator("#parent-settings-button").click();
+    for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+    await page.locator("#parent-settings-save").scrollIntoViewIfNeeded();
+    await snap("parent-bottom");
+    await page.locator("#parent-settings-close").click();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await snap("quest-list");
+    // The cards stay clear of the characters painted on the background (x 370-1030 of 1400), and every name fits.
+    const cards=await page.evaluate(()=>{const stage=document.querySelector(".mode-select-stage").getBoundingClientRect(),scale=stage.width/1400;
+      return [...document.querySelectorAll(".mode-select-choice:not([hidden])")].map(card=>{const r=card.getBoundingClientRect(),name=card.querySelector(".mode-select-name");
+        return {id:card.dataset.mode,left:(r.left-stage.left)/scale,right:(r.right-stage.left)/scale,height:r.height/scale,fits:name.scrollWidth<=name.clientWidth};});});
+    const bad=cards.filter(card=>card.left<369||card.right>1031||card.height>92||!card.fits);
+    if(!cards.length||bad.length)throw Error("mode cards: "+JSON.stringify(bad));
+    await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();
+    await snap("quest-list-longest");
+    // One quest left, then everything finished with free play on.
+    const finish=left=>page.evaluate(left=>{const store=window.MQProfileStorage.createProfileStorage(localStorage),mission=store.getDailyMission();
+      const ids=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
+      const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format();
+      store.setDailyMission({...mission,date,completedCounts:Object.fromEntries(ids.map((id,index)=>[id,index===left?0:9]))});},left);
+    for(const [left,name] of [[1,"quest-list-done"],[-1,"quest-list-free-play"]]){
+      await finish(left);
+      await page.locator("#mode-select-back").click();
+      await page.locator("#start-screen.active").waitFor();
+      await page.locator("#start-button").click();
+      await page.locator("#mode-select-screen.active").waitFor();
+      await snap(name);
+      if(left===1){await page.locator("#mode-select-phonics-words").scrollIntoViewIfNeeded();await snap("quest-list-longest-done");}
+    }
+  }},
   // MQ-86: a tapped quest must respond at once, also after leaving a quest.
   {id:"quest-select", video:true, async run({page,url,snap}) {
     await start(page,url);
