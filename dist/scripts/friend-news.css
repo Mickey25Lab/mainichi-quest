@@ -32,7 +32,7 @@
 .friend-news-face img { position:absolute; left:-16%; top:-25%; width:125%; max-width:none; }
 .friend-news-name { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#0b67c9; font-weight:400; }
 .friend-news-name.is-plain { font-family:"Hiragino Maru Gothic ProN",sans-serif; font-weight:700; -webkit-text-stroke:1px currentColor; }
-.friend-news-message { font-size:33px; }
+.friend-news-message { font-size:38px; }
 /* 1人：上の2行分を使って、顔も名前も大きく。 */
 .friend-news-people[data-count="1"] { grid-template-columns:auto; }
 [data-count="1"] .friend-news-person { max-width:100%; gap:20px; }
