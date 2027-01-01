@@ -7022,5 +7022,27 @@ html.mq-viewport-landscape-pinned body {
 .collection-item-rule .capsule-tip svg{filter:drop-shadow(0 0 10px #ffd84d99)}
 .collection-item-rule .is-base{stroke:#c9dcf2}
 
+/* MQ-212: use the counting panel and the same numbered tiles as すうじあつめ. */
+.five-mode #counting-panel { display:flex; align-items:center; justify-content:center; padding:8px; }
+.five-mode #counting-panel p { display:none; }
+.five-mode #counting-dots { display:flex; align-items:center; justify-content:center; gap:4px; margin:0; width:100%; padding-bottom:62px; font-size:116px; font-weight:900; line-height:1.1; }
+.five-mode #counting-dots img { width:19%; height:155px; object-fit:contain; }
+.five-mode .five-replay { position:absolute; bottom:18px; right:20px; padding:8px 22px; font-size:32px; font-weight:900; border-radius:24px; border:3px solid #77bae6; background:white; color:var(--navy); }
+.five-mode #five-pad { grid-area:1/1/-1/-1; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:100%; }
+#five-pad .number-card { width:116px; height:164px; font-size:76px; position:relative; padding:2px; }
+[data-five="D"] #five-pad .number-card { width:390px; font-size:60px; }
+[data-five="C"] #counting-dots { font-size:64px; color:#d53545; }
+[data-five="C"] #five-pad .number-card { height:152px; }
+#five-pad img { object-fit:contain; width:100%; height:100%; pointer-events:none; }
+[data-five="E"] #five-pad .number-card { width:195px; height:268px; flex-wrap:wrap; align-content:center; }
+[data-five="E"] #five-pad img { width:49%; height:80px; }
+#five-pad .pointing::after { content:"👆"; position:absolute; top:75%; font-size:78px; }
+#five-strip { position:absolute; z-index:6; top:148px; left:40px; width:1320px; height:310px; border:5px solid #6abdfa; border-radius:36px; background:white; display:flex; align-items:center; justify-content:center; color:var(--navy); }
+#five-strip span { text-align:center; width:9.8%; font-size:102px; font-weight:900; line-height:1.55; border-radius:22px; }
+#five-strip .reading { background:#ffe75d; color:#bf4300; }
+[data-five="A"] > :is(.game-area,.answer-bubble,.answer-discovery-bubble,.answer-character,.vehicle-progress-ui,.play-master-medal,.assist-button,.topbar) { visibility:hidden; }
+[data-five="A"] #assist-button { visibility:hidden; }
+#five-strip::after { content:attr(data-round); position:absolute; text-align:center; top:320px; width:100%; left:0; color:#0562ac; font-size:58px; text-shadow:0 1px 4px white; }
+
 /* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
 :root { --mq-styles-complete:1; }
