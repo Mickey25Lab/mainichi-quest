@@ -7,7 +7,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const LIMIT = 20;      // 有効なクエストの上限。停止中は数えない
-  const DAY_REWARD = 30, QUEST_REWARD = 10; // 朝のごほうび：1日の上限と、1つあたりの上限（Kimi決定、2027-01-02）
+  // 朝のごほうび（Kimi決定、2027-01-02）：できた割合で最大20、全部できたらコンプリートボーナス10。1つあたりは合わせて10まで。
+  const SHARE_REWARD = 20, COMPLETE_BONUS = 10, QUEST_REWARD = 10;
   const TITLE_MAX = 20;
   const MEMO_MAX = 60;
   const TIMER_MAX = 180; // 分
@@ -194,22 +195,26 @@
   const setApproval = (value, approval) => ({ state: { ...normalize(value), approval: approval === true } });
 
   // 朝のごほうび。きのうまでに「できた！」になった分を、次の日にまとめて渡す。親の確認がまだでも数える。
-  // 1日の上限は 30。クエストが少ない日は 1つにつき 10 まで。その上限に、できた割合（対象外は分母にも入れない）をかける。
+  // 全部できた日の合計は、1つで 10、2つで 20、3つ以上で 30。対象外は、数にも割合にも入れない。
   function dayReward(items) {
     const counted = items.filter((item) => item.status !== "excluded"), done = counted.filter((item) => item.status !== "open");
-    return { done, amount: counted.length ? Math.round(Math.min(DAY_REWARD, QUEST_REWARD * counted.length) * done.length / counted.length) : 0 };
+    if (!counted.length) return { done, complete: false, amount: 0 };
+    const complete = done.length === counted.length, share = Math.min(SHARE_REWARD, QUEST_REWARD * counted.length - COMPLETE_BONUS);
+    return { done, complete, amount: Math.round(share * done.length / counted.length) + (complete ? COMPLETE_BONUS : 0) };
   }
   // まだ渡していない分。渡したあとに親がクリアを足した日は、増えた差だけを渡す。減っても取り上げない。
   function gift(value, today) {
     const state = normalize(value), days = [], items = [];
     for (const date of Object.keys(state.days).filter((day) => isDate(day) && day < today).sort()) {
-      const { done, amount } = dayReward(view(state, date, today)), given = state.days[date].given, before = given?.amount ?? 0;
+      const { done, complete, amount } = dayReward(view(state, date, today)), given = state.days[date].given, before = given?.amount ?? 0;
       if (amount <= before) continue;
       const fresh = done.filter((item) => !given?.ids?.includes(item.id));
-      days.push({ date, before, amount, ids: done.map((item) => item.id) });
+      days.push({ date, before, amount, bonus: complete ? Math.min(COMPLETE_BONUS, amount - before) : 0, all: complete && fresh.length === done.length, ids: done.map((item) => item.id) });
       items.push(...(fresh.length ? fresh : done).map(({ icon, title }) => ({ icon, title })));
     }
-    return days.length ? { days, items, amount: days.reduce((sum, day) => sum + day.amount - day.before, 0) } : null;
+    if (!days.length) return null;
+    // bonus は amount のうちのコンプリートボーナス。all は、見せる分が「ぜんぶ できた」か。
+    return { days, items, all: days.every((day) => day.all), bonus: days.reduce((sum, day) => sum + day.bonus, 0), amount: days.reduce((sum, day) => sum + day.amount - day.before, 0) };
   }
   // 渡した印。別の画面で先に受け取っていたら null（二重に渡さない）。
   function give(value, { days }) {
@@ -252,5 +257,5 @@
     return next.lights >= rules.view(now, today).lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
   }
 
-  return { LIMIT, DAY_REWARD, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };
+  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };
 });

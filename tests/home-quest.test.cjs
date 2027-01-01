@@ -130,28 +130,32 @@ test("並び替え", () => {
 });
 
 const done = (count, total) => { let state = null; for (let i = 0; i < total; i += 1) state = add(state, {}, Y); for (let i = 1; i <= count; i += 1) state = quest.report(state, "q" + i, Y, i).state; return state; };
-test("朝のごほうび：1日の上限は30、1つにつき10まで。できた割合で決まる", () => {
+test("朝のごほうび：できた割合で最大20、全部できたらボーナス10。1つにつき10まで", () => {
   const amount = (count, total) => quest.gift(done(count, total), D)?.amount ?? 0;
-  assert.deepEqual([[1, 1], [1, 2], [2, 2], [3, 3], [3, 5], [5, 5], [1, 20], [20, 20], [0, 3]].map(([a, b]) => amount(a, b)), [10, 10, 20, 30, 18, 30, 2, 30, 0]);
+  assert.deepEqual([[1, 1], [1, 2], [2, 2], [3, 3], [3, 5], [5, 5], [1, 20], [20, 20], [0, 3]].map(([a, b]) => amount(a, b)), [10, 5, 20, 30, 12, 30, 1, 30, 0]);
+  const parts = (count, total) => { const { amount, bonus, all } = quest.gift(done(count, total), D); return [amount - bonus, bonus, all]; };
+  assert.deepEqual([parts(1, 1), parts(2, 2), parts(5, 5), parts(4, 5)], [[0, 10, true], [10, 10, true], [20, 10, true], [16, 0, false]]);
 });
 test("朝のごほうび：当日は出ない。確認がまだでも次の日に出て、1回だけ。開かなかった日の分も残る", () => {
   let state = done(3, 5);
   assert.equal(quest.gift(state, Y), null);
   const gift = quest.gift(state, "2027-01-20");
-  assert.deepEqual([gift.amount, gift.items.length], [18, 3]);
+  assert.deepEqual([gift.amount, gift.items.length], [12, 3]);
   state = quest.give(state, gift);
   assert.equal(quest.gift(state, "2027-01-20"), null);
   assert.equal(quest.give(state, gift), null); // 別の画面で先に受け取った
 });
 test("朝のごほうび：差し戻しは除く。対象外は割合に入れない。渡したあとの追加は差だけ、取り上げはしない", () => {
   const act = (state, ids, action) => quest.decide(state, { date:Y, ids, action, today:D, now:9 }).state;
-  assert.equal(quest.gift(act(done(3, 5), ["q1"], "sendBack"), D).amount, 12);
+  assert.equal(quest.gift(act(done(3, 5), ["q1"], "sendBack"), D).amount, 8);
   assert.equal(quest.gift(act(done(3, 5), ["q4", "q5"], "exclude"), D).amount, 30);
   let state = done(3, 5);
   state = quest.give(state, quest.gift(state, D));
   assert.equal(quest.gift(act(state, ["q1"], "sendBack"), D), null);
   const more = quest.gift(act(state, ["q4"], "clear"), D);
-  assert.deepEqual([more.amount, more.items.length], [6, 1]);
+  assert.deepEqual([more.amount, more.items.length], [4, 1]);
+  const rest = quest.gift(act(state, ["q4", "q5"], "clear"), D); // 残りがそろえばボーナスも入る。見せるのは2つだけなので「ぜんぶ」とは書かない
+  assert.deepEqual([rest.amount, rest.bonus, rest.all], [18, 10, false]);
 });
 test("朝のごほうび：3台の候補は、同じ日なら変わらず、日が変われば変わる", () => {
   const all = Array.from({ length:20 }, (_, index) => index), three = (day) => quest.shuffled(all, day + "|p").slice(0, 3).join();

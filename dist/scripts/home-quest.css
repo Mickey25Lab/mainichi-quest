@@ -89,8 +89,8 @@
 @media (max-width:620px) { .home-quest-pair { grid-template-columns:1fr; } .home-quest-footer div { flex-wrap:wrap; } .home-quest-row { flex-wrap:wrap; } }
 
 /* 朝のごほうび。1400×1050 の画面を、アプリの大きさに合わせて縮める */
-.home-quest-gift { position:absolute; inset:0; z-index:2147482000; overflow:hidden; background:#05031e; font-family:"Noto Sans JP",sans-serif; touch-action:none; transition:opacity .35s; animation:home-quest-gift-in .4s; }
-.home-quest-gift.is-leaving { opacity:0; }
+.home-quest-gift { position:absolute; inset:0; z-index:2147482000; overflow:hidden; background:#05031e; font-family:"Noto Sans JP",sans-serif; touch-action:none; animation:home-quest-gift-in .4s; }
+.home-quest-gift:focus { outline:none; }
 .home-quest-gift-stage { position:absolute; left:50%; top:50%; width:1400px; height:1050px; display:flex; flex-direction:column; align-items:center; overflow:hidden; color:#fff; background:radial-gradient(circle at 50% 112%,#ff9a4a 0,#a8448a 26%,#34217c 52%,#0b0a38 82%); }
 .home-quest-gift-stage h2 { margin:44px 0 0; font-size:50px; font-weight:900; line-height:1.2; color:#ffe9a8; text-shadow:0 4px 0 rgba(20,4,60,.7); }
 .home-quest-gift-stage p { margin:0; font-weight:900; }
@@ -100,17 +100,27 @@
 .home-quest-gift-badges span { display:grid; place-items:center; width:80px; height:80px; border:4px solid #fff; border-radius:50%; background:#fff8e2; box-shadow:0 0 26px #ffd86a; font-size:44px; line-height:1; }
 .home-quest-gift-badges b { font-size:36px; }
 .home-quest-gift-amount { padding:6px 44px; border-radius:999px; background:rgba(8,4,46,.72); font-size:40px; line-height:1.3; }
-.home-quest-gift-amount b { font-size:60px; color:#ffe23b; }
+.home-quest-gift-amounts { display:flex; gap:20px; }
+.home-quest-gift-amount b { font-size:60px; color:#7fe9ff; }
+.home-quest-gift-amount.is-bonus { background:#0a6fd8; animation:home-quest-gift-pop .4s; }
+.home-quest-gift-amount.is-waiting { visibility:hidden; animation:none; }
 .home-quest-gift-cars { display:flex; justify-content:center; gap:34px; margin-top:30px; }
-.home-quest-gift-car { box-sizing:border-box; width:390px; height:444px; display:flex; flex-direction:column; align-items:center; padding:14px 18px 20px; border:6px solid #ffe9a8; border-radius:40px; color:#3a1a66; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 44px rgba(255,216,106,.45); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; -webkit-tap-highlight-color:transparent; }
-.home-quest-gift-car:focus-visible { outline:6px solid #39c6ff; outline-offset:4px; }
+.home-quest-gift-car { position:relative; box-sizing:border-box; width:410px; height:444px; padding:0; border:6px solid #b9ecff; border-radius:40px; color:#12356b; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 44px rgba(127,233,255,.45); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; animation:home-quest-gift-pop .4s; -webkit-tap-highlight-color:transparent; }
+.home-quest-gift-car:focus-visible { outline:6px solid #fff; outline-offset:4px; }
 .home-quest-gift-car:active { transform:scale(.97); }
-.home-quest-gift-car img { width:290px; height:290px; object-fit:contain; pointer-events:none; }
-.home-quest-gift-car strong { font-size:34px; font-weight:900; line-height:1.25; white-space:nowrap; }
-.home-quest-gift-gauge { position:relative; width:310px; height:40px; margin-top:10px; border-radius:20px; overflow:hidden; background:#b9c3dc; }
-.home-quest-gift-gauge i { position:absolute; inset:0 auto 0 0; background:linear-gradient(180deg,#ffd84a,#ff9a1f); }
-.home-quest-gift-gauge em { position:absolute; inset:0; display:grid; place-items:center; font-size:25px; font-style:normal; font-weight:900; color:#2b1350; }
-.home-quest-gift-gauge.is-hearts { background:none; font-size:40px; line-height:40px; text-align:center; color:#ff4774; }
+.home-quest-gift-car img { position:absolute; right:10px; top:34px; width:282px; height:300px; object-fit:contain; pointer-events:none; }
+.home-quest-gift-car strong { position:absolute; inset:auto 8px 18px; font-size:36px; font-weight:900; line-height:1.25; text-align:center; white-space:nowrap; }
+.home-quest-gift-gauge { position:absolute; left:16px; top:18px; width:84px; height:346px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.home-quest-gift-gauge .energy-capsule { display:block; width:54px; border-color:#fff; box-shadow:inset 4px 0 8px rgba(255,255,255,.42),inset -5px 0 8px rgba(12,91,165,.28),0 0 0 2px #9cc8e6; }
+.home-quest-gift-gauge .energy-fill { display:block; }
+.home-quest-gift-gauge.friendship-hearts { flex-direction:column-reverse; gap:4px; }
+.home-quest-gift-gauge .friendship-heart { font-size:66px; }
+.home-quest-gift-secret { display:none; }
+.home-quest-gift-car.is-secret { border-color:#8f9fe0; background:linear-gradient(180deg,#3b3f9a,#1b1a5c); animation:none; }
+.home-quest-gift-car.is-secret > * { visibility:hidden; }
+.home-quest-gift-car.is-secret .home-quest-gift-secret { visibility:visible; position:absolute; inset:0; display:grid; place-items:center; color:#a8f4ff; font-size:220px; font-weight:900; line-height:1; }
+@keyframes home-quest-gift-pop { 0% { transform:scale(.55); } 55% { transform:scale(1.1); } 100% { transform:scale(1); } }
+@media (prefers-reduced-motion:reduce) { .home-quest-gift-car, .home-quest-gift-amount.is-bonus { animation:none; } }
 .home-quest-gift.is-chosen .home-quest-gift-car { opacity:.25; }
 .home-quest-gift .home-quest-gift-car.is-chosen { opacity:1; transform:scale(1.08); }
 .home-quest-gift-message { margin-top:36px!important; font-size:42px; text-shadow:0 4px 0 rgba(20,4,60,.7); }

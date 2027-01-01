@@ -956,7 +956,7 @@
       "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA",
-      "home-quest-gift": "QA：おうちクエストの朝のごほうび（5こ、＋30）→ 全車種が進化の直前",
+      "home-quest-gift": "QA：おうちクエストの朝のごほうび（5こ ぜんぶ）→ 「はじめる」で出る",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
@@ -1013,7 +1013,7 @@
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key === "home-quest-gift") {
-          void openHomeQuestGift({ items:window.MQHomeQuest.TEMPLATES.slice(0, 5), amount:window.MQHomeQuest.DAY_REWARD, days:[{ date:window.MQHomeQuest.previousDate(japanDateKey()) }] });
+homeQuestGiftSample = { items:window.MQHomeQuest.TEMPLATES.slice(0, 5), all:true, amount:30, bonus:window.MQHomeQuest.COMPLETE_BONUS, days:[{ date:window.MQHomeQuest.previousDate(japanDateKey()) }] };
           return;
         }
         if (key.startsWith("fusion-lab-")) {
@@ -4185,7 +4185,7 @@
   }
 
   // MQ-71: yesterday's home quests are given on the first START of the day, before mode select.
-  let homeQuestGiftOpen = false;
+  let homeQuestGiftOpen = false, homeQuestGiftSample = null; // The sample waits for START in QA, like a real morning.
   function homeQuestGiftVehicles(seed) {
     let met = vehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
     if (!met.length) met = [collectionDisplayOrder[0]]; // No vehicle yet: the first one (the police car) comes to meet the child.
@@ -4193,7 +4193,7 @@
     return window.MQHomeQuest.shuffled(growing.length ? growing : met, seed).slice(0, 3).map((index) => {
       const progress = vehicleProgress(index);
       return { index, name:vehicles[index].nameJa, art:isFused(progress) ? beastPath(index) : resultArtworkPath(index, progress.stage, progress.masterMedal), logo:vehicleLogoTitlePath(index), town:playBackgroundPath(index),
-        ...(progress.friendly ? { energy:activeEnergy(progress), required:requiredEnergyForProgress(progress) } : { hearts:progress.friendship }) };
+        ...(progress.friendly ? { energy:activeEnergy(progress), required:requiredEnergyForProgress(progress), capsule:energyCapsuleHeight(requiredEnergyForProgress(progress)) } : { hearts:progress.friendship }) };
     });
   }
   // Saves the energy and the "given" mark together. Returns null when nothing was saved.
@@ -4221,26 +4221,33 @@
   async function openHomeQuestGift(gift) {
     homeQuestGiftOpen = true;
     const today = japanDateKey(), profileId = profileStore.getActiveProfileId(), runId = state.runId;
-    let taken = null, shown = false;
+    let taken = null;
+    // The top screen's music goes on as it is.
     try {
       const choices = homeQuestGiftVehicles(qaProgressModeEnabled() ? String(Date.now()) : today + "|" + profileId);
-      setBackgroundMusicDucked(true);
-      shown = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
+      homeQuestGiftView = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
         choose:(index) => { if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
     } catch (error) { console.error("Home quest gift could not be shown", error); }
-    finally { setBackgroundMusicDucked(false); homeQuestGiftOpen = false; }
-    if (runId !== state.runId) return;
-    const next = () => playIncubatorAchievements(taken?.incubatorRewards, () => openModeSelect({ gift:false }));
-    if (shown && taken?.reward) showReward(taken.reward, false, next); else next();
+    finally { homeQuestGiftOpen = false; }
+    if (runId !== state.runId) { leaveHomeQuestGift(); return; }
+    const next = () => {
+      if (taken?.incubatorRewards.length) leaveHomeQuestGift(); // The incubator room brings its own pictures.
+      playIncubatorAchievements(taken?.incubatorRewards, () => openModeSelect({ gift:false }));
+    };
+    if (taken?.reward) showReward(taken.reward, false, next); else next();
   }
+  // The last picture of the gift (or of the evolution after it) covers the screen until the next screen is shown.
+  let homeQuestGiftView = null;
+  function leaveHomeQuestGift() { homeQuestGiftView?.leave(); homeQuestGiftView = null; }
   function openModeSelect({ gift:askGift = true } = {}) {
-    if (!windowStaysOpen() || homeQuestGiftOpen) return;
+    if (!windowStaysOpen() || homeQuestGiftOpen) { leaveHomeQuestGift(); return; }
+    if (askGift && homeQuestGiftSample) { const sample = homeQuestGiftSample; homeQuestGiftSample = null; void openHomeQuestGift(sample); return; }
     const gift = askGift && !qaProgressModeEnabled() && !unsavedRound ? window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) : null;
     if (gift) { void openHomeQuestGift(gift); return; }
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     homeQuestScreen.closeList();
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); }).finally(leaveHomeQuestGift);
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -6124,6 +6131,7 @@
         finishAfter(0, nextVisualsReady);
         return;
       }
+      if (homeQuestGiftView && run === state.runId) { homeQuestGiftView.keep(dialog); onDone(); return; }
       dialog.close();
       dialog.remove();
       if (run === state.runId && onDone) onDone();
@@ -6147,6 +6155,7 @@
       ? loadNextVehicleOverlay() : Promise.resolve(null);
     // Every acquisition over the play screen leaves its last picture in place.
     const keepLastPicture = (canvas) => {
+      if (homeQuestGiftView && runId === state.runId) { homeQuestGiftView.keep(canvas); return true; }
       if (onDone || runId !== state.runId) return false;
       canvas.removeAttribute("id");
       canvas.style.position = "absolute";
@@ -6229,7 +6238,8 @@
       $("reward-image").hidden = true;
       $("reward-complete-composition").hidden = true;
       rewardMeta.hidden = true;
-      if (onDone) showRewardOverCollection();
+      if (homeQuestGiftView) { /* The gift already covers the screen, and the top screen's music goes on. */ }
+      else if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
       return window.AcquisitionMovie.play({k, paths, onShown, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,

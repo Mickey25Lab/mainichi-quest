@@ -60,6 +60,24 @@ async function morning(page, { done, total, stage }) {
   await page.click("#start-button");
   await page.locator(".home-quest-gift").waitFor();
 }
+const ready = (page) => page.locator(".home-quest-gift-car:enabled").first().waitFor(); // 「？」から全部出るまで選べない
+// 1コマごとに、ごほうびの幕が無いのにモード選択でもない瞬間と、後ろで切り替わった画面を記録する。
+const watchScreens = (page) => page.evaluate(() => {
+  window.seenScreens = new Set();
+  const look = () => {
+    const active = [...document.querySelectorAll(".screen.active")].map(({ id }) => id).join("+"), cover = document.querySelector(".home-quest-gift, dialog[open]");
+    window.seenScreens.add(active + (cover ? "" : " むきだし"));
+    requestAnimationFrame(look);
+  };
+  look();
+});
+const seenScreens = (page) => page.evaluate(() => [...window.seenScreens]);
+const SMOOTH = ["start-screen", "mode-select-screen", "mode-select-screen むきだし"];
+const onModeSelectAfter = async (page) => {
+  const until = Date.now() + 60000; // たまごは「ひろってみる」などの操作を待つ
+  while (Date.now() < until && !await page.evaluate(() => Boolean(document.querySelector("#mode-select-screen.active")) && !document.querySelector(".home-quest-gift"))) await page.waitForTimeout(200);
+  await onModeSelect(page);
+};
 const onModeSelect = (page) => page.locator("#mode-select-screen.active").waitFor();
 
 test("登録、できた！、おうちの人の確認", async (t) => {
@@ -86,8 +104,10 @@ test("登録、できた！、おうちの人の確認", async (t) => {
 test("朝のごほうび：保存に失敗したら選び直せて、1回だけ入る", async (t) => {
   const page = await open(t);
   await morning(page, { done:3, total:5, stage:3 });
-  await page.waitForTimeout(500); await page.shot("choose");
   const cars = page.locator(".home-quest-gift-car");
+  assert.equal(await page.locator(".home-quest-gift-car.is-secret:disabled").count(), 3);
+  await page.shot("secret"); await ready(page); await page.waitForTimeout(400); await page.shot("choose");
+  assert.equal(await page.locator(".home-quest-gift-count").innerText(), "3こ できた！");
   assert.equal(await cars.count(), 3);
   await page.evaluate(() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
   await cars.nth(1).click();
@@ -96,7 +116,7 @@ test("朝のごほうび：保存に失敗したら選び直せて、1回だけ�
   assert.deepEqual((await saved(page)).progress.slice(0, 3).map((item) => item.energy), [0, 0, 0]);
   await cars.nth(1).click();
   const after = await saved(page);
-  assert.deepEqual(after.progress.slice(0, 3).map((item) => item.energy).sort((a, b) => a - b), [0, 0, 18]);
+  assert.deepEqual(after.progress.slice(0, 3).map((item) => item.energy).sort((a, b) => a - b), [0, 0, 12]);
   await page.locator(".home-quest-gift-movie").waitFor(); await page.waitForTimeout(6500); await page.shot("movie");
   await onModeSelect(page);
   assert.equal(await page.locator(".home-quest-gift").count(), 0);
@@ -110,7 +130,7 @@ test("朝のごほうび：別の画面で先に受け取り、差だけが残�
   const page = await open(t);
   await morning(page, { done:1, total:2, stage:3 });
   const left = () => page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage), today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); return window.MQHomeQuest.gift(store.getHomeQuests(), today).amount; });
-  assert.equal(await left(), 10);
+  assert.equal(await left(), 5);
   await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), date = rules.previousDate(today);
     store.updateHomeQuests(store.getActiveProfileId(), (value) => {
@@ -118,37 +138,43 @@ test("朝のごほうび：別の画面で先に受け取り、差だけが残�
       return rules.decide(state, { date, ids:rules.view(state, date, today).map(({ id }) => id), action:"clear", today, now:1 });
     });
   });
+  await ready(page);
   await page.locator(".home-quest-gift-car").nth(0).click();
   await onModeSelect(page);
   assert.deepEqual((await saved(page)).progress.slice(0, 3).map((item) => item.energy), [0, 0, 0]);
-  assert.equal(await left(), 10);
+  assert.equal(await left(), 15);
   assert.deepEqual(page.errors, []);
 });
 
-test("朝のごほうび：満タンになったら、進化の演出のあとでモード選択へ進む", async (t) => {
+test("朝のごほうび：満タンになったら、進化の演出のあとで、ほかの画面をはさまずモード選択へ進む", async (t) => {
   const page = await open(t);
   await morning(page, { done:3, total:3, stage:2 });
+  await ready(page);
+  assert.equal(await page.locator(".home-quest-gift-count").innerText(), "3こ ぜんぶ できた！");
+  await watchScreens(page);
   await page.locator(".home-quest-gift-car").nth(0).click();
-  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
-  await page.waitForTimeout(1500); await page.shot("evolve");
+  await page.locator("#acquisition-movie").waitFor(); await page.waitForTimeout(1500); await page.shot("evolve");
   assert.equal((await saved(page)).progress.slice(0, 3).filter((item) => item.stage === 3).length, 1);
   await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
-  await page.waitForTimeout(600); await page.shot("after");
+  await page.locator(".home-quest-gift").waitFor({ state:"detached" }); await page.shot("after");
+  assert.deepEqual(await seenScreens(page), SMOOTH);
   assert.deepEqual(page.errors, []);
 });
 
 test("朝のごほうび：車がまだ1台もないときは、パトカーに出会って、なかよしになる", async (t) => {
   const page = await open(t);
   await morning(page, { done:3, total:3, stage:0 });
-  await page.waitForTimeout(500); await page.shot("first");
+  await ready(page); await page.waitForTimeout(400); await page.shot("first");
   const cars = page.locator(".home-quest-gift-car");
   assert.deepEqual(await cars.locator("strong").allInnerTexts(), ["パトカー"]);
+  await watchScreens(page);
   await cars.click();
-  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
-  await page.waitForTimeout(1500); await page.shot("friend");
+  await page.locator("#acquisition-movie").waitFor(); await page.waitForTimeout(1500); await page.shot("friend");
   const met = (await saved(page)).progress.filter((item) => item.discovered);
   assert.deepEqual(met.map(({ friendly, friendship, stage }) => [friendly, friendship, stage]), [[true, 5, 2]]);
   await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
+  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
+  assert.deepEqual(await seenScreens(page), SMOOTH);
   assert.deepEqual(page.errors, []);
 });
 
@@ -158,20 +184,20 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   const admin = async () => { await page.click("#admin-settings-button"); for (const digit of "3710") await page.click(`[data-admin-pin-digit="${digit}"]`); };
   await admin(); await page.click("#admin-qa-toggle");
   await Promise.all([page.waitForEvent("load"), page.click('[data-qa-scenario="home-quest-gift"]')]);
+  await page.locator("#start-screen.active").waitFor(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await page.click("#start-button");
   await page.locator(".home-quest-gift").waitFor();
   const preset = (await saved(page)).progress;
   const kind = (item) => item.fusionEnergy === 300 ? "beast" + item.beastEnergy : item.hatched ? "buddy" + item.fusionEnergy : item.egg ? "egg" + item.energy : item.masterMedal ? "medal" + item.energy : item.friendly ? item.stage + ":" + item.energy : "heart" + item.friendship;
   assert.ok(preset.every((item) => item.discovered));
   assert.deepEqual([...new Set(preset.map(kind))].sort(), ["2:29", "3:49", "4:99", "5:199", "beast0", "buddy299", "egg199", "heart4", "medal499"]);
-  await page.waitForTimeout(500); await page.shot("qa");
+  await ready(page); await page.waitForTimeout(400); await page.shot("qa");
   assert.equal(await page.locator(".home-quest-gift-car").count(), 3);
   await page.locator(".home-quest-gift-car").nth(1).click();
-  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
-  await page.waitForTimeout(1500); await page.shot("qa-evolve");
+  await onModeSelectAfter(page); await page.shot("qa-after");
   const after = await saved(page);
   assert.equal(after.progress.filter((item, index) => kind(item) !== kind(preset[index])).length, 1);
   assert.deepEqual(after.quests, before.quests);
-  await page.locator("#mode-select-screen.active").waitFor({ timeout:60000 });
   await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
   await admin();
   await Promise.all([page.waitForEvent("load"), page.click("#admin-qa-toggle")]);

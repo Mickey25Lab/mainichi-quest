@@ -2641,7 +2641,7 @@ waits, ready, kept,
     });
     await page.reload();await page.locator("#startup-loader").waitFor({state:"hidden"});
     await page.locator("#start-button").click();
-    await page.locator(".home-quest-gift-car").first().waitFor();await page.waitForTimeout(600);await snap("gift-choose");
+    await page.locator(".home-quest-gift-car:enabled").first().waitFor();await page.waitForTimeout(400);await snap("gift-choose");
     await page.locator(".home-quest-gift-car").nth(1).click();
     await page.locator(".home-quest-gift-movie").waitFor();await page.waitForTimeout(2800);await snap("gift-gather");
     await page.waitForTimeout(3500);await snap("gift-finish");

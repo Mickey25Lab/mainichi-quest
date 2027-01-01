@@ -6,7 +6,8 @@
   const LENGTH = 7, W = 1400, H = 1050, TAU = Math.PI * 2;
   const CORE = { x: 700, y: 285 }, CAR = { x: 700, y: 650, size: 560 };
   const GATHER = 2.95, HUSH = 3.95, BANG = 4.15, TITLE = 5.35; // 秒
-  const COLORS = ["#ff5a6e", "#ffa12e", "#ffe14a", "#4be38a", "#39c6ff", "#7d7bff", "#d96bff"];
+  const COLORS = ["#39c6ff", "#7fe9ff", "#2f8dff", "#a8f4ff", "#53d6ff", "#6fb4ff", "#c4fbff"]; // エネルギーは水色（Kimi決定、2027-01-02）
+  const PAPER = ["#ff5a6e", "#ffa12e", "#ffe14a", "#4be38a", "#39c6ff", "#7d7bff", "#d96bff"];
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
   const part = (t, from, to) => clamp((t - from) / (to - from));
   const easeOut = (x) => 1 - (1 - x) ** 3, easeIn = (x) => x ** 3, smooth = (x) => x * x * (3 - 2 * x);
@@ -38,9 +39,9 @@
   // items: [{icon}]、amount: もらえる量、car と town: 読み込みずみの車と町の画像、logo: 車の名前の画像（なくてもよい）
   function scene(g, { items, amount, car, town, logo = null, calm = false }) {
     const random = randomFrom(20270102), pick = (low, high) => mix(low, high, random());
-    const glows = COLORS.map(glowSprite), white = glowSprite("#fff4c8"), count = items.length, times = arrivals(count);
+    const glows = COLORS.map(glowSprite), white = glowSprite("#dff8ff"), count = items.length, times = arrivals(count);
     const stars = Array.from({ length: 60 }, () => ({ x: pick(0, W), y: pick(0, 300), r: pick(.8, 2.8), s: pick(0, TAU) }));
-    const shadow = tinted(car, "#0a0a34"), shine = tinted(car, "#fff6d0"), night = tinted(town, "#1a1c62", "multiply", [700, 525]);
+    const shadow = tinted(car, "#0a0a34"), shine = tinted(car, "#e4fbff"), night = tinted(town, "#1a1c62", "multiply", [700, 525]);
     { const n = night.getContext("2d"); n.globalCompositeOperation = "multiply"; n.fillStyle = "#9a90d8"; n.fillRect(0, 0, 700, 525); }
     const orbs = items.map((item, index) => {
       const angle = (index * 2.4 + .6) % TAU, side = index % 2 ? 1 : -1;
@@ -55,7 +56,7 @@
     });
     const sparks = Array.from({ length: 150 }, (_, i) => ({ a: pick(0, TAU), v: pick(260, 1500), size: pick(10, 46), life: pick(.7, 2.6), glow: i % 3 ? glows[i % 7] : white }));
     const suck = Array.from({ length: 70 }, (_, i) => ({ a: pick(0, TAU), r: pick(380, 900), at: pick(0, 1), glow: glows[i % 7], color: COLORS[i % 7] }));
-    const confetti = Array.from({ length: 80 }, (_, i) => ({ x: pick(0, W), y: pick(-500, 0), v: pick(240, 520), s: pick(8, 20), w: pick(1, 5), c: COLORS[i % 7] }));
+    const confetti = Array.from({ length: 80 }, (_, i) => ({ x: pick(0, W), y: pick(-500, 0), v: pick(240, 520), s: pick(8, 20), w: pick(1, 5), c: PAPER[i % 7] }));
 
     const stamp = (image, x, y, size, alpha = 1) => { if (alpha <= 0 || size <= 0) return; g.globalAlpha = Math.min(1, alpha); g.drawImage(image, x - size / 2, y - size / 2, size, size); };
     const seatOf = (orb, t) => { const far = 1 - smooth(part(t, GATHER + .1, GATHER + .75)), a = orb.seat + t * 1.5 + 6 * (1 - far); return [CORE.x + Math.cos(a) * 235 * far, CORE.y + Math.sin(a) * 150 * far, far]; };
@@ -116,7 +117,7 @@
         g.save(); g.beginPath(); g.arc(700, 620, reach, 0, TAU); g.clip(); town$(town);
         const sun = g.createLinearGradient(0, 0, 0, H); sun.addColorStop(0, "#ffb54a"); sun.addColorStop(.55, "#ffe2a0"); sun.addColorStop(1, "#ffc46a");
         g.globalCompositeOperation = "soft-light"; g.globalAlpha = .75; g.fillStyle = sun; g.fillRect(-100, -100, W + 200, H + 200); g.restore();
-        if (reach < 1450) { g.globalCompositeOperation = "lighter"; ring(700, 620, reach, 90, .35, "#ffb52e"); ring(700, 620, reach, 26, .95, "#fff6d0"); }
+        if (reach < 1450) { g.globalCompositeOperation = "lighter"; ring(700, 620, reach, 90, .35, "#39c6ff"); ring(700, 620, reach, 26, .95, "#e4fbff"); }
         g.globalCompositeOperation = "lighter"; rays(700, 560, calm ? 0 : t * .25, mix(.62, .26, part(boom, .6, 1.3)) * part(boom, .1, .5), 16, "#ffcf5a"); rays(700, 560, calm ? 0 : -t * .17, .13 * part(boom, .2, .9), 9, "#fff3c8");
         stamp(white, 700, 560, 1100, mix(.6, .2, part(boom, .5, 1.2)));
       }
@@ -163,8 +164,8 @@
           stamp(glows[(got + Math.floor(t * 12 * charge)) % 7], CORE.x, CORE.y, body * 2.7, .9); stamp(white, CORE.x, CORE.y, body * 1.5, 1);
           g.globalCompositeOperation = "source-over";
           const ball = g.createRadialGradient(CORE.x - body * .15, CORE.y - body * .18, 2, CORE.x, CORE.y, body * .5);
-          ball.addColorStop(0, "#fff"); ball.addColorStop(.6, "#fff6c2"); ball.addColorStop(1, "#ffb52e"); g.globalAlpha = 1; g.fillStyle = ball; g.beginPath(); g.arc(CORE.x, CORE.y, body * .5, 0, TAU); g.fill();
-          if (hush < .5) words(String(Math.round(amount * got / count)), CORE.x, CORE.y, 100, puff * (1 + charge * .35) * (1 - hush), { fill: "#ff7a00", edge: "#fff" });
+          ball.addColorStop(0, "#fff"); ball.addColorStop(.6, "#d4f8ff"); ball.addColorStop(1, "#24b4ff"); g.globalAlpha = 1; g.fillStyle = ball; g.beginPath(); g.arc(CORE.x, CORE.y, body * .5, 0, TAU); g.fill();
+          if (hush < .5) words(String(Math.round(amount * got / count)), CORE.x, CORE.y, 100, puff * (1 + charge * .35) * (1 - hush), { fill: "#0a6fd8", edge: "#fff" });
           g.globalCompositeOperation = "lighter"; // まわる光の輪
           for (let i = 0; i < 3; i += 1) { g.globalAlpha = (.5 + .5 * charge) * (1 - hush); g.strokeStyle = COLORS[(i * 2 + 2) % 7]; g.lineWidth = 5 + 5 * charge; g.beginPath(); g.ellipse(CORE.x, CORE.y, body * .82, body * .26, t * (1.2 + charge * 5) + i * 1.05, 0, TAU); g.stroke(); }
         }
@@ -179,7 +180,7 @@
       } else {
         // 光の柱、衝撃波、火花
         const pillar = 1 - part(boom, .25, .95);
-        if (pillar > 0) { const w = 330 * pillar * (1 + .1 * Math.sin(t * 70)), beam = g.createLinearGradient(700 - w, 0, 700 + w, 0); beam.addColorStop(0, "#ffb52e00"); beam.addColorStop(.3, "#ffd34dcc"); beam.addColorStop(.5, "#fff"); beam.addColorStop(.7, "#ffd34dcc"); beam.addColorStop(1, "#ffb52e00"); g.globalAlpha = pillar; g.fillStyle = beam; g.fillRect(700 - w, -300, w * 2, 1200); }
+        if (pillar > 0) { const w = 330 * pillar * (1 + .1 * Math.sin(t * 70)), beam = g.createLinearGradient(700 - w, 0, 700 + w, 0); beam.addColorStop(0, "#24b4ff00"); beam.addColorStop(.3, "#5fdcffcc"); beam.addColorStop(.5, "#fff"); beam.addColorStop(.7, "#5fdcffcc"); beam.addColorStop(1, "#24b4ff00"); g.globalAlpha = pillar; g.fillStyle = beam; g.fillRect(700 - w, -300, w * 2, 1200); }
         for (let i = 0; i < 4; i += 1) { const x = part(boom, i * .11, i * .11 + .95); if (x > 0 && x < 1) { ring(700, 880, easeOut(x) * 1300, 46 * (1 - x), 1 - x, COLORS[(i * 2 + 1) % 7], .3); ring(700, carY, easeOut(x) * 1050, 26 * (1 - x), .8 * (1 - x), "#fff"); } }
         for (const spark of sparks) { const x = boom / spark.life; if (x >= 1) continue; const r = spark.v * easeOut(x) * .95; stamp(spark.glow, 700 + Math.cos(spark.a) * r, carY + Math.sin(spark.a) * r * .85 + 190 * x * x, spark.size * (1.7 - x), 1 - x * x); }
         for (let i = 0; i < 14; i += 1) { const a = i * 2.4 + 1, tw = Math.max(0, Math.sin(t * 5 + i * 1.7)); stamp(white, 700 + Math.cos(a) * (250 + i * 9), carY + Math.sin(a) * 230, 70 * tw, tw * part(boom, .6, 1)); }
@@ -187,14 +188,14 @@
         for (const bit of confetti) { const fall = boom - .5; if (fall < 0) continue; const y = bit.y + fall * bit.v + 260; if (y > H + 40) continue; g.globalAlpha = .95; g.fillStyle = bit.c; g.save(); g.translate(bit.x + Math.sin(t * bit.w) * 26, y); g.rotate(t * bit.w); g.scale(1, Math.cos(t * bit.w * 1.7)); g.fillRect(-bit.s / 2, -bit.s / 2, bit.s, bit.s * .62); g.restore(); }
       }
       const hit = t - TITLE - .17;
-      if (hit > 0 && hit < .8) { g.globalCompositeOperation = "lighter"; ring(700, 900, easeOut(hit / .8) * 1100, 40 * (1 - hit / .8), 1 - hit / .8, "#ffe23b", .4); }
+      if (hit > 0 && hit < .8) { g.globalCompositeOperation = "lighter"; ring(700, 900, easeOut(hit / .8) * 1100, 40 * (1 - hit / .8), 1 - hit / .8, "#7fe9ff", .4); }
       // ここからは画面に固定
       g.setTransform(scaleX, 0, 0, scaleX, 0, 0); g.globalCompositeOperation = "source-over";
       if (!after && charge > 0) { g.globalAlpha = charge * .35 + hush * .5; const dim = g.createRadialGradient(CORE.x, CORE.y, 60, CORE.x, CORE.y, 900); dim.addColorStop(0, "#05031e00"); dim.addColorStop(1, "#05031e"); g.fillStyle = dim; g.fillRect(0, 0, W, H); }
       if (after) { const flash = boom < .1 ? 1 : Math.exp(-(boom - .1) * 5.5); g.globalAlpha = flash; g.fillStyle = "#fffdf0"; g.fillRect(0, 0, W, H); }
       if (logo && boom > .75) { const x = spring(part(boom, .75, 1.5)), w = 620 * x; g.globalAlpha = part(boom, .75, .85); g.drawImage(logo, 700 - w / 2, 150 - w * logo.height / logo.width / 2, w, w * logo.height / logo.width); }
       const slam = part(t, TITLE, TITLE + .2);
-      if (slam > 0) { const scale = mix(3.2, 1, easeOut(slam)) + .04 * Math.sin(Math.max(0, t - TITLE - .2) * 9) * Math.exp(-(t - TITLE) * 1.5); words(`＋${amount}`, 905, 958, 160, scale, { fill: "#ffe23b", turn: -.05, alpha: slam }); words("エネルギー", 510, 966, 90, spring(part(t, TITLE + .15, TITLE + .7)), { edge: "#0a5fb8", turn: -.05 }); }
+      if (slam > 0) { const scale = mix(3.2, 1, easeOut(slam)) + .04 * Math.sin(Math.max(0, t - TITLE - .2) * 9) * Math.exp(-(t - TITLE) * 1.5); words(`＋${amount}`, 905, 958, 160, scale, { fill: "#8df0ff", edge: "#0a4fb0", alpha: slam }); words("エネルギー", 510, 966, 90, spring(part(t, TITLE + .15, TITLE + .7)), { edge: "#0a4fb0" }); }
       if (t < .35) { g.globalAlpha = 1 - t / .35; g.fillStyle = "#05031e"; g.fillRect(0, 0, W, H); }
       g.globalAlpha = 1;
     };
@@ -237,47 +238,84 @@
   const picture = (src) => { const image = new Image(); image.src = src; return image.decode().then(() => image); };
   function element(tag, className, ...children) { const node = document.createElement(tag); node.className = className; node.append(...children); return node; }
 
-  // 車をえらぶ画面から演出の終わりまで。終わると解決する。絵がそろわないときは何も出さず false（次に開いたときにまた出る）。
-  // vehicles: [{index, name, art, logo, town, hearts（なかよしの前だけ）, energy, required}]
-  // choose(index): 記録を保存して true。保存できなければ false で、もう一度えらべる。別の画面で受け取りずみなら "gone" で閉じる。
+  // 「ポコン」。タップの前で音を出せない端末では、音なしで進む。
+  function pop(audio, step) {
+    try {
+      const context = audio();
+      if (context.state !== "running") return;
+      const t = context.currentTime + .01, tone = context.createOscillator(), gain = context.createGain();
+      tone.frequency.setValueAtTime(330 + step * 70, t); tone.frequency.exponentialRampToValueAtTime(900 + step * 130, t + .09);
+      gain.gain.setValueAtTime(.0001, t); gain.gain.exponentialRampToValueAtTime(.3, t + .012); gain.gain.exponentialRampToValueAtTime(.0001, t + .2);
+      tone.connect(gain).connect(context.mqOutput || context.destination); tone.start(t); tone.stop(t + .22);
+    } catch (error) { console.warn("Home quest gift sound unavailable", error); }
+  }
+  // いつものゲージ（答える画面と同じ部品）。左に縦で出す。
+  function gaugeOf({ hearts, energy, required, capsule }) {
+    if (hearts !== undefined) return element("span", "home-quest-gift-gauge friendship-hearts", ...Array.from({ length: 5 }, (_, index) => element("span", "friendship-heart" + (index >= 5 - hearts ? " is-filled" : ""), "♥")));
+    const fill = element("span", "energy-fill"), tube = element("span", "energy-capsule", fill);
+    fill.style.height = `${Math.min(100, energy / required * 100)}%`; tube.style.setProperty("--capsule-height", `${Math.round(capsule * .66)}px`);
+    return element("span", "home-quest-gift-gauge", tube, element("span", "energy-value", element("span", "", String(energy)), element("span", "energy-fraction-bar"), element("span", "", String(required))));
+  }
+
+  // 車をえらぶ画面から7秒の演出まで。絵がそろわないときは何も出さず null（次に開いたときにまた出る）。
+  // 終わっても最後の絵を出したまま返す。次の画面が出てから leave() で消す（あいだに前の画面を見せないため）。
+  // vehicles: [{index, name, art, logo, town, hearts（なかよしの前だけ）, energy, required, capsule（ゲージの高さ）}]
+  // choose(index): 記録を保存して true。保存できなければ false で、もう一度えらべる。別の画面で受け取りずみなら "gone" で終わる。
   async function open(parent, { gift, yesterday, vehicles, audio, choose, limitMs = 8000 }) {
     const pictures = await Promise.race([
       Promise.all(vehicles.map(async ({ art, logo, town }) => ({ car: await picture(art), town: await picture(town), logo: await picture(logo).catch(() => null) }))).catch(() => null),
       new Promise((resolve) => setTimeout(resolve, limitMs, null))
     ]);
-    if (!pictures) return false;
+    if (!pictures) return null;
     const stage = element("div", "home-quest-gift-stage"), host = element("div", "home-quest-gift", stage);
-    host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "おうちクエストの ごほうび");
+    host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "おうちクエストの ごほうび"); host.tabIndex = -1;
     const fit = () => { stage.style.transform = `translate(-50%,-50%) scale(${Math.min(host.clientWidth / W, host.clientHeight / H)})`; };
     const watcher = new ResizeObserver(fit);
-    const message = element("p", "home-quest-gift-message", "1だい えらんでね！"); message.setAttribute("role", "status");
+    const message = element("p", "home-quest-gift-message", "だれが くるかな？"); message.setAttribute("role", "status");
     const cards = element("div", "home-quest-gift-cars");
     const shown = gift.items.slice(0, 10), badges = element("div", "home-quest-gift-badges", ...shown.map(({ icon }) => element("span", "", icon)), ...(gift.items.length > shown.length ? [element("b", "", `＋${gift.items.length - shown.length}`)] : []));
-    stage.append(element("h2", "", `${yesterday ? "きのうの " : ""}おうちクエスト`), element("p", "home-quest-gift-count", element("b", "", String(gift.items.length)), "こ できた！"), badges,
-      element("p", "home-quest-gift-amount", "エネルギー ", element("b", "", `＋${gift.amount}`)), cards, message);
+    const share = gift.amount - gift.bonus, amounts = element("div", "home-quest-gift-amounts"), bonus = element("p", "home-quest-gift-amount is-bonus is-waiting", "コンプリートボーナス ", element("b", "", `＋${gift.bonus}`));
+    if (share) amounts.append(element("p", "home-quest-gift-amount", "エネルギー ", element("b", "", `＋${share}`)));
+    if (gift.bonus) amounts.append(bonus);
+    stage.append(element("h2", "", `${yesterday ? "きのうの " : ""}おうちクエスト`), element("p", "home-quest-gift-count", element("b", "", String(gift.items.length)), gift.all && gift.items.length > 1 ? "こ ぜんぶ できた！" : "こ できた！"), badges, amounts, cards, message);
+    let cover = host;
+    const view = {
+      // 進化などの最後の絵を、次の画面が出るまで残す。<dialog> は画面の一番上にあるので、そのまま残す。
+      keep(node) {
+        if (node.tagName === "DIALOG") { cover = node; return; }
+        node.removeAttribute("id"); node.style.position = "absolute"; node.style.zIndex = "auto"; host.replaceChildren(node);
+      },
+      leave() {
+        watcher.disconnect();
+        if (cover !== host) host.remove();
+        cover.style.transition = "opacity .35s"; cover.style.pointerEvents = "none"; cover.style.opacity = "0";
+        setTimeout(() => { if (cover.open) cover.close(); cover.remove(); }, 350);
+      }
+    };
     return new Promise((resolve) => {
       let busy = false;
-      const close = () => { watcher.disconnect(); host.classList.add("is-leaving"); setTimeout(() => { host.remove(); resolve(true); }, 350); };
-      vehicles.forEach((vehicle, place) => {
+      const buttons = vehicles.map((vehicle, place) => {
         const image = pictures[place].car.cloneNode(); image.alt = "";
-        const gauge = element("span", "home-quest-gift-gauge");
-        if (vehicle.hearts === undefined) { const fill = element("i", ""); fill.style.width = `${Math.min(100, vehicle.energy / vehicle.required * 100)}%`; gauge.append(fill, element("em", "", `${vehicle.energy} / ${vehicle.required}`)); }
-        else { gauge.classList.add("is-hearts"); gauge.textContent = "♥".repeat(vehicle.hearts) + "♡".repeat(5 - vehicle.hearts); }
-        const button = element("button", "home-quest-gift-car", image, element("strong", "", vehicle.name), gauge);
-        button.type = "button";
+        const button = element("button", "home-quest-gift-car is-secret", gaugeOf(vehicle), image, element("strong", "", vehicle.name), element("span", "home-quest-gift-secret", "？"));
+        button.type = "button"; button.disabled = true;
         button.addEventListener("click", () => {
           if (busy) return;
           busy = true;
           const answer = choose(vehicle.index);
-          if (answer === "gone") { close(); return; }
+          if (answer === "gone") { resolve(view); return; }
           if (!answer) { busy = false; message.textContent = "ほぞん できなかったよ。もういちど えらんでね"; message.classList.add("is-error"); return; }
           button.classList.add("is-chosen"); host.classList.add("is-chosen");
-          setTimeout(() => { movie(stage, { ...pictures[place], items: gift.items.slice(0, 20), amount: gift.amount, audio }).catch((error) => console.error("Home quest gift movie stopped", error)).then(close); }, 420);
+          setTimeout(() => { movie(stage, { ...pictures[place], items: gift.items.slice(0, 20), amount: gift.amount, audio }).catch((error) => console.error("Home quest gift movie stopped", error)).then(() => resolve(view)); }, 420);
         });
-        cards.append(button);
+        return button;
       });
+      cards.append(...buttons);
       parent.append(host); watcher.observe(host); fit();
-      cards.querySelector("button").focus({ preventScroll: true });
+      host.focus({ preventScroll: true });
+      // ボーナス、車の順に、0.5秒おきに出す。全部出てから選べる。
+      const steps = [...(gift.bonus ? [() => bonus.classList.remove("is-waiting")] : []), ...buttons.map((button) => () => button.classList.remove("is-secret"))];
+      steps.forEach((step, index) => setTimeout(() => { step(); pop(audio, index); }, 700 + index * 500));
+      setTimeout(() => { buttons.forEach((button) => { button.disabled = false; }); message.textContent = "1だい えらんでね！"; }, 700 + (steps.length - 1) * 500 + 350);
     });
   }
   async function movie(stage, { audio, ...options }) {
