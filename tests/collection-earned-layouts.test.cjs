@@ -153,7 +153,9 @@ test("buddy and beast pages use one shared slot layout and a delivered backgroun
         assert.deepEqual(garage.pages(), { count:names[category].length, current:page });
         backgrounds.push(garage.background());
         // A few beasts are drawn larger or fly; all stand in the same columns.
-        layouts.push(garage.shown().map((item) => item.x));
+        layouts.push(garage.shown().map((item) => item.shadowX));
+        // Only the kangaroo's picture (21) moves off the middle, so that its feet stand there instead of its tail.
+        for (const item of garage.shown()) assert.equal(Math.round((item.x - item.shadowX) / item.size * 100), category === "beast" && item.vehicle === 21 ? 16 : 0);
         for (const item of garage.shown()) assert.ok(item.src.includes(category === "buddy" ? "/11_beast_pet/" : "/12_beast_mode/") && fs.existsSync(path.join(root, "dist", item.src)), item.src);
         await garage.swipe(900, 500);
       }
