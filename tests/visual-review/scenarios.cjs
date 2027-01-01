@@ -34,7 +34,7 @@ module.exports = [
         window.MQLevelUpNotice.fit(bubble);
         const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
         const before = document.querySelector(".friend-news"), text = before?.innerText;
-        const shown = view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null});
+        const shown = view.show(nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"})), {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null});
         const waits = document.querySelector(".friend-news") === before && before?.innerText === text; // そろうまでは、前のページのまま
         await shown;
         const ready = [...document.querySelectorAll(".friend-news img")].every(image => image.complete && image.naturalWidth) && document.fonts.check('400 35px "Mique Friend News"');
@@ -52,7 +52,12 @@ module.exports = [
           below:box.top>bubble.querySelector("p").getBoundingClientRect().bottom,
           aboveButtons:box.bottom+6*scale<rect("#start-button").top,
           whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
-waits, ready, kept, sameSize:Math.abs(box.height/scale-222)<1,
+waits, ready, kept,
+          // 反応するのは、矢印のまわりだけ。名前・文・枠の真ん中は反応しない。押しても暗くならない。
+          arrows:[[.18,previous,"previous"],[.82,next,"next"]].every(([y,on,name]) => Boolean(document.elementFromPoint(box.right-38*scale, box.top+box.height*y)?.closest(".friend-news-"+name)) === Boolean(on)),
+          quiet:[...document.querySelectorAll(".friend-news-person,.friend-news-message,.friend-news-box")].every(item => {const r=item.getBoundingClientRect(); return [.1,.3,.5,.7,.9].every(y => [.05,.5,.85].every(x => !document.elementFromPoint(r.left+r.width*x, r.top+r.height*y)?.closest(".friend-news button")));}),
+          noFlash:[...document.querySelectorAll(".friend-news button")].every(item => getComputedStyle(item).webkitTapHighlightColor==="rgba(0, 0, 0, 0)"),
+          sameSize:Math.abs(box.height/scale-222)<1,
           offArrows:[...document.querySelectorAll(".friend-news-person")].every(item => item.getBoundingClientRect().right<=box.right-54*scale),
           inside:document.querySelector(".friend-news-box").scrollWidth<=document.querySelector(".friend-news-box").clientWidth};
       }, [nicknames,/both|previous/.test(name),/both|next/.test(name)]);

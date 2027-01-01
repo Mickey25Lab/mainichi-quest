@@ -1,4 +1,4 @@
-/* MQ-132：お友達のお知らせ。「はると が きょうの クエスト おわったよ！」を、トップ画面の帯で出す。
+/* MQ-132：お友達のお知らせ。「はると が クエスト おわったよ！」を、トップ画面の帯で出す。
    いつ通信するかと、もう見せたかは createFriendNews、見た目は createView が受け持つ。呼ぶのは family-account.js。
    問題を解いている間は出さない。まだ終わっていない子のことは、何も出さない。 */
 (function (root, factory) {
@@ -9,20 +9,15 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const STATE_KEY = (typeof module === "object" && module.exports ? require("./storage-keys.js") : globalThis.MQStorageKeys).key.friendNews;
-  const CHECK_EVERY = 60_000; // トップ画面にいる間、新しいお知らせを確かめる間隔
-  const RETURN_AFTER = 10_000; // トップ画面に戻ったときは、前の確認からこれだけたっていれば、すぐに確かめる
-  const japanDay = (time) => new Date(time + 9 * 3_600_000).toISOString().slice(0, 10);
+  const RETRY_AFTER = 10_000; // 確かめようとして通信できなかったときに、もう一度試すまでの間
   const PER_PAGE = 4; // 1回に並べる人数。続きは、押すと出る
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-  // きょうの分ときのうの分は分け、4人ずつに区切る。
-  const pagesOf = (news) => ["today", "yesterday"].flatMap((day) => {
-    const people = news.filter((item) => item.day === day);
-    return Array.from({ length: Math.ceil(people.length / PER_PAGE) }, (_, index) => ({ day, people: people.slice(index * PER_PAGE, (index + 1) * PER_PAGE) }));
-  });
+  // 4人ずつに区切る。
+  const pagesOf = (people) => Array.from({ length: Math.ceil(people.length / PER_PAGE) }, (_, index) => people.slice(index * PER_PAGE, (index + 1) * PER_PAGE));
 
   function createFriendNews({ storage, api, questClearDay, view, recorder = null, now = Date.now }) {
-    let current = null, checkedFor = null, checkedAt = -Infinity, checking = false, queue = [], shown = null, reporting = false;
+    let current = null, checkAt = Infinity, checking = false, queue = [], shown = null, reporting = false;
 
     function readState() {
       try {
@@ -59,7 +54,7 @@
 
     async function check(userId) {
       checking = true;
-      checkedAt = now();
+      checkAt = Infinity;
       try {
         const { news } = await api("GET", `users/${userId}/friend-news`);
         if (current !== userId) return;
@@ -67,8 +62,10 @@
         const keys = news.map((item) => item.key);
         if (seen.some((key) => !keys.includes(key))) setUserState(userId, { seen: seen.filter((key) => keys.includes(key)) });
         queue = pagesOf(news.filter((item) => !seen.includes(item.key)));
-        if (shown && queue.length) render(); // 出している間に次の子が終わったら、矢印を足す。
-      } catch { /* 通信できなければ、次の機会に確かめる */ } finally { checking = false; }
+        if (shown && queue.length) render(); // 出したまま眠らせていた間に次の子が終わったら、矢印を足す。
+      } catch (error) {
+        if (error.code === "offline" && current === userId) checkAt = now() + RETRY_AFTER;
+      } finally { checking = false; }
     }
 
     function stop() {
@@ -84,28 +81,28 @@
       onNext: queue.length || shown.index < shown.pages.length - 1 ? showNext : null
     });
     function showNext() {
-      shown ??= { pages: [], index: -1, day: japanDay(now()) };
+      shown ??= { pages: [], index: -1 };
       shown.index += 1;
       if (shown.index === shown.pages.length) {
         shown.pages.push(queue.shift());
-        markSeen(shown.pages[shown.index].people);
+        markSeen(shown.pages[shown.index]);
       }
       render();
     }
 
     // 1秒ごとに呼ぶ。userId は、トップ画面で待っている子。トップ画面でなければ null。
-    // トップ画面にいる間は出したままにし、離れたら消す。まだ見ていない続きは、次にトップ画面へ来たときに出す。
+    // 確かめるのは、トップ画面を開いたときだけ（Kimi決定）。出したら、離れるまで消さない。
+    // まだ見ていない続きは、次にトップ画面へ来たときに出す。
     function tick(userId) {
-      const arrived = userId !== current;
-      if (arrived) { stop(); current = userId; }
+      if (userId !== current) { stop(); current = userId; checkAt = -Infinity; }
       if (!userId) return;
-      if (checkedFor !== userId) { checkedFor = userId; checkedAt = -Infinity; } // 別の子に替わったら、すぐに確かめる
-      if (shown && shown.day !== japanDay(now())) stop(); // 日付が変わったら「きょう」ではない。
       if (!shown && queue.length) showNext();
-      if (!checking && now() - checkedAt >= (arrived ? RETURN_AFTER : CHECK_EVERY)) void check(userId);
+      if (!checking && now() >= checkAt) void check(userId);
     }
+    // 眠らせていた端末を開いたときも、トップ画面を開いたのと同じに扱う。
+    function wake() { checkAt = -Infinity; }
 
-    return { report, tick };
+    return { report, tick, wake };
   }
 
   function createView(document) {
@@ -158,7 +155,7 @@
       return root;
     }
     // 枠は出したまま、中身だけを替える。絵と書体がそろうまでは前のページを見せ、そろったら一度に替える。
-    async function show({ day, people }, { onPrevious = null, onNext = null }) {
+    async function show(people, { onPrevious = null, onNext = null }) {
       const turn = ++latest, next = band ?? createBand(), list = peopleList(people);
       // 替わるのを待つ間は、矢印を効かせない。
       for (const name of ["previous", "next"]) next.querySelector(`.friend-news-${name}`).onclick = null;
@@ -168,13 +165,12 @@
       await Promise.race([ready, new Promise((resolve) => { setTimeout(resolve, 5_000); })]);
       if (turn !== latest) return; // 待つ間に、トップ画面を離れたか、別のページになった。
       next.querySelector(".friend-news-people").replaceWith(list);
-      next.querySelector(".friend-news-message").textContent = `${day === "today" ? "きょうの" : "きのうの"} クエスト おわったよ！`;
+      next.querySelector(".friend-news-message").textContent = "クエスト おわったよ！";
       for (const [name, action] of [["previous", onPrevious], ["next", onNext]]) {
         const button = next.querySelector(`.friend-news-${name}`);
         button.hidden = !action;
         button.onclick = action;
       }
-      next.classList.toggle("is-both", Boolean(onPrevious && onNext));
       if (!band) document.querySelector("#start-screen .start-layer .top-player-avatar").before(next);
       band = next;
       fitNames();
@@ -188,9 +184,8 @@
     const { hostname, search } = root.location;
     const sample = new URLSearchParams(search).get("news");
     if (!sample || !(hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".mainichi-quest-63c.pages.dev"))) return;
-    const day = sample === "yesterday" ? "yesterday" : "today";
     const people = ["はると", "ゆい", "そうた", "めい", "りく", "クリスティナ", "ひまり", "けんたろう", "あおい"]
-      .slice(0, Number(sample) || 1).map((nickname, index) => ({ nickname, person: index % 2 ? "Sumire" : "Minato", day }));
+      .slice(0, Number(sample) || 1).map((nickname, index) => ({ nickname, person: index % 2 ? "Sumire" : "Minato" }));
     const pages = pagesOf(people);
     const view = createView(root.document);
     let started = false;

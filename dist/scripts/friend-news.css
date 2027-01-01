@@ -32,7 +32,7 @@
 .friend-news-face img { position:absolute; left:-16%; top:-25%; width:125%; max-width:none; }
 .friend-news-name { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#0b67c9; font-weight:400; }
 .friend-news-name.is-plain { font-family:"Hiragino Maru Gothic ProN",sans-serif; font-weight:700; -webkit-text-stroke:1px currentColor; }
-.friend-news-message { font-size:33px; }
+.friend-news-message { font-size:38px; }
 /* 1人：上の2行分を使って、顔も名前も大きく。 */
 .friend-news-people[data-count="1"] { grid-template-columns:auto; }
 [data-count="1"] .friend-news-person { max-width:100%; gap:20px; }
@@ -45,15 +45,16 @@
 [data-count="2"] .friend-news-name { font-size:46px; line-height:64px; }
 [data-count="3"] .friend-news-person:last-child { grid-column:1/3; justify-self:center; }
 /* 前や続きがあるとき：右上に上向き、右下に下向きの矢印（合体研究所の博士のせりふと同じ形）。枠の端からの距離は、上下で同じ（Kimi決定）。
-   矢印が1つなら帯のどこを押してもよい。両方あるときは、上半分が前、下半分が続き。 */
-.friend-news button { position:absolute; margin:0; padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; }
+   反応するのは矢印のまわりだけ（Kimi決定）。名前を押して、ページが替わらないようにする。指で押しやすいよう、枠の外側へ広げる。
+   押したときにブラウザが帯を暗くする効果は、明滅に見えるので消す。 */
+.friend-news button { position:absolute; margin:0; padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .friend-news button[hidden] { display:none; }
-.friend-news :is(.friend-news-previous,.friend-news-next) { inset:0; border-radius:46px; }
-.friend-news.is-both .friend-news-previous { bottom:50%; }
-.friend-news.is-both .friend-news-next { top:50%; }
-:is(.friend-news-previous,.friend-news-next)::after { content:""; position:absolute; right:23px; border:solid transparent; animation:friend-news-next .5s infinite alternate; }
-.friend-news-previous::after { top:30px; border-width:0 15px 22px; border-bottom-color:#ff7a00; animation-name:friend-news-previous; }
-.friend-news-next::after { bottom:30px; border-width:22px 15px 0; border-top-color:#ff7a00; }
+.friend-news :is(.friend-news-previous,.friend-news-next) { right:-30px; width:104px; height:124px; }
+.friend-news .friend-news-previous { top:-16px; }
+.friend-news .friend-news-next { bottom:-16px; }
+:is(.friend-news-previous,.friend-news-next)::after { content:""; position:absolute; right:53px; border:solid transparent; animation:friend-news-next .5s infinite alternate; }
+.friend-news-previous::after { top:46px; border-width:0 15px 22px; border-bottom-color:#ff7a00; animation-name:friend-news-previous; }
+.friend-news-next::after { bottom:46px; border-width:22px 15px 0; border-top-color:#ff7a00; }
 @keyframes friend-news-previous { to { transform:translateY(-5px); } }
 @keyframes friend-news-next { to { transform:translateY(5px); } }
 @media (prefers-reduced-motion:reduce) { .friend-news,:is(.friend-news-previous,.friend-news-next)::after { animation:none; } }

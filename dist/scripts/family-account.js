@@ -606,6 +606,7 @@
     window.setInterval(() => { if (atTop()) { blockPlay(); takeCloudRecords(); } showFriendNews(); }, 1_000);
     window.addEventListener("online", saveChanges);
     document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible") friendNews.wake();
       if (!signedOut) friendNews.report(linkedUserIds());
       await saveChanges();
       if (document.visibilityState === "visible" && !signedOut) loadAccount().catch(() => {});

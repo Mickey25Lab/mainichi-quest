@@ -41,13 +41,13 @@ test("家庭どうしは1人目だけ、家庭の中は全員がつながる", a
   assert.deepEqual(names(await b.news(1)), ["ともだち"]);
 });
 
-test("渡すのは、ニックネーム、人物、きょう・きのう、目印だけ。IDは含まない", async () => {
+test("渡すのは、ニックネーム、人物、目印だけ。IDは含まない", async () => {
   const { family } = await setup();
   const a = await family("A", ["あ"]), b = await family("B", ["い", "girl"]), c = await family("C", ["う", "no_answer"]);
   await a.clear(0); await b.clear(0);
   const news = await c.news(0);
   assert.deepEqual(news.map(({ key, ...rest }) => rest).sort((x, y) => x.nickname < y.nickname ? -1 : 1),
-    [{ nickname: "あ", person: "Minato", day: "today" }, { nickname: "い", person: "Sumire", day: "today" }]);
+    [{ nickname: "あ", person: "Minato" }, { nickname: "い", person: "Sumire" }]);
   for (const item of news) assert.match(item.key, /^[0-9a-f]{16}$/);
   const text = JSON.stringify(news);
   for (const secret of [a.ids[0], b.ids[0], a.account.id, b.account.id, "2020"]) assert.ok(!text.includes(secret));
@@ -55,20 +55,34 @@ test("渡すのは、ニックネーム、人物、きょう・きのう、目�
   assert.notEqual((await b.news(0))[0].key, news.find((item) => item.nickname === "あ").key);
 });
 
-test("終わった日は日本時間で数え、翌日は「きのう」、その次の日には出ない。古い記録は残さない", async () => {
+test("終わった日は日本時間で数え、翌日までは出て、その次の日には出ない。古い記録は残さない", async () => {
   const { db, clock, family } = await setup();
   const a = await family("A", ["あ"]), b = await family("B", ["い"]);
   clock.now = Date.parse("2027-01-20T14:59:00Z"); // 日本時間 1/20 23:59
   await a.clear(0); await a.clear(0); // 送り直しても1件
-  assert.deepEqual((await b.news(0)).map((item) => item.day), ["today"]);
+  assert.deepEqual((await b.news(0)).map((item) => item.nickname), ["あ"]);
   clock.now += 2 * 60_000; // 1/21 0:01
-  assert.deepEqual((await b.news(0)).map((item) => item.day), ["yesterday"]);
+  assert.deepEqual((await b.news(0)).map((item) => item.nickname), ["あ"]);
   assert.equal((await a.clear(0)).status, 200); // 日付が変わる前の分が、遅れて届いた
   clock.now += 86_400_000;
   assert.deepEqual(await b.news(0), []);
   assert.deepEqual((await a.clear(0)).body, { error: "invalid_day" });
   await b.clear(0, "2027-01-22");
   assert.deepEqual(db.sqlite.prepare("SELECT day FROM quest_clears").all().map((row) => row.day), ["2027-01-22"]);
+});
+
+test("同じ子の2日分は1件にまとめる。きのうの分を見た後でも、きょうの分は新しいお知らせになる", async () => {
+  const { clock, family } = await setup();
+  const a = await family("A", ["あ"]), b = await family("B", ["い"]), c = await family("C", ["う"]);
+  await a.clear(0);
+  const [first] = await b.news(0);
+  clock.now += 86_400_000;
+  await c.clear(0, "2027-01-21");
+  clock.now += 60_000;
+  await a.clear(0, "2027-01-21");
+  const news = await b.news(0);
+  assert.deepEqual(news.map((item) => item.nickname), ["あ", "う"]); // 新しい順
+  assert.notEqual(news[0].key, first.key);
 });
 
 test("おかしな日付、ほかの家庭の子、ログインなし、別のサイトからは受け付けない", async () => {
