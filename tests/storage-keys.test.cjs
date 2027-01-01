@@ -29,6 +29,7 @@ const PLAIN = {
   familyAdopting: "mq-family:adopting-v1",
   familyGenders: "mq-family:genders-v1",
   familySync: "mq-family:sync-v1",
+  friendNews: "mq-family:friend-news-v1",
   legacyBestTime: "warizan-robot:best-time-ms",
   legacyCollection: "warizan-robot:vehicle-collection-v1",
   legacyRecentVehicles: "warizan-robot:recent-vehicles-v1",
@@ -149,6 +150,7 @@ const SAMPLES = {
   familyAdopting: (children) => Object.fromEntries(children.map((child) => [child.id, child.userId])),
   familyGenders: (children) => ({ schemaVersion: 1, genders: byChild(children, "familyGenders") }),
   familySync: (children) => ({ schemaVersion: 1, users: byChild(children, "familySync", (child) => child.userId) }),
+  friendNews: (children) => ({ schemaVersion: 1, users: byChild(children, "friendNews", (child) => child.userId) }),
   familyBackup: (child) => [child.userId, { savedAt: 1, profile: { profileId: child.id }, mark: child.mark("familyBackup") }],
   familyAdoptBackup: (child) => [child.id, { savedAt: 1, profile: { profileId: child.id }, mark: child.mark("familyAdoptBackup") }]
 };

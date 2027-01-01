@@ -37,6 +37,7 @@
     familyAdopting: { owner: "child", onDelete: "custom", key: "mq-family:adopting-v1" }, // 引き継ぎの途中の組み合わせ
     familyGenders: { owner: "child", onDelete: "custom", key: "mq-family:genders-v1" }, // アバターを決める性別の写し
     familySync: { owner: "child", onDelete: "custom", key: "mq-family:sync-v1" }, // 子どもごとの、クラウド保存の状態
+    friendNews: { owner: "child", onDelete: "custom", key: "mq-family:friend-news-v1" }, // お友達のお知らせで、送った日と、もう見せたもの（名前は入れない）
     familyBackup: { owner: "child", onDelete: "custom", key: (userId) => "mq-family:backup-v1:" + userId }, // クラウドの記録に置き換える前の控え（クラウドの子どものIDごと）
     familyAdoptBackup: { owner: "child", onDelete: "custom", key: (profileId) => "mq-family:adopt-backup-v1:" + profileId }, // 引き継ぐ前の控え
 

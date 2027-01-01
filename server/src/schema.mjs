@@ -8,7 +8,8 @@ export const SCHEMA_MARKERS = [
   "saves", // 0003_saves.sql
   "account_numbers", // 0004_public_numbers.sql
   "user_devices", // 0005_user_devices.sql
-  "operator_settings" // 0006_operator_screen.sql
+  "operator_settings", // 0006_operator_screen.sql
+  "quest_clears" // 0007_quest_clears.sql
 ];
 
 // 表の名前を1回調べるだけで、家庭や子どものデータは読まない。

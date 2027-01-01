@@ -114,7 +114,7 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
       return { version, savedAt: at, points: next.points, acquisitions: next.acquisitions };
     },
 
-    // MQ-160：保護者が端末でプレイヤーを消したとき、その子の控えをすべて消す（版・預かり・プロフィールとの対応・端末の割り当て）。
+    // MQ-160：保護者が端末でプレイヤーを消したとき、その子の控えをすべて消す（版・預かり・プロフィールとの対応・端末の割り当て・お友達へのお知らせ）。
     // 家庭と子どもの登録（ニックネーム・番号・登録枠）は残す。ほかの子ども・ほかの家庭の行には触れない。
     // 別の端末で遊んでいる子の控えは消さない。確認から削除までの間に端末が移っても、全体を取り消す。
     async deleteSave(accountId, sessionId, userId) {
@@ -133,7 +133,7 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
           db.prepare(`INSERT INTO audit_log (at, actor, action, account_id, target_id, detail)
             VALUES (?, 'family', 'save.delete', ?, ?, CASE WHEN ${elsewhere} THEN NULL ELSE ? END)`)
             .bind(now(), accountId, userId, userId, sessionId, detail),
-          remove("held_saves"), remove("saves"), remove("save_links"), remove("user_devices")
+          remove("held_saves"), remove("saves"), remove("save_links"), remove("user_devices"), remove("quest_clears")
         ]);
       } catch (error) {
         if (String(error?.message).includes("NOT NULL constraint failed: audit_log.detail")) fail(409, "moved");

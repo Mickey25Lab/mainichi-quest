@@ -18,6 +18,48 @@ async function start(page, url) {
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setCapsulePowerUpShownJst?.("2026-12-31"));
 }
 module.exports = [
+  // お友達のお知らせ（MQ-132）。ロゴと同じ中央にあり、アバターにも「あと○ポイント」の吹き出しにも重ならず、名前が全部見えること。
+  {id:"friend-news", async run({page,url,snap}) {
+    await start(page,url);
+    await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
+    if (!await page.evaluate(() => Boolean(window.MQFriendNews))) { await snap("not-available"); return; } // 変更前の版
+    const cases = {one:["はると"], two:["クリスティナ","アレクサンダ"], three:["はると","ゆい","そうた"], four:["クリスティナ","アレクサンダ","カトリーナ","けんたろう"], "four-next":["クリスティナ","アレクサンダ","カトリーナ","けんたろう"], "four-both":["はると","ゆい","そうた","めい"], "two-previous":["りく","クリスティナ"], "one-previous":["りく"], kanji:["陽翔","結衣","Christopher1","WWWWWWWWWWWW"], "one-wide":["WWWWWWWWWWWW"]};
+    for (const [name,nicknames] of Object.entries(cases)) {
+      const result = await page.evaluate(async ([nicknames,previous,next]) => {
+        const bubble = document.getElementById("level-up-notice"), avatar = document.getElementById("top-player-avatar");
+        avatar.src = window.MQPlayerAvatar.frontPath("Sumire", 25); // いちばん右まで広がる装備
+        await avatar.decode();
+        window.MQLevelUpNotice.render(bubble, 180);
+        window.MQLevelUpNotice.place(bubble, avatar);
+        window.MQLevelUpNotice.fit(bubble);
+        const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
+        const before = document.querySelector(".friend-news"), text = before?.innerText;
+        const shown = view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null});
+        const waits = document.querySelector(".friend-news") === before && before?.innerText === text; // そろうまでは、前のページのまま
+        await shown;
+        const ready = [...document.querySelectorAll(".friend-news img")].every(image => image.complete && image.naturalWidth) && document.fonts.check('400 35px "Mique Friend News"');
+        const kept = !before || document.querySelector(".friend-news") === before; // 枠は作り直さない
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const box = rect(".friend-news-box"), layer = rect("#start-screen .start-layer"), frame = avatar.getBoundingClientRect(), scale = layer.width/1400;
+        // アバターの絵の、色がある右端。
+        const canvas = Object.assign(document.createElement("canvas"), {width:avatar.naturalWidth, height:avatar.naturalHeight}), context = canvas.getContext("2d");
+        context.drawImage(avatar,0,0);
+        const {data} = context.getImageData(0,0,canvas.width,canvas.height);
+        let right = 0;
+        for (let i=3;i<data.length;i+=4) if (data[i]>40) right = Math.max(right,(i>>2)%canvas.width+1);
+        return {centred:Math.abs(box.left+box.right-layer.left-layer.right)<=2,
+          offAvatar:box.left-6*scale > frame.left+frame.width*right/canvas.width,
+          below:box.top>bubble.querySelector("p").getBoundingClientRect().bottom,
+          aboveButtons:box.bottom+6*scale<rect("#start-button").top,
+          whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
+waits, ready, kept, sameSize:Math.abs(box.height/scale-222)<1,
+          offArrows:[...document.querySelectorAll(".friend-news-person")].every(item => item.getBoundingClientRect().right<=box.right-54*scale),
+          inside:document.querySelector(".friend-news-box").scrollWidth<=document.querySelector(".friend-news-box").clientWidth};
+      }, [nicknames,/both|previous/.test(name),/both|next/.test(name)]);
+      if (Object.values(result).includes(false)) throw Error(name+": "+JSON.stringify(result));
+      await snap(name);
+    }
+  }},
   {id:"family-account", async run({page,url,snap}) {
     // 架空の家庭の応答を返す。サーバーの動作は tests/family-account-browser.cjs で確かめる。
     let users = [], signedIn = false, suspended = false, save = null;

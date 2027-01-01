@@ -15,6 +15,11 @@
 <a href="?level=5">レベルアップを見る（レベル5に なった ところ）</a>
 <a href="?level=6">レベル6の子で 開く（「はじめる」で お知らせ）</a>
 <a href="?level=15">レベル15の子で 開く（「はじめる」で お知らせ）</a>
+<a href="?news=1">お友達の お知らせを見る（1人）</a>
+<a href="?news=4">お友達の お知らせを見る（4人）</a>
+<a href="?news=6">お友達の お知らせを見る（6人。矢印で続き）</a>
+<a href="?news=9">お友達の お知らせを見る（9人。3ページ）</a>
+<a href="?news=yesterday">お友達の お知らせを見る（きのうの分）</a>
 <a href="?room=1">インキュベータールームが 開いている子で 開く</a>
 <p id="error" role="alert"></p>
 <script src="./scripts/level-system.js"></script>
@@ -23,8 +28,8 @@
 <script src="./scripts/profile-storage.js"></script>
 <script>
   // scripts/generate-preview-meta.mjs が、Preview の時だけ dist へ写す。本番には置かれない。
-  const asked = new URLSearchParams(location.search), room = asked.has("room"); // room … 装置が3台とも開いている子（MQ-200）
-  const level = room ? 6 : Number(asked.get("level"));
+  const asked = new URLSearchParams(location.search), room = asked.has("room"), news = asked.get("news"); // room … 装置が3台とも開いている子（MQ-200）。news … お友達のお知らせ（MQ-132）
+  const level = room ? 6 : news ? 15 : Number(asked.get("level"));
   if ([5, 6, 15].includes(level) && location.hostname !== "mainichi-quest-63c.pages.dev") {
     try {
       const store = MQProfileStorage.createProfileStorage(localStorage), name = room ? "みほんルーム" : "みほん" + level;
@@ -52,7 +57,7 @@
         pointLedger:{ schemaVersion:1, total, initialPoints:total, observedProgress:progress, nextSequence:1, recentEvents:[] } });
       profile.progress.capsulePowerUpShownJst = null;
       localStorage.setItem(store.keys.profiles, JSON.stringify(registry));
-      location.replace("./");
+      location.replace(news ? "./?news=" + encodeURIComponent(news) : "./");
     } catch (error) {
       document.getElementById("error").textContent = "見本を作れませんでした：" + error.message;
     }

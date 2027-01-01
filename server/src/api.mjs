@@ -57,6 +57,14 @@ async function route(request, store, now) {
     await store.family.moveUserHere(accountId, sessionId, move[1]);
     return json(200, { save: await store.saves.getSave(accountId, move[1]) });
   }
+  const friends = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})\/(quest-clear|friend-news)$/);
+  if (friends?.[2] === "quest-clear" && method === "POST") {
+    await store.friends.clearQuest(accountId, sessionId, friends[1], await readJson(request));
+    return json(200, { ok: true });
+  }
+  if (friends?.[2] === "friend-news" && method === "GET") {
+    return json(200, { news: await store.friends.friendNews(accountId, friends[1]) });
+  }
   const save = url.pathname.match(/^\/api\/v1\/users\/(usr_[0-9a-f]{32})\/(save|saves)(?:\/(\d{1,9}|hld_[0-9a-f]{32}))?$/);
   if (save) {
     const [, userId, kind, item] = save;

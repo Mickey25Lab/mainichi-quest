@@ -999,3 +999,45 @@ test("別の端末に移った子は、古い端末では端末の記録だけ�
   assert.equal(await points(second), earned);
   assert.deepEqual([...first.errors, ...second.errors], []);
 });
+
+// MQ-132：今日のクエストを全部終えたのと同じ記録を、本物の保存の部品で作る。
+async function finishQuest(page) {
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), profile = store.getActiveProfile();
+    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format();
+    const text = JSON.parse(localStorage.getItem(window.MQProfileStorage.keys.profiles));
+    text.profiles.find((item) => item.profileId === profile.profileId).progress.dailyMission = { date, completedCounts: { normal: 1 }, questRewardLevel: 1 };
+    localStorage.setItem(window.MQProfileStorage.keys.profiles, JSON.stringify(text));
+  });
+  await page.reload();
+  await ready(page);
+}
+
+test("お友達が今日のクエストを終えると、別の家庭のトップ画面の真ん中に、1回だけお知らせが出る（MQ-132）", async (t) => {
+  const [homeA, homeB] = [await newFamily(), await newFamily()];
+  const a = await openDevice(t);
+  await join(a, homeA.invite, "はると");
+  await play(a);
+  await finishQuest(a);
+  await a.waitForFunction(() => localStorage.getItem("mq-family:friend-news-v1")?.includes('"sent":"2'), null, { timeout: 20_000 });
+  assert.equal(serverDb.sqlite.prepare("SELECT COUNT(*) AS n FROM quest_clears").get().n, 1);
+  assert.equal(await a.locator(".friend-news").count(), 0); // 自分のことは、自分には出ない
+
+  const b = await openDevice(t);
+  await join(b, homeB.invite, "ゆい");
+  await play(b);
+  const band = b.locator(".friend-news");
+  await band.waitFor({ timeout: 10_000 });
+  assert.equal(await band.innerText().then((text) => text.replace(/\s+/g, " ")), "はると きょうの クエスト おわったよ！");
+  const [box, logo] = [await band.locator(".friend-news-box").boundingBox(), await b.locator("#start-screen .start-layer").boundingBox()];
+  assert.ok(Math.abs(box.x + box.width / 2 - (logo.x + logo.width / 2)) <= 1);
+  await b.locator("#start-button").click(); // お知らせが出ていても、すぐに遊べる
+  await band.waitFor({ state: "detached", timeout: 3_000 });
+  await b.reload();
+  await ready(b);
+  await b.waitForTimeout(3_000);
+  assert.equal(await band.count(), 0);
+  assert.deepEqual([...a.errors, ...b.errors], []);
+  // 端末に、お友達の名前は残さない。
+  assert.ok(!Object.values(await storage(b)).some((value) => value.includes("はると")));
+});

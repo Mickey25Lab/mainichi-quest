@@ -14,7 +14,7 @@
   const MESSAGES = {
     invalid_code: "コードを確認できませんでした。\n入力をもう一度お確かめください。何度も続くときは、お問い合わせください。",
     account_suspended: "このアカウントは、いま利用できません。お問い合わせください。",
-    invalid_nickname: "ニックネームを1〜24文字で入力してください。",
+    invalid_nickname: "ニックネームは、全角6文字（半角なら12文字）までで入力してください。",
     invalid_gender: "性別を選んでください。",
     invalid_birth: "生まれた年と月を選んでください。",
     user_limit_reached: "登録できる人数がいっぱいです。",
@@ -178,6 +178,12 @@
     onNewerSave: () => window.MQSaveVersionGuard?.update()
   });
   const linkedUserIds = () => Object.keys(readLinks()).filter((userId) => linkedProfile(userId));
+
+  // MQ-132：お友達のお知らせ。
+  const friendNews = window.MQFriendNews.createFriendNews({
+    storage: window.localStorage, api, questClearDay: sync.questClearDay, view: window.MQFriendNews.createView(document),
+    recorder: window.MQProfileStorage
+  });
 
   // ログアウトされて控えが止まっているときだけ、「おうちの人へ」に印を付ける。
   // 記録の食い違いは、おうちの人に聞かずに「多い方」で自動で再開するので、印を付けない（MQ-167）。
@@ -343,7 +349,7 @@
       const month = h("select", { "aria-label": "生まれた月" }, ...options(Array.from({ length: 12 }, (_, index) => index + 1), "月", user?.birthMonth ?? ""));
       return [
         ...field("family-nickname", "ニックネーム", nickname),
-        hint("本名のフルネームは入れないでください。"),
+        hint("全角6文字（半角なら12文字）まで。1人目のお子さまのニックネームは、マイクエのお友達の画面にも出ます。本名のフルネームは入れないでください。"),
         h("div", { class: "family-label" }, "性別"),
         h("div", { class: "family-choices", role: "group", "aria-label": "性別" }, ...choices),
         hint("選んだ性別に合わせてお子さまのアバターが決まります。「回答しない」は、男の子のアバターになります。"),
@@ -551,6 +557,15 @@
   const atTop = () => overlay.hidden && Boolean(document.querySelector("#start-screen.active"))
     && [...document.querySelectorAll(".profile-overlay, #level-up-overlay")].every((element) => element.hidden);
 
+  // お知らせを出すのは、読み込みが終わったトップ画面で、選んでいる子が遊べるときだけ。
+  function showFriendNews() {
+    const profileId = profileStore.getActiveProfileId();
+    const userId = linkedUserIds().find((id) => readLinks()[id] === profileId);
+    if (document.visibilityState !== "visible") return; // 画面が消えている間は、そのまま待つ。
+    const visible = atTop() && document.getElementById("startup-loader").hidden;
+    friendNews.tick(visible && !signedOut && userId && !isBlocked(userId) ? userId : null);
+  }
+
   async function saveAll() {
     for (const userId of linkedUserIds()) {
       try { await sync.save(userId); }
@@ -586,11 +601,12 @@
       lastSent = Date.now();
       await saveAll();
     };
-    window.setInterval(() => { if (Date.now() - lastSent >= 60_000) saveChanges(); }, 15_000);
+    window.setInterval(() => { if (Date.now() - lastSent >= 60_000) saveChanges(); if (!signedOut) friendNews.report(linkedUserIds()); }, 15_000);
     // 遊んでいる途中では止めず、トップ画面に戻ったときに伝える。
-    window.setInterval(() => { if (atTop()) { blockPlay(); takeCloudRecords(); } }, 1_000);
+    window.setInterval(() => { if (atTop()) { blockPlay(); takeCloudRecords(); } showFriendNews(); }, 1_000);
     window.addEventListener("online", saveChanges);
     document.addEventListener("visibilitychange", async () => {
+      if (!signedOut) friendNews.report(linkedUserIds());
       await saveChanges();
       if (document.visibilityState === "visible" && !signedOut) loadAccount().catch(() => {});
     });
