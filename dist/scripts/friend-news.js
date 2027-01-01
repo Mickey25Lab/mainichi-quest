@@ -171,7 +171,6 @@
         button.hidden = !action;
         button.onclick = action;
       }
-      next.classList.toggle("is-both", Boolean(onPrevious && onNext));
       if (!band) document.querySelector("#start-screen .start-layer .top-player-avatar").before(next);
       band = next;
       fitNames();

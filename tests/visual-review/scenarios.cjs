@@ -52,7 +52,11 @@ module.exports = [
           below:box.top>bubble.querySelector("p").getBoundingClientRect().bottom,
           aboveButtons:box.bottom+6*scale<rect("#start-button").top,
           whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
-waits, ready, kept, sameSize:Math.abs(box.height/scale-222)<1,
+waits, ready, kept,
+          // 上半分は前、下半分は続き。矢印のない側は反応しない。押しても暗くならない。
+          halves:[[.25,previous,"previous"],[.75,next,"next"]].every(([y,on,name]) => Boolean(document.elementFromPoint(box.left+box.width/2, box.top+box.height*y)?.closest(".friend-news-"+name)) === Boolean(on)),
+          noFlash:[...document.querySelectorAll(".friend-news button")].every(item => getComputedStyle(item).webkitTapHighlightColor==="rgba(0, 0, 0, 0)"),
+          sameSize:Math.abs(box.height/scale-222)<1,
           offArrows:[...document.querySelectorAll(".friend-news-person")].every(item => item.getBoundingClientRect().right<=box.right-54*scale),
           inside:document.querySelector(".friend-news-box").scrollWidth<=document.querySelector(".friend-news-box").clientWidth};
       }, [nicknames,/both|previous/.test(name),/both|next/.test(name)]);
