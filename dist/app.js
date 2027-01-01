@@ -4227,7 +4227,7 @@
       const choices = homeQuestGiftVehicles(today + "|" + profileId);
       setBackgroundMusicDucked(true);
       shown = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
-        choose:(index) => { if (sample) return true; if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) ? false : "gone"; } });
+        choose:(index) => { if (sample) return true; if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
     } catch (error) { console.error("Home quest gift could not be shown", error); }
     finally { setBackgroundMusicDucked(false); homeQuestGiftOpen = false; }
     if (sample || runId !== state.runId) return;

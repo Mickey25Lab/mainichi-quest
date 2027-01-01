@@ -103,9 +103,10 @@
       // カメラ：じわじわ寄り、ためで引きこみ、爆発で一気に引く
       const zoom = after ? mix(1.34, 1.03, easeOut(part(boom, 0, .55))) + .05 * part(boom, .55, 2.85) : 1 + .07 * smooth(part(t, 0, GATHER)) + .2 * easeIn(charge);
       const shake = calm ? 0 : after ? 34 * Math.exp(-boom * 4.2) + (t > TITLE + .17 ? 22 * Math.exp(-(t - TITLE - .17) * 9) : 0) : charge * (1 - hush) * 11 + 7 * Math.exp(-lastHit * 14);
-      g.translate(W / 2 + Math.sin(t * 91) * shake, 520 + Math.cos(t * 77) * shake); g.scale(zoom, zoom); g.translate(-W / 2, -520);
+      const lift = 88 * smooth(part(t, TITLE - .2, TITLE + .25)); // 量の文字が足もとにかからないよう、場面ごと上げる
+      g.translate(W / 2 + Math.sin(t * 91) * shake, 520 - lift + Math.cos(t * 77) * shake); g.scale(zoom, zoom); g.translate(-W / 2, -520);
 
-      const town$ = (image, alpha = 1) => { g.globalAlpha = alpha; g.drawImage(image, -42, -32, W + 84, H + 64); };
+      const town$ = (image, alpha = 1) => { g.globalAlpha = alpha; g.drawImage(image, -70, -10, W + 140, H + 105); };
       const reach = after ? easeIn(part(boom, .02, .62)) * 1500 : 0; // 朝が広がった所まで
       town$(night);
       if (!after) town$(town, .1 * got / count + .12 * Math.exp(-lastHit * 6) + .1 * charge * (1 - hush));
@@ -127,7 +128,7 @@
 
       // 車。光を受けるまでは影、受けたら跳び上がって輝く
       const jump = after ? Math.sin(part(boom, .08, .85) * Math.PI) * 120 : 0, land = part(boom, .85, 1.25), squash = after ? Math.sin(land * Math.PI) * .09 : 0;
-      const carY = CAR.y - jump + (after ? 0 : Math.sin(t * 40) * charge * 3), size = CAR.size * (after ? mix(1, 1.1, spring(part(boom, 0, 1))) + .09 * smooth(part(t, TITLE, LENGTH)) : 1);
+      const carY = CAR.y - jump + (after ? 0 : Math.sin(t * 40) * charge * 3), size = CAR.size * (after ? mix(1, 1.1, spring(part(boom, 0, 1))) : 1);
       const wide = size * (1 + squash), tall = size * (1 - squash), footY = carY + CAR.size * .42;
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = .45; g.fillStyle = "#050420"; g.beginPath(); g.ellipse(700, 880, 230 - jump * .6, 36, 0, 0, TAU); g.fill();
@@ -193,7 +194,7 @@
       if (after) { const flash = boom < .1 ? 1 : Math.exp(-(boom - .1) * 5.5); g.globalAlpha = flash; g.fillStyle = "#fffdf0"; g.fillRect(0, 0, W, H); }
       if (logo && boom > .75) { const x = spring(part(boom, .75, 1.5)), w = 620 * x; g.globalAlpha = part(boom, .75, .85); g.drawImage(logo, 700 - w / 2, 150 - w * logo.height / logo.width / 2, w, w * logo.height / logo.width); }
       const slam = part(t, TITLE, TITLE + .2);
-      if (slam > 0) { const scale = mix(3.2, 1, easeOut(slam)) + .04 * Math.sin(Math.max(0, t - TITLE - .2) * 9) * Math.exp(-(t - TITLE) * 1.5); words(`＋${amount}`, 905, 925, 190, scale, { fill: "#ffe23b", turn: -.05, alpha: slam }); words("エネルギー", 480, 935, 96, spring(part(t, TITLE + .15, TITLE + .7)), { edge: "#0a5fb8", turn: -.05 }); }
+      if (slam > 0) { const scale = mix(3.2, 1, easeOut(slam)) + .04 * Math.sin(Math.max(0, t - TITLE - .2) * 9) * Math.exp(-(t - TITLE) * 1.5); words(`＋${amount}`, 905, 958, 160, scale, { fill: "#ffe23b", turn: -.05, alpha: slam }); words("エネルギー", 510, 966, 90, spring(part(t, TITLE + .15, TITLE + .7)), { edge: "#0a5fb8", turn: -.05 }); }
       if (t < .35) { g.globalAlpha = 1 - t / .35; g.fillStyle = "#05031e"; g.fillRect(0, 0, W, H); }
       g.globalAlpha = 1;
     };

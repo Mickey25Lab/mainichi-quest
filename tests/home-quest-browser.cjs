@@ -106,6 +106,25 @@ test("朝のごほうび：保存に失敗したら選び直せて、1回だけ�
   assert.deepEqual(page.errors, []);
 });
 
+test("朝のごほうび：別の画面で先に受け取り、差だけが残っていても、閉じて次へ進める", async (t) => {
+  const page = await open(t);
+  await morning(page, { done:1, total:2, stage:3 });
+  const left = () => page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage), today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); return window.MQHomeQuest.gift(store.getHomeQuests(), today).amount; });
+  assert.equal(await left(), 10);
+  await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), date = rules.previousDate(today);
+    store.updateHomeQuests(store.getActiveProfileId(), (value) => {
+      const state = rules.give(value, rules.gift(value, today));
+      return rules.decide(state, { date, ids:rules.view(state, date, today).map(({ id }) => id), action:"clear", today, now:1 });
+    });
+  });
+  await page.locator(".home-quest-gift-car").nth(0).click();
+  await onModeSelect(page);
+  assert.deepEqual((await saved(page)).progress.slice(0, 3).map((item) => item.energy), [0, 0, 0]);
+  assert.equal(await left(), 10);
+  assert.deepEqual(page.errors, []);
+});
+
 test("朝のごほうび：満タンになったら、進化の演出のあとでモード選択へ進む", async (t) => {
   const page = await open(t);
   await morning(page, { done:3, total:3, stage:2 });

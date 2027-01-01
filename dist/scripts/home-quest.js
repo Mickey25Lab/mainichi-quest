@@ -54,12 +54,14 @@
 
   // その日のクエスト。今日は今の登録から、過ぎた日はその日の控え（due）から作る。
   // 記録があるものは、あとで停止・削除しても出す（がんばった分を消さないため）。
+  const CONTENT = ["icon", "title", "memo", "timer"];
+  const contentOn = (quest, date) => quest.history?.find((old) => date <= old.until) ?? quest; // 変える前の内容（until の日まで）
   function view(value, date, today) {
     const state = normalize(value), day = state.days[date] ?? {}, records = isObject(day.records) ? day.records : {};
     const due = date !== today && Array.isArray(day.due) ? new Set(day.due) : null;
     return state.quests.filter((quest) => records[quest.id] || (due ? due.has(quest.id) : isDue(quest, date))).map((quest) => {
-      const record = records[quest.id] ?? null;
-      return { id: quest.id, icon: quest.icon || ICONS[0], title: record?.title ?? quest.title, memo: quest.memo || "", timer: quest.timer ?? null, status: record?.status ?? "open", record };
+      const record = records[quest.id] ?? null, content = contentOn(quest, date);
+      return { id: quest.id, icon: content.icon || ICONS[0], title: record?.title ?? content.title, memo: content.memo || "", timer: content.timer ?? null, status: record?.status ?? "open", record };
     });
   }
   const allDone = (value, date, today) => view(value, date, today).every((item) => item.status !== "open");
@@ -152,7 +154,15 @@
     return edit(value, today, (state) => {
       const current = state.quests.find((item) => item.id === input.id && !item.deleted);
       if (input.id && !current) return "このクエストは、もうありません。";
-      if (current) { Object.assign(current, quest); return null; }
+      if (current) {
+        const until = previousDate(today), history = current.history ?? [];
+        // 同じ日の2回目からは、昨日までの内容がもう控えてある。
+        if (CONTENT.some((key) => current[key] !== quest[key]) && history.at(-1)?.until !== until) {
+          current.history = [...history, { until, ...Object.fromEntries(CONTENT.map((key) => [key, current[key]])) }];
+        }
+        Object.assign(current, quest);
+        return null;
+      }
       if (activeCount(state) >= LIMIT) return full;
       state.quests.push({ id: newId, ...quest, enabled: true });
       return null;
@@ -238,7 +248,8 @@
       if (state.days[today]?.lab) state.days[today].lab = next;
       else if (now.lastLightDate === today) next = rules.light(next, today)?.state ?? next;
     }
-    return next.lights >= now.lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
+    // 連続が切れた古い数とは比べない（新しい1個目を捨ててしまうため）。
+    return next.lights >= rules.view(now, today).lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
   }
 
   return { LIMIT, DAY_REWARD, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };

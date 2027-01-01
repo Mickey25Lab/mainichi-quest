@@ -97,6 +97,22 @@ test("承認は翌日の終わりまで。昨日の一覧は、今日の編集�
   assert.equal(quest.view(state, Y, N)[0].status, "reported"); // 記録は残る
 });
 
+test("過ぎた日の名前・マーク・メモは、あとの編集で変わらない。今日は新しい内容になる", () => {
+  let state = add(add(null, { title:"くもん", icon:"✏️", memo:"2まい", timer:10, startDate:Y }, Y), { startDate:Y }, Y);
+  state = quest.report(state, "q2", Y, 1).state;
+  state = quest.saveQuest(state, { id:"q1", title:"ピアノ", icon:"🎹", startDate:Y }, D).state;
+  state = quest.saveQuest(state, { id:"q1", title:"たいそう", icon:"💪", startDate:Y }, D).state;
+  const shown = (date, today) => { const { icon, title, memo, timer } = quest.view(state, date, today)[0]; return [icon, title, memo, timer]; };
+  assert.deepEqual(shown(Y, D), ["✏️", "くもん", "2まい", 10]);
+  assert.deepEqual(shown(D, D), ["💪", "たいそう", "", null]);
+  state = quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:D, now:2 }).state;
+  assert.equal(state.days[Y].records.q1.title, "くもん");
+  state = quest.report(state, "q2", D, 3).state;
+  state = quest.saveQuest(state, { id:"q1", title:"おてつだい", startDate:Y }, N).state;
+  assert.deepEqual([shown(Y, N)[1], shown(D, N)[1], shown(N, N)[1]], ["くもん", "たいそう", "おてつだい"]);
+  assert.equal(state.quests[0].history.length, 2);
+});
+
 test("報告したあとで停止・削除しても、その日の記録と報酬は残る", () => {
   let state = quest.report(add(null), "q1", D, 1).state;
   state = quest.removeQuest(state, "q1", D).state;
@@ -164,6 +180,13 @@ test("クリスタル：おうちクエストが残っていれば待ち、全�
   const back = quest.decide(settled.state, { date:D, ids:["q1"], action:"sendBack", today:D, now:2 }).state;
   assert.equal(quest.settle(back, settled.lab, D, D, lab).lab, null);
 });
+test("クリスタル：連続が切れたあとでも、新しい1個目が光る", () => {
+  const old = { invited:true, lights:3, lastLightDate:"2026-12-30" };
+  const claimed = quest.claim(add(null), old, D, lab), state = quest.report(claimed.state, "q1", D, 1).state;
+  const settled = quest.settle(state, old, D, D, lab);
+  assert.deepEqual([settled.light, settled.lab], [{ from:0, to:1 }, { invited:true, lights:1, lastLightDate:D }]);
+});
+
 test("クリスタル：昨日の分が翌日そろえば、途切れずにつながる", () => {
   const start = lights(2, "2026-12-31");
   let state = quest.claim(add(null, {}, Y), start, Y, lab).state;

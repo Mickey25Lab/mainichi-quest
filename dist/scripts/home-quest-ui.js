@@ -271,17 +271,19 @@
         h("div", { className: "parent-settings-actions" }, back)];
       const choice = (label, selected, pick) => tabButton(label, selected, () => { pick(); go({}); }, "home-quest-choice");
       const field = (label, ...nodes) => h("div", { className: "home-quest-field" }, h("span", { className: "parent-settings-label", textContent: label }), h("div", {}, nodes));
+      const pair = (...nodes) => h("div", { className: "home-quest-pair" }, nodes); // 横に並べ、iPadの横向きでは1画面に収める
       const input = (name, props) => h("input", { value: draft[name] ?? "", ...props, on: { input(event) { draft[name] = event.target.value; } } });
       const { repeat } = draft, setDays = (days) => { repeat.days = days; };
       const fields = [
         h("h3", { textContent: draft.id ? "クエストを編集" : "新しいクエスト" }),
-        field("名前", input("title", { type: "text", maxLength: rules.TITLE_MAX, "aria-label": "名前", placeholder: "例：ピアノの れんしゅう" })),
+        pair(field("名前", input("title", { type: "text", maxLength: rules.TITLE_MAX, "aria-label": "名前", placeholder: "例：ピアノの れんしゅう" })),
+          field("メモ（なくてもよい）", input("memo", { type: "text", maxLength: rules.MEMO_MAX, "aria-label": "メモ", placeholder: "例：算数2枚、国語3枚" }))),
         field("マーク", h("div", { className: "home-quest-icons" }, rules.ICONS.map((icon) => choice(icon, draft.icon === icon, () => { draft.icon = icon; })))),
-        field("メモ（なくてもよい）", input("memo", { type: "text", maxLength: rules.MEMO_MAX, "aria-label": "メモ", placeholder: "例：算数2枚、国語3枚" })),
-        field("くり返し",
+        pair(field("くり返し",
           choice("毎日", repeat.type === "daily", () => { draft.repeat = { type: "daily" }; }),
           choice("毎週", repeat.type === "weekly", () => { draft.repeat = { type: "weekly", days: [1, 2, 3, 4, 5] }; }),
-          choice("毎月", repeat.type === "monthly", () => { draft.repeat = { type: "monthly", day: 1 }; }))
+          choice("毎月", repeat.type === "monthly", () => { draft.repeat = { type: "monthly", day: 1 }; })),
+          field("始める日", input("startDate", { type: "date", "aria-label": "始める日" })))
       ];
       if (repeat.type === "weekly") fields.push(field("曜日", WEEK.map((label, day) => choice(label, repeat.days.includes(day), () => setDays(repeat.days.includes(day) ? repeat.days.filter((item) => item !== day) : [...repeat.days, day].sort())))));
       if (repeat.type === "monthly") {
@@ -290,13 +292,12 @@
         select.value = String(repeat.day);
         fields.push(field("日にち", select, h("small", { textContent: "その日がない月は、末日になります。" })));
       }
-      fields.push(
-        field("始める日", input("startDate", { type: "date", "aria-label": "始める日" })),
-        field("タイマー", ...[null, 5, 10, 15, 20, 30, 60].map((minutes) => choice(minutes ? `${minutes}分` : "なし", draft.timer === minutes, () => { draft.timer = minutes; }))),
-        h("div", { className: "parent-settings-actions" }, back, h("button", { className: "parent-settings-save", textContent: "保存する", on: { click: submit } })));
+      fields.push(field("タイマー", ...[null, 5, 10, 15, 20, 30, 60].map((minutes) => choice(minutes ? `${minutes}分` : "なし", draft.timer === minutes, () => { draft.timer = minutes; }))));
       if (draft.id) fields.push(parent.confirm === "delete"
         ? h("div", { className: "home-quest-delete" }, h("p", { textContent: "このクエストを消しますか？　これまでの記録は残ります。" }), h("button", { className: "home-quest-small", textContent: "やめる", on: { click: () => go({}) } }), h("button", { className: "home-quest-small is-danger", textContent: "消す", on: { click: () => save((value) => rules.removeQuest(value, draft.id, today()), () => ({ form: null })) } }))
         : h("button", { className: "home-quest-small is-danger", textContent: "このクエストを消す", on: { click: () => go({ confirm: "delete" }) } }));
+      // 保存は、長い入力欄の途中でも見えるように下へ固定する
+      fields.push(h("div", { className: "home-quest-footer is-form" }, h("div", {}, back, h("button", { className: "parent-settings-save", textContent: "保存する", on: { click: submit } }))));
       return fields;
     }
     function submit() {
