@@ -1112,7 +1112,9 @@
     if (roundTransaction) return;
     takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
-    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
+    // MQ-71: while a home quest of today is still open, the light waits for it (see home-quest.js). QA play has no home quests.
+    const claimed = questBonusClaimPendingDate ? window.MQHomeQuest.claim(qaProgressModeEnabled() ? null : profileStore.getHomeQuests(), savedFusionLab(), questBonusClaimPendingDate, window.MQFusionLab) : null;
+    const fusionLight = claimed?.light;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
@@ -1132,7 +1134,7 @@
       noteProgressSaved();
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: claimed?.state ?? undefined });
     if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
     questBonusClaimPendingDate = null;
@@ -4056,7 +4058,10 @@
         : `<span class="mode-select-remaining-prefix">あと</span><strong class="mode-select-remaining-number">${item.remaining}</strong><span class="mode-select-remaining-suffix">回</span>`;
     });
     const banner = $("mode-select-mission-complete");
-    banner.hidden = !overview.allComplete;
+    const homeQuests = homeQuestScreen.render({ bannerShown:overview.allComplete });
+    banner.hidden = !overview.allComplete || homeQuestScreen.listOpen();
+    $("home-quest-continue").hidden = !homeQuests.total;
+    $("home-quest-continue").textContent = homeQuests.open ? `おうちクエスト　あと${homeQuests.open}こ` : "おうちクエストを みる";
     banner.classList.toggle("is-final", overview.allComplete && !overview.freePlayEnabled);
     const questButton = $("quest-bonus-continue");
     const questClaimedToday = questBonusClaimedDate() === japanDateKey();
@@ -4083,6 +4088,19 @@
       questButton.setAttribute("aria-label", "きょうのボーナスはうけとりずみ");
     } else questButton.removeAttribute("aria-label");
   }
+
+  // MQ-71: home quests. Rules in home-quest.js, cards and parent screen in home-quest-ui.js.
+  const homeQuestScreen = window.MQHomeQuestUi.create({
+    store:profileStore, today:japanDateKey, audioContext, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
+    isQa:qaProgressModeEnabled, isShown:() => activeScreenId() === "mode-select-screen",
+    openPin:openParentPin, refresh:() => renderModeSelectMission(),
+    async showLight(light) {
+      if (activeScreenId() !== "mode-select-screen") return;
+      const scene = await playFusionLight(light);
+      try { await scene?.fadeOut(); } finally { scene?.remove(); }
+    }
+  });
+  $("home-quest-continue").addEventListener("click", () => { homeQuestScreen.openList(); renderModeSelectMission(); });
 
   function isModeAvailableForMission(mode) {
     const overview = missionOverview();
@@ -4157,6 +4175,7 @@
   function openModeSelect() {
     if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
+    homeQuestScreen.closeList();
     renderModeSelectMission();
     showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
     // Preload the YouTube player while the user is choosing a mode. This makes
@@ -9981,7 +10000,9 @@
     renderModeSelectMission();
   }
 
-  function openParentPin() {
+  let afterParentPin = null; // what the right PIN opens
+  function openParentPin(next = openParentSettings) {
+    afterParentPin = next;
     $("parent-pin-input").value = "";
     setProfileError($("parent-pin-error"), "");
     $("parent-pin-overlay").hidden = false;
@@ -10000,7 +10021,7 @@
     }
     setProfileError($("parent-pin-error"), "");
     $("parent-pin-overlay").hidden = true;
-    openParentSettings();
+    afterParentPin();
   }
 
   function appendParentPinDigit(digit) {
@@ -10318,7 +10339,12 @@
   $("collection-item-select-start").addEventListener("click", beginCapsuleVehicleChoice);
   $("collection-item-cancel").addEventListener("click", cancelCapsuleSelection);
   $("admin-settings-button").addEventListener("click", openAdminPin);
-  $("parent-settings-button").addEventListener("click", openParentPin);
+  $("parent-settings-button").addEventListener("click", () => openParentPin());
+  $("parent-home-quest-open").addEventListener("click", () => {
+    const profileId = parentSettingsProfileId;
+    closeParentSettings();
+    homeQuestScreen.openParent({ profileId, tab:"quests" });
+  });
   $("top-reload-button").addEventListener("click", reloadApplication);
   $("parent-pin-form").addEventListener("submit", (event) => event.preventDefault());
   document.querySelectorAll("[data-parent-pin-digit]").forEach((button) => button.addEventListener("click", () => appendParentPinDigit(button.dataset.parentPinDigit)));

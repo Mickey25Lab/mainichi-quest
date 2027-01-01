@@ -1,0 +1,182 @@
+// MQ-71 おうちクエストの決まりと保存。画面は tests/home-quest-browser.cjs。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const quest = require("../dist/scripts/home-quest.js");
+const lab = require("../dist/scripts/fusion-lab.js");
+const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
+
+const D = "2027-01-02", Y = "2027-01-01", N = "2027-01-03";
+const add = (state, input = {}, today = D) => {
+  const result = quest.saveQuest(state, { title:"クエスト", ...input }, today, "q" + (quest.normalize(state).quests.length + 1));
+  assert.equal(result.error, undefined);
+  return result.state;
+};
+const statuses = (state, date, today = date) => quest.view(state, date, today).map((item) => item.status);
+
+test("くり返し：毎日・曜日・毎月。ない日は末日、翌月は元の日に戻る", () => {
+  assert.ok(quest.repeatsOn({ type:"daily" }, D));
+  const weekdays = { type:"weekly", days:[1, 2, 3, 4, 5] };
+  assert.equal(quest.repeatsOn(weekdays, Y), true);  // 金
+  assert.equal(quest.repeatsOn(weekdays, D), false); // 土
+  const on = (day) => ["2027-01-31", "2027-02-27", "2027-02-28", "2027-03-28", "2027-03-31", "2027-04-30", "2028-02-28", "2028-02-29"].filter((date) => quest.repeatsOn({ type:"monthly", day }, date));
+  assert.deepEqual(on(31), ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2028-02-29"]);
+  assert.deepEqual(on("last"), on(31));
+  assert.deepEqual(on(28), ["2027-02-28", "2027-03-28", "2028-02-28"]);
+});
+
+test("始める日より前と、停止中は出ない", () => {
+  let state = add(null, { startDate:N });
+  assert.deepEqual(statuses(state, D), []);
+  assert.deepEqual(statuses(state, N), ["open"]);
+  state = quest.setEnabled(state, "q1", false, D).state;
+  assert.deepEqual(statuses(state, N), []);
+});
+
+test("有効なクエストは20件まで。停止中は数えず、停止すれば再開できる", () => {
+  let state = null;
+  for (let i = 0; i < 20; i += 1) state = add(state);
+  assert.match(quest.saveQuest(state, { title:"21" }, D, "q21").error, /20件/);
+  state = quest.setEnabled(state, "q1", false, D).state;
+  state = add(state);
+  assert.match(quest.setEnabled(state, "q1", true, D).error, /20件/);
+  state = quest.setEnabled(state, "q2", false, D).state;
+  assert.equal(quest.setEnabled(state, "q1", true, D).error, undefined);
+  assert.equal(quest.saveQuest(state, { id:"q3", title:"なおす" }, D).error, undefined);
+});
+
+test("登録の内容がおかしいときは、保存せずに理由を返す", () => {
+  for (const input of [{ title:"  " }, { title:"あ".repeat(21) }, { title:"a", memo:"あ".repeat(61) }, { title:"a", repeat:{ type:"weekly", days:[] } }, { title:"a", repeat:{ type:"monthly", day:32 } }, { title:"a", startDate:"2027-13-40" }, { title:"a", timer:0 }]) {
+    const result = quest.saveQuest(null, input, D, "q1");
+    assert.ok(result.error, JSON.stringify(input));
+    assert.equal(result.state.quests.length, 0);
+  }
+});
+
+test("確認ありは確認待ち、確認なしはすぐクリア。2回押しても1回分", () => {
+  let state = add(null);
+  let result = quest.report(state, "q1", D, 1);
+  assert.deepEqual([result.changed, statuses(result.state, D)], [true, ["reported"]]);
+  assert.equal(quest.report(result.state, "q1", D, 2).changed, false);
+  state = quest.setApproval(state, false).state;
+  result = quest.report(state, "q1", D, 1);
+  assert.deepEqual([result.changed, statuses(result.state, D)], [true, ["cleared"]]);
+  assert.equal(quest.report(result.state, "q1", D, 2).changed, false);
+});
+
+test("確認の設定を変えても、報告ずみの分は承認できる", () => {
+  let state = quest.report(add(null), "q1", D, 1).state;
+  state = quest.setApproval(state, false).state;
+  const result = quest.decide(state, { date:D, ids:["q1"], action:"clear", today:D, now:2 });
+  assert.deepEqual([result.count, statuses(result.state, D)], [1, ["cleared"]]);
+});
+
+test("保護者：まとめてクリア、代わりにクリア、差し戻し、対象外と取り消し。クリアは取り消せない", () => {
+  let state = add(add(add(null)));
+  state = quest.report(state, "q1", D, 1).state;
+  const act = (ids, action) => { const result = quest.decide(state, { date:D, ids, action, today:D, now:9 }); state = result.state; return result; };
+  assert.equal(act(["q1"], "sendBack").count, 1);
+  assert.deepEqual(statuses(state, D), ["open", "open", "open"]);
+  state = quest.report(state, "q1", D, 1).state;
+  act(["q1", "q3"], "exclude");
+  assert.deepEqual(statuses(state, D), ["excluded", "open", "excluded"]);
+  act(["q1", "q3"], "include");
+  assert.deepEqual(statuses(state, D), ["reported", "open", "open"]); // 直前の状態に戻る
+  assert.deepEqual([act(["q1", "q2", "q2"], "clear").count, act(["q1", "q2"], "clear").count], [2, 0]);
+  for (const action of ["exclude", "include", "sendBack"]) assert.equal(act(["q1"], action).count, 0);
+});
+
+test("承認は翌日の終わりまで。昨日の一覧は、今日の編集で変わらない", () => {
+  let state = add(add(null, {}, Y), {}, Y);
+  state = quest.report(state, "q1", Y, 1).state;
+  state = quest.removeQuest(state, "q2", D).state;
+  state = quest.saveQuest(state, { id:"q1", title:"あたらしい名前" }, D).state;
+  state = add(state, { startDate:Y });
+  assert.deepEqual(quest.view(state, Y, D).map((item) => item.title), ["クエスト", "クエスト"]); // 当時の名前
+  assert.equal(quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:D, now:2 }).count, 1);
+  assert.equal(quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:N, now:2 }).count, 0);
+  assert.equal(quest.view(state, Y, N)[0].status, "reported"); // 記録は残る
+});
+
+test("報告したあとで停止・削除しても、その日の記録と報酬は残る", () => {
+  let state = quest.report(add(null), "q1", D, 1).state;
+  state = quest.removeQuest(state, "q1", D).state;
+  assert.deepEqual(statuses(state, D), ["reported"]);
+  assert.equal(quest.decide(state, { date:D, ids:["q1"], action:"clear", today:D, now:2 }).count, 1);
+  assert.deepEqual(statuses(state, N), []);
+});
+
+test("並び替え", () => {
+  let state = add(add(add(null)));
+  state = quest.removeQuest(state, "q2", D).state;
+  state = quest.moveQuest(state, "q3", -1, D).state;
+  assert.deepEqual(quest.listQuests(state).map((item) => item.id), ["q3", "q1"]);
+  assert.deepEqual(quest.listQuests(quest.moveQuest(state, "q3", -1, D).state).map((item) => item.id), ["q3", "q1"]);
+});
+
+const lights = (count, last) => ({ invited:true, lights:count, lastLightDate:last });
+test("クリスタル：登録がない日と、全部報告ずみ・対象外の日は、これまでどおり光る", () => {
+  assert.deepEqual(quest.claim(null, lights(1, Y), D, lab).light, lab.light(lights(1, Y), D));
+  let state = add(add(null));
+  state = quest.report(state, "q1", D, 1).state;
+  state = quest.decide(state, { date:D, ids:["q2"], action:"exclude", today:D, now:1 }).state;
+  assert.equal(quest.claim(state, lights(1, Y), D, lab).light.to, 2);
+});
+test("クリスタル：おうちクエストが残っていれば待ち、全部そろった時に光る（1回だけ）", () => {
+  const before = lights(1, Y), claimed = quest.claim(add(null), before, D, lab);
+  assert.equal(claimed.light, null);
+  assert.equal(quest.settle(claimed.state, before, D, D, lab).light, null);
+  const state = quest.report(claimed.state, "q1", D, 1).state, settled = quest.settle(state, before, D, D, lab);
+  assert.deepEqual([settled.light, settled.lab], [{ from:1, to:2 }, lights(2, D)]);
+  assert.equal(quest.settle(settled.state, settled.lab, D, D, lab).light, null);
+  // 光ったあとの差し戻しでは、取り消さない
+  const back = quest.decide(settled.state, { date:D, ids:["q1"], action:"sendBack", today:D, now:2 }).state;
+  assert.equal(quest.settle(back, settled.lab, D, D, lab).lab, null);
+});
+test("クリスタル：昨日の分が翌日そろえば、途切れずにつながる", () => {
+  const start = lights(2, "2026-12-31");
+  let state = quest.claim(add(null, {}, Y), start, Y, lab).state;
+  state = quest.report(state, "q1", D, 1).state;
+  const todayClaim = quest.claim(state, start, D, lab);
+  assert.equal(todayClaim.light.to, 1); // いったん1つ目から
+  state = quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:D, now:2 }).state;
+  assert.deepEqual(quest.settle(state, todayClaim.light.state, Y, D, lab).lab, lights(4, D));
+  // 今日の分もまだ待っているとき
+  let waiting = quest.claim(add(null, {}, Y), start, Y, lab).state;
+  waiting = quest.claim(waiting, start, D, lab).state;
+  waiting = quest.decide(waiting, { date:Y, ids:["q1"], action:"exclude", today:D, now:2 }).state;
+  const first = quest.settle(waiting, start, Y, D, lab);
+  waiting = quest.report(first.state, "q1", D, 3).state;
+  assert.deepEqual(quest.settle(waiting, first.lab, D, D, lab).lab, lights(4, D));
+});
+
+function newStore() {
+  const data = new Map(), storage = { getItem:(key) => data.get(key) ?? null, setItem:(key, value) => data.set(key, value), removeItem:(key) => data.delete(key) };
+  const store = createProfileStorage(storage, { randomUUID:() => "id" + data.size + Math.random() });
+  return { store, storage, data };
+}
+test("保存：失敗したら変わらず、やり直せる。ほかの子には影響しない", () => {
+  const { store, storage } = newStore(), id = store.createProfile("テスト").profileId, other = store.createProfile("べつの子").profileId;
+  store.setActiveProfile(id);
+  const clean = JSON.stringify(store.listProfiles().find((profile) => profile.profileId === other));
+  assert.equal(store.getHomeQuests(), null);
+  store.updateHomeQuests(id, (saved) => ({ state:add(saved) }));
+  store.updateHomeQuests(id, (saved) => quest.report(saved, "q1", D, 1));
+  const clear = (saved) => quest.decide(saved, { date:D, ids:["q1"], action:"clear", today:D, now:2 });
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("full"); };
+  assert.throws(() => store.updateHomeQuests(id, clear));
+  storage.setItem = write;
+  assert.deepEqual(statuses(store.getHomeQuests(), D), ["reported"]);
+  store.updateHomeQuests(id, clear);
+  store.updateHomeQuests(id, clear);
+  assert.deepEqual(statuses(store.getHomeQuests(), D), ["cleared"]);
+  assert.equal(JSON.stringify(store.listProfiles().find((profile) => profile.profileId === other)), clean);
+  // ほかの保存をしても、おうちクエストの記録は残る
+  store.setDailyMission({ date:D, completedCounts:{ normal:1 } });
+  assert.deepEqual(statuses(store.getHomeQuests(), D), ["cleared"]);
+});
+test("保存：使っていない子の保存には、項目を足さない", () => {
+  const { store } = newStore();
+  store.createProfile("テスト");
+  assert.equal("homeQuests" in store.getActiveProfile().progress, false);
+});

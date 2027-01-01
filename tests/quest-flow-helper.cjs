@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const { loadModeRuntime, loadModeSelect } = require("./mode-select-helper.cjs");
 const { plain } = require("./app-runtime-helper.cjs");
+const homeQuest = require("../dist/scripts/home-quest.js");
 
 const copy = (value) => value === undefined || value === null ? value : JSON.parse(JSON.stringify(value));
 
@@ -34,6 +35,7 @@ function extendFlowStore(store, { events }) {
     getQuestBonusClaimDate:() => store.questBonusClaimDate,
     getPointLedger:() => ({ total:store.pointTotal }),
     getFusionLab:() => null,
+    getHomeQuests:() => null,
     getProgressSnapshot:() => copy(store.progressSnapshot),
     getActiveProfile:() => ({ displayName:"テスト" }),
     creditTimeEnergy:(amount, eventId) => { write("credit-time-energy", amount, eventId); store.timeEnergy.balance += amount; return true; },
@@ -85,7 +87,7 @@ function loadFlowRuntime({ real = [], spies = [], globals = {}, windowProperties
         test.events.push(["console.error", ...args.map((arg) => arg && arg.stack ? String(arg.stack) : String(arg))]);
       };
       return { Date:handClock(test.clock), console:{ log() {}, info() {}, warn() {}, debug() {}, error:report }, localStorage:{ getItem:() => null, setItem() {}, removeItem() {} },
-        windowProperties:typeof windowProperties === "function" ? windowProperties(test) : windowProperties, ...(typeof globals === "function" ? globals(test) : globals) };
+        windowProperties:{ MQHomeQuest:homeQuest, ...(typeof windowProperties === "function" ? windowProperties(test) : windowProperties) }, ...(typeof globals === "function" ? globals(test) : globals) };
     }
   }, (runtime) => {
     const set = (name, value) => { runtime.context.__value = value === undefined ? "undefined" : JSON.stringify(value); runtime.get(`${name} = ${value === undefined ? "undefined" : "JSON.parse(__value)"}`); };

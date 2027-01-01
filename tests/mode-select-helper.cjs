@@ -103,6 +103,7 @@ function loadModeRuntime({ real = [], spies = [], spyResult = () => undefined, s
     return {
       profileStore:store, japanDateKey:() => clock.today, qaDailyBonusScenario:() => false, qaProgressModeEnabled:() => false,
       questBonusClaimedDate:() => null, levelSystem:{ levelAt:() => 1 },
+      homeQuestScreen:{ render:() => ({ total:0, open:0 }), listOpen:() => false, openList() {}, closeList() {} },
       ...recorders, ...(typeof globals === "function" ? globals({ clock, store, events }) : globals),
       __test:{ clock, store, recorders, events }
     };
