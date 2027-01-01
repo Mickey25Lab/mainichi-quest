@@ -6611,10 +6611,14 @@ html.mq-viewport-landscape-pinned body {
 .collection-guide h2 b{color:#ffd84a}
 .guide-cards{display:flex;gap:1.8em;margin-top:1.6em}
 .guide-cards section{flex:1 1 0;min-width:0;height:36.2em;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
-.guide-cards h3{font-size:2.6em;line-height:2.35;white-space:nowrap;color:#fff;background:linear-gradient(#2a86d2,#14539a)}
-.guide-cards .is-double h3{background:linear-gradient(#8a5be0,#5b2fb0)}
-.guide-cards .is-drag h3{background:linear-gradient(#35ab62,#157a3f)}
-.guide-cards p{font-size:2.7em;line-height:1.35;white-space:nowrap}
+/* MQ-215: children read only the text under the picture, so it says both the touch and the result. */
+.guide-cards section{box-sizing:border-box;padding-top:1.6em;border-top:1em solid #2a86d2}
+.guide-cards .is-double{border-color:#7a4bd0}
+.guide-cards .is-drag{border-color:#2a9a55}
+.guide-cards p{margin-top:.25em;font-size:2.85em;line-height:1.38;white-space:nowrap}
+.guide-cards p b{color:#1263b3}
+.guide-cards .is-double b{color:#5b2fb0}
+.guide-cards .is-drag b{color:#0f6b35}
 .guide-art{position:relative;width:30em;height:20.4em;margin:auto}
 .guide-art>*{position:absolute}
 .guide-art svg{overflow:visible;fill:none}
@@ -6890,11 +6894,12 @@ html.mq-viewport-landscape-pinned body {
 .player-detail-card { position:absolute; left:142px; top:156.5px; width:1116px; height:737px; }
 .player-detail-card p,.player-detail-card h3 { margin:0; }
 .player-detail-frame { position:absolute; inset:0; width:100%; height:100%; }
-.player-detail-heading { position:absolute; left:124px; top:42px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
+.player-detail-heading { position:absolute; left:124px; top:47px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
 .player-detail-heading > div { display:flex; align-items:baseline; gap:86px; line-height:1.15; }
 #player-detail-level { color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:51px; }
 #player-detail-rank { font-size:44px; }
-#player-detail-rank rt { font-size:.36em; letter-spacing:.1em; }
+#player-detail-rank ruby { ruby-align:center; }
+#player-detail-rank rt { font-size:.5em; }
 .player-detail-card::before,.player-detail-card::after,.player-detail-next::before { content:""; position:absolute; z-index:1; background:#254e76; }
 .player-detail-card::before { left:65px; top:139px; width:986px; height:2px; }
 .player-detail-card::after { left:604px; top:184px; width:2px; height:462px; }
