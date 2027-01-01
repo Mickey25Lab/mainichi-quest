@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { previewTabName, startsWithTestPlayer } from "./preview-page.mjs";
+import { previewTabName, skipsStartupShow, startsWithTestPlayer } from "./preview-page.mjs";
 
 test("the newest tab name line wins", () => {
   assert.equal(previewTabName(["直す", "MQ-1 直す\n\nPreviewのタブ名: 合体 \r\n\nCo-Authored-By: x", "MQ-1 作る\n\nPreviewのタブ名：ガレージ"]), "合体");
@@ -21,4 +21,10 @@ test("only a branch that says so starts from the name entry", () => {
   assert.equal(startsWithTestPlayer([]), true);
   assert.equal(startsWithTestPlayer(["直す", "MQ-1 名前の画面\n\nPreviewのタブ名: 名前\nPreviewのプレイヤー: 作る\n"]), false);
   assert.equal(startsWithTestPlayer(["Previewのプレイヤー：テスト", "Previewのプレイヤー: 作る"]), true, "the newest line wins");
+});
+
+test("only a branch that says so shows the vehicle at startup", () => {
+  assert.equal(skipsStartupShow([]), true);
+  assert.equal(skipsStartupShow(["直す", "MQ-1 起動\n\nPreviewのタブ名: 起動\nPreviewの起動画面: 出す\n"]), false);
+  assert.equal(skipsStartupShow(["Previewの起動画面：省く", "Previewの起動画面: 出す"]), true, "the newest line wins");
 });

@@ -141,7 +141,7 @@ test("QA mode opens the top screen without the vehicle; everyone else still sees
   assert.equal((await startup()).vehicle, true);
 });
 
-test("a Preview starts as the player テスト, and leaves an existing player alone", async (t) => {
+test("a Preview starts as the player テスト without the vehicle, and leaves an existing player alone", async (t) => {
   const { preparePreviewPage } = await import("../.github/scripts/preview-page.mjs");
   const dist = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mq-preview-"));
   fs.copyFileSync(path.join(root, "index.html"), path.join(dist, "index.html"));
@@ -152,14 +152,22 @@ test("a Preview starts as the player テスト, and leaves an existing player al
   t.after(() => context.close());
   for (const [page, expected] of [[await context.newPage(), "テスト"], [await openRegistered(t), "きどう"]]) {
     await page.route((url) => url.pathname === "/", (route) => route.fulfill({ contentType:"text/html", body }));
+    await page.addInitScript(() => window.addEventListener("mique-startup-finished", () => { window.startupFinishedAt = performance.now(); }));
     for (let visit = 0; visit < 2; visit += 1) {
       await page.goto(baseUrl);
       await opened(page);
+      assert.equal(await page.locator("#startup-loader-car").getAttribute("src"), null, "no vehicle");
+      assert.ok(await page.evaluate(() => window.startupFinishedAt) < 3000, "no waiting for it");
+      assert.equal(await page.locator("#top-start-button-image").evaluate((image) => image.complete && image.naturalWidth > 0), true, "the top screen is ready");
       assert.equal(await page.locator("#profile-setup-overlay").isHidden(), true);
       assert.equal(await page.locator("#active-profile-name").innerText(), expected);
       assert.deepEqual(await names(page), [expected]);
     }
   }
+  // A branch about the startup screen itself shows the same show as production.
+  fs.copyFileSync(path.join(root, "index.html"), path.join(dist, "index.html"));
+  preparePreviewPage(dist, ["Previewの起動画面: 出す"]);
+  assert.equal(fs.readFileSync(path.join(dist, "index.html"), "utf8").includes("<html data-preview"), false);
   // The same quests as a player made by hand.
   const page = await openRegistered(t);
   await page.goto(baseUrl);
