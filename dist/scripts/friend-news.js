@@ -110,7 +110,7 @@
   }
 
   function createView(document) {
-    let band = null;
+    let band = null, latest = 0;
     const add = (parent, tag, className) => {
       const element = document.createElement(tag);
       element.className = className;
@@ -125,43 +125,63 @@
         for (let scale = 0.95; name.scrollWidth > name.clientWidth && scale > 0.4; scale -= 0.05) name.style.fontSize = `${size * scale}px`;
       }
     }
-    function show({ day, people }, { onPrevious = null, onNext = null, onClose }) {
-      const still = Boolean(band); // ページを替えるときは、出てくる動きを付けない。
-      hide();
-      band = document.createElement("div");
-      band.className = "friend-news";
-      band.classList.toggle("is-still", still);
-      add(band, "span", "friend-news-cover"); // 絵の中の文字の、帯からはみ出す所を隠す。
-      const box = add(band, "div", "friend-news-box");
-      box.classList.toggle("is-many", people.length > 1 || Boolean(onPrevious || onNext)); // 矢印があるときは、1人でも小さい顔で並べ、矢印の場所を空ける。
-      band.classList.toggle("is-both", Boolean(onPrevious && onNext));
-      box.setAttribute("role", "status");
-      const list = add(box, "span", "friend-news-people");
+    function peopleList(people) {
+      const list = document.createElement("span");
+      list.className = "friend-news-people";
+      list.dataset.count = people.length;
       for (const { nickname, person } of people) {
         const item = add(list, "span", "friend-news-person");
         const image = add(add(item, "span", "friend-news-face"), "img", "");
         image.alt = "";
+        image.decoding = "sync";
         image.src = globalThis.MQPlayerAvatar.frontPath(person, 1); // 服装でレベルが分からないように、みんな同じ姿にする。
         const name = add(item, "b", "friend-news-name");
         name.textContent = nickname;
         // 用意した書体に無い文字（漢字など）が1つでもあれば、名前全体を端末の書体にそろえる。
         name.classList.toggle("is-plain", !/^[ -~\u3000-\u30ff！]*$/.test(nickname));
       }
-      add(box, "span", "friend-news-message").textContent = `${day === "today" ? "きょうの" : "きのうの"} クエスト おわったよ！`;
-      const button = (className, label, onClick) => {
-        const element = add(band, "button", className);
-        element.type = "button";
-        element.setAttribute("aria-label", label);
-        element.addEventListener("click", onClick);
-      };
-      if (onPrevious) button("friend-news-previous", "まえの おともだち", onPrevious);
-      if (onNext) button("friend-news-next", "つぎの おともだち", onNext);
-      button("friend-news-close", "おしらせを とじる", onClose);
-      document.querySelector("#start-screen .start-layer .top-player-avatar").before(band);
-      fitNames();
-      document.fonts?.load(`400 35px "Mique Friend News"`).then(fitNames, () => {}); // 書体が届くと幅が変わる。
+      return list;
     }
-    function hide() { band?.remove(); band = null; }
+    function createBand() {
+      const root = document.createElement("div");
+      root.className = "friend-news";
+      add(root, "img", "friend-news-cover").alt = ""; // 絵の中の文字の、帯からはみ出す所を隠す。
+      root.firstChild.src = "./assets/ui/top/top_key_visual_v4_text_ends.webp";
+      const box = add(root, "div", "friend-news-box");
+      box.setAttribute("role", "status");
+      box.append(peopleList([]));
+      add(box, "span", "friend-news-message");
+      for (const [name, label] of [["previous", "まえの おともだち"], ["next", "つぎの おともだち"], ["close", "おしらせを とじる"]]) {
+        const button = add(root, "button", `friend-news-${name}`);
+        button.type = "button";
+        button.setAttribute("aria-label", label);
+      }
+      return root;
+    }
+    // 枠は出したまま、中身だけを替える。絵と書体がそろうまでは前のページを見せ、そろったら一度に替える。
+    async function show({ day, people }, { onPrevious = null, onNext = null, onClose }) {
+      const turn = ++latest, next = band ?? createBand(), list = peopleList(people);
+      // 替わるのを待つ間は、矢印を効かせない。×はいつでも効く。
+      next.querySelector(".friend-news-close").onclick = onClose;
+      for (const name of ["previous", "next"]) next.querySelector(`.friend-news-${name}`).onclick = null;
+      const images = [...list.querySelectorAll("img"), ...(band ? [] : [next.firstChild])];
+      const ready = Promise.allSettled([...images.map((image) => image.decode()), document.fonts?.load(`400 35px "Mique Friend News"`)]);
+      // 絵が届かなくても、お知らせは出す。
+      await Promise.race([ready, new Promise((resolve) => { setTimeout(resolve, 5_000); })]);
+      if (turn !== latest) return; // 待つ間に、閉じたか、別のページになった。
+      next.querySelector(".friend-news-people").replaceWith(list);
+      next.querySelector(".friend-news-message").textContent = `${day === "today" ? "きょうの" : "きのうの"} クエスト おわったよ！`;
+      for (const [name, action] of [["previous", onPrevious], ["next", onNext]]) {
+        const button = next.querySelector(`.friend-news-${name}`);
+        button.hidden = !action;
+        button.onclick = action;
+      }
+      next.classList.toggle("is-both", Boolean(onPrevious && onNext));
+      if (!band) document.querySelector("#start-screen .start-layer .top-player-avatar").before(next);
+      band = next;
+      fitNames();
+    }
+    function hide() { latest += 1; band?.remove(); band = null; }
     return { show, hide };
   }
 

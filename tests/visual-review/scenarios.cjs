@@ -33,9 +33,12 @@ module.exports = [
         window.MQLevelUpNotice.place(bubble, avatar);
         window.MQLevelUpNotice.fit(bubble);
         const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
-        view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null, onClose() {}});
-        await document.fonts.load('400 35px "Mique Friend News"');
-        await Promise.all([...document.querySelectorAll(".friend-news img")].map(image => image.decode()));
+        const before = document.querySelector(".friend-news"), text = before?.innerText;
+        const shown = view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null, onClose() {}});
+        const waits = document.querySelector(".friend-news") === before && before?.innerText === text; // そろうまでは、前のページのまま
+        await shown;
+        const ready = [...document.querySelectorAll(".friend-news img")].every(image => image.complete && image.naturalWidth) && document.fonts.check('400 35px "Mique Friend News"');
+        const kept = !before || document.querySelector(".friend-news") === before; // 枠は作り直さない
         const rect = selector => document.querySelector(selector).getBoundingClientRect();
         const box = rect(".friend-news-box"), layer = rect("#start-screen .start-layer"), frame = avatar.getBoundingClientRect(), scale = layer.width/1400;
         // アバターの絵の、色がある右端。
@@ -49,7 +52,8 @@ module.exports = [
           below:box.top>bubble.querySelector("p").getBoundingClientRect().bottom,
           aboveButtons:box.bottom+6*scale<rect("#start-button").top,
           whole:[...document.querySelectorAll(".friend-news-name")].every(item => item.scrollWidth<=item.clientWidth),
-          offClose:[...document.querySelectorAll(".friend-news-name")].every(item => {const text=document.createRange(); text.selectNodeContents(item); return text.getBoundingClientRect().right<=rect(".friend-news-close").right-44*scale;}),
+waits, ready, kept, sameSize:Math.abs(box.height/scale-222)<1,
+          offArrows:[...document.querySelectorAll(".friend-news-person")].every(item => item.getBoundingClientRect().right<=box.right-54*scale),
           inside:document.querySelector(".friend-news-box").scrollWidth<=document.querySelector(".friend-news-box").clientWidth};
       }, [nicknames,/both|previous/.test(name),/both|next/.test(name)]);
       if (Object.values(result).includes(false)) throw Error(name+": "+JSON.stringify(result));
