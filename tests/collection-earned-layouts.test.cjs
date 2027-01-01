@@ -9,6 +9,7 @@ const { loadGarage, each, newVehicle, metVehicle, friendVehicle, medalVehicle, b
 const root = path.resolve(__dirname, "..");
 // Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
+const active = require("../dist/scripts/vehicle-master.js").displayOrder; // without the resting ones
 const first = (count) => Array.from({ length:count }, (_, index) => index);
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < .01, `${message}: ${actual} is not ${expected}`);
 const opened = (category, saved, body, options = {}) => loadGarage({ saved, ...options }, async (garage) => { garage.tab(category); return body(garage); });
@@ -43,7 +44,7 @@ test("equipment fills lower row before upper row and uses standalone equipment a
 });
 
 test("master medals fill each row left-to-right from the bottom row upward", async () => {
-  await opened("medal", each(first(20), medalVehicle()), (garage) => {
+  await opened("medal", each(active, medalVehicle()), (garage) => {
     const shown = garage.shown();
     assert.deepEqual(shown.map(({ x, top, size }) => [x, top + size / 2, size]), [805, 615, 420, 230].flatMap((y) => [230, 465, 700, 935, 1170].map((x) => [x, y, 140])));
     assert.equal(new Set(shown.map((item) => item.vehicle)).size, 20);
@@ -146,7 +147,7 @@ test("buddy and beast pages use one shared slot layout and a delivered backgroun
   await loadGarage({ saved:{ 0:{ ...medalVehicle(199), egg:true } } }, (garage) => assert.ok(!garage.tabs().includes("buddy") && garage.tabs().includes("medal")));
   await loadGarage({ saved:{ 0:buddyVehicle(299) } }, (garage) => assert.ok(!garage.tabs().includes("beast") && garage.tabs().includes("buddy")));
   for (const category of ["buddy", "beast"]) {
-    await opened(category, each(first(20), beastVehicle()), async (garage) => {
+    await opened(category, each(active, beastVehicle()), async (garage) => {
       const backgrounds = [], layouts = [];
       for (let page = 0; page < names[category].length; page += 1) {
         assert.deepEqual(garage.pages(), { count:names[category].length, current:page });

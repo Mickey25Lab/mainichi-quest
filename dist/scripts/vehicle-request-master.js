@@ -1,14 +1,6 @@
 (function(root){
   const candidates = [
   {
-    "id": "request:白バイ",
-    "group": "まちをまもる車",
-    "name": "白バイ",
-    "reading": "しろバイ",
-    "feature": "白い大型バイク",
-    "image": "001_police_motorcycle.webp"
-  },
-  {
     "id": "request:覆面パトカー",
     "group": "まちをまもる車",
     "name": "覆面パトカー",
@@ -47,14 +39,6 @@
     "reading": "ドクターカー",
     "feature": "医療用の特殊車両",
     "image": "006_doctor_car.webp"
-  },
-  {
-    "id": "request:パワーショベル",
-    "group": "こうじげんばの車",
-    "name": "パワーショベル",
-    "reading": "パワーショベル",
-    "feature": "長いアームとバケット",
-    "image": "007_excavator.webp"
   },
   {
     "id": "request:ダンプカー",
@@ -153,20 +137,20 @@
     "image": "019_logging_truck.webp"
   },
   {
+    "id": "request:タンクローリー",
+    "group": "にもつをはこぶ車",
+    "name": "タンクローリー",
+    "reading": "タンクローリー",
+    "feature": "ガソリンなどをはこぶ丸いタンク",
+    "image": "066_tank_lorry.webp"
+  },
+  {
     "id": "request:フォークリフト",
     "group": "にもつをはこぶ車",
     "name": "フォークリフト",
     "reading": "フォークリフト",
     "feature": "上下に動くフォーク",
     "image": "020_forklift.webp"
-  },
-  {
-    "id": "request:タクシー",
-    "group": "ひとをはこぶ車",
-    "name": "タクシー",
-    "reading": "タクシー",
-    "feature": "屋根のタクシーランプ",
-    "image": "021_taxi.webp"
   },
   {
     "id": "request:路線バス",
@@ -193,6 +177,14 @@
     "image": "024_articulated_bus.webp"
   },
   {
+    "id": "request:観光バス",
+    "group": "ひとをはこぶ車",
+    "name": "観光バス",
+    "reading": "かんこうバス",
+    "feature": "屋根のない2階の席",
+    "image": "067_sightseeing_bus.webp"
+  },
+  {
     "id": "request:水陸両用バス",
     "group": "ひとをはこぶ車",
     "name": "水陸両用バス",
@@ -207,6 +199,14 @@
     "reading": "どうろせいそうしゃ",
     "feature": "回転するブラシ",
     "image": "026_street_sweeper.webp"
+  },
+  {
+    "id": "request:散水車",
+    "group": "まちではたらく車",
+    "name": "散水車",
+    "reading": "さんすいしゃ",
+    "feature": "道路に水をまくタンク",
+    "image": "068_watering_truck.webp"
   },
   {
     "id": "request:バキュームカー",

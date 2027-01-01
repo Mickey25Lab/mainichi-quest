@@ -181,7 +181,7 @@ test("new profile, profile separation, persistence, and game smoke", async (t) =
   const profileA = await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile());
   await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    store.setRewardProgress(Array.from({ length: 20 }, (_, index) => ({ discovered:index === 0, friendship:index === 0 ? 5 : 0, friendly:index === 0, stage:index === 0 ? 2 : 1, energy:0, masterMedal:false })));
+    store.setRewardProgress(Array.from({ length:23 }, (_, index) => ({ discovered:index === 0, friendship:index === 0 ? 5 : 0, friendly:index === 0, stage:index === 0 ? 2 : 1, energy:0, masterMedal:false })));
   });
 
   await page.locator("#profile-switch-button").click();
@@ -426,7 +426,7 @@ test("legacy migration copies progress and keeps legacy keys", async (t) => {
   const context = await browser.newContext({ viewport: { width: 1400, height: 1050 } });
   const page = await context.newPage();
   const errors = watchErrors(page);
-  const progress = Array.from({ length: 20 }, (_, index) => ({ discovered:index < 2, friendship:index < 2 ? 5 : 0, friendly:index < 2, stage:index < 2 ? 3 : 1, energy:0, masterMedal:false }));
+  const progress = Array.from({ length:23 }, (_, index) => ({ discovered:index < 2, friendship:index < 2 ? 5 : 0, friendly:index < 2, stage:index < 2 ? 3 : 1, energy:0, masterMedal:false }));
   await page.addInitScript((seed) => {
     localStorage.setItem("warizan-robot:reward-progress-phase1-v1", JSON.stringify(seed));
     localStorage.setItem("warizan-robot:best-time-ms", "4567");
@@ -493,7 +493,7 @@ test("QA restores existing progress exactly and does not affect another profile"
   const result = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
     const profileA = store.getActiveProfile();
-    const progressA = Array.from({ length: 20 }, (_, index) => ({
+    const progressA = Array.from({ length:23 }, (_, index) => ({
       discovered: index < 3, friendship: index < 3 ? 5 : 0, friendly: index < 3,
       stage: index === 0 ? 3 : index === 1 ? 4 : index === 2 ? 5 : 1,
       energy: index < 3 ? index + 7 : 0, masterMedal: false
@@ -502,7 +502,7 @@ test("QA restores existing progress exactly and does not affect another profile"
     store.setCollectionStages(progressA.map((item) => item.discovered ? item.stage - 1 : 0));
     const snapshotA = store.getProgressSnapshot();
     const profileB = store.createProfile("B");
-    const progressB = Array.from({ length: 20 }, (_, index) => ({
+    const progressB = Array.from({ length:23 }, (_, index) => ({
       discovered: index === 5, friendship: index === 5 ? 2 : 0, friendly: false,
       stage: index === 5 ? 2 : 1, energy: 0, masterMedal: false
     }));
@@ -619,7 +619,7 @@ test("completed quest offers a chosen vehicle charge once, surviving reload", as
     const fields = Object.fromEntries(parts.filter((part)=>part.type!=="literal").map((part)=>[part.type,part.value]));
     const today = fields.year + "-" + fields.month + "-" + fields.day;
     store.setDailyMission({ date:today, completedCounts:{ normal:1 }});
-    const progress = Array.from({length:20}, (_,i)=>({discovered:i===0,friendship:0,friendly:false,stage:i===0?2:1,energy:0,masterMedal:false}));
+    const progress = Array.from({ length:23 }, (_,i)=>({discovered:i===0,friendship:0,friendly:false,stage:i===0?2:1,energy:0,masterMedal:false}));
     store.setRewardProgress(progress);
     store.setCollectionStages(progress.map((p)=>p.discovered?2:0));
     return today;
@@ -819,7 +819,7 @@ test("えいごで おはなし runs untouched to the vehicle searchlight and le
   const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId();
   const modes=[...document.querySelectorAll(".mode-select-choice[data-mode]")].map(button=>button.dataset.mode);
   store.setProfileLearningSettings(id,{...store.getProfileLearningSettings(id),dailyTargetCounts:Object.fromEntries(modes.map(mode=>[mode,mode==="english-talk-part1"?1:0]))});
-  store.setRewardProgress(Array.from({length:20},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
+  store.setRewardProgress(Array.from({ length:23 },(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
  });
  await page.reload();
  await page.evaluate(()=>{window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();setTimeout(()=>on.onend?.(),5);}};});
@@ -845,7 +845,7 @@ test("one PIN opens hatched buddy arithmetic directly", async (t) => {
   assert.equal(await page.evaluate(() => !!window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().qaEnabled), false);
   await page.locator('[data-qa-scenario="buddy"]').click();
   await page.locator("#play-screen.active .play-egg.is-buddy").waitFor({ state:"visible", timeout:15000 });
-  assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress.filter(item => item.hatched).length), 20);
+  assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveQaState().timeEnergyRewardProgress.filter(item => item.hatched).length), 23);
 });
 
 // MQ-160：家庭アカウントを使っていない端末で、プレイヤーを消す。

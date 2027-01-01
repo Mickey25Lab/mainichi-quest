@@ -15,7 +15,8 @@ const root = path.resolve(__dirname, "..");
 const dist = path.join(root, "dist");
 const master = require("../dist/scripts/vehicle-master.js");
 // Made from origin/main (665e02a; the same at 6d946c2), before the master existed, with captureVehicleData.
-// MQ-179 took out the two fields nothing read (image, weight); the rest is unchanged.
+// MQ-179 took out the two fields nothing read (image, weight). MQ-62 changed the order, the colours of
+// 07, 11 and 17, and let 12, 13 and 15 rest; the rest is unchanged.
 const baseline = require("./vehicle-master-baseline.json");
 const data = captureVehicleData();
 const label = (index) => `${master.vehicles[index].number} ${master.vehicles[index].nameJa}`;
@@ -46,8 +47,10 @@ test("the master is well formed: stable numbers, unique names, a full display or
   });
   for (const key of ["slug", "nameEn", "nameJa"]) assert.equal(new Set(vehicles.map((vehicle) => vehicle[key])).size, vehicles.length, `${key} is unique`);
   assert.equal(new Set(vehicles.map((vehicle) => vehicle.buddy.name)).size, vehicles.length, "buddy names are unique");
-  assert.deepEqual(vehicles.map((vehicle) => vehicle.displayOrder).toSorted((a, b) => a - b), vehicles.map((_, index) => index + 1), "displayOrder is 1..N, each once");
-  assert.deepEqual(plain(displayOrder), vehicles.toSorted((a, b) => a.displayOrder - b.displayOrder).map((vehicle) => vehicle.index));
+  const active = vehicles.filter((vehicle) => !vehicle.resting);
+  assert.deepEqual(active.map((vehicle) => vehicle.displayOrder).toSorted((a, b) => a - b), active.map((_, index) => index + 1), "displayOrder is 1..N, each once");
+  assert.ok(vehicles.every((vehicle) => !vehicle.resting || vehicle.displayOrder === undefined), "a resting vehicle has no place");
+  assert.deepEqual(plain(displayOrder), active.toSorted((a, b) => a.displayOrder - b.displayOrder).map((vehicle) => vehicle.index));
   assert.throws(() => { "use strict"; vehicles[0].nameJa = "x"; }, TypeError, "the master cannot be changed while the app runs");
 });
 
@@ -61,12 +64,36 @@ test("every picture the app asks for exists, and no vehicle picture is left with
       asked.add(path.normalize(file));
     }
   });
+  // MQ-62: a vehicle with lettering also has the pictures to use where the screen mirrors them.
+  const lettered = master.vehicles.filter((vehicle) => vehicle.flipArt);
+  assert.deepEqual(lettered.map((vehicle) => vehicle.stem), ["22_taxi"]);
+  for (const { stem, flipStem } of lettered) {
+    for (const file of [`01_vehicle/${flipStem}_vehicle`, `02_robot/${flipStem}_robot`, `03_super_robot/${flipStem}_super_robot`, `04_super_robot_equipped/${flipStem}_super_robot_equipped`]) {
+      assert.notEqual(flipStem, stem);
+      assert.ok(fs.existsSync(path.join(dist, `assets/collection/${file}.webp`)), file);
+      asked.add(path.normalize(`assets/collection/${file}.webp`));
+    }
+  }
   const folders = ["01_vehicle", "02_robot", "03_super_robot", "04_super_robot_equipped", "05_equipment", "06_medal", "07_vehicle_logo_title", "11_beast_pet", "12_beast_mode"]
     .map((folder) => `assets/collection/${folder}`).concat("assets/backgrounds/play");
   for (const folder of folders) {
     const unused = filesIn(folder).filter((name) => !asked.has(path.normalize(`${folder}/${name}`)));
     assert.deepEqual(unused, [], `${folder}: pictures that belong to no vehicle of the master`);
   }
+});
+
+test("where a screen mirrors the art, the taxi uses the pictures whose lettering stays readable, and nobody else changes", () => {
+  const app = runApp({ take:["vehicles", "rarityConfig", "playArtworkPath", "isPlayArtFlipped", "flippedArtworkPath", "answerArtFolders", "answerArtSuffixes", "isFused", "vehicleProgress", "state", "answerArtworkPath", "acquisitionMoviePaths", "vehicleArtworkPath", "playBackgroundPath", "robotArtworkPath", "superRobotArtworkPath", "equippedSuperRobotArtworkPath", "equipmentArtworkPath", "masterMedalArtworkPath", "vehicleLogoTitlePath", "collectionCategoryBackgroundPaths"], page:false });
+  const file = (code) => plain(app.get(code)).split("/").at(-1);
+  assert.equal(file("playArtworkPath(21, 2)"), "22_taxi_flip_vehicle.webp");
+  assert.equal(file("playArtworkPath(21, 3)"), "22_taxi_flip_robot.webp");
+  assert.equal(file("playArtworkPath(21, 4)"), "22_taxi_super_robot.webp");
+  assert.equal(file("playArtworkPath(0, 2)"), "01_patrol_car_vehicle.webp");
+  const movie = (k) => plain(app.get(`acquisitionMoviePaths(21, ${k})`)).slice(1, 5).map((name) => name.includes("_flip_"));
+  assert.deepEqual(movie(0), [true, false, false, false]);
+  assert.deepEqual(movie(4), [true, false, false, false]);
+  assert.deepEqual(movie(5), [true, true, false, true]);
+  assert.ok(plain(app.get("acquisitionMoviePaths(0, 5)")).every((name) => !name.includes("_flip_")));
 });
 
 // ---------------------------------------------------------------------------
@@ -105,12 +132,12 @@ test("app.js: the garage has a place for every vehicle, and the one-off placemen
   const app = runApp({ take:["vehicles", "rarityConfig", "vehicleCollectionRows", "medalCollectionSlots", "beastPoses", "equippedSuperRobotDetailX",
     "superRobotDisplaySettings", "equippedSuperRobotEyeScale"], page:false });
   const count = master.vehicles.length;
-  assert.deepEqual(plain(app.get("vehicleCollectionRows")).flatMap((row) => row.ids).toSorted((a, b) => a - b), master.vehicles.map((vehicle) => vehicle.index + 1), "one vehicle place per vehicle");
-  assert.equal(app.get("medalCollectionSlots.length"), count, "one medal place per vehicle");
+  assert.deepEqual(plain(app.get("vehicleCollectionRows")).flatMap((row) => row.ids).toSorted((a, b) => a - b), master.displayOrder.map((_, index) => index + 1), "one vehicle place per vehicle on show");
+  assert.equal(app.get("medalCollectionSlots.length"), master.displayOrder.length, "one medal place per vehicle");
   for (const key of Object.keys(plain(app.get("beastPoses")))) assert.ok(Number(key) < count, `beastPoses[${key}] is not a vehicle`);
-  // MQ-14: only the mail van stands further left.
+  // MQ-14 and MQ-62: only these, whose equipment reaches past the right edge, stand further left.
   const nudged = master.vehicles.filter((vehicle) => app.get(`equippedSuperRobotDetailX(${vehicle.index})`) !== app.get("equippedSuperRobotDetailX(-1)"));
-  assert.deepEqual(nudged.map((vehicle) => vehicle.stem), ["05_mail_van"]);
+  assert.deepEqual(nudged.map((vehicle) => vehicle.stem), ["05_mail_van", "22_taxi", "23_excavator"]);
 });
 
 test("asset pipeline records: every vehicle they list has the number, slug and names of the master", () => {

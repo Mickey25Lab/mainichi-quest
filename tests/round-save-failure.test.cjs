@@ -8,7 +8,7 @@ const { onlyThese } = require("./quest-flow-helper.cjs");
 // as they do when the device is full. The child must get to the result screen,
 // play on, and find everything stored once - never twice - when saving works again.
 
-const garage = (first) => Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, index === 0 ? first : friendVehicle(3)]));
+const garage = (first) => Object.fromEntries(Array.from({ length:23 }, (_, index) => [index, index === 0 ? first : friendVehicle(3)]));
 const eggVehicle = (energy) => ({ ...medalVehicle(energy), egg:true });
 const entries = ["beginDailyMissionAttempt", "openQuitConfirmation", "confirmQuitToModeSelect", "missionOverview", "unsavedRound"];
 const allWrites = ["commitRewardProgressWithPoints", "setRewardProgress", "setCollectionStages", "setRecentVehicles", "appendAcquisitionHistory", "creditTimeEnergy", "setIncubator", "setDailyMission", "setBestTime"];

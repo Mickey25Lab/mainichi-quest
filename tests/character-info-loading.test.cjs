@@ -51,12 +51,12 @@ function createLoader(outcomes) {
   return { load: app.get("loadCharacterInfoEntries"), hasEntry: app.get("characterInfoHasEntry"), order: app.get("characterInfoOrder"), scripts, timers, window };
 }
 
-test("the data file has one text per category for each of the 20 vehicles", () => {
+test("the data file has one text per category for each of the 23 vehicles", () => {
   const entries = loadData();
   const order = createLoader([]).order;
   assert.deepEqual([...order], ["vehicle", "robot", "super-robot", "equipment", "medal", "egg", "buddy", "beast"]);
-  // 20 vehicles × 8 categories = 160 texts, as when the texts were inside app.js.
-  const vehicleCount = 20;
+  // 23 vehicles (three of them resting) × 8 categories = 184 texts.
+  const vehicleCount = 23;
   assert.equal(Object.keys(entries).length, vehicleCount * order.length);
   for (let index = 0; index < vehicleCount; index += 1) {
     for (const category of order) {
@@ -106,7 +106,7 @@ test("a failed download is forgotten, so the next tap tries again", async () => 
   assert.equal(loader.scripts[0].removed, true);
   const entries = await loader.load();
   assert.equal(loader.scripts.length, 2);
-  assert.equal(Object.keys(entries).length, 160);
+  assert.equal(Object.keys(entries).length, 184);
 });
 
 test("a download that never answers times out and can be retried", async () => {
@@ -116,7 +116,7 @@ test("a download that never answers times out and can be retried", async () => {
   assert.equal(loader.timers[0].ms, 8000);
   loader.timers[0].callback();
   await assert.rejects(pending, /timed out/);
-  assert.equal(Object.keys(await loader.load()).length, 160);
+  assert.equal(Object.keys(await loader.load()).length, 184);
   assert.equal(loader.scripts.length, 2);
 });
 
@@ -125,8 +125,8 @@ test("before the texts arrive every known category counts as having a text", asy
   assert.equal(loader.hasEntry(0, "vehicle"), true);
   assert.equal(loader.hasEntry(0, "unknown"), false);
   await loader.load();
-  assert.equal(loader.hasEntry(19, "beast"), true);
-  assert.equal(loader.hasEntry(20, "vehicle"), false);
+  assert.equal(loader.hasEntry(22, "beast"), true);
+  assert.equal(loader.hasEntry(23, "vehicle"), false);
   assert.equal(loader.hasEntry(0, "unknown"), false);
 });
 

@@ -204,6 +204,8 @@
         openingMovieLastPlayedJst: null,
         collectionGuideLastShownJst: null,
         capsulePowerUpShownJst: null,
+        // MQ-62：のりものの入れ替えのお知らせ。これから始める子には、はじめから20台なので見せない。
+        vehicleNewsShownJst: String(timestamp).slice(0, 10),
         dailyMission: { date: null, completedCounts: {} },
         questBonusClaimDate: null,
         timeEnergy: { balance: 0, allocation: null, completed: [] },
@@ -286,6 +288,7 @@
     profile.progress.openingMovieLastPlayedJst = typeof value.progress?.openingMovieLastPlayedJst === "string" ? value.progress.openingMovieLastPlayedJst : null;
     profile.progress.collectionGuideLastShownJst = typeof value.progress?.collectionGuideLastShownJst === "string" ? value.progress.collectionGuideLastShownJst : null;
     profile.progress.capsulePowerUpShownJst = typeof value.progress?.capsulePowerUpShownJst === "string" ? value.progress.capsulePowerUpShownJst : null;
+    profile.progress.vehicleNewsShownJst = typeof value.progress?.vehicleNewsShownJst === "string" ? value.progress.vehicleNewsShownJst : null;
     profile.progress.questBonusClaimDate = typeof value.progress?.questBonusClaimDate === "string" ? value.progress.questBonusClaimDate : null;
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
@@ -471,6 +474,7 @@
     }
 
     function applyLegacySnapshot(profile, raw) {
+      profile.progress.vehicleNewsShownJst = null; // 前からいる子
       const collection = parseJson(raw.collection);
       const rewardProgress = parseJson(raw.rewardProgressPhase1);
       const recentVehicles = parseJson(raw.recentVehicles);
@@ -791,6 +795,8 @@
       return added;
     }
     function setCapsulePowerUpShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.capsulePowerUpShownJst = value ? String(value) : null; }); }
+    function getVehicleNewsShownJst() { return getActiveProfile()?.progress.vehicleNewsShownJst ?? null; }
+    function setVehicleNewsShownJst(value) { return mutateActiveProfile((profile) => { profile.progress.vehicleNewsShownJst = value ? String(value) : null; }); }
     function getQuestBonusClaimDate() { return getActiveProfile()?.progress.questBonusClaimDate ?? null; }
     function getDailyMission() {
       const mission = getActiveProfile()?.progress.dailyMission;
@@ -897,7 +903,7 @@
     function resetActiveProfileData() {
       return mutateActiveProfile((profile) => {
         profile.collection = { stages: null };
-        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, capsulePowerUpShownJst: null, dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
+        profile.progress = { timeEnergy: { balance:0, allocation:null, completed:[] }, rewardProgressPhase1: null, recentVehicles: [], topCollectionLastUsedJst: null, openingMovieLastPlayedJst: null, collectionGuideLastShownJst: null, capsulePowerUpShownJst: null, vehicleNewsShownJst: isoNow(now).slice(0, 10), dailyMission: { date:null, completedCounts:{} }, questBonusClaimDate: null, collectionSceneOrder: normalizeCollectionSceneOrder(), collectionManualOrder: {}, collectionCategorySeen: [], legacyHistory: null, legacyRanking: null };
         profile.bestRecords = { bestTimeMs: null };
         profile.acquisitionHistory = [];
         profile.pointLedger = null;
@@ -938,7 +944,7 @@
       getProgressSnapshot, restoreProgressSnapshot,
       getRecentVehicles, setRecentVehicles, getBestTime, setBestTime,
       getTopCollectionLastUsedJst, setTopCollectionLastUsedJst, getCollectionGuideLastShownJst, setCollectionGuideLastShownJst,
-      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst, finishCapsulePowerUp,
+      getCapsulePowerUpShownJst, setCapsulePowerUpShownJst, finishCapsulePowerUp, getVehicleNewsShownJst, setVehicleNewsShownJst,
       getOpeningMovieLastPlayedJst, setOpeningMovieLastPlayedJst,
       getDailyMission, setDailyMission, getQuestBonusClaimDate,
       getProfileLearningSettings, setProfileLearningSettings,

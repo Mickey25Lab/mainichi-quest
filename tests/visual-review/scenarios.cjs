@@ -298,7 +298,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(() => {
       const store = window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20}, (_,i) => i === 0
+      store.setRewardProgress(Array.from({length:23}, (_,i) => i === 0
         ? {discovered:true,friendship:5,friendly:true,stage:2,energy:7,masterMedal:false}
         : {discovered:false,friendship:0,friendly:false,stage:1,energy:0,masterMedal:false}));
     });
@@ -344,7 +344,7 @@ waits, ready, kept,
       beast:{...medal,egg:true,hatched:true,energy:200,fusionEnergy:300,beastEnergy:200}};
     for(const [name,form] of Object.entries(forms)){
       await page.evaluate(form=>window.MQProfileStorage.createProfileStorage(localStorage)
-        .setRewardProgress(Array.from({length:20},()=>form)),form);
+        .setRewardProgress(Array.from({length:23},()=>form)),form);
       await page.reload();
       await page.locator("#start-button").click();
       await page.locator("#mode-select-screen.active").waitFor();
@@ -423,7 +423,7 @@ waits, ready, kept,
     const cases=page.viewportSize().width===1024?part:part.slice(0,1);
     for(const [name,seed] of cases){
       await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
-        .setRewardProgress(Array.from({length:20},()=>({...seed}))),seed);
+        .setRewardProgress(Array.from({length:23},()=>({...seed}))),seed);
       await page.reload();
       await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
       if(await page.locator("#level-up-overlay").isVisible())await page.locator("#level-up-close").click();
@@ -499,7 +499,7 @@ waits, ready, kept,
       // A fresh profile each time: a finished mode cannot be started again on the same day.
       await start(page,url);
       await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
-        .setRewardProgress(Array.from({length:20},()=>({discovered:true,stage:2,masterMedal:false,...seed}))),seed);
+        .setRewardProgress(Array.from({length:23},()=>({discovered:true,stage:2,masterMedal:false,...seed}))),seed);
       await page.reload();
       await page.locator("#startup-loader").waitFor({state:"hidden",timeout:30000});
       if(await page.locator("#level-up-overlay").isVisible())await page.locator("#level-up-close").click();
@@ -651,7 +651,7 @@ waits, ready, kept,
   {id:"quest-select", video:true, async run({page,url,snap}) {
     await start(page,url);
     await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
-      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
+      Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
     await page.reload();
     const quest=page.locator("#mode-select-normal");
     await page.locator("#start-button").click();
@@ -690,7 +690,7 @@ waits, ready, kept,
     ];
     for(const c of cases){
       await page.evaluate(seed=>window.MQProfileStorage.createProfileStorage(localStorage)
-        .setRewardProgress(Array.from({length:20},()=>({...seed}))),c.seed);
+        .setRewardProgress(Array.from({length:23},()=>({...seed}))),c.seed);
       await page.reload();
       await page.locator("#start-button").click();
       await page.locator(c.mode).click();
@@ -750,7 +750,7 @@ waits, ready, kept,
     // The timer waits for the character entrance (about one second), which
     // only plays for vehicles the child has already discovered.
     await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
-      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
+      Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
     await page.reload();
     await page.locator("#startup-loader").waitFor({state:"hidden",timeout:20000});
     const revised=await page.evaluate(async()=>(await (await fetch("./app.js")).text()).includes('$("elapsed-time").textContent = formatTime(0)'));
@@ -812,7 +812,7 @@ waits, ready, kept,
     // Seed an isolated browser profile with known before/after values.
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      const p=Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:i<10,energy:i===0?199:i===1?200:50,hatched:i===1,fusionEnergy:i===1?2:0}));
+      const p=Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:i<10,energy:i===0?199:i===1?200:50,hatched:i===1,fusionEnergy:i===1?2:0}));
       store.setRewardProgress(p);
       store.setIncubator({unlocked:3,announced:3,targets:[0,1,2],seen:{0:{hatched:false,energy:196},1:{hatched:false,energy:198},2:{hatched:false,energy:50}}});
     });
@@ -853,7 +853,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:10})));
     });
     await page.reload();
     await page.locator("#start-button").click();
@@ -914,7 +914,7 @@ waits, ready, kept,
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
       const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
       store.setDailyMission({date,completedCounts:Object.fromEntries([...document.querySelectorAll(".mode-select-choice[data-mode]")].map(e=>[e.dataset.mode,10])),questRewardLevel:1});
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:120,masterMedal:true})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:120,masterMedal:true})));
       store.creditTimeEnergy(8,"visual-gauge-test");
     });
     await page.reload();
@@ -1157,7 +1157,7 @@ waits, ready, kept,
     await page.locator("#english-talk-action").click();
     await page.locator("#phonics-reward-intro-continue").waitFor({timeout:30000});
     // 獲得済みの絵。地面から離れて描かれたヘリコプターでも、影が足もとに付くこと。
-    await open(Array.from({length:20},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
+    await open(Array.from({length:23},(_,i)=>i===18?{discovered:true,friendship:0,friendly:false,stage:2,energy:0}:{discovered:false}));
     await begin();
     await choose(0);
     await finish();
@@ -1173,7 +1173,7 @@ waits, ready, kept,
     }}));
     await start(page,url);
     await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
-      Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:120}))));
+      Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:120}))));
     const revised=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--play-quit-width").trim()!=="");
     // Stage-canvas boxes, plus the number of text lines actually rendered.
     const boxes=(screen,ids)=>page.evaluate(({screen,ids})=>{
@@ -1321,7 +1321,7 @@ waits, ready, kept,
     const open=async daysAgo=>{
       await page.evaluate(daysAgo=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage);
-        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:i<8,friendship:i<5?5:1,friendly:i<5,stage:i<4?3:1})));
+        store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:i<8,friendship:i<5?5:1,friendly:i<5,stage:i<4?3:1})));
         store.setTopCollectionLastUsedJst(null);
         store.setCollectionGuideLastShownJst(daysAgo===null?null:new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(Date.now()-daysAgo*86400000));
       },daysAgo);
@@ -1394,7 +1394,7 @@ waits, ready, kept,
     const open=async(buddies,beasts)=>{
       await page.evaluate(([buddies,beasts])=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage);
-        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,
+        store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,
           ...(i<buddies?{egg:true,hatched:true,energy:200,fusionEnergy:i<beasts?300:10}:{energy:0})})));
         store.setTopCollectionLastUsedJst(null);
       },[buddies,beasts]);
@@ -1482,7 +1482,7 @@ waits, ready, kept,
     if(!await page.locator("#detail-mode-switch").count()){await snap("before-mode","unavailable");return;}
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:i===2?120:300})));
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:i===2?120:300})));
       store.setTopCollectionLastUsedJst(null);
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -1537,7 +1537,7 @@ waits, ready, kept,
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
       const base={discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:120};
-      store.setRewardProgress(Array.from({length:20},(_,i)=>i===2?{discovered:true,friendship:5,friendly:true,stage:3,energy:10}
+      store.setRewardProgress(Array.from({length:23},(_,i)=>i===2?{discovered:true,friendship:5,friendly:true,stage:3,energy:10}
         :i===3?{discovered:true,friendship:5,friendly:true,stage:2,energy:10}
         :i===4?{discovered:true,friendship:2,friendly:false,stage:1,energy:0}
         :i===5?{...base,fusionEnergy:300}:i===6?{...base,hatched:false,energy:300}:base));
@@ -1617,7 +1617,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:0,masterMedal:false})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:0,masterMedal:false})));
       store.setTopCollectionLastUsedJst(null);
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -1740,6 +1740,68 @@ waits, ready, kept,
     await page.emulateMedia({reducedMotion:"no-preference"});
   }},
   // MQ-170：レベル5からのカプセルのパワーアップ。お知らせの2ページと、「アイテム」の説明、使った時の量。
+  // MQ-62: のりものの入れ替え。お知らせが1回だけ出て、3ページとも収まり、育てた記録が変わらず、新しい車種の一覧と詳細が崩れないこと。
+  {id:"vehicle-renewal", async run({page,url,snap}) {
+    const assert=require("node:assert/strict");
+    await start(page,url);
+    if(!await page.evaluate(()=>window.MQVehicleMaster.vehicles.length>20)){await snap("before-renewal","unavailable");return;}
+    const saved=()=>page.evaluate(()=>{const p=window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile();return {told:Boolean(p.progress.vehicleNewsShownJst),progress:JSON.stringify(p.progress.rewardProgressPhase1)};});
+    const reload=async()=>{await page.reload({waitUntil:"domcontentloaded"});await page.locator("#startup-loader").waitFor({state:"hidden",timeout:45000});};
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      // 新しい3車種（21〜23）は装備付き、お休みの3車種をふくむほかは、バディまで育っている
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,...(i<20?{masterMedal:true,egg:true,hatched:true,energy:200,fusionEnergy:300}:{masterMedal:false,energy:20})})));
+      store.setTopCollectionLastUsedJst(null);
+      store.setVehicleNewsShownJst(null);
+    });
+    await reload();
+    const before=await saved();
+    assert.equal(before.told,false);
+    await page.locator("#start-button").click();
+    const news=page.locator("dialog.capsule-news[open]");
+    for(const name of ["new","colors","resting"]){
+      await news.locator(".vehicle-news").waitFor({timeout:20000});
+      await page.evaluate(()=>document.getAnimations().forEach(a=>{if(a.effect.target?.closest(".capsule-news"))a.finish();}));
+      await page.waitForFunction(()=>[...document.querySelectorAll(".vehicle-news img")].every(i=>i.complete&&i.naturalWidth));
+      assert.deepEqual(await page.evaluate(()=>{
+        const card=document.querySelector("dialog.capsule-news"),box=card.getBoundingClientRect(),wrong=[];
+        if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight||card.scrollHeight>card.clientHeight+1||card.scrollWidth>card.clientWidth+1)wrong.push("card");
+        for(const e of card.querySelectorAll("h2,figure,figcaption,p,button")){const r=e.getBoundingClientRect();if(r.left<box.left||r.right>box.right||r.top<box.top||r.bottom>box.bottom)wrong.push(e.tagName+e.textContent);}
+        return wrong;
+      }),[],name+"：はみ出している");
+      await snap("news-"+name);
+      await news.locator("button").click();
+    }
+    await news.waitFor({state:"detached"});
+    assert.deepEqual(await saved(),{told:true,progress:before.progress},"お知らせで、育てた記録が変わった");
+    await reload();
+    await page.locator("#start-button").click();
+    await page.locator("#mode-select-screen.active").waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await news.count(),0,"お知らせが2回出た");
+    await reload();
+    await page.locator("#top-collection-button").click();
+    await page.locator("#collection-screen.active").waitFor({timeout:45000});
+    await page.locator("#garage-entry-movie").waitFor({state:"detached",timeout:25000});
+    await page.locator("#collection-grid:not(.is-art-loading)").waitFor({timeout:30000});
+    const cards=await page.locator("#collection-grid .collection-card").evaluateAll(all=>all.map(e=>Number(e.dataset.vehicle)+1));
+    assert.deepEqual(cards,[1,2,3,6,4,21,14,7,22,5,9,23,10,8,11,16,17,18,19,20],"ガレージの並び順");
+    await snap("garage");
+    const nav=".collection-screen-nav:not(.collection-categories-detail) ";
+    await page.locator(nav+'[data-category="super-robot"]').click();
+    await page.locator("#collection-category-items:not(.is-art-loading) .collection-scene-item").first().waitFor();
+    // 左右を返す場所では、タクシーの文字が裏返らない絵を使う
+    assert.ok(await page.locator('#collection-category-items [data-vehicle="21"] img').evaluateAll(all=>all.every(e=>e.src.includes("_flip_")===e.classList.contains("is-flipped"))),"タクシーの文字が裏返る");
+    await snap("super-robots");
+    await page.locator(nav+'[data-category="summary"]').click();
+    for(const [id,name] of [[20,"police-motorcycle"],[21,"taxi"],[22,"excavator"]]){
+      await page.locator("#collection-grid .collection-card[data-vehicle='"+id+"']").click();
+      await page.locator("#collection-detail-screen.active").waitFor();
+      await page.waitForTimeout(600);
+      await snap("detail-"+name);
+      if(id<22){await page.locator('.collection-categories-detail [data-category="summary"]').click();await page.locator("#collection-grid .collection-card").first().waitFor();}
+    }
+  }},
   {id:"energy-capsule", async run({page,url,snap}) {
     const assert=require("node:assert/strict");
     await start(page,url);
@@ -1748,7 +1810,7 @@ waits, ready, kept,
     const open=async(level,{acknowledged=level,told=false}={})=>{
       await page.evaluate(([level,acknowledged,told])=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),key=store.keys.profiles;
-        store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})).map((p,i)=>({0:{...p,stage:2,masterMedal:false,energy:3},1:{...p,stage:4,masterMedal:false,energy:70},3:{...p,stage:5,masterMedal:false,energy:60},4:{...p,friendly:false,friendship:2,stage:2,masterMedal:false,energy:0},5:{...p,egg:true,hatched:true,energy:200,fusionEnergy:285}}[i]||p)));
+        store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:false,hatched:false,energy:10+i})).map((p,i)=>({0:{...p,stage:2,masterMedal:false,energy:3},1:{...p,stage:4,masterMedal:false,energy:70},3:{...p,stage:5,masterMedal:false,energy:60},4:{...p,friendly:false,friendship:2,stage:2,masterMedal:false,energy:0},5:{...p,egg:true,hatched:true,energy:200,fusionEnergy:285}}[i]||p)));
         store.setTopCollectionLastUsedJst(null);
         const registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId()),total=window.MiqueLevelSystem.requiredPoints(level);
         Object.assign(profile,{levelAcknowledged:acknowledged,energyCapsuleAwardedLevel:acknowledged,energyCapsuleCount:10,pointLedger:{schemaVersion:1,total,initialPoints:total,observedProgress:[],nextSequence:1,recentEvents:[]}});
@@ -1904,7 +1966,7 @@ waits, ready, kept,
     }
     const seed=(points,girl,name)=>page.evaluate(([points,girl,name])=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
       store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
       store.setTopCollectionLastUsedJst(null);
       const key=store.keys.profiles,registry=JSON.parse(localStorage.getItem(key)),profile=registry.profiles.find(p=>p.profileId===store.getActiveProfileId());
@@ -1995,7 +2057,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,fused:true,beast:true,energy:300,fusionEnergy:300})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:true,fused:true,beast:true,energy:300,fusionEnergy:300})));
       store.setTopCollectionLastUsedJst(null);
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -2054,7 +2116,7 @@ waits, ready, kept,
     }
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
       store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
       const key="warizan-robot:profiles-v1",registry=JSON.parse(localStorage.getItem(key));
       registry.profiles.find(p=>p.profileId===store.getActiveProfileId()).energyCapsuleCount=10;
@@ -2172,7 +2234,7 @@ waits, ready, kept,
     await start(page,url);
     const live=()=>page.evaluate(()=>{const s=window.MQProfileStorage.createProfileStorage(localStorage);return JSON.stringify([s.getIncubator(),s.getRewardProgress()]);});
     // Known live progress, to prove that switching QA off brings it back.
-    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(Array.from({length:20},(_,i)=>({discovered:i<3,friendship:i<3?5:0,friendly:i<3,stage:i<3?2:1,energy:i<3?7:0,masterMedal:false}))));
+    await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(Array.from({length:23},(_,i)=>({discovered:i<3,friendship:i<3?5:0,friendly:i<3,stage:i<3?2:1,energy:i<3?7:0,masterMedal:false}))));
     await page.reload();
     await page.locator("#start-screen.active").waitFor();
     const before=await live();
@@ -2239,7 +2301,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false})));
       store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -2275,7 +2337,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:50,masterMedal:true,egg:true,hatched:false})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:50,masterMedal:true,egg:true,hatched:false})));
       store.setIncubator({unlocked:3,announced:3,targets:[0,1,2]});
     });
     await page.reload({waitUntil:"domcontentloaded"});
@@ -2303,7 +2365,7 @@ waits, ready, kept,
     // Synthetic browser context only; seed real storage APIs, never a live profile.
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},(_,i)=>({
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({
         discovered:i!==2,friendship:i===2?0:5,friendly:i!==2,
         stage:i===0?4:i===1?5:i===2?1:3,energy:0,masterMedal:false
       })));
@@ -2407,7 +2469,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
+      store.setRewardProgress(Array.from({length:23},(_,i)=>({discovered:true,friendship:5,friendly:true,stage:5,masterMedal:true,egg:true,hatched:i%2===0,energy:i%2===0?200:50,fusionEnergy:10})));
       const progress=store.getRewardProgress();
       progress[2].fusionEnergy=22;
       const m=window.MQIncubator;
@@ -2487,7 +2549,7 @@ waits, ready, kept,
     await start(page,url);
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
-      store.setRewardProgress(Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300,beastEnergy:13})));
+      store.setRewardProgress(Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:200,masterMedal:true,egg:true,hatched:true,fusionEnergy:300,beastEnergy:13})));
     });
     await page.reload();
     await page.locator("#start-screen.active").waitFor();
@@ -2514,7 +2576,7 @@ waits, ready, kept,
     const seed=lab=>page.evaluate(lab=>{ // インキュベーターも解放ずみにして、右上のマークの並びを見る。
       const store=window.MQProfileStorage.createProfileStorage(localStorage);
       const day=offset=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date(Date.now()+offset*86400000));
-      const progress=Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:120,masterMedal:true}));
+      const progress=Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:5,energy:120,masterMedal:true}));
       store.commitRewardProgressWithPoints(progress);
       store.setDailyMission({date:day(0),completedCounts:Object.fromEntries([...document.querySelectorAll(".mode-select-choice[data-mode]")].map(e=>[e.dataset.mode,10])),questRewardLevel:10});
       if(lab)store.setIncubator({unlocked:1,announced:1,targets:[null,null,null]});
