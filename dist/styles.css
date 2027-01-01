@@ -7040,7 +7040,8 @@ html.mq-viewport-landscape-pinned body {
 #five-strip { position:absolute; z-index:6; top:148px; left:40px; width:1320px; height:310px; border:5px solid #6abdfa; border-radius:36px; background:white; display:flex; align-items:center; justify-content:center; color:var(--navy); }
 #five-strip span { text-align:center; width:9.8%; font-size:102px; font-weight:900; line-height:1.55; border-radius:22px; }
 #five-strip .reading { background:#ffe75d; color:#bf4300; }
-[data-five="A"] .game-area { visibility:hidden; }
+[data-five="A"] > :is(.game-area,.answer-bubble,.answer-discovery-bubble,.answer-character,.vehicle-progress-ui,.play-master-medal,.assist-button,.topbar) { visibility:hidden; }
+[data-five="A"] #assist-button { visibility:hidden; }
 #five-strip::after { content:attr(data-round); position:absolute; text-align:center; top:320px; width:100%; left:0; color:#0562ac; font-size:58px; text-shadow:0 1px 4px white; }
 
 /* Keep this the last rule: index.html reads it to know that the whole, current file has arrived. */
