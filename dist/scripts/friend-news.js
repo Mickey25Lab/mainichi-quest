@@ -78,11 +78,10 @@
     }
     const markSeen = (people) => setUserState(current, { seen: [...new Set([...userState(current).seen, ...people.map((item) => item.key)])] });
     // shown.pages は、もう見せたページ。queue は、まだ見せていないページ。
-    // 矢印は、前や続きのページがあるときだけ。×を押したら、続きの人の分も見たことにする。
+    // 矢印は、前や続きのページがあるときだけ。
     const render = () => view.show(shown.pages[shown.index], {
       onPrevious: shown.index > 0 ? () => { shown.index -= 1; render(); } : null,
-      onNext: queue.length || shown.index < shown.pages.length - 1 ? showNext : null,
-      onClose: () => { markSeen(queue.flatMap((page) => page.people)); stop(); }
+      onNext: queue.length || shown.index < shown.pages.length - 1 ? showNext : null
     });
     function showNext() {
       shown ??= { pages: [], index: -1, day: japanDay(now()) };
@@ -151,7 +150,7 @@
       box.setAttribute("role", "status");
       box.append(peopleList([]));
       add(box, "span", "friend-news-message");
-      for (const [name, label] of [["previous", "まえの おともだち"], ["next", "つぎの おともだち"], ["close", "おしらせを とじる"]]) {
+      for (const [name, label] of [["previous", "まえの おともだち"], ["next", "つぎの おともだち"]]) {
         const button = add(root, "button", `friend-news-${name}`);
         button.type = "button";
         button.setAttribute("aria-label", label);
@@ -159,16 +158,15 @@
       return root;
     }
     // 枠は出したまま、中身だけを替える。絵と書体がそろうまでは前のページを見せ、そろったら一度に替える。
-    async function show({ day, people }, { onPrevious = null, onNext = null, onClose }) {
+    async function show({ day, people }, { onPrevious = null, onNext = null }) {
       const turn = ++latest, next = band ?? createBand(), list = peopleList(people);
-      // 替わるのを待つ間は、矢印を効かせない。×はいつでも効く。
-      next.querySelector(".friend-news-close").onclick = onClose;
+      // 替わるのを待つ間は、矢印を効かせない。
       for (const name of ["previous", "next"]) next.querySelector(`.friend-news-${name}`).onclick = null;
       const images = [...list.querySelectorAll("img"), ...(band ? [] : [next.firstChild])];
       const ready = Promise.allSettled([...images.map((image) => image.decode()), document.fonts?.load(`400 35px "Mique Friend News"`)]);
       // 絵が届かなくても、お知らせは出す。
       await Promise.race([ready, new Promise((resolve) => { setTimeout(resolve, 5_000); })]);
-      if (turn !== latest) return; // 待つ間に、閉じたか、別のページになった。
+      if (turn !== latest) return; // 待つ間に、トップ画面を離れたか、別のページになった。
       next.querySelector(".friend-news-people").replaceWith(list);
       next.querySelector(".friend-news-message").textContent = `${day === "today" ? "きょうの" : "きのうの"} クエスト おわったよ！`;
       for (const [name, action] of [["previous", onPrevious], ["next", onNext]]) {
@@ -201,7 +199,7 @@
       if (started && !top) { root.clearInterval(timer); view.hide(); } // 本物と同じく、トップ画面を離れたら消す。
       if (started || !top || !root.document.getElementById("startup-loader").hidden) return;
       started = true;
-      const show = (index) => view.show(pages[index], { onPrevious: index ? () => show(index - 1) : null, onNext: index < pages.length - 1 ? () => show(index + 1) : null, onClose: view.hide });
+      const show = (index) => view.show(pages[index], { onPrevious: index ? () => show(index - 1) : null, onNext: index < pages.length - 1 ? () => show(index + 1) : null });
       show(0);
     }, 500);
   }

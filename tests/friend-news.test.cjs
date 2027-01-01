@@ -12,7 +12,7 @@ function setup({ days = {} } = {}) {
   const create = () => createFriendNews({
     storage: s.storage, now: () => s.time, questClearDay: (id) => s.days[id] ?? null, recorder: { recordSaveFailure: () => { s.failures += 1; } },
     api: async (method, path, body) => { s.calls.push([method, path, body?.day]); if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail }); return { news: s.news }; },
-    view: { show: (group, { onPrevious, onNext, onClose }) => { s.visible = group; s.previous = onPrevious; s.next = onNext; s.close = onClose; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
+    view: { show: (group, { onPrevious, onNext }) => { s.visible = group; s.previous = onPrevious; s.next = onNext; s.shown.push(`${group.day}:${group.people.map((item) => item.nickname)}`); }, hide: () => { s.visible = null; } }
   });
   let app = create();
   s.report = (...ids) => app.report(ids);
@@ -132,19 +132,6 @@ test("上向きの矢印で前のページに戻れる。最初は下だけ、�
   s.next(); s.next(); assert.deepEqual(now(), ["10", true, false]);
   await s.run(null); await s.run("a", 100);
   assert.equal(s.visible, null);
-});
-
-test("×を押したら消え、続きの人の分も、もう出ない。新しく終わった人は出る", async () => {
-  const s = setup();
-  s.news = ["1", "2", "3", "4", "5"].map((name) => item(name));
-  await s.run("a", 3);
-  s.close();
-  assert.equal(s.visible, null);
-  await s.run("a", 200);
-  assert.equal(s.shown.length, 1);
-  s.news.push(item("6"));
-  await s.run("a", 60);
-  assert.equal(s.shown.at(-1), "today:6");
 });
 
 test("出したまま日付が変わったら、「きょう」の帯は消す", async () => {

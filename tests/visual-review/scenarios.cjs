@@ -34,7 +34,7 @@ module.exports = [
         window.MQLevelUpNotice.fit(bubble);
         const view = window.friendNewsView ??= window.MQFriendNews.createView(document);
         const before = document.querySelector(".friend-news"), text = before?.innerText;
-        const shown = view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null, onClose() {}});
+        const shown = view.show({day:"today", people:nicknames.map((nickname,index) => ({nickname, person:index%2 ? "Sumire" : "Minato"}))}, {onPrevious:previous ? () => {} : null, onNext:next ? () => {} : null});
         const waits = document.querySelector(".friend-news") === before && before?.innerText === text; // そろうまでは、前のページのまま
         await shown;
         const ready = [...document.querySelectorAll(".friend-news img")].every(image => image.complete && image.naturalWidth) && document.fonts.check('400 35px "Mique Friend News"');
