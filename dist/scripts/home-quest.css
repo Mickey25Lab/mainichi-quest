@@ -105,7 +105,7 @@
 .home-quest-gift-amount.is-bonus { background:#0a6fd8; animation:home-quest-gift-pop .4s; }
 .home-quest-gift-amount.is-waiting { visibility:hidden; animation:none; }
 .home-quest-gift-cars { display:flex; justify-content:center; gap:34px; margin-top:30px; }
-.home-quest-gift-car { position:relative; box-sizing:border-box; width:410px; height:444px; padding:0; border:6px solid #b9ecff; border-radius:40px; color:#12356b; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 44px rgba(127,233,255,.45); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; animation:home-quest-gift-pop .4s; -webkit-tap-highlight-color:transparent; }
+.home-quest-gift-car { position:relative; box-sizing:border-box; width:410px; height:444px; padding:0; border:6px solid #fff; border-radius:40px; color:#12356b; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 30px rgba(8,4,40,.35); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; animation:home-quest-gift-pop .4s; -webkit-tap-highlight-color:transparent; }
 .home-quest-gift-car:focus-visible { outline:6px solid #fff; outline-offset:4px; }
 .home-quest-gift-car:active { transform:scale(.97); }
 .home-quest-gift-car img { position:absolute; right:10px; top:34px; width:282px; height:300px; object-fit:contain; pointer-events:none; }
