@@ -395,3 +395,21 @@ test("WS2 PR7 removes stale dark scan overlay before opening the next bonus card
     assert.deepEqual(plain(runtime.spies.showScreen.calls), [["collection-screen"]]);
   });
 });
+
+// MQ-71: with a home quest still open, the day's claim is saved with a note and the crystal waits.
+test("home quests: the crystal waits for an open home quest, and lights at once without one", () => {
+  const homeQuest = require("../dist/scripts/home-quest.js"), lab = require("../dist/scripts/fusion-lab.js");
+  for (const open of [true, false]) bonusFlow({ spyResult:(name) => name === "playFusionLight" ? () => Promise.resolve(null) : flowResult(name), windowProperties:{ MQFusionLab:lab } }, (runtime) => {
+    runtime.store.getFusionLab = () => ({ invited:true, lights:0, lastLightDate:null });
+    const registered = homeQuest.saveQuest(null, { title:"はみがき" }, today, "q1").state;
+    runtime.store.getHomeQuests = () => open ? registered : homeQuest.report(registered, "q1", today, 1).state;
+    runtime.get("state").rewardProgress = [friendlyVehicle()];
+    bonusButton(runtime).click();
+    runtime.get("selectDailyBonusVehicle")(0);
+    runtime.spies.animateSelectedVehicleCharge.calls[0][2]();
+    const [, , saved] = runtime.events.find((event) => event[0] === "commit-progress");
+    assert.equal(saved.questBonusClaimDate, today);
+    assert.equal(Boolean(saved.fusionLab), !open);
+    assert.equal(Boolean(saved.homeQuests?.days[today]?.lab), open);
+  });
+});

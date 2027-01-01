@@ -1,0 +1,140 @@
+// MQ-71 おうちクエスト：登録 → できた！ → 確認と、次の朝のごほうびを、本物のブラウザで動かす。決まりの細かい場合分けは home-quest.test.cjs。
+// SHOTS=フォルダ を付けると、途中の画面を残す。
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const root = path.resolve(__dirname, "../dist");
+const TYPES = { ".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".png":"image/png", ".webp":"image/webp", ".svg":"image/svg+xml" };
+let server, baseUrl, browser;
+test.before(async () => {
+  server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url, "http://localhost"), file = path.join(root, pathname === "/" ? "index.html" : pathname);
+    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { response.writeHead(404); response.end(); return; }
+    response.writeHead(200, { "content-type":TYPES[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(response);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+test.after(async () => { await browser?.close(); server?.closeAllConnections(); server?.close(); });
+
+async function open(t) {
+  const context = await browser.newContext({ viewport:{ width:1024, height:665 } });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.errors = [];
+  page.on("pageerror", (error) => page.errors.push(error.message));
+  await page.route((url) => url.hostname !== "127.0.0.1", (route) => route.abort());
+  await page.goto(baseUrl);
+  await page.locator("#profile-setup-name").fill("テスト");
+  await page.locator("#profile-setup-form button[type=submit]").click();
+  await page.locator("#profile-setup-overlay").waitFor({ state:"hidden" });
+  let count = 0;
+  page.shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path:path.join(process.env.SHOTS, `${t.name.slice(0, 4)}-${++count}-${name}.png`) }); };
+  return page;
+}
+const pin = async (page) => { for (const digit of "3710") await page.click(`[data-parent-pin-digit="${digit}"]`); };
+const parent = (page, text) => page.locator("#home-quest-parent-overlay").getByRole("button", { name:text, exact:true });
+const saved = (page) => page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage); return { quests:store.getHomeQuests(), progress:store.getRewardProgress() }; });
+// きのう total 個のうち done 個できた子にして、開き直す。車は stage 段階で、エネルギー 0。
+async function morning(page, { done, total, stage }) {
+  await page.evaluate(({ done, total, stage }) => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, id = store.getActiveProfileId();
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), before = rules.previousDate(today);
+    let state = null;
+    for (let i = 0; i < total; i += 1) state = rules.saveQuest(state, { ...rules.TEMPLATES[i], startDate:before }, before, "q" + i).state;
+    for (let i = 0; i < done; i += 1) state = rules.report(state, "q" + i, before, 1).state;
+    store.updateHomeQuests(id, () => ({ state }));
+    store.setRewardProgress(Array.from({ length:20 }, (_, index) => index < 3 ? { discovered:true, friendly:true, friendship:5, stage, energy:0, masterMedal:false } : { discovered:false, friendly:false, friendship:0, stage:1, energy:0, masterMedal:false }));
+    store.commitRewardProgressWithPoints(store.getRewardProgress());
+    store.setLevelAcknowledged(20); // ポイントの多い合成データなので、レベルアップのお知らせは出さない
+  }, { done, total, stage });
+  await page.reload();
+  await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await page.click("#start-button");
+  await page.locator(".home-quest-gift").waitFor();
+}
+const onModeSelect = (page) => page.locator("#mode-select-screen.active").waitFor();
+
+test("登録、できた！、おうちの人の確認", async (t) => {
+  const page = await open(t);
+  await page.click("#parent-settings-button"); await pin(page);
+  await page.click("#parent-home-quest-open");
+  await parent(page, "見本から選ぶ").click(); await parent(page, "はみがき").click(); await page.shot("form"); await parent(page, "保存する").click();
+  await parent(page, "＋ 新しく作る").click();
+  await page.getByLabel("名前", { exact:true }).fill("<b>かずのべんきょう</b>"); await parent(page, "保存する").click();
+  assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-row").count(), 2);
+  await parent(page, "閉じる").click();
+  await page.click("#start-button"); await onModeSelect(page);
+  const cards = page.locator(".home-quest-card");
+  assert.match(await cards.nth(1).innerText(), /<b>かずのべんきょう<\/b>/); // 名前は文字として出る
+  await cards.nth(0).getByRole("button", { name:/できた/ }).click();
+  assert.match(await cards.nth(0).innerText(), /かくにんまち/);
+  await page.click(".home-quest-parent-button"); await pin(page);
+  await parent(page, "クリアにする").click(); await page.shot("confirm"); await parent(page, "確定する").click(); await parent(page, "閉じる").click();
+  assert.match(await cards.nth(0).innerText(), /クリア/);
+  await page.shot("cleared");
+  assert.deepEqual(page.errors, []);
+});
+
+test("朝のごほうび：保存に失敗したら選び直せて、1回だけ入る", async (t) => {
+  const page = await open(t);
+  await morning(page, { done:3, total:5, stage:3 });
+  await page.waitForTimeout(500); await page.shot("choose");
+  const cars = page.locator(".home-quest-gift-car");
+  assert.equal(await cars.count(), 3);
+  await page.evaluate(() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+  await cars.nth(1).click();
+  assert.match(await page.locator(".home-quest-gift-message").innerText(), /もういちど/);
+  await page.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+  assert.deepEqual((await saved(page)).progress.slice(0, 3).map((item) => item.energy), [0, 0, 0]);
+  await cars.nth(1).click();
+  const after = await saved(page);
+  assert.deepEqual(after.progress.slice(0, 3).map((item) => item.energy).sort((a, b) => a - b), [0, 0, 18]);
+  await page.locator(".home-quest-gift-movie").waitFor(); await page.waitForTimeout(6500); await page.shot("movie");
+  await onModeSelect(page);
+  assert.equal(await page.locator(".home-quest-gift").count(), 0);
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await page.click("#start-button"); await onModeSelect(page);
+  assert.equal(await page.locator(".home-quest-gift").count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("朝のごほうび：満タンになったら、進化の演出のあとでモード選択へ進む", async (t) => {
+  const page = await open(t);
+  await morning(page, { done:3, total:3, stage:2 });
+  await page.locator(".home-quest-gift-car").nth(0).click();
+  await page.locator(".home-quest-gift").waitFor({ state:"detached" });
+  await page.waitForTimeout(1500); await page.shot("evolve");
+  assert.equal((await saved(page)).progress.slice(0, 3).filter((item) => item.stage === 3).length, 1);
+  await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
+  await page.waitForTimeout(600); await page.shot("after");
+  assert.deepEqual(page.errors, []);
+});
+
+test("虹のクリスタル：学習のボーナスのあとで最後の「できた！」を押すと光る", async (t) => {
+  const page = await open(t);
+  const before = await page.evaluate(() => {
+    const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    const lab = { invited:true, lights:2, lastLightDate:rules.previousDate(today) };
+    let state = rules.setApproval(null, false).state;
+    state = rules.saveQuest(state, { title:"はみがき" }, today, "q1").state;
+    store.setFusionLab(lab);
+    store.updateHomeQuests(store.getActiveProfileId(), () => ({ state:rules.claim(state, lab, today, window.MQFusionLab).state })); // 学習のボーナスを受け取った印
+    return store.getFusionLab().lights;
+  });
+  assert.equal(before, 2);
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await page.click("#start-button"); await onModeSelect(page);
+  await page.getByRole("button", { name:/できた/ }).click();
+  await page.locator("#fusion-lab-scene").waitFor({ state:"attached" });
+  await page.waitForTimeout(2500); await page.shot("crystal");
+  assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getFusionLab().lights), 3);
+  assert.deepEqual(page.errors, []);
+});

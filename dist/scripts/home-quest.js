@@ -7,6 +7,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   const LIMIT = 20;      // 有効なクエストの上限。停止中は数えない
+  const DAY_REWARD = 30, QUEST_REWARD = 10; // 朝のごほうび：1日の上限と、1つあたりの上限（Kimi決定、2027-01-02）
   const TITLE_MAX = 20;
   const MEMO_MAX = 60;
   const TIMER_MAX = 180; // 分
@@ -182,6 +183,39 @@
   // 次の「できた！」から効く。済んだ記録は変えない。
   const setApproval = (value, approval) => ({ state: { ...normalize(value), approval: approval === true } });
 
+  // 朝のごほうび。きのうまでに「できた！」になった分を、次の日にまとめて渡す。親の確認がまだでも数える。
+  // 1日の上限は 30。クエストが少ない日は 1つにつき 10 まで。その上限に、できた割合（対象外は分母にも入れない）をかける。
+  function dayReward(items) {
+    const counted = items.filter((item) => item.status !== "excluded"), done = counted.filter((item) => item.status !== "open");
+    return { done, amount: counted.length ? Math.round(Math.min(DAY_REWARD, QUEST_REWARD * counted.length) * done.length / counted.length) : 0 };
+  }
+  // まだ渡していない分。渡したあとに親がクリアを足した日は、増えた差だけを渡す。減っても取り上げない。
+  function gift(value, today) {
+    const state = normalize(value), days = [], items = [];
+    for (const date of Object.keys(state.days).filter((day) => isDate(day) && day < today).sort()) {
+      const { done, amount } = dayReward(view(state, date, today)), given = state.days[date].given, before = given?.amount ?? 0;
+      if (amount <= before) continue;
+      const fresh = done.filter((item) => !given?.ids?.includes(item.id));
+      days.push({ date, before, amount, ids: done.map((item) => item.id) });
+      items.push(...(fresh.length ? fresh : done).map(({ icon, title }) => ({ icon, title })));
+    }
+    return days.length ? { days, items, amount: days.reduce((sum, day) => sum + day.amount - day.before, 0) } : null;
+  }
+  // 渡した印。別の画面で先に受け取っていたら null（二重に渡さない）。
+  function give(value, { days }) {
+    const state = normalize(value);
+    for (const { date, before, amount, ids } of days) {
+      if (!state.days[date] || (state.days[date].given?.amount ?? 0) !== before) return null;
+      state.days[date] = { ...state.days[date], given: { amount, ids } };
+    }
+    return state;
+  }
+  // その日の候補の車。同じ日・同じ子なら、開き直しても同じ順になる（選び直しの引き直しをさせない）。
+  function shuffled(indexes, seed) {
+    const rank = (index) => { let hash = 2166136261; for (const letter of `${seed}|${index}|`) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619); hash ^= hash >>> 15; hash = Math.imul(hash, 2246822519); return (hash ^ (hash >>> 13)) >>> 0; };
+    return [...indexes].sort((a, b) => rank(a) - rank(b) || a - b);
+  }
+
   // 虹のクリスタル。学習のボーナスを受け取った日に、おうちクエストも全部「報告ずみ・クリア・対象外」なら光る。
   // まだのときは、その時のクリスタルを控え（lab）、全部そろった時に光らせる。rules は fusion-lab.js。
   function claim(value, lab, date, rules) {
@@ -207,5 +241,5 @@
     return next.lights >= now.lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
   }
 
-  return { LIMIT, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };
+  return { LIMIT, DAY_REWARD, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };
 });

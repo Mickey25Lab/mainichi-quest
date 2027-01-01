@@ -928,6 +928,16 @@
       if (!menu.hidden) playLevelUpSample(Number(levelPicker.value));
     });
     menu.append(levelPicker, levelUp);
+    const giftSample = document.createElement("button");
+    giftSample.type = "button";
+    giftSample.textContent = "QA：おうちクエストの朝のごほうび（5こ、＋30）を再生";
+    giftSample.addEventListener("click", () => {
+      if (menu.hidden || homeQuestGiftOpen) return;
+      closeAdminPanel();
+      const items = window.MQHomeQuest.TEMPLATES.slice(0, 5);
+      void openHomeQuestGift({ items, amount:window.MQHomeQuest.DAY_REWARD, days:[{ date:window.MQHomeQuest.previousDate(japanDateKey()) }] }, { sample:true });
+    });
+    menu.append(giftSample);
     const exportVotes = document.createElement("button");
     exportVotes.type = "button";
     exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
@@ -1108,6 +1118,7 @@
     updateQuestBonusTimer();
     questBonusTimerId = window.setInterval(updateQuestBonusTimer, 200);
   }
+  let homeQuestGiftPending = null; // MQ-71
   function saveRewardProgress() {
     if (roundTransaction) return;
     takeSavedProgress();
@@ -1115,6 +1126,9 @@
     // MQ-71: while a home quest of today is still open, the light waits for it (see home-quest.js). QA play has no home quests.
     const claimed = questBonusClaimPendingDate ? window.MQHomeQuest.claim(qaProgressModeEnabled() ? null : profileStore.getHomeQuests(), savedFusionLab(), questBonusClaimPendingDate, window.MQFusionLab) : null;
     const fusionLight = claimed?.light;
+    // MQ-71: the morning gift is marked as given in the same save as its energy.
+    const givenHomeQuests = homeQuestGiftPending ? window.MQHomeQuest.give(profileStore.getHomeQuests(), homeQuestGiftPending) : undefined;
+    if (givenHomeQuests === null) throw new Error("Home quest gift was already taken");
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
@@ -1134,7 +1148,8 @@
       noteProgressSaved();
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: claimed?.state ?? undefined });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: givenHomeQuests ?? claimed?.state ?? undefined });
+    homeQuestGiftPending = null;
     if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
     questBonusClaimPendingDate = null;
@@ -4172,8 +4187,57 @@
     return true;
   }
 
-  function openModeSelect() {
-    if (!windowStaysOpen()) return;
+  // MQ-71: yesterday's home quests are given on the first START of the day, before mode select.
+  let homeQuestGiftOpen = false;
+  function homeQuestGiftVehicles(seed) {
+    const met = vehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
+    const growing = met.filter((index) => !isBeastEnergyFull(vehicleProgress(index)));
+    return window.MQHomeQuest.shuffled(growing.length ? growing : met, seed).slice(0, 3).map((index) => {
+      const progress = vehicleProgress(index);
+      return { index, name:vehicles[index].nameJa, art:isFused(progress) ? beastPath(index) : resultArtworkPath(index, progress.stage, progress.masterMedal), logo:vehicleLogoTitlePath(index), town:playBackgroundPath(index),
+        ...(progress.friendly ? { energy:activeEnergy(progress), required:requiredEnergyForProgress(progress) } : { hearts:progress.friendship }) };
+    });
+  }
+  // Saves the energy and the "given" mark together. Returns null when nothing was saved.
+  function takeHomeQuestGift(gift, vehicleIndex) {
+    takeSavedProgress();
+    beginRoundTransaction();
+    roundTransaction.deferEggCheckpoint = true;
+    homeQuestGiftPending = gift;
+    const progress = vehicleProgress(vehicleIndex);
+    let reward = null, incubatorRewards = [];
+    if (!progress.friendly) {
+      progress.friendship = Math.min(5, progress.friendship + gift.amount);
+      if (progress.friendship === 5) reward = commitAcquisition({ vehicleIndex, acquisitionType:"friendship_complete", stage:1, source:"home_quest" });
+      if (!reward) saveCollectionProgress();
+    } else reward = applyEnergyGain(progress, vehicleIndex, gift.amount, { source:"home_quest" }).reward;
+    try { incubatorRewards = commitRoundTransaction() || []; }
+    catch (error) {
+      console.error("Home quest gift could not be saved", error);
+      if (homeQuestGiftPending) { homeQuestGiftPending = null; discardRoundTransaction(); return null; }
+      incubatorRewards = closeRoundUnsaved(); // The gift itself is saved; the rest waits like a round.
+    }
+    return { reward, incubatorRewards };
+  }
+  async function openHomeQuestGift(gift, { sample = false } = {}) {
+    homeQuestGiftOpen = true;
+    const today = japanDateKey(), profileId = profileStore.getActiveProfileId(), runId = state.runId;
+    let taken = null, shown = false;
+    try {
+      const choices = homeQuestGiftVehicles(today + "|" + profileId);
+      setBackgroundMusicDucked(true);
+      shown = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
+        choose:(index) => { if (sample) return true; if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) ? false : "gone"; } });
+    } catch (error) { console.error("Home quest gift could not be shown", error); }
+    finally { setBackgroundMusicDucked(false); homeQuestGiftOpen = false; }
+    if (sample || runId !== state.runId) return;
+    const next = () => playIncubatorAchievements(taken?.incubatorRewards, () => openModeSelect({ gift:false }));
+    if (shown && taken?.reward) showReward(taken.reward, false, next); else next();
+  }
+  function openModeSelect({ gift:askGift = true } = {}) {
+    if (!windowStaysOpen() || homeQuestGiftOpen) return;
+    const gift = askGift && !qaProgressModeEnabled() && !unsavedRound ? window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) : null;
+    if (gift && state.rewardProgress.some((progress) => progress.discovered)) { void openHomeQuestGift(gift); return; }
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     homeQuestScreen.closeList();
     renderModeSelectMission();

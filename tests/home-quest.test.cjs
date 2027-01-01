@@ -113,6 +113,38 @@ test("並び替え", () => {
   assert.deepEqual(quest.listQuests(quest.moveQuest(state, "q3", -1, D).state).map((item) => item.id), ["q3", "q1"]);
 });
 
+const done = (count, total) => { let state = null; for (let i = 0; i < total; i += 1) state = add(state, {}, Y); for (let i = 1; i <= count; i += 1) state = quest.report(state, "q" + i, Y, i).state; return state; };
+test("朝のごほうび：1日の上限は30、1つにつき10まで。できた割合で決まる", () => {
+  const amount = (count, total) => quest.gift(done(count, total), D)?.amount ?? 0;
+  assert.deepEqual([[1, 1], [1, 2], [2, 2], [3, 3], [3, 5], [5, 5], [1, 20], [20, 20], [0, 3]].map(([a, b]) => amount(a, b)), [10, 10, 20, 30, 18, 30, 2, 30, 0]);
+});
+test("朝のごほうび：当日は出ない。確認がまだでも次の日に出て、1回だけ。開かなかった日の分も残る", () => {
+  let state = done(3, 5);
+  assert.equal(quest.gift(state, Y), null);
+  const gift = quest.gift(state, "2027-01-20");
+  assert.deepEqual([gift.amount, gift.items.length], [18, 3]);
+  state = quest.give(state, gift);
+  assert.equal(quest.gift(state, "2027-01-20"), null);
+  assert.equal(quest.give(state, gift), null); // 別の画面で先に受け取った
+});
+test("朝のごほうび：差し戻しは除く。対象外は割合に入れない。渡したあとの追加は差だけ、取り上げはしない", () => {
+  const act = (state, ids, action) => quest.decide(state, { date:Y, ids, action, today:D, now:9 }).state;
+  assert.equal(quest.gift(act(done(3, 5), ["q1"], "sendBack"), D).amount, 12);
+  assert.equal(quest.gift(act(done(3, 5), ["q4", "q5"], "exclude"), D).amount, 30);
+  let state = done(3, 5);
+  state = quest.give(state, quest.gift(state, D));
+  assert.equal(quest.gift(act(state, ["q1"], "sendBack"), D), null);
+  const more = quest.gift(act(state, ["q4"], "clear"), D);
+  assert.deepEqual([more.amount, more.items.length], [6, 1]);
+});
+test("朝のごほうび：3台の候補は、同じ日なら変わらず、日が変われば変わる", () => {
+  const all = Array.from({ length:20 }, (_, index) => index), three = (day) => quest.shuffled(all, day + "|p").slice(0, 3).join();
+  assert.equal(three(D), three(D));
+  const days = Array.from({ length:60 }, (_, i) => three("day" + i));
+  assert.ok(new Set(days).size > 50);
+  assert.equal(new Set(days.flatMap((text) => text.split(","))).size, 20); // 出ない車がない
+});
+
 const lights = (count, last) => ({ invited:true, lights:count, lastLightDate:last });
 test("クリスタル：登録がない日と、全部報告ずみ・対象外の日は、これまでどおり光る", () => {
   assert.deepEqual(quest.claim(null, lights(1, Y), D, lab).light, lab.light(lights(1, Y), D));

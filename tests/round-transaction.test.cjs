@@ -29,7 +29,7 @@ function createHarness(persisted = { progress: [{ energy: 10 }], collection: [2]
       state,
       capsuleSpendPending: false,
       incubatorPending: null,
-      questBonusClaimPendingDate: null,
+      questBonusClaimPendingDate: null, homeQuestGiftPending: null,
       fusionLightToShow: null,
       applyIncubatorSession: () => [],
       markIncubatorTrigger: () => {},

@@ -18,7 +18,7 @@ const flowCore = [
   "qaProgressModeEnabled", "qaDailyBonusScenario", "questBonusClaimedDate",
   "roundTransaction", "discardRoundTransaction", "beginRoundTransaction", "commitRoundTransaction", "unsavedRound", "noteProgressSaved", "retryUnsavedRound", "capsuleSpendPending", "incubatorPending",
   "timeEnergySelecting", "timeEnergyTimer", "timeEnergyScanRunning", "clearTimeEnergyTimer", "timeEnergyAllocation",
-  "dailyBonusFlow", "questBonusSelecting", "questBonusClaimPendingDate", "questBonusSelectionDate", "questBonusSelectionProfileId", "questBonusTimerId", "questBonusDeadline", "stopQuestBonusTimer",
+  "dailyBonusFlow", "questBonusSelecting", "questBonusClaimPendingDate", "homeQuestGiftPending", "questBonusSelectionDate", "questBonusSelectionProfileId", "questBonusTimerId", "questBonusDeadline", "stopQuestBonusTimer",
   "questBonusAvailable", "promptQuestBonusIfAvailable", "beginDailyBonusFlow", "finishDailyTimeBonusFlow",
   "fusionLightToShow", "savedFusionLab", "vehicleRequestHandoff", "garageEntryPending"
 ];
