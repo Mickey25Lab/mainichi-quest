@@ -119,7 +119,7 @@ test("朝のごほうび：保存に失敗したら選び直せて、1回だけ�
   assert.deepEqual(after.progress.slice(0, 3).map((item) => item.energy).sort((a, b) => a - b), [0, 0, 12]);
   await page.locator(".home-quest-gift-movie").waitFor(); await page.waitForTimeout(6500); await page.shot("movie");
   await onModeSelect(page);
-  assert.equal(await page.locator(".home-quest-gift").count(), 0);
+  await page.locator(".home-quest-gift").waitFor({ state:"detached", timeout:2000 }); // モード選択の上から、すっと消える
   await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
   await page.click("#start-button"); await onModeSelect(page);
   assert.equal(await page.locator(".home-quest-gift").count(), 0);

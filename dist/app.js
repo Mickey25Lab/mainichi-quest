@@ -1401,6 +1401,7 @@ homeQuestGiftSample = { items:window.MQHomeQuest.TEMPLATES.slice(0, 5), all:true
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
     collectionPlayer.close();
+    if (id !== "mode-select-screen") leaveHomeQuestGift(); // Another screen took over: never leave it covered.
     if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
