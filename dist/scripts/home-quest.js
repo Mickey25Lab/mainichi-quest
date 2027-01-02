@@ -251,7 +251,7 @@
     const next = [...new Set([...held, ...lit])].sort()
       .reduce((state, date) => rules.light(state, date)?.state ?? state, now.lights ? rules.normalize(days[held[0]].lab) : now);
     const alive = next.lights === rules.FULL || next.lastLightDate >= previousDate(today); // もう消えている光は足さない
-    return alive && next.lights > now.lights ? next : lab;
+    return alive && next.lights > rules.view(now, today).lights ? next : lab;
   }
 
   return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, withHeldLight };

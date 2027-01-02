@@ -250,6 +250,12 @@ test("v0.4.81 が待たせたクリスタルの光は、読むときに1回だ�
   assert.deepEqual(read(lab, "2027-01-04", two), four);
   assert.deepEqual(read({ invited:true, lights:1, lastLightDate:"2027-01-03" }, "2027-01-04"), four);
   assert.deepEqual(read(four, "2027-01-04"), four);
+  // 休みで消えた古い3色より、待たせた日の新しい1色を使う
+  const old = { invited:true, lights:3, lastLightDate:"2026-12-30" }, rest = { on:true, quests:[], days:{ "2027-01-01":{ lab:old } } };
+  const fresh = { invited:true, lights:1, lastLightDate:"2027-01-01" };
+  assert.deepEqual(read(old, "2027-01-02", rest), fresh);
+  assert.equal(rules.view(read(old, "2027-01-02", rest), "2027-01-02").lost, false);
+  assert.equal(rules.light(read(old, "2027-01-02", rest), "2027-01-02").state.lights, 2);
   const ready = { ...lab, lights:4 };
   assert.equal(read(ready, "2027-01-09", { on:true, quests:[], days:{ "2027-01-02":{ lab:ready } } }).lights, 7); // 完成したクリスタルは消えない
   assert.deepEqual([read(null, "2027-01-02"), read(lab, "2027-01-02", null)], [null, lab]);
