@@ -256,7 +256,7 @@ test("WS2 PR7 QA scenario starts from developer panel with eight isolated time e
     runtime.get("setupTimeEnergyQaControls")();
     const sample = qaSample("daily")(runtime);
     assert.ok(sample, "the developer panel offers the daily-bonus sample");
-    assert.match(sample.textContent, /QA：ミッションぜんぶクリア → ボーナスをもらう！/);
+    assert.match(sample.textContent, /QA：クエストぜんぶクリア → ボーナスをもらう！/);
     // A tap stores which sample to start (keeping the backup of the real progress) and reloads.
     sample.click();
     assert.deepEqual(runtime.store.qaState, { qaEnabled:true, launchScenario:"daily", backupInitialized:true, progressBackup:{ kept:"backup" }, rewardProgressBackup:[{ kept:"rewards" }] });
@@ -396,8 +396,8 @@ test("WS2 PR7 removes stale dark scan overlay before opening the next bonus card
   });
 });
 
-// MQ-71: with a home quest still open, the day's claim is saved with a note and the crystal waits.
-test("home quests: the crystal waits for an open home quest, and lights at once without one", () => {
+// MQ-71: the learning rewards never wait for home quests (Kimi, 2027-01-02).
+test("home quests: the crystal lights with the learning bonus even while a home quest is open", () => {
   const homeQuest = require("../dist/scripts/home-quest.js"), lab = require("../dist/scripts/fusion-lab.js");
   for (const open of [true, false]) bonusFlow({ spyResult:(name) => name === "playFusionLight" ? () => Promise.resolve(null) : flowResult(name), windowProperties:{ MQFusionLab:lab } }, (runtime) => {
     runtime.store.getFusionLab = () => ({ invited:true, lights:0, lastLightDate:null });
@@ -409,7 +409,7 @@ test("home quests: the crystal waits for an open home quest, and lights at once 
     runtime.spies.animateSelectedVehicleCharge.calls[0][2]();
     const [, , saved] = runtime.events.find((event) => event[0] === "commit-progress");
     assert.equal(saved.questBonusClaimDate, today);
-    assert.equal(Boolean(saved.fusionLab), !open);
-    assert.equal(Boolean(saved.homeQuests?.days[today]?.lab), open);
+    assert.equal(saved.fusionLab.lights, 1);
+    assert.equal(saved.homeQuests, undefined);
   });
 });
