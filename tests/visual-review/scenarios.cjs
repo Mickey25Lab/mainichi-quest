@@ -2619,8 +2619,30 @@ waits, ready, kept,
     await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-7");
     assert.equal((await lab()).lights,7);
     await press(scene.locator("#go"));await garage();
-    await press(page.locator("#fusion-lab-button"));await tapCard();await okInside();await snap("lab-7");
-    assert.equal(await say.evaluate(e=>Math.round(e.firstChild.offsetHeight/parseFloat(getComputedStyle(e).lineHeight))),3);
-    await press(scene.locator("#ok"));await garage();
+    // 7. 完成したクリスタルで合体する。その間、ガレージの時計は止まる。クリスタルを使うのは、必殺技を見終わった後。
+    const play=page.locator("#fusion-play"),ok=play.locator("#ok"),go=play.locator("#go");
+    const enter=async()=>{
+      await press(page.locator("#fusion-lab-button"));await scene.locator("#hint").waitFor();
+      const b=await scene.locator("#c").boundingBox();
+      for(let i=0;i<28;i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);
+      await ok.waitFor({timeout:30000});
+    };
+    const choose=async id=>{const card=play.locator('.cd[data-i="'+id+'"]');await card.evaluate(e=>e.scrollIntoView({block:"center"}));await page.waitForTimeout(300);await press(card);};
+    await enter();await snap("fusion-crystal");
+    assert.equal(await page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)").isVisible(),false);
+    await press(scene.locator("#bk"));await garage(); // 途中でやめても、クリスタルは残る。
+    assert.equal((await lab()).lights,7);
+    await enter();const left=await page.locator("#collection-seconds").textContent();
+    await press(ok);await page.waitForTimeout(900);await ok.waitFor();await snap("fusion-rule");await press(ok);
+    await page.waitForTimeout(500);await snap("fusion-main");await choose("10");await page.waitForTimeout(1900);await snap("fusion-sub");await choose("20");
+    await go.waitFor();await page.waitForTimeout(300);await snap("fusion-sure");await press(go);
+    for(const [ms,name] of [[1300,"light"],[3200,"feet"],[2200,"body"],[2200,"arms"]]){await page.waitForTimeout(ms);await snap("fusion-"+name);}
+    await go.waitFor({timeout:30000});await snap("fusion-entrance");assert.equal((await lab()).lights,7);await press(go);
+    await play.locator("#go2").waitFor({timeout:30000});await snap("fusion-move");await press(go);
+    await ok.waitFor();await page.waitForTimeout(300);await snap("fusion-born");
+    const made=await lab();assert.equal(made.lights,0);assert.deepEqual(made.fusions.map(({main,sub})=>[main,sub]),[["10","20"]]);
+    await press(ok);await page.waitForTimeout(3200);await ok.waitFor();await snap("fusion-clear");
+    await press(ok);await page.waitForTimeout(900);await ok.waitFor();await snap("fusion-bye");await press(ok);await garage();
+    assert.equal(await page.locator("#collection-seconds").textContent(),left,"the garage clock waited");
   }}
 ];

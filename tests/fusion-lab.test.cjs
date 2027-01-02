@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
 const { createPage } = require("./app-runtime-helper.cjs");
 const { makeDevice } = require("./page-lifecycle-helper.cjs");
+const { loadGarage } = require("./garage-helper.cjs");
 
 class MemoryStorage {
   constructor() { this.data = new Map(); }
@@ -58,6 +59,26 @@ test("no invitation means no light, and broken values or a clock set back do no 
   assert.equal(lab.view({ invited: true, lights: 3, lastLightDate: "2027-01-05" }, "2027-01-02").lights, 3);
   assert.deepEqual(lab.normalize({ invited: true, lights: 99, lastLightDate: "x" }), lab.invite());
   assert.deepEqual(lab.normalize({ lights: 5, lastLightDate: "2027-01-01" }), { invited: false, lights: 0, lastLightDate: null });
+});
+
+test("one finished crystal makes one fusion, and the record stays through everything that follows", () => {
+  const full = { invited: true, lights: 7, lastLightDate: "2027-01-05", later: { kept: 1 } };
+  assert.equal(lab.fuse({ ...full, lights: 4 }, { main: "10", sub: "02" }, "2027-01-05"), null, "an unfinished crystal makes nothing");
+  assert.equal(lab.fuse(null, { main: "10", sub: "02" }, "2027-01-05"), null);
+  for (const [main, sub, day] of [["10", "10", "2027-01-05"], [10, "02", "2027-01-05"], ["10", undefined, "2027-01-05"], ["10", "02", "today"]]) assert.equal(lab.fuse(full, { main, sub }, day), null);
+  let state = lab.fuse(full, { main: "10", sub: "02" }, "2027-01-05");
+  assert.deepEqual(state, { invited: true, lights: 0, lastLightDate: null, later: { kept: 1 }, fusions: [{ main: "10", sub: "02", date: "2027-01-05" }] });
+  assert.equal(lab.fuse(state, { main: "10", sub: "06" }, "2027-01-05"), null, "the crystal is used up");
+  assert.deepEqual(lab.fusions(full), []);
+  // Another five days, with one missed day on the way.
+  state = lab.light(state, "2027-01-06").state;
+  assert.deepEqual(lab.fusions(lab.acknowledgeLoss(state, "2027-01-08")), lab.fusions(state), "a lost light never takes a robot");
+  for (const day of ["2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12"]) state = lab.light(state, day).state;
+  state = lab.fuse(state, { main: "10", sub: "20" }, "2027-01-12");
+  assert.deepEqual(lab.fusions(state).map(({ sub, date }) => [sub, date]), [["02", "2027-01-05"], ["20", "2027-01-12"]]);
+  assert.deepEqual(state.later, { kept: 1 });
+  assert.deepEqual(lab.fusions({ ...state, fusions: [null, { main: "10" }, ...state.fusions] }).length, 2, "a broken entry is skipped, not deleted");
+  assert.deepEqual(lab.fusions({ invited: true, fusions: "x" }), []);
 });
 
 test("the light is saved with the claim, per child, and old saves stay as they are", () => {
@@ -115,7 +136,7 @@ function loadScene() {
 const days = [null, "いちにち", "ふつか", "みっか", "よっか", "いつか"].map((reading, count) => reading && `<ruby>${count}日<rt>${reading}</rt></ruby>`);
 
 test("every light count has its own words, and every number of days has its reading", async () => {
-  const words = { 0:"はじめるのじゃ！", 1:"いい スタートじゃ！", 2:"ひかりが ふえてきたのう！", 3:"はんぶんを こえたぞ！", 4:"のこりの ひかりが ぜんぶ ともるぞ！", 7:"よく がんばったのう！" };
+  const words = { 0:"はじめるのじゃ！", 1:"いい スタートじゃ！", 2:"ひかりが ふえてきたのう！", 3:"はんぶんを こえたぞ！", 4:"のこりの ひかりが ぜんぶ ともるぞ！" };
   // A visit: the child taps the card until it warps, and the professor speaks.
   const visit = async (options, scene = loadScene()) => {
     scene.mount({ kind:"visit", ...options });
@@ -174,4 +195,70 @@ test("every file the scene loads or shows is shipped", async () => {
   assert.ok(shown.length > 10);
   assert.deepEqual(shown.filter((file) => !loaded.includes(file)), [], "every picture is loaded before the scene opens");
   for (const file of loaded) assert.ok(fs.existsSync(path.join(__dirname, "../dist", file)), file);
+});
+
+// The fusion itself: fusion-play.js with its pictures and sounds, without mounting it.
+function loadPlay(vehicles = require("../dist/scripts/vehicle-master.js").vehicles) {
+  const page = { MQVehicleMaster:{ vehicles } };
+  vm.createContext(page);
+  for (const file of ["fusion-play-art.js", "fusion-play-sound.js", "fusion-play.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../dist/scripts", file), "utf8"), page);
+  return page;
+}
+
+test("all six fusions have their pictures, voice, name and moves", () => {
+  const { MQFusionPlay:play, MQFusionArt:art } = loadPlay(), dist = (file) => path.join(__dirname, "../dist/assets/fusion_lab", file);
+  assert.equal(play.MAIN, "10");
+  assert.deepEqual([...play.SUBS], ["02", "06", "08", "16", "19", "20"]);
+  const files = Object.values(play.basicPictures(play.rows()));
+  for (const sub of play.SUBS) {
+    files.push(...Object.values(play.pairPictures(sub)));
+    assert.ok(fs.existsSync(dist(`robots/voice_${sub}.mp3`)), "voice " + sub);
+    assert.ok(art.TECH.some((move) => move.id === sub && move.name), "move " + sub);
+    // Every part of the robot is in place before its face, and the face before the robot stands up.
+    const parts = art.plan(sub), { face, eye, out, end } = art.FU(sub);
+    assert.ok(parts.length >= 13 && parts.every(([, at]) => at < face) && face < eye && eye < out && out < end, "parts " + sub);
+  }
+  for (const file of files) assert.ok(fs.existsSync(dist(file + ".webp")), file);
+});
+
+test("the list has the vehicles of this round only: no resting ones, no new ones", () => {
+  const { vehicles } = require("../dist/scripts/vehicle-master.js");
+  const later = [...vehicles.slice(0, 20).map((v) => ({ ...v, resting:[11, 12, 14].includes(v.index) })), { index:20, number:"21", nameJa:"白バイ" }];
+  const rows = [...loadPlay(later).MQFusionPlay.rows()];
+  assert.equal(rows.length, 17);
+  assert.deepEqual(rows.slice(0, 7), ["10", "02", "06", "08", "16", "19", "20"]);
+  for (const number of ["12", "13", "15", "21"]) assert.equal(rows.includes(number), false, number);
+});
+
+test("the garage clock waits for the fusion, and the robot is saved once the child has seen it", async () => {
+  await loadGarage({ entries:["openFusionLab", "closeFusionLabVisit", "fusionOptions", "activeBgmGroup"], before(garage) {
+    garage.store.setFusionLab({ invited:true, lights:7, lastLightDate:"2026-12-31" });
+  } }, async (garage) => {
+    const { window, state, store, clock } = garage;
+    let options, leave;
+    const scene = { ready:async () => true, readyPlay:async () => true, mount:(parent, given) => { options = given; return { begin:() => new Promise((resolve) => (leave = resolve)), fadeOut:async () => {}, remove() {} }; } };
+    window.MQFusionLabScene = scene;
+    const visit = garage.get("openFusionLab")();
+    await garage.settle();
+    const left = state.collectionDeadline - clock.now;
+    options.fusion.onStart();
+    assert.equal(state.collectionTimerId, null, "the clock stops");
+    assert.equal(store.getFusionLab().lights, 7, "nothing is used before the end");
+    await garage.pass(120000);
+    options.fusion.onMusic(true);
+    assert.equal(garage.get("activeBgmGroup")(), "fusionLab");
+    options.fusion.onMusic(false);
+    assert.equal(garage.get("activeBgmGroup")(), null);
+    options.fusion.onFused({ main:"10", sub:"06" });
+    options.fusion.onFused({ main:"10", sub:"06" });
+    const saved = store.getFusionLab();
+    assert.equal(saved.lights, 0);
+    assert.deepEqual(saved.fusions.map(({ main, sub }) => [main, sub]), [["10", "06"]]);
+    options.fusion.onMusic(null);
+    assert.equal(garage.get("activeBgmGroup")(), "collection");
+    leave();
+    await visit;
+    assert.notEqual(state.collectionTimerId, null, "the clock goes on");
+    assert.ok(Math.abs(state.collectionDeadline - clock.now - left) < 1000, "with the time it had");
+  });
 });

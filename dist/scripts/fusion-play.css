@@ -1,0 +1,687 @@
+/* MQ-80: the fusion itself (fusion-play.js). It sits on top of fusion-lab-scene.css, in a shadow root of its own. */
+/* Below the two buttons of the scene around it. */
+:host {
+  z-index: 9;
+  opacity: 1;
+}
+#s {
+  background: #0a0424;
+}
+#s #v {
+  z-index: 1;
+}
+#s rt {
+  text-align: center;
+}
+.pair .rb img {
+  filter: none;
+}
+.pair .rb {
+  opacity: 1;
+}
+.pair #rl {
+  --k: #ffb020;
+}
+.melt {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 60;
+  pointer-events: none;
+}
+#ok rt {
+  font-size: 0.45em;
+}
+.bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0b0730d9;
+}
+#bot {
+  left: 50%;
+  top: 1.5%;
+  width: 46.5%;
+  translate: -50% 0;
+  z-index: 4;
+  aspect-ratio: 1;
+  animation: bf 0.3s both;
+}
+@keyframes bf {
+  0% {
+    opacity: 0;
+  }
+}
+#bot.sd {
+  left: 78.4%;
+  top: 13%;
+  width: 38%;
+  animation: none;
+} /* 光の台座：ふちを光が走り、光の粒がのぼる */
+#bot .pe {
+  overflow: visible;
+}
+.pw {
+  animation: pw 1.6s ease-in-out infinite alternate;
+}
+@keyframes pw {
+  0% {
+    opacity: 0.55;
+  }
+}
+.pr {
+  animation: pr 2.4s linear infinite;
+}
+@keyframes pr {
+  to {
+    stroke-dashoffset: -33.33;
+  }
+}
+#bot .sp b {
+  position: absolute;
+  top: 84%;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: #fff6c8;
+  box-shadow: 0 0 0.5em 0.15em var(--r);
+  opacity: 0;
+  animation: sp 2.2s linear infinite;
+}
+@keyframes sp {
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-9em);
+    opacity: 0;
+  }
+}
+#nm.up.bye {
+  animation: by 0.3s both;
+}
+@keyframes by {
+  to {
+    opacity: 0;
+  }
+}
+/* 大成功：大きさは変えず、体に光が走り、まわりが光る */
+#bot > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+#bot img {
+  filter: drop-shadow(0 0.4em 0.5em #000a);
+}
+#bot i {
+  opacity: 0;
+  pointer-events: none;
+}
+#bot .ha {
+  inset: -16%;
+  width: auto;
+  height: auto;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffc 0, #ffe08ad9 38%, color-mix(in srgb, var(--r) 75%, transparent) 64%, transparent);
+}
+#bot .ra {
+  mix-blend-mode: screen;
+  inset: -48%;
+  width: auto;
+  height: auto;
+  background: repeating-conic-gradient(#ffe08a00 0 7deg, #fff0b0 11deg, #ffe08a00 15deg, var(--r) 22deg, #ffe08a00 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 45%, transparent);
+  mask: radial-gradient(closest-side, #000 45%, transparent);
+}
+#bot .gl {
+  -webkit-mask: var(--m) center/100% 100%;
+  mask: var(--m) center/100% 100%;
+  overflow: hidden;
+  mix-blend-mode: screen;
+}
+#bot .gl::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 70%;
+  background: linear-gradient(transparent, #ffd76a 35%, #fff 50%, #ffd76a 65%, transparent);
+}
+#bot.yes .ha {
+  animation: hg 1.5s ease-in-out infinite alternate;
+}
+@keyframes hg {
+  0% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+#bot.yes .ra {
+  animation:
+    rr 26s linear infinite,
+    rp 1.5s ease-in-out infinite alternate;
+}
+@keyframes rp {
+  0% {
+    opacity: 0.55;
+    scale: 0.86;
+  }
+  100% {
+    opacity: 1;
+    scale: 1.12;
+  }
+}
+@keyframes rr {
+  to {
+    rotate: 360deg;
+  }
+}
+#bot.yes .gl {
+  opacity: 1;
+}
+#bot.yes .gl::before {
+  animation: gs 1.9s ease-in-out infinite;
+}
+@keyframes gs {
+  0% {
+    transform: none;
+  }
+  70%,
+  100% {
+    transform: translateY(-250%);
+  }
+}
+#s #go,
+#s #go2 {
+  inset: auto;
+  z-index: 8;
+  white-space: nowrap;
+  bottom: 3%;
+  border-radius: 1.2em;
+  padding: 0.34em 1.2em 0.42em;
+  font:
+    400 1.55em/1.35 "Mique Reggae Fusion",
+    sans-serif;
+  color: #fff;
+}
+#s #go {
+  left: 50%;
+  translate: -50% 0;
+  background: linear-gradient(#ffb52e, #ff5a1f 55%, #d8203c);
+  box-shadow:
+    0 0.2em 0 #7d0f26,
+    inset 0 0.08em 0 #fff8;
+}
+#s #go2 {
+  left: 3%;
+  bottom: 4%;
+  font-size: 0.95em;
+  color: #d5d9f2;
+  background: #2b2e52e6;
+  box-shadow: inset 0 0 0 0.1em #8d93bd;
+}
+#go rt,
+#nm rt {
+  font:
+    700 0.42em "Noto Sans JP",
+    sans-serif;
+}
+#nm,
+#top {
+  left: 0;
+  right: 0;
+  top: 1.5%;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 6;
+  font-weight: 900;
+  font-size: 0.95em;
+  line-height: 1.3;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.28em #0b0d3a;
+}
+#nm b {
+  display: block;
+  font:
+    400 1.95em/1.45 "Mique Reggae Fusion",
+    sans-serif;
+  color: #ffe45a;
+  -webkit-text-stroke: 0.16em #0b0d3a;
+}
+#nm b.lg {
+  font-size: 1.8em;
+}
+#top {
+  font-size: 1.7em;
+  top: 4.6%;
+  line-height: 1.5;
+  -webkit-text-stroke: 0.2em #1c1147;
+}
+#top small {
+  display: block;
+  font-size: 0.6em;
+  margin-bottom: 0.9em;
+  color: #ffe45a;
+  -webkit-text-stroke: 0.28em #1c1147;
+}
+#nm.up b {
+  font-size: 2.5em;
+  line-height: 1.5;
+}
+#nm.up {
+  top: 0;
+  padding: 0.2em 0 0.5em;
+  background: linear-gradient(#0b0730f2 70%, #0b073000);
+  animation: sl 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+#nm.dn {
+  top: auto;
+  bottom: 0;
+  padding: 1.6em 0 0.5em 3%;
+  text-align: left;
+  background: linear-gradient(#0b073000, #0b0730f0 45%);
+  animation: sd 0.3s both;
+}
+#nm.dn b {
+  font-size: 1.62em;
+}
+@keyframes sd {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+}
+#s #go.rt {
+  left: auto;
+  right: 2%;
+  translate: 0 0;
+  font-size: 1.6em;
+  padding: 0.3em 1.5em 0.38em;
+}
+#s #go.sm {
+  font-size: 1.05em;
+  padding: 0.3em 0.8em 0.4em;
+}
+#s #go2.rt {
+  left: auto;
+  right: 5.6%;
+  bottom: 17.5%;
+  font-size: 0.85em;
+}
+#s #go.tr {
+  left: auto;
+  right: 2%;
+  top: 2.5%;
+  bottom: auto;
+  translate: 0 0;
+  font-size: 1.6em;
+  padding: 0.3em 1.5em 0.38em;
+}
+#s #go2.tr {
+  left: auto;
+  right: 5.6%;
+  top: 17%;
+  bottom: auto;
+  font-size: 0.85em;
+}
+#nm small {
+  font-size: 0.62em;
+  color: #fff;
+  margin-right: 0.5em;
+  vertical-align: 0.12em;
+}
+#top .n2 {
+  margin-right: 0.14em;
+}
+#tg {
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-weight: 900;
+}
+#tg span {
+  position: absolute;
+  top: 33.6%;
+  width: 26%;
+  text-align: center;
+  font-size: 0.95em;
+  line-height: 1.25;
+  white-space: nowrap;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.25em #1c1147;
+  letter-spacing: -0.02em;
+}
+#tg .tl {
+  left: 0.9%;
+}
+#tg .tr {
+  left: 73.2%;
+}
+#tg small {
+  display: block;
+  color: #c9a2ff;
+  font-size: 1.3em;
+}
+#tg .tr small {
+  color: #ff8fd6;
+}
+/* 台座のまん中に、足の裏をつけて立たせる */
+.pair .rb {
+  width: 28.9%;
+  top: 37.9%;
+}
+.pair #rl {
+  left: -0.55%;
+}
+.pair #rr {
+  left: 71.75%;
+  right: auto;
+}
+.pair #rr img {
+  transform: scaleX(-1);
+}
+.pair .rb::before {
+  inset: 0 26% 8%;
+}
+.pair .rb::after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  top: 90.5%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(#05021acc 35%, #05021a00 70%);
+  z-index: -1;
+}
+#ld {
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6em;
+  text-align: center;
+  font-size: 1.3em;
+  font-weight: 900;
+  background: #0b0730c0;
+}
+#ld button {
+  border-radius: 1em;
+  padding: 0.3em 1.2em;
+  background: #1c6cff;
+}
+.sl {
+  animation: sl 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes sl {
+  0% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+/* えらぶ画面 */
+#pk {
+  inset: 0;
+  z-index: 5;
+  padding: 1.6% 1.8%;
+  display: grid;
+  grid-template: 2.9em minmax(0, 1fr) / 25.5% minmax(0, 1fr) 25.5%;
+  gap: 1.4% 1.8%;
+}
+#pt {
+  grid-column: 1/-1;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  align-self: end;
+  font:
+    400 1.5em/1.3 "Mique Reggae Fusion",
+    sans-serif;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.16em #0b0d3a;
+}
+#pt rt {
+  font:
+    700 0.4em "Noto Sans JP",
+    sans-serif;
+}
+#pt b {
+  font-weight: 400;
+  color: #ffe45a;
+  font-size: 1.15em;
+}
+.slot {
+  --c: #ffb020;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-self: center;
+  height: 86%;
+  border-radius: 0.9em;
+  border: 0.16em solid color-mix(in srgb, var(--c) 45%, #2a2d55);
+  background: linear-gradient(#1a1650f2, #0d0b32f2);
+  overflow: hidden;
+  text-align: center;
+  font-weight: 900;
+}
+#sl1 {
+  --c: #3fb4ff;
+}
+.slot h3 {
+  margin: 0;
+  padding: 0.35em 0 0.3em;
+  font-size: 0.92em;
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--c) 30%, #14123f);
+}
+.slot h3 b {
+  display: block;
+  font:
+    400 1.75em/1.2 "Mique Reggae Fusion",
+    sans-serif;
+  color: var(--c);
+}
+.slot rt {
+  font-size: 0.5em;
+}
+.pd {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse 60% 12% at 50% 88%, color-mix(in srgb, var(--c) 75%, #fff), transparent), radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 38%, transparent), transparent 68%);
+}
+.pd i {
+  font:
+    400 4.4em/1 "Mique Reggae Fusion",
+    sans-serif;
+  color: color-mix(in srgb, var(--c) 70%, #fff);
+  opacity: 0.45;
+}
+#s .pd img {
+  position: absolute;
+  height: auto;
+  max-width: none;
+}
+.slot p {
+  margin: 0;
+  height: 3.9em;
+  padding: 0.3em 0 0.35em;
+  display: grid;
+  place-content: center;
+  font-size: 0.9em;
+  line-height: 1.3;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+.slot.now {
+  border-color: var(--c);
+  animation: po 0.9s infinite alternate ease-in-out;
+}
+@keyframes po {
+  to {
+    box-shadow: 0 0 1.3em var(--c);
+  }
+}
+.slot.now p {
+  color: var(--c);
+  font-size: 1.05em;
+}
+.slot.in {
+  border-color: var(--c);
+}
+.slot.hit {
+  animation: ht 0.4s;
+}
+@keyframes ht {
+  0% {
+    transform: scale(1.09);
+    filter: brightness(2.2);
+  }
+}
+#md {
+  position: relative;
+  display: grid;
+  grid-template-rows: 2.1em auto minmax(0, 1fr) auto;
+  border-radius: 0.9em;
+  background: #0d0b32d9;
+  border: 0.12em solid #4a4f8f;
+  overflow: hidden;
+  padding: 0 0.4em;
+}
+#nx {
+  margin: 0;
+  text-align: center;
+  font-size: 0.92em;
+  font-weight: 900;
+  height: 2.28em;
+  padding-top: 0.62em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+#nx b {
+  color: #ffe45a;
+}
+#nx.no {
+  color: #ffb9a8;
+  animation: sl 0.2s both;
+}
+#nx rt {
+  font-size: 0.5em;
+}
+#gr {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: max-content;
+  gap: 0.4em;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  position: relative;
+  padding: 0.25em 0.15em 0.5em;
+}
+#gr::-webkit-scrollbar {
+  display: none;
+}
+#s .ar {
+  width: 100%;
+  height: 1.25em;
+  display: grid;
+  place-items: center;
+  font: 900 1.5em/1 sans-serif;
+  color: #ffe45a;
+  background: none;
+}
+#s .ar:disabled {
+  opacity: 0.15;
+}
+#dn:not(:disabled) span {
+  animation: dn 0.7s infinite alternate ease-in-out;
+}
+@keyframes dn {
+  to {
+    transform: translateY(0.25em);
+  }
+}
+#s .cd {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1/0.92;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: 0.3em 0.1em 0.25em;
+  border-radius: 0.7em;
+  border: 0;
+  background: radial-gradient(circle at 50% 35%, #6a5cf0, #221d6e 75%);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cd img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  scale: 1.06;
+}
+.cd span {
+  font-size: 0.72em;
+  letter-spacing: -0.04em;
+}
+#s .cd.no {
+  background: #2b2e4d;
+  color: #a9aecb;
+}
+.cd.no img {
+  filter: grayscale(1) brightness(0.72);
+}
+.cd.used::after {
+  content: "メイン";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36%;
+  background: #ffb020;
+  color: #2a1600;
+  font:
+    400 0.95em/1.6 "Mique Reggae Fusion",
+    sans-serif;
+  rotate: -8deg;
+  scale: 1.1;
+}
+#s .cd.on {
+  outline: 0.2em solid #fff;
+  outline-offset: -0.1em;
+}
+#s .fly {
+  position: absolute;
+  z-index: 9;
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.5em #ffe45a);
+  pointer-events: none;
+}
+#say {
+  z-index: 7 !important;
+}
+#s #ok {
+  z-index: 8;
+}
+#ok rt {
+  font-size: 0.45em;
+}
+#dr {
+  z-index: 6 !important;
+}

@@ -6367,6 +6367,8 @@ html.mq-viewport-landscape-pinned body {
 #collection-stage > #fusion-lab-scene { z-index:1010!important; }
 /* The category tabs are outside the stage and would open a page behind the lab. */
 .collection-screen.is-fusion-lab .collection-categories { visibility:hidden; }
+/* The garage clock stands still during the fusion, and stays out of its pictures. */
+.collection-screen.is-fusion-play .collection-stage > .collection-time-panel { visibility:hidden; }
 :is(#collection-exit,#detail-exit,#incubator-room-exit,#collection-item-exit,.mq-info-exit).collection-close-icon {
   right:28px;
   border:2px solid #ffc0b7;
