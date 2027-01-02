@@ -96,11 +96,11 @@ export function buildPrincess(dist = "dist") {
     ["const garageEntryFilter = \"hue-rotate(22deg) saturate(1.7) contrast(1.1)\";", "const garageEntryFilter = \"none\";"],
     ["background:rgba(0,19,48,.84)", "background:rgba(58,10,52,.84)"]
   ]);
-  // 曲。つなぎ目の秒数は scripts/encode-loop-bgm.sh の出力、音量は今の3曲と同じ大きさに聞こえる値（LUFSで計算）。
+  // 曲。つなぎ目の秒数は scripts/encode-loop-bgm.sh の出力、音量は、iPadのスピーカーでよく聞こえる400Hzより上の大きさを、今の3曲にそろえた値。全体の音量（LUFS）だけでそろえると、低い音の多いこの曲は小さく聞こえる（Kimi 2027-01-02）。
   const tracks = /tracks: Object\.freeze\(\{[^]*?\n    \}\),/;
   if (!tracks.test(app)) throw Error("プリンセスワールドの試作：app.js の曲の設定が見つかりません");
   const track = (name, volume, seconds) => `Object.freeze({ filePath:"./assets/princess/audio/bgm_${name}.mp3", normalVolume:${volume}, loop:Object.freeze({ startSeconds:0.5, durationSeconds:${seconds} }) })`;
-  app = app.replace(tracks, `tracks: Object.freeze({ game:${track("game", .31, 43.2)}, heroic:${track("top", .06, 62.068958)}, collection:${track("collection", .16, 60)} }),`);
+  app = app.replace(tracks, `tracks: Object.freeze({ game:${track("game", .69, 43.2)}, heroic:${track("top", .085, 62.068958)}, collection:${track("collection", .2, 60)} }),`);
   const news = /const vehicleNewsPages = \(\(\) => \{[^]*?\n  \}\)\(\);/;
   if (!news.test(app)) throw Error("プリンセスワールドの試作：app.js のお知らせが見つかりません");
   write("app.js", "if (!window.PrincessTrial || window.localStorage !== window.PrincessTrial) throw Error(\"記録の入れ物が分かれていません\");\n" + say(app.replace(news, "const vehicleNewsPages = [];")));
