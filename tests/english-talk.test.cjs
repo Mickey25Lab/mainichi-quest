@@ -56,7 +56,7 @@ function harness({ friends = ["a.webp"] } = {}) {
   return {
     api, get, spoken, open, shown, saving, pictures, counts, control, listeners, document, prepared:() => prepared, clips:() => spoken.map(x => x[0]),
     begin(extra = {}) {
-      api.start({ friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); }, ...extra });
+      api.start({ lessonId:"1-1", title:"あいさつ 1-1", friends, show:x => shown.push(x), onComplete:() => counts.complete++, onQuit:() => counts.quit++, onQuitRequest:() => { counts.asked++; api.pause(); }, ...extra });
       api.begin();
     },
     run(ms) {
@@ -399,29 +399,48 @@ test("MQ-109: the chosen answers are noted, and whether the child chose or the t
 });
 
 test("every sound and picture is shipped, prepared in advance, and none is unused", () => {
-  const h = harness(), used = new Set();
-  h.begin();
-  const praises = ["good-job", "great", "you-did-it", "nice-work"].map(p => [p, "", ""]);
-  for (let q = 0; q < 4; q++) for (const screen of ["choose", "answer"]) h.api.build(screen, q).forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
-  h.api.build("talk").forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
-  for (const clip of used) assert.ok(h.prepared().includes(clip), clip);
-  for (const praise of praises) h.api.build("done", 0, [], praise).forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
+  const used = new Set(), drawn = new Set(), add = steps => steps.forEach(s => [s.clip, s.chime].filter(Boolean).forEach(x => used.add(x)));
+  for (const lessonId of ["1-1", "1-2"]) {
+    const h = harness();
+    h.begin({ lessonId });
+    for (let q = 0; q < 4; q++) for (const screen of ["choose", "answer"]) add(h.api.build(screen, q));
+    add(h.api.build("talk"));
+    for (const clip of used) if (lessonId === "1-1") assert.ok(h.prepared().includes(clip), clip);
+    h.run(600000);
+    assert.equal(h.counts.complete, 1);
+    for (const clip of h.clips()) assert.ok(h.prepared().includes(clip), `${lessonId}: ${clip}`);
+    assert.deepEqual([...h.pictures.fetched].sort(), [...h.pictures.shown].sort(), `${lessonId}: pictures loaded in advance`);
+    h.pictures.shown.forEach(name => drawn.add(name));
+    assert.deepEqual(h.saving, [], "nothing is saved from the first screen to the last");
+  }
+  for (const praise of ["good-job", "great", "you-did-it", "nice-work"]) add(harness().api.build("done", 0, [], [praise, "", ""]));
   for (const clip of used) assert.ok(fs.statSync(path.join(root, "assets/audio", clip + ".mp3")).size > 3000, clip);
   assert.deepEqual(fs.readdirSync(path.join(root, "assets/audio/talk")).map(f => "talk/" + f.replace(".mp3", "")).sort(), [...used].filter(x => x.startsWith("talk/")).sort());
-  // 最後まで進めて、画面に出た絵と、先に読み込んだ絵を見る。
+  assert.deepEqual([...drawn].sort(), fs.readdirSync(path.join(root, "assets/ui/english-talk")).sort());
+});
+
+test("MQ-225: the second lesson runs by the same rules, and the first one is unchanged after it", () => {
+  const h = harness(), notes = [], log = { mark() {}, note:entry => notes.push(plain(entry)) };
+  h.begin({ lessonId:"1-2", title:"あいさつ 1-2", log });
+  assert.match(h.get("english-talk-body").innerHTML, /あいさつ 1-2/);
+  const once = ["english/youre-welcome-boy", "まねしてみよう！", 300];
+  assert.deepEqual(kinds(h.api.build("choose", 0)), ["talk/thank-you", 2100, "english/thank-you", 2000]);
+  assert.deepEqual(kinds(h.api.build("answer", 0)), ["talk/youre-welcome-boy", 2100, ...once, ...once, ...once, 800]);
+  h.until("talk/n-choose"); h.run(1100);
+  h.get("english-talk-screen").querySelectorAll(".et-answer")[1].click();
   h.run(600000);
-  assert.equal(h.counts.complete, 1);
-  const shipped = fs.readdirSync(path.join(root, "assets/ui/english-talk")).sort();
-  assert.deepEqual([...h.pictures.shown].sort(), shipped);
-  assert.deepEqual([...h.pictures.fetched].sort(), shipped);
-  assert.deepEqual(h.saving, [], "nothing is saved from the first screen to the last");
+  assert.deepEqual(notes.map(({ problem, answer = "" }) => problem + "=" + answer), ["THANK-YOU=YOURE-WELCOME", "GOODBYE=SEE-YOU", "SEE-YOU-TOMORROW=SEE-YOU-TOMORROW", "HAVE-A-NICE-DAY=YOU-TOO", "TALK="]);
+  assert.deepEqual([h.counts.complete, h.clips().filter(x => x === "talk/your-turn").length], [1, 4]);
+  h.begin();
+  h.run(5100);
+  assert.equal(h.clips().at(-1), "talk/hello");
 });
 
 test("the mode is off for existing children, never writes save data, and leads to the vehicle selection", () => {
   // MQ-155: checked on the running quest list and quest counting.
   const on = { dailyTargetCounts:{ "english-talk-part1":1 } };
   const shown = shownModes(on)["english-talk-part1"];
-  assert.deepEqual([shown.title, shown.detail, shown.hidden], ["えいごで おはなし", "あいさつ Part 1", false]);
+  assert.deepEqual([shown.title, shown.detail, shown.hidden], ["えいごで おはなし", "あいさつ 1-1", false]);
   // A child whose saved settings never mention the mode does not get it.
   for (const existing of [{}, { dailyTargetCounts:{ normal:2 }, enabledModes:{ counting1:true } }]) {
     assert.equal(missionTargets(existing).parent["english-talk-part1"], 0);
@@ -429,12 +448,17 @@ test("the mode is off for existing children, never writes save data, and leads t
     assert.equal(shownModes(existing)["english-talk-part1"].hidden, true);
   }
   assert.equal(missionTargets({ enabledModes:{ "english-talk-part1":true } }).child["english-talk-part1"], 1, "turning it on offers it once a day");
+  // MQ-225: the second lesson is its own mode, with its own count. Turning the first one on does not turn it on.
+  assert.deepEqual(shownModes(on)["english-talk-part1-2"].hidden, true);
+  const second = shownModes({ dailyTargetCounts:{ "english-talk-part1-2":1 } });
+  assert.deepEqual([second["english-talk-part1-2"].detail, second["english-talk-part1-2"].hidden, second["english-talk-part1"].hidden], ["あいさつ 1-2", false, true]);
   // Finishing the talk counts the round for this mode, then opens the vehicle selection.
   const talk = { start:(options) => { talk.options = options; return Promise.resolve(); }, begin() {}, quit() {} };
   loadModeRuntime({ real:["startEnglishTalkMode"], spies:["openPhonicsRewardSelection"], settings:on, globals:() => ({ windowProperties:{ MQEnglishTalk:talk } }) }, (runtime) => {
     talk.options = null;
     runtime.tap("english-talk-part1");
     assert.equal(typeof talk.options?.onComplete, "function", "the tap starts the talk");
+    assert.deepEqual([talk.options.lessonId, talk.options.title], ["1-1", "あいさつ 1-1"]);
     assert.deepEqual(plain(runtime.get("activeMissionAttempt")), { mode:"english-talk-part1", date:"2026-01-15", profileId:"profile-1" });
     runtime.events.length = 0;
     talk.options.onComplete();

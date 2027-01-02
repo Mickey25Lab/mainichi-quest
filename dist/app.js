@@ -21,6 +21,7 @@
   //   zeroInOneRow  … true when a play:"column2x2" mode writes ×20, ×30 … in a single answer row, the 0 first
   //   questions     … makes the questions of a round, only for start:"game"
   //   wordLessonPart … part id in word-lesson.js, only for start:"word-lesson"
+  //   talkLesson    … lesson name in english-talk.js, only for start:"english-talk"
   //   onFor         … who has the mode on (once a day) until a parent chooses: "new-players" (only
   //                   players made after it was added; use this for a new mode) or "everyone"
   // docs/master/learning/学習モード.md says what else a new mode needs.
@@ -50,7 +51,8 @@
     Object.freeze({ id:"dolch-basic", label:"えいごのことば", detail:"パート１　きほんの名詞　12 words", button:"dolch-basic", look:"phonics", start:"word-lesson", wordLessonPart:"part1", onFor:"new-players" }),
     Object.freeze({ id:"dolch-part2", label:"えいごのことば", detail:"パート２　きほんの名詞　16 words", button:"dolch-part2", look:"phonics", start:"word-lesson", wordLessonPart:"part2", onFor:"new-players" }),
     Object.freeze({ id:"dolch-part3", label:"えいごのことば", detail:"パート３　きほんの名詞　20 words", button:"dolch-part3", look:"phonics", start:"word-lesson", wordLessonPart:"part3", onFor:"new-players" }),
-    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ Part 1", button:"english-talk-part1", look:"phonics", start:"english-talk", onFor:"new-players" })
+    Object.freeze({ id:"english-talk-part1", label:"えいごで おはなし", detail:"あいさつ 1-1", button:"english-talk-part1", look:"phonics", start:"english-talk", talkLesson:"1-1", onFor:"new-players" }),
+    Object.freeze({ id:"english-talk-part1-2", label:"えいごで おはなし", detail:"あいさつ 1-2", button:"english-talk-part1-2", look:"phonics", start:"english-talk", talkLesson:"1-2", onFor:"new-players" })
   ]);
   // The mode-select buttons are made from the table above, before anything
   // else looks them up. The markup (including whitespace) is kept identical to
@@ -2043,7 +2045,10 @@
     beginStudyLog(modeId);
     const requestId = ++visualRequestId;
     const backgroundPath = playBackgroundPath(randomActiveVehicleIndex());
+    const { talkLesson, detail } = modeDefinitionById.get(modeId);
     const artworkReady = window.MQEnglishTalk.start({
+      lessonId:talkLesson,
+      title:detail,
       log:studyLog,
       friends:englishTalkFriends(),
       canJump:$("app-version").classList.contains("is-preview"),
