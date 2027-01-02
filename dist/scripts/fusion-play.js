@@ -321,7 +321,7 @@
       f.opacity = 0;
     };
     let talking = 0;
-    const speak = (words, way) => {
+    const speak = (words) => {
       const box = $("say");
       box.innerHTML = `<span>${words}</span>`;
       C("say", "end", true);
@@ -338,12 +338,11 @@
       clearTimeout(talking);
       talking = setTimeout(() => C("dr", "tk", false), 1300);
       for (let i = 0; i < 7; i++) sound().tone(230 + Math.random() * 190, 0.07, { at: i * 0.085, w: "square", v: 0.035 });
-      const n = run;
-      setTimeout(() => n === run && button("ok", way), 600);
     };
     const line = async (n, words, way) => {
-      speak(words, way);
-      await wait(0.65, n);
+      speak(words);
+      await wait(0.6, n);
+      button("ok", way); // From the moment it is seen, a tap on it counts.
       await tap(n, [$("ok"), $("say")]);
     };
     // After "rest" seconds the picture hardly moves: draw it less often.
