@@ -156,8 +156,13 @@ export function createConfig({ globals, windowGlobalsPlugin }) {
     },
     {
       // Preview の画面に入れるスクリプト。ブラウザで動く。
-      files: ["scripts/preview/*.js"],
+      files: ["scripts/preview/**/*.js"],
       languageOptions: { sourceType: "script", ecmaVersion: "latest", globals: globals.browser },
+    },
+    {
+      // テストから require() でも読み込む部品。
+      files: ["scripts/preview/princess/storage.js"],
+      languageOptions: { globals: { module: "readonly" } },
     },
     {
       // テスト。Node.js で動き、ブラウザの中で実行する関数（page.evaluate など）も書く。

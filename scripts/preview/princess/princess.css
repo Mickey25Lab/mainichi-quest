@@ -1,0 +1,32 @@
+/* プリンセスワールドの試作（MQ-201）だけの見た目。今の styles.css の後ろに付く。 */
+.profile-switch-button { color:#6b2352!important; }
+.top-level-value { color:#6b2352!important; }
+.top-level-value b { color:#fff!important; background:#a82d6b!important; box-shadow:none!important; text-shadow:none!important; }
+.level-up-notice b { color:#d6246e!important; }
+.top-developer-tools, #parent-settings-button { display:none!important; }
+#princess-menu { display:none; position:fixed; left:max(10px, env(safe-area-inset-left)); top:max(10px, env(safe-area-inset-top)); z-index:50; padding:10px 16px; border-radius:999px; background:rgba(255,255,255,.88); color:#8d2a62; font:700 15px system-ui,sans-serif; text-decoration:none; }
+body:has(#start-screen.active) #princess-menu { display:block; }
+body:has(#startup-loader:not([hidden])) #princess-menu { display:none; }
+
+/* 一覧：格納庫の金属の床と黄色い線をやめ、花園の昼の景色にする。 */
+.collection-screen:not(.is-phonics-reward-select, .is-capsule-select) .collection-stage:not(.is-category-view) { background:linear-gradient(rgba(255,226,241,.5),rgba(228,206,252,.62)),url("../assets/princess/ui/top/mode_select_background.webp") center/cover!important; }
+.collection-screen:not(.is-phonics-reward-select, .is-capsule-select) .collection-stage:not(.is-category-view)::before,
+.collection-screen:not(.is-phonics-reward-select, .is-capsule-select) .collection-stage:not(.is-category-view)::after { display:none; }
+.card-garage { background:radial-gradient(circle at 50% 30%,#fff3fa,#f8c4e0 62%,#d99ad8)!important; }
+.locked .card-garage { filter:brightness(.82) saturate(.45)!important; }
+.collection-card { background:#a9539f!important; }
+.collection-header h2 { color:#fff!important; -webkit-text-fill-color:#fff; text-shadow:0 0 3px #7a1f67,0 0 5px #7a1f67,0 2px 7px #7a1f67,0 2px 2px #7a1f67!important; }
+.name-band { background:#8a3579!important; }
+.play-screen .vehicle-dust { display:none!important; } /* 車が止まる時の土けむり */
+
+/* プレイヤー詳細：花の枠は太いので外へ広げ、文字にかぶせない。後ろ姿の絵はまだないので、正面の1枚を真ん中に立たせる。 */
+.player-detail-frame { inset:-52px -44px -58px; width:calc(100% + 88px); height:calc(100% + 110px); }
+.player-detail-avatar.is-front { left:174px; }
+.player-detail-avatar.is-back { display:none; }
+
+/* 結果画面の題名：文字と影が同じ紫にならないよう、文字を白にする。 */
+#result-title { color:#fff!important; -webkit-text-fill-color:#fff!important; -webkit-text-stroke:0!important; text-shadow:0 0 4px #9a2172,0 0 4px #9a2172,3px 0 0 #9a2172,-3px 0 0 #9a2172,0 -3px 0 #9a2172,0 5px 0 #9a2172!important; }
+
+/* 紹介文の板：同じ理由で、枠を外へ広げる。 */
+.mq-info-frame { inset:-34px -52px 26px!important; width:calc(100% + 104px)!important; height:calc(100% + 8px)!important; }
+.mq-info-panel * { border-color:#d98cc0!important; }
