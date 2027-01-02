@@ -84,7 +84,7 @@ async function playOnDevice(page) {
   await page.locator("#profile-setup-form button[type=submit]").click();
   await ready(page);
 
-  // 算数を1回、最後まで（学習の記録、ベストタイム、ミッション、育成）。
+  // 算数を1回、最後まで（学習の記録、ベストタイム、クエスト、育成）。
   await page.locator("#start-button").click();
   await page.locator("#mode-select-counting-1").click();
   await page.locator("#play-screen.active").waitFor();

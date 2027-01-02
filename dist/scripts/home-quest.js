@@ -240,31 +240,19 @@
     return [...indexes].sort((a, b) => rank(a) - rank(b) || a - b);
   }
 
-  // 虹のクリスタル。学習のボーナスを受け取った日に、おうちクエストも全部「報告ずみ・クリア・対象外」なら光る。
-  // まだのときは、その時のクリスタルを控え（lab）、全部そろった時に光らせる。rules は fusion-lab.js。
-  function claim(value, lab, date, rules) {
-    const state = normalize(value);
-    if (!state.quests.length || allDone(state, date, date)) return { state: null, light: rules.light(lab, date) };
-    if (!rules.light(lab, date)) return { state: null, light: null };
-    keepDue(state, date, date);
-    state.days[date].lab = rules.normalize(lab);
-    return { state, light: null };
-  }
-  // 翌日に昨日の分がそろったときは、今日の光も数え直す。親の確認が遅れても、連続が切れないようにするため。
-  function settle(value, lab, date, today, rules) {
-    const state = normalize(value), before = state.days[date]?.lab, now = rules.normalize(lab);
-    if (!before || !allDone(state, date, today)) return { state, lab: null, light: null };
-    delete state.days[date].lab;
-    const light = rules.light(before, date);
-    if (!light) return { state, lab: null, light: null };
-    let next = light.state;
-    if (date !== today) {
-      if (state.days[today]?.lab) state.days[today].lab = next;
-      else if (now.lastLightDate === today) next = rules.light(next, today)?.state ?? next;
-    }
-    // 連続が切れた古い数とは比べない（新しい1個目を捨ててしまうため）。
-    return next.lights >= rules.view(now, today).lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
+  // v0.4.81 は、おうちクエストが残っている日の光を days[].lab に控えて待たせた。今は待たないので、読むときに足す。
+  // 保存は変えない。次の光といっしょに保存され、その後は日付が古くなるため、二重に足さない。
+  function withHeldLight(value, lab, today, rules) {
+    const { days } = normalize(value), now = rules.normalize(lab), lit = [];
+    const held = Object.keys(days).filter((date) => days[date]?.lab && date <= today).sort();
+    if (!held.length || !now.invited || now.lights === rules.FULL) return lab;
+    // 保存ずみの光は「最後の日まで lights 日連続」。待たせた日と合わせて、古い日から数え直す。
+    for (let date = now.lastLightDate; lit.length < now.lights; date = previousDate(date)) lit.push(date);
+    const next = [...new Set([...held, ...lit])].sort()
+      .reduce((state, date) => rules.light(state, date)?.state ?? state, now.lights ? rules.normalize(days[held[0]].lab) : now);
+    const alive = next.lights === rules.FULL || next.lastLightDate >= previousDate(today); // もう消えている光は足さない
+    return alive && next.lights > rules.view(now, today).lights ? next : lab;
   }
 
-  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, claim, settle };
+  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, withHeldLight };
 });

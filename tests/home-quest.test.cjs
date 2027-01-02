@@ -2,7 +2,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const quest = require("../dist/scripts/home-quest.js");
-const lab = require("../dist/scripts/fusion-lab.js");
 const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
 
 const D = "2027-01-02", Y = "2027-01-01", N = "2027-01-03";
@@ -150,7 +149,6 @@ test("オフにすると新しく出ず、昨日までの記録とごほうび�
   let state = quest.report(add(add(null, {}, Y), {}, Y), "q1", Y, 1).state;
   state = quest.setOn(state, false, D).state;
   assert.deepEqual([statuses(state, D), statuses(state, Y, D), quest.gift(state, D).amount], [[], ["reported", "open"], 5]);
-  assert.deepEqual(quest.claim(state, lights(1, Y), D, lab).light.to, 2); // クリスタルも止めない
   state = quest.setOn(state, true, "2027-01-05").state;
   assert.deepEqual([statuses(state, "2027-01-04", "2027-01-05"), statuses(state, "2027-01-05").length], [[], 2]);
 });
@@ -189,49 +187,6 @@ test("朝のごほうび：3台の候補は、同じ日なら変わらず、日�
   const days = Array.from({ length:60 }, (_, i) => three("day" + i));
   assert.ok(new Set(days).size > 50);
   assert.equal(new Set(days.flatMap((text) => text.split(","))).size, 20); // 出ない車がない
-});
-
-const lights = (count, last) => ({ invited:true, lights:count, lastLightDate:last });
-test("クリスタル：登録がない日と、全部報告ずみ・対象外の日は、これまでどおり光る", () => {
-  assert.deepEqual(quest.claim(null, lights(1, Y), D, lab).light, lab.light(lights(1, Y), D));
-  let state = add(add(null));
-  state = quest.report(state, "q1", D, 1).state;
-  state = quest.decide(state, { date:D, ids:["q2"], action:"exclude", today:D, now:1 }).state;
-  assert.equal(quest.claim(state, lights(1, Y), D, lab).light.to, 2);
-});
-test("クリスタル：おうちクエストが残っていれば待ち、全部そろった時に光る（1回だけ）", () => {
-  const before = lights(1, Y), claimed = quest.claim(add(null), before, D, lab);
-  assert.equal(claimed.light, null);
-  assert.equal(quest.settle(claimed.state, before, D, D, lab).light, null);
-  const state = quest.report(claimed.state, "q1", D, 1).state, settled = quest.settle(state, before, D, D, lab);
-  assert.deepEqual([settled.light, settled.lab], [{ from:1, to:2 }, lights(2, D)]);
-  assert.equal(quest.settle(settled.state, settled.lab, D, D, lab).light, null);
-  // 光ったあとの差し戻しでは、取り消さない
-  const back = quest.decide(settled.state, { date:D, ids:["q1"], action:"sendBack", today:D, now:2 }).state;
-  assert.equal(quest.settle(back, settled.lab, D, D, lab).lab, null);
-});
-test("クリスタル：連続が切れたあとでも、新しい1個目が光る", () => {
-  const old = { invited:true, lights:3, lastLightDate:"2026-12-30" };
-  const claimed = quest.claim(add(null), old, D, lab), state = quest.report(claimed.state, "q1", D, 1).state;
-  const settled = quest.settle(state, old, D, D, lab);
-  assert.deepEqual([settled.light, settled.lab], [{ from:0, to:1 }, { invited:true, lights:1, lastLightDate:D }]);
-});
-
-test("クリスタル：昨日の分が翌日そろえば、途切れずにつながる", () => {
-  const start = lights(2, "2026-12-31");
-  let state = quest.claim(add(null, {}, Y), start, Y, lab).state;
-  state = quest.report(state, "q1", D, 1).state;
-  const todayClaim = quest.claim(state, start, D, lab);
-  assert.equal(todayClaim.light.to, 1); // いったん1つ目から
-  state = quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:D, now:2 }).state;
-  assert.deepEqual(quest.settle(state, todayClaim.light.state, Y, D, lab).lab, lights(4, D));
-  // 今日の分もまだ待っているとき
-  let waiting = quest.claim(add(null, {}, Y), start, Y, lab).state;
-  waiting = quest.claim(waiting, start, D, lab).state;
-  waiting = quest.decide(waiting, { date:Y, ids:["q1"], action:"exclude", today:D, now:2 }).state;
-  const first = quest.settle(waiting, start, Y, D, lab);
-  waiting = quest.report(first.state, "q1", D, 3).state;
-  assert.deepEqual(quest.settle(waiting, first.lab, D, D, lab).lab, lights(4, D));
 });
 
 function newStore() {
@@ -273,9 +228,35 @@ test("保存：QAモードの間は控えだけを読み書きし、本当の記
   const real = JSON.stringify(store.listProfiles());
   store.setActiveQaState({ qaEnabled:true });
   assert.equal(store.getHomeQuests(), null);
-  for (const profileId of [id, other]) store.updateHomeQuests(profileId, (saved, lab) => { assert.equal(lab, null); return { state:add(add(saved)), fusionLab:{ lights:1 } }; });
+  for (const profileId of [id, other]) store.updateHomeQuests(profileId, (saved) => ({ state:add(add(saved)) }));
   assert.deepEqual([id, other].map((profileId) => quest.listQuests(store.getHomeQuests(profileId)).length), [2, 2]);
   assert.equal(JSON.stringify(store.listProfiles()), real);
   store.setActiveQaState({});
   assert.equal(quest.listQuests(store.getHomeQuests()).length, 1);
+});
+
+test("v0.4.81 が待たせたクリスタルの光は、読むときに1回だけ足す", () => {
+  const rules = require("../dist/scripts/fusion-lab.js"), lab = { invited:true, lights:2, lastLightDate:"2027-01-01" };
+  const held = { on:true, quests:[], days:{ "2027-01-02":{ lab } } }, read = (now, today, value = held) => quest.withHeldLight(value, now, today, rules);
+  const lit = { invited:true, lights:3, lastLightDate:"2027-01-02" };
+  assert.deepEqual(read(lab, "2027-01-02"), lit);
+  assert.deepEqual(read(lab, "2027-01-03"), lit);
+  assert.equal(rules.light(read(lab, "2027-01-03"), "2027-01-03").state.lights, 4); // 連続が切れない
+  assert.deepEqual(read(lit, "2027-01-02"), lit); // 二重に足さない
+  assert.deepEqual(read(lab, "2027-01-04"), lab); // もう消えている
+  assert.deepEqual(read(rules.invite(), "2027-01-09"), rules.invite()); // 「消えた」と伝えた後に、古い光を戻さない
+  // 2日続けて待たせた／待たせた次の日は、そのまま光った（1色に戻っていた）
+  const two = { on:true, quests:[], days:{ "2027-01-02":{ lab }, "2027-01-03":{ lab } } }, four = { invited:true, lights:4, lastLightDate:"2027-01-03" };
+  assert.deepEqual(read(lab, "2027-01-04", two), four);
+  assert.deepEqual(read({ invited:true, lights:1, lastLightDate:"2027-01-03" }, "2027-01-04"), four);
+  assert.deepEqual(read(four, "2027-01-04"), four);
+  // 休みで消えた古い3色より、待たせた日の新しい1色を使う
+  const old = { invited:true, lights:3, lastLightDate:"2026-12-30" }, rest = { on:true, quests:[], days:{ "2027-01-01":{ lab:old } } };
+  const fresh = { invited:true, lights:1, lastLightDate:"2027-01-01" };
+  assert.deepEqual(read(old, "2027-01-02", rest), fresh);
+  assert.equal(rules.view(read(old, "2027-01-02", rest), "2027-01-02").lost, false);
+  assert.equal(rules.light(read(old, "2027-01-02", rest), "2027-01-02").state.lights, 2);
+  const ready = { ...lab, lights:4 };
+  assert.equal(read(ready, "2027-01-09", { on:true, quests:[], days:{ "2027-01-02":{ lab:ready } } }).lights, 7); // 完成したクリスタルは消えない
+  assert.deepEqual([read(null, "2027-01-02"), read(lab, "2027-01-02", null)], [null, lab]);
 });

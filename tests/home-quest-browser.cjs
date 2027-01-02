@@ -306,23 +306,59 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   assert.deepEqual(page.errors, []);
 });
 
-test("虹のクリスタル：学習のボーナスのあとで最後の「できた！」を押すと光る", async (t) => {
+test("学習だけ終わり、おうちクエストが残っている日：学習のボーナスと虹のクリスタルを受け取ってから、続きができる", async (t) => {
   const page = await open(t);
-  const before = await page.evaluate(() => {
+  await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-    const lab = { invited:true, lights:2, lastLightDate:rules.previousDate(today) };
-    let state = rules.setApproval({ on:true, quests:[] }, false).state;
-    state = rules.saveQuest(state, { title:"はみがき" }, today, "q1").state;
-    store.setFusionLab(lab);
-    store.updateHomeQuests(store.getActiveProfileId(), () => ({ state:rules.claim(state, lab, today, window.MQFusionLab).state })); // 学習のボーナスを受け取った印
-    return store.getFusionLab().lights;
+    store.setDailyMission({ date:today, completedCounts:Object.fromEntries([...document.querySelectorAll(".mode-select-choice")].map(({ dataset }) => [dataset.mode, 9])) });
+    store.setFusionLab({ invited:true, lights:2, lastLightDate:rules.previousDate(today) });
+    window.MQVehicleRequest.record(localStorage, { profileId:store.getActiveProfileId(), date:today, skip:true }); // のりもののリクエストは回答ずみ
+    let state = rules.setOn(null, true, today).state;
+    for (const id of ["d1", "d2", "d3"]) state = rules.report(state, id, today, 1).state;
+    store.updateHomeQuests(store.getActiveProfileId(), () => ({ state }));
+    store.setRewardProgress([{ discovered:true, friendly:true, friendship:5, stage:2, energy:5, masterMedal:false }]);
   });
-  assert.equal(before, 2);
+  const lights = () => page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getFusionLab().lights);
   await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
   await page.click("#start-button"); await onModeSelect(page);
-  await done(page, page.locator(".home-quest-card"));
-  await page.locator("#fusion-lab-scene").waitFor({ state:"attached" });
-  await page.waitForTimeout(2500); await page.shot("crystal");
-  assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getFusionLab().lights), 3);
-  assert.deepEqual(page.errors, []);
+  const banner = page.locator("#mode-select-mission-complete"), more = page.locator("#home-quest-continue");
+  const shown = async () => [await banner.isVisible(), await page.locator("#quest-bonus-continue").isVisible(), await page.locator(".home-quest-area").isVisible(), await page.locator("#mission-complete-tomorrow").isVisible()];
+  assert.deepEqual(await shown(), [true, true, false, false]); // 一覧は、画面の下からはみ出さない。「また明日」と言わない
+  assert.equal(await more.textContent(), "おうちクエスト　あと2こ"); await page.shot("bonus-and-home");
+  // 先におうちクエストへ寄り道しても、ボーナスは消えない
+  await more.click(); assert.deepEqual(await shown(), [false, false, true, false]);
+  await done(page, page.locator(".home-quest-card.is-open").first());
+  await page.click(".home-quest-back"); assert.deepEqual(await shown(), [true, true, false, false]);
+  await page.click("#quest-bonus-continue");
+  await page.locator("#collection-grid .collection-card[data-vehicle='0']").click();
+  await page.locator("#phonics-grow-accept").click();
+  await page.locator("#fusion-lab-scene").waitFor({ timeout:30000 }); await page.shot("crystal");
+  assert.equal(await lights(), 3); // おうちクエストを待たずに光る
+  // コレクションを出て戻ると、ボーナスは受け取りずみで、残りのおうちクエストへ進める
+  await page.locator("#fusion-lab-scene").waitFor({ state:"detached", timeout:60000 });
+  await page.click("#collection-exit", { timeout:60000 }); await page.click("#collection-exit-yes"); await onModeSelect(page);
+  assert.deepEqual(await shown(), [true, false, false, false]); await page.shot("after-bonus");
+  await more.click(); await done(page, page.locator(".home-quest-card.is-open"));
+  await banner.waitFor(); // 全部そろったら、元の画面へ戻る
+  assert.deepEqual(await shown(), [true, false, false, true]); await page.shot("all-done");
+  assert.equal(await more.textContent(), "おうちクエストを みる");
+  await more.click(); await page.shot("list-done"); // 「ぜんぶ できた！」の見出しから、ボタンがはみ出さない
+  const edge = (selector) => page.locator(selector).evaluate((node) => node.getBoundingClientRect().right);
+  assert.ok(await edge(".home-quest-parent-button") < await edge(".home-quest-header"));
+  assert.deepEqual([await lights(), await page.locator("#fusion-lab-scene").count(), page.errors], [3, 0, []]);
+});
+
+test("QA：学習だけ終わった日の画面を、ボタン1つで出せる。本当の記録は変わらない", async (t) => {
+  const page = await open(t), before = await saved(page);
+  const admin = async () => { await page.click("#admin-settings-button"); for (const digit of "3710") await page.click(`[data-admin-pin-digit="${digit}"]`); };
+  await admin(); await page.click("#admin-qa-toggle");
+  await Promise.all([page.waitForEvent("load"), page.click('[data-qa-scenario="home-quest-left"]')]);
+  await page.locator("#mode-select-mission-complete").waitFor();
+  assert.ok(await page.locator("#quest-bonus-continue").isVisible());
+  assert.equal(await page.locator("#home-quest-continue").textContent(), "おうちクエスト　あと5こ"); await page.shot("qa-left");
+  await page.click("#quest-bonus-continue"); await page.locator("#collection-grid .collection-card[data-vehicle='0']").click(); await page.locator("#phonics-grow-accept").click();
+  await page.locator("#fusion-lab-scene").waitFor({ timeout:40000 });
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await admin(); await Promise.all([page.waitForEvent("load"), page.click("#admin-qa-toggle")]);
+  assert.deepEqual([await saved(page), page.errors], [before, []]);
 });

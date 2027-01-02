@@ -991,9 +991,10 @@
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA（おうちクエスト5こ登録ずみ）",
       "home-quest-gift": "QA：おうちクエスト（5こ登録ずみ）→ 「はじめる」で、きのうの分の朝のごほうび",
+      "home-quest-left": "QA：学習だけ ぜんぶクリア（おうちクエストは のこり5こ）→ ボーナス → クリスタル",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
-      daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
+      daily: "QA：クエストぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
       hatch: "QA：バディ孵化（全車195）→ タイム＋8",
       fusion: "QA：ビースト合体（295/300）→ タイム＋8",
@@ -1047,11 +1048,12 @@
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key === "home-quest-gift") { addQaHomeQuests(1); return; }
-        if (key.startsWith("fusion-lab-")) {
-          const today = japanDateKey(), charge = /[0-6]$/.test(key);
-          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
+        if (key.startsWith("fusion-lab-") || key === "home-quest-left") {
+          const homeLeft = key === "home-quest-left", today = japanDateKey(), charge = homeLeft || /[0-6]$/.test(key);
+          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(homeLeft ? "fusion-lab-3" : key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
             timeEnergy:{ balance:0, allocation:null, completed:[] }, ...(charge ? { dailyBonusScenario:{ date:today, questClaimDate:null } } : {}) });
           if (!charge) { void openCollection({ showSessionMarkers:false, durationMs:300000 }); return; }
+          if (homeLeft) addQaHomeQuests(0);
           dailyBonusFlow = false;
           endToModeSelect();
           return;
@@ -1149,20 +1151,17 @@
     if (roundTransaction) return;
     takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
-    // MQ-71: while a home quest of today is still open, the light waits for it (see home-quest.js).
-    const claimed = questBonusClaimPendingDate ? window.MQHomeQuest.claim(profileStore.getHomeQuests(), savedFusionLab(), questBonusClaimPendingDate, window.MQFusionLab) : null;
-    const fusionLight = claimed?.light;
+    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // MQ-71: the morning gift is marked as given in the same save as its energy.
     const givenHomeQuests = homeQuestGiftPending ? window.MQHomeQuest.give(profileStore.getHomeQuests(), homeQuestGiftPending) : undefined;
     if (givenHomeQuests === null) throw new Error("Home quest gift was already taken");
-    const nextHomeQuests = givenHomeQuests ?? claimed?.state ?? undefined;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (fusionLight) qaNext.fusionLab = fusionLight.state;
-      if (nextHomeQuests) qaNext.homeQuests = { ...qa.homeQuests, [profileStore.getActiveProfileId()]:nextHomeQuests };
+      if (givenHomeQuests) qaNext.homeQuests = { ...qa.homeQuests, [profileStore.getActiveProfileId()]:givenHomeQuests };
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
@@ -1178,7 +1177,7 @@
       noteProgressSaved();
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: nextHomeQuests });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: givenHomeQuests });
     homeQuestGiftPending = null;
     if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
@@ -1381,7 +1380,7 @@
     return true;
   }
   // MQ-154：保存に失敗したことを知らせてよい、落ち着いた場面か。問題の途中、起動の絵の途中、QA・記録を差し替えている間、
-  // ほかのダイアログやミッション達成の流れの途中では出さない。
+  // ほかのダイアログやクエスト達成の流れの途中では出さない。
   const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
   function saveFailureNoticeAllowed() {
     return calmScreenShown() && Boolean(profileStore.getActiveProfileId()) && !Object.keys(profileStore.getActiveQaState()).length;
@@ -1972,7 +1971,7 @@
       });
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
-  // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
+  // sample（進み具合の見本）は確認用（QA）。記録もクエストの達成も残さない。
   // jumped はPreviewの×の横のボタンで先の段階に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
   function startWordLessonMode(modeId, sample = null, jumped = false) {
     const qa = Boolean(sample) && !jumped;
@@ -4122,6 +4121,8 @@
     const homeQuests = homeQuestScreen.render({ bannerShown:overview.allComplete });
     banner.hidden = !overview.allComplete || homeQuestScreen.listOpen();
     $("home-quest-continue").hidden = !homeQuests.total;
+    $("mission-complete-tomorrow").hidden = homeQuests.open > 0;
+    $("mission-complete-home-quest").hidden = !homeQuests.open;
     $("home-quest-continue").textContent = homeQuests.open ? `おうちクエスト　あと${homeQuests.open}こ` : "おうちクエストを みる";
     banner.classList.toggle("is-final", overview.allComplete && !overview.freePlayEnabled);
     const questButton = $("quest-bonus-continue");
@@ -4154,12 +4155,7 @@
   const homeQuestScreen = window.MQHomeQuestUi.create({
     store:profileStore, today:japanDateKey, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
     isShown:() => activeScreenId() === "mode-select-screen",
-    openPin:openParentPin, refresh:() => renderModeSelectMission(),
-    async showLight(light) {
-      if (activeScreenId() !== "mode-select-screen") return;
-      const scene = await playFusionLight(light);
-      try { await scene?.fadeOut(); } finally { scene?.remove(); }
-    }
+    openPin:openParentPin, refresh:() => renderModeSelectMission()
   });
   $("home-quest-continue").addEventListener("click", () => { homeQuestScreen.openList(); renderModeSelectMission(); });
 
@@ -7402,7 +7398,8 @@
   let fusionLightToShow = null;
   let fusionLabOpening = false;
   function savedFusionLab() {
-    return qaProgressModeEnabled() ? profileStore.getActiveQaState().fusionLab : profileStore.getFusionLab();
+    if (qaProgressModeEnabled()) return profileStore.getActiveQaState().fusionLab;
+    return window.MQHomeQuest.withHeldLight(profileStore.getHomeQuests(), profileStore.getFusionLab(), japanDateKey(), window.MQFusionLab);
   }
   function saveFusionLab(value) {
     if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), fusionLab:value });

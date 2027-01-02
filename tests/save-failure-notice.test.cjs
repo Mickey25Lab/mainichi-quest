@@ -268,7 +268,7 @@ test("QA モードや、開発者ツールで記録を差し替えている間�
   assert.equal(page.isOpen(), true);
 });
 
-test("ほかのダイアログが出ている間、モードを選んだ直後、ミッション達成の流れの途中では出さない", (t) => {
+test("ほかのダイアログが出ている間、モードを選んだ直後、クエスト達成の流れの途中では出さない", (t) => {
   const page = openApp(t);
   page.finishStartup();
   page.fail("profiles");

@@ -769,21 +769,18 @@
       if (qa.qaEnabled) return qa.homeQuests?.[profileId] ?? null;
       return clone(readRegistry().profiles.find((profile) => profile.profileId === profileId)?.progress.homeQuests ?? null);
     }
-    // change(おうちクエスト, 合体研究所) が { state, fusionLab } を返す。クリアの印とクリスタルの光を
-    // 1回でまとめて保存する。途中で失敗したら何も変わらず、やり直しても二重にならない（MQ-71）。
+    // change(おうちクエスト) が { state } を返す。途中で失敗したら何も変わらず、やり直しても二重にならない（MQ-71）。
     function updateHomeQuests(profileId, change) {
       const qa = getActiveQaState();
       if (qa.qaEnabled) {
-        const mine = profileId === getActiveProfileId(); // QAのクリスタルは、今のプレイヤーの分だけ
-        const result = change(clone(qa.homeQuests?.[profileId] ?? null), mine ? clone(qa.fusionLab ?? null) : null);
-        setActiveQaState({ ...qa, homeQuests: { ...qa.homeQuests, [profileId]: clone(result.state) }, ...(mine && result.fusionLab ? { fusionLab: clone(result.fusionLab) } : {}) });
+        const result = change(clone(qa.homeQuests?.[profileId] ?? null));
+        setActiveQaState({ ...qa, homeQuests: { ...qa.homeQuests, [profileId]: clone(result.state) } });
         return result;
       }
       let result = null;
       mutateProfile(profileId, (profile) => {
-        result = change(clone(profile.progress.homeQuests ?? null), clone(profile.progress.fusionLab ?? null));
+        result = change(clone(profile.progress.homeQuests ?? null));
         profile.progress.homeQuests = clone(result.state);
-        if (result.fusionLab) profile.progress.fusionLab = clone(result.fusionLab);
       });
       return result;
     }

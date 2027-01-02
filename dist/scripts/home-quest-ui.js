@@ -23,29 +23,14 @@
     return "毎日";
   }
 
-  function create({ store, today, playDone, isShown, openPin, refresh, showLight }) {
-    const fusionRules = window.MQFusionLab;
+  function create({ store, today, playDone, isShown, openPin, refresh }) {
     const list = document.getElementById("mode-select-list");
     const area = h("section", { className: "home-quest-area", hidden: true, "aria-label": "おうちクエスト" });
     list.append(area);
-    let opened = false, drawn = "", failed = null, busy = false;
-
-    // 1回の保存で、記録とクリスタルをまとめて変える。
-    function change(profileId, dates, run) {
-      return store.updateHomeQuests(profileId, (saved, lab) => {
-        const result = run(saved);
-        let light = null, nextLab = lab;
-        for (const date of dates) { // 昨日、今日の順
-          const settled = rules.settle(result.state, nextLab, date, today(), fusionRules);
-          result.state = settled.state;
-          if (settled.lab) { nextLab = settled.lab; light = light ? { from: light.from, to: settled.light.to } : settled.light; }
-        }
-        return { ...result, light, fusionLab: nextLab === lab ? null : nextLab };
-      });
-    }
+    let opened = false, drawn = "", total = 0, failed = null, busy = false;
 
     window.setInterval(() => {
-      if (isShown() && !area.hidden && drawn !== today()) refresh(); // 日付が変わった
+      if (isShown() && total && drawn !== today()) refresh(); // 日付が変わった
     }, 1000);
 
     // ---- 子どもの一覧 ----
@@ -85,11 +70,10 @@
       busy = true;
       failed = null;
       try {
-        const result = change(profileId, [date], (saved) => rules.report(saved, id, date, Date.now()));
+        const result = store.updateHomeQuests(profileId, (saved) => rules.report(saved, id, date, Date.now()));
         if (result.changed) playDone();
         if (rules.allDone(result.state, date, date)) opened = false;
         refresh();
-        if (result.light) void showLight(result.light);
       } catch (error) {
         console.error("Home quest could not be saved", error);
         failed = id;
@@ -102,16 +86,15 @@
       if (!items.length) opened = false;
       if (asking && (asking.owner !== ownerNow() || !items.some((item) => item.id === asking.id && item.status === "open"))) asking.close();
       drawn = date;
-      area.hidden = !items.length;
-      const waiting = Boolean(saved?.days?.[date]?.lab);
+      total = items.length;
+      area.hidden = !total || (bannerShown && !opened); // 「全部クリア！」の下から、はみ出して見えないように
       area.replaceChildren(
         h("header", { className: "home-quest-header" }, h("h2", {}, "🏠 おうちクエスト"),
           h("span", { className: "home-quest-count", textContent: open ? `あと${open}こ` : "ぜんぶ できた！" }),
           h("button", { className: "home-quest-parent-button", textContent: "おうちの人の かくにん", on: { click: () => openPin(() => openParent({ tab: "check" })) } })),
-        waiting ? h("p", { className: "home-quest-hint", textContent: "🌈 ぜんぶ できると、虹の クリスタルが ひかるよ！" }) : "",
         ...items.map(card),
-        bannerShown && opened ? h("button", { className: "home-quest-back", textContent: "ミッションの がめんに もどる", on: { click() { opened = false; refresh(); } } }) : "");
-      return { total: items.length, open };
+        bannerShown && opened ? h("button", { className: "home-quest-back", textContent: "クエストの がめんに もどる", on: { click() { opened = false; refresh(); } } }) : "");
+      return { total, open };
     }
 
     // ---- 保護者の画面 ----
@@ -138,7 +121,7 @@
     // 保存する操作は、すべてここを通す。失敗したら画面を変えずに伝える。
     function save(run, after = () => ({})) {
       try {
-        const date = today(), result = change(parent.profileId, [rules.previousDate(date), date], run);
+        const result = store.updateHomeQuests(parent.profileId, run);
         if (result.error) { go({ message: result.error }); return; }
         go({ message: "", ...after(result) });
       } catch (error) {
