@@ -18,8 +18,8 @@ test("QA default progression uses revised stage thresholds", () => {
     assert.ok(progress, "the preset is saved as reward progress");
     assert.equal(progress.length, runtime.get("vehicles").length);
     const order = plain(runtime.get("collectionDisplayOrder"));
-    // Every vehicle is met. The garage shows, in display order, one vehicle per stage, each one step before its next change.
-    assert.ok(progress.every((entry) => entry.discovered));
+    // Every vehicle in the garage is met, and no resting one. The garage shows, in display order, one vehicle per stage, each one step before its next change.
+    assert.ok(progress.every((entry, index) => entry.discovered === order.includes(index)));
     const shown = order.slice(0, 9).map((vehicleIndex) => progress[vehicleIndex]);
     assert.deepEqual(shown.map((entry) => [entry.stage, entry.energy, entry.masterMedal, Boolean(entry.egg), entry.hatched ? entry.fusionEnergy : null]), [
       [2, 0, false, false, null], [2, 29, false, false, null], [3, 49, false, false, null], [4, 99, false, false, null], [5, 199, false, false, null],

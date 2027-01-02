@@ -62,7 +62,7 @@ function loadRewardFlow({ saved = {}, storage = null, entries = [], spies = [], 
       if (!storage) {
         const first = createProfileStorage(device.localStorage, options);
         first.createProfile("テスト");
-        const list = Array.from({ length:20 }, (_, index) => saved[index] || newVehicle());
+        const list = Array.from({ length:23 }, (_, index) => saved[index] || newVehicle());
         first.setRewardProgress(list);
         first.initializePointLedger(list);
       }

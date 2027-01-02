@@ -9,6 +9,7 @@ const { loadGarage, each, newVehicle, metVehicle, friendVehicle, medalVehicle, b
 const root = path.resolve(__dirname, "..");
 // Kept as text: CSS. Nothing applies it outside a browser.
 const css = fs.readFileSync(path.join(root, "dist/styles.css"), "utf8");
+const active = require("../dist/scripts/vehicle-master.js").displayOrder; // without the resting ones
 const first = (count) => Array.from({ length:count }, (_, index) => index);
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < .01, `${message}: ${actual} is not ${expected}`);
 const opened = (category, saved, body, options = {}) => loadGarage({ saved, ...options }, async (garage) => { garage.tab(category); return body(garage); });
@@ -43,7 +44,7 @@ test("equipment fills lower row before upper row and uses standalone equipment a
 });
 
 test("master medals fill each row left-to-right from the bottom row upward", async () => {
-  await opened("medal", each(first(20), medalVehicle()), (garage) => {
+  await opened("medal", each(active, medalVehicle()), (garage) => {
     const shown = garage.shown();
     assert.deepEqual(shown.map(({ x, top, size }) => [x, top + size / 2, size]), [805, 615, 420, 230].flatMap((y) => [230, 465, 700, 935, 1170].map((x) => [x, y, 140])));
     assert.equal(new Set(shown.map((item) => item.vehicle)).size, 20);
@@ -146,13 +147,15 @@ test("buddy and beast pages use one shared slot layout and a delivered backgroun
   await loadGarage({ saved:{ 0:{ ...medalVehicle(199), egg:true } } }, (garage) => assert.ok(!garage.tabs().includes("buddy") && garage.tabs().includes("medal")));
   await loadGarage({ saved:{ 0:buddyVehicle(299) } }, (garage) => assert.ok(!garage.tabs().includes("beast") && garage.tabs().includes("buddy")));
   for (const category of ["buddy", "beast"]) {
-    await opened(category, each(first(20), beastVehicle()), async (garage) => {
+    await opened(category, each(active, beastVehicle()), async (garage) => {
       const backgrounds = [], layouts = [];
       for (let page = 0; page < names[category].length; page += 1) {
         assert.deepEqual(garage.pages(), { count:names[category].length, current:page });
         backgrounds.push(garage.background());
         // A few beasts are drawn larger or fly; all stand in the same columns.
-        layouts.push(garage.shown().map((item) => item.x));
+        layouts.push(garage.shown().map((item) => item.shadowX));
+        // Only the kangaroo's picture (21) moves off the middle, so that its feet stand there instead of its tail.
+        for (const item of garage.shown()) assert.equal(Math.round((item.x - item.shadowX) / item.size * 100), category === "beast" && item.vehicle === 21 ? 16 : 0);
         for (const item of garage.shown()) assert.ok(item.src.includes(category === "buddy" ? "/11_beast_pet/" : "/12_beast_mode/") && fs.existsSync(path.join(root, "dist", item.src)), item.src);
         await garage.swipe(900, 500);
       }

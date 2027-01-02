@@ -42,7 +42,7 @@ async function open(t) {
 const pin = async (page) => { for (const digit of "3710") await page.click(`[data-parent-pin-digit="${digit}"]`); };
 const parent = (page, text) => page.locator("#home-quest-parent-overlay").getByRole("button", { name:text, exact:true });
 const saved = (page) => page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage); return { quests:store.getHomeQuests(), progress:store.getRewardProgress() }; });
-// きのう total 個のうち done 個できた子にして、開き直す。車は stage 段階で、エネルギー 0。
+// きのう total 個のうち done 個できた子にして、開き直す。車は stage 段階で、エネルギー 0。お休みの車種も、育てた記録がある。
 async function morning(page, { done, total, stage }) {
   await page.evaluate(({ done, total, stage }) => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, id = store.getActiveProfileId();
@@ -51,7 +51,7 @@ async function morning(page, { done, total, stage }) {
     for (let i = 0; i < total; i += 1) state = rules.saveQuest(state, { ...rules.TEMPLATES[i], startDate:before }, before, "q" + i).state;
     for (let i = 0; i < done; i += 1) state = rules.report(state, "q" + i, before, 1).state;
     store.updateHomeQuests(id, () => ({ state }));
-    store.setRewardProgress(Array.from({ length:20 }, (_, index) => index < 3 && stage ? { discovered:true, friendly:true, friendship:5, stage, energy:0, masterMedal:false } : { discovered:false, friendly:false, friendship:0, stage:1, energy:0, masterMedal:false }));
+    store.setRewardProgress(window.MQVehicleMaster.vehicles.map(({ resting }, index) => stage && (index < 3 || resting) ? { discovered:true, friendly:true, friendship:5, stage, energy:0, masterMedal:false } : { discovered:false, friendly:false, friendship:0, stage:1, energy:0, masterMedal:false }));
     store.commitRewardProgressWithPoints(store.getRewardProgress());
     store.setLevelAcknowledged(20); // ポイントの多い合成データなので、レベルアップのお知らせは出さない
   }, { done, total, stage });
@@ -106,7 +106,9 @@ test("朝のごほうび：保存に失敗したら選び直せて、1回だけ�
   await morning(page, { done:3, total:5, stage:3 });
   const cars = page.locator(".home-quest-gift-car");
   assert.equal(await page.locator(".home-quest-gift-car.is-secret:disabled").count(), 3);
-  await page.shot("secret"); await ready(page); await page.waitForTimeout(400); await page.shot("choose");
+  await page.shot("secret"); await ready(page);
+  assert.deepEqual((await cars.locator("strong").allInnerTexts()).sort(), await page.evaluate(() => window.MQVehicleMaster.vehicles.slice(0, 3).map(({ nameJa }) => nameJa).sort())); // お休みの車種は出ない
+  await page.waitForTimeout(400); await page.shot("choose");
   assert.equal(await page.locator(".home-quest-gift-count").innerText(), "3こ できた！");
   assert.equal(await cars.count(), 3);
   await page.evaluate(() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
@@ -189,8 +191,9 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   await page.locator(".home-quest-gift").waitFor();
   const preset = (await saved(page)).progress;
   const kind = (item) => item.fusionEnergy === 300 ? "beast" + item.beastEnergy : item.hatched ? "buddy" + item.fusionEnergy : item.egg ? "egg" + item.energy : item.masterMedal ? "medal" + item.energy : item.friendly ? item.stage + ":" + item.energy : "heart" + item.friendship;
-  assert.ok(preset.every((item) => item.discovered));
-  assert.deepEqual([...new Set(preset.map(kind))].sort(), ["2:29", "3:49", "4:99", "5:199", "beast0", "buddy299", "egg199", "heart4", "medal499"]);
+  const resting = await page.evaluate(() => window.MQVehicleMaster.vehicles.map((vehicle) => Boolean(vehicle.resting)));
+  assert.ok(preset.every((item, index) => item.discovered !== resting[index]));
+  assert.deepEqual([...new Set(preset.filter((item, index) => !resting[index]).map(kind))].sort(), ["2:29", "3:49", "4:99", "5:199", "beast0", "buddy299", "egg199", "heart4", "medal499"]);
   await ready(page); await page.waitForTimeout(400); await page.shot("qa");
   assert.equal(await page.locator(".home-quest-gift-car").count(), 3);
   await page.locator(".home-quest-gift-car").nth(1).click();
