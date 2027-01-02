@@ -2706,7 +2706,7 @@ waits, ready, kept,
     await page.evaluate(()=>{
       const store=window.MQProfileStorage.createProfileStorage(localStorage),rules=window.MQHomeQuest;
       const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),before=rules.previousDate(today);
-      let state=null;
+      let state={on:true,quests:[]};
       for(let i=0;i<5;i++)state=rules.saveQuest(state,{...rules.TEMPLATES[i],startDate:before},before,"q"+i).state;
       for(let i=0;i<3;i++)state=rules.report(state,"q"+i,before,1).state;
       for(let i=1;i<3;i++)state=rules.report(state,"q"+i,today,1).state;
@@ -2723,6 +2723,7 @@ waits, ready, kept,
     await page.waitForTimeout(3500);await snap("gift-finish");
     await page.locator("#mode-select-screen.active").waitFor({timeout:40000});await page.waitForTimeout(800);
     await page.locator(".home-quest-area").evaluate(e=>e.scrollIntoView());await snap("child-list");
+    await page.locator(".home-quest-done").first().click();await snap("child-ask");await page.waitForTimeout(400);await page.getByRole("button",{name:"まだだよ"}).click();
     await page.locator(".home-quest-parent-button").click();
     for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
     await page.locator("#home-quest-parent-overlay").waitFor();await snap("parent-check");

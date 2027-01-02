@@ -882,13 +882,12 @@
     updateTimeEnergyClock();
     if (!timeEnergyScanRunning && timeEnergySelecting) timeEnergyTimer = window.setInterval(updateTimeEnergyClock,200);
   }
-  // MQ-71: five sample home quests for QA. daysAgo 1 also reports all of yesterday's, so START brings the morning gift.
+  // MQ-71: QA starts with home quests on (the five default quests). daysAgo 1 also reports all of yesterday's, so START brings the morning gift.
   function addQaHomeQuests(daysAgo) {
     const rules = window.MQHomeQuest, today = japanDateKey(), start = daysAgo ? rules.previousDate(today) : today;
     profileStore.updateHomeQuests(profileStore.getActiveProfileId(), () => {
-      const ids = ["qa1", "qa2", "qa3", "qa4", "qa5"];
-      let state = ids.reduce((value, id, index) => rules.saveQuest(value, { ...rules.TEMPLATES[index], startDate:start }, start, id).state, null);
-      if (daysAgo) state = ids.reduce((value, id) => rules.report(value, id, start, Date.now() - 864e5).state, state);
+      let { state } = rules.setOn(null, true, start);
+      if (daysAgo) for (const { id } of rules.listQuests(state)) state = rules.report(state, id, start, Date.now() - 864e5).state;
       return { state };
     });
   }
@@ -4153,7 +4152,7 @@
 
   // MQ-71: home quests. Rules in home-quest.js, cards and parent screen in home-quest-ui.js.
   const homeQuestScreen = window.MQHomeQuestUi.create({
-    store:profileStore, today:japanDateKey, audioContext, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
+    store:profileStore, today:japanDateKey, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
     isShown:() => activeScreenId() === "mode-select-screen",
     openPin:openParentPin, refresh:() => renderModeSelectMission(),
     async showLight(light) {
@@ -10576,13 +10575,12 @@
   // Dismiss every nested dialog so the app returns to the underlying top screen.
   const dismissibleOverlays = [
     "profile-manager-overlay", "admin-pin-overlay", "parent-pin-overlay",
-    "admin-panel-overlay", "parent-settings-overlay",
+    "admin-panel-overlay", // Not the parent settings: a stray tap must not drop unsaved edits.
     "admin-points-overlay"
   ];
   dismissibleOverlays.forEach((id) => {
     $(id).addEventListener("click", (event) => {
       if (event.target !== event.currentTarget) return;
-      if (!$("parent-settings-overlay").hidden) closeParentSettings();
       if (!$("parent-pin-overlay").hidden) closeParentPin();
       if (!$("admin-points-overlay").hidden) closePointsDiagnostics();
       if (!$("admin-panel-overlay").hidden) closeAdminPanel();

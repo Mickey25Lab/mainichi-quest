@@ -41,13 +41,14 @@ async function open(t) {
 }
 const pin = async (page) => { for (const digit of "3710") await page.click(`[data-parent-pin-digit="${digit}"]`); };
 const parent = (page, text) => page.locator("#home-quest-parent-overlay").getByRole("button", { name:text, exact:true });
+const done = async (page, card) => { await card.getByRole("button", { name:/できた/ }).click(); await page.waitForTimeout(400); await page.getByRole("button", { name:"できたよ！" }).click(); };
 const saved = (page) => page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage); return { quests:store.getHomeQuests(), progress:store.getRewardProgress() }; });
 // きのう total 個のうち done 個できた子にして、開き直す。車は stage 段階で、エネルギー 0。お休みの車種も、育てた記録がある。
 async function morning(page, { done, total, stage }) {
   await page.evaluate(({ done, total, stage }) => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, id = store.getActiveProfileId();
     const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), before = rules.previousDate(today);
-    let state = null;
+    let state = { on:true, quests:[] };
     for (let i = 0; i < total; i += 1) state = rules.saveQuest(state, { ...rules.TEMPLATES[i], startDate:before }, before, "q" + i).state;
     for (let i = 0; i < done; i += 1) state = rules.report(state, "q" + i, before, 1).state;
     store.updateHomeQuests(id, () => ({ state }));
@@ -84,6 +85,30 @@ test("登録、できた！、おうちの人の確認", async (t) => {
   const page = await open(t);
   await page.click("#parent-settings-button"); await pin(page);
   await page.click("#parent-home-quest-open");
+  const rows = page.locator("#home-quest-parent-overlay .home-quest-row"), titles = () => rows.locator("b").allInnerTexts();
+  // 見本の5つが登録ずみで、はじめはオフ。子どもの画面には出ない
+  assert.equal(await rows.count(), 5); await page.shot("off");
+  await page.mouse.click(5, 300); // 枠の外を押しても閉じない
+  const power = page.getByRole("switch", { name:"おうちクエストを使う" });
+  assert.equal(await power.getAttribute("aria-checked"), "false");
+  await parent(page, "閉じる").click(); await page.click("#start-button"); await onModeSelect(page);
+  assert.equal(await page.locator(".home-quest-area").isVisible(), false);
+  await page.click("#mode-select-back"); await page.click("#parent-settings-button"); await pin(page);
+  await page.mouse.click(5, 300);
+  await page.click("#parent-home-quest-open"); await power.click();
+  assert.equal(await power.getAttribute("aria-checked"), "true");
+  // 6点を持って動かす。途中で中断したら元のまま
+  const before = await titles(), handle = rows.nth(4).locator(".home-quest-handle");
+  await handle.scrollIntoViewIfNeeded();
+  const grab = await handle.boundingBox(), third = await rows.nth(2).boundingBox();
+  await page.mouse.move(grab.x + 20, grab.y + 20); await page.mouse.down(); await page.mouse.move(grab.x + 20, third.y + 15, { steps:6 }); await page.waitForTimeout(200); await page.shot("drag");
+  await handle.dispatchEvent("pointercancel", { pointerId:1 }); await page.mouse.up();
+  assert.deepEqual(await titles(), before);
+  await page.mouse.move(grab.x + 20, grab.y + 20); await page.mouse.down(); await page.mouse.move(grab.x + 20, third.y + 15, { steps:6 }); await page.mouse.up();
+  assert.deepEqual(await titles(), [before[0], before[1], before[4], before[2], before[3]]);
+  await rows.nth(2).locator(".home-quest-handle").press("ArrowDown"); await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await titles(), before);
+  for (let i = 0; i < 5; i += 1) { await rows.nth(0).getByRole("button", { name:/編集/ }).click(); await parent(page, "このクエストを消す").click(); await parent(page, "消す").click(); }
   await parent(page, "見本から選ぶ").click(); await parent(page, "はみがき").click(); await page.shot("form"); await parent(page, "保存する").click();
   await parent(page, "＋ 新しく作る").click();
   await page.getByLabel("名前", { exact:true }).fill("<b>かずのべんきょう</b>"); await parent(page, "保存する").click();
@@ -92,8 +117,12 @@ test("登録、できた！、おうちの人の確認", async (t) => {
   await page.click("#start-button"); await onModeSelect(page);
   const cards = page.locator(".home-quest-card");
   assert.match(await cards.nth(1).innerText(), /<b>かずのべんきょう<\/b>/); // 名前は文字として出る
-  await cards.nth(0).getByRole("button", { name:/できた/ }).click();
-  assert.match(await cards.nth(0).innerText(), /かくにんまち/);
+  // 「できた！」のあとで、できたかをたずねる
+  await cards.nth(0).getByRole("button", { name:/できた/ }).click(); await page.waitForTimeout(400); await page.shot("ask");
+  await page.getByRole("button", { name:"まだだよ" }).click();
+  assert.match(await cards.nth(0).innerText(), /できた！/); assert.equal(await page.locator(".home-quest-ask").count(), 0);
+  await done(page, cards.nth(0));
+  assert.match(await cards.nth(0).innerText(), /やったよ！/);
   await page.click(".home-quest-parent-button"); await pin(page);
   await parent(page, "クリアにする").click(); await page.shot("confirm"); await parent(page, "確定する").click(); await parent(page, "閉じる").click();
   assert.match(await cards.nth(0).innerText(), /クリア/);
@@ -211,7 +240,7 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   const cards = page.locator(".home-quest-card");
   assert.equal(await cards.count(), 5);
   await cards.nth(0).scrollIntoViewIfNeeded(); await page.shot("qa-list");
-  await cards.nth(0).getByRole("button", { name:/できた/ }).click();
+  await done(page, cards.nth(0));
   await page.click(".home-quest-parent-button"); await pin(page);
   assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-check-row").count(), 10); await page.shot("qa-parent");
   await parent(page, "クリアにする").click(); await parent(page, "確定する").click();
@@ -233,7 +262,7 @@ test("虹のクリスタル：学習のボーナスのあとで最後の「で�
   const before = await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage), rules = window.MQHomeQuest, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
     const lab = { invited:true, lights:2, lastLightDate:rules.previousDate(today) };
-    let state = rules.setApproval(null, false).state;
+    let state = rules.setApproval({ on:true, quests:[] }, false).state;
     state = rules.saveQuest(state, { title:"はみがき" }, today, "q1").state;
     store.setFusionLab(lab);
     store.updateHomeQuests(store.getActiveProfileId(), () => ({ state:rules.claim(state, lab, today, window.MQFusionLab).state })); // 学習のボーナスを受け取った印
@@ -242,7 +271,7 @@ test("虹のクリスタル：学習のボーナスのあとで最後の「で�
   assert.equal(before, 2);
   await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
   await page.click("#start-button"); await onModeSelect(page);
-  await page.getByRole("button", { name:/できた/ }).click();
+  await done(page, page.locator(".home-quest-card"));
   await page.locator("#fusion-lab-scene").waitFor({ state:"attached" });
   await page.waitForTimeout(2500); await page.shot("crystal");
   assert.equal(await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getFusionLab().lights), 3);

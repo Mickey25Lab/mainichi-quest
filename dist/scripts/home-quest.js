@@ -11,14 +11,15 @@
   const SHARE_REWARD = 20, COMPLETE_BONUS = 10, QUEST_REWARD = 10;
   const TITLE_MAX = 20;
   const MEMO_MAX = 60;
-  const TIMER_MAX = 180; // 分
   const ICONS = Object.freeze(["⭐", "🌅", "🌙", "🍚", "👕", "🪥", "🎒", "✏️", "🎹", "📖", "📝", "🔢", "🔤", "🧸", "🧹", "🛁", "⚽", "🐶", "🌱", "💪"]);
+  // 見本。時刻や長さを決めるものは動詞で、ほかは名前だけにする（Kimi決定、2027-01-02）。
   const TEMPLATES = Object.freeze([
-    ["🌅", "あさ じぶんで おきる"], ["🍚", "あさごはんを たべる", "", 15], ["👕", "きがえる"], ["🪥", "はみがき"],
-    ["✏️", "くもん"], ["🎹", "ピアノの れんしゅう"], ["📖", "ほんを よむ"], ["📝", "しゅくだい"],
-    ["🔢", "九九の れんしゅう"], ["🔤", "えいごの れんしゅう"], ["🧸", "おかたづけ"], ["🧹", "おてつだい"],
-    ["🎒", "あしたの じゅんび"], ["🌙", "きめた じかんに ねる"]
-  ].map(([icon, title, memo = "", timer = null]) => Object.freeze({ icon, title, memo, timer })));
+    ["🌅", "あさ7じまでに おきる"], ["🍚", "あさごはんを 15ふんで たべる"], ["🪥", "はみがき"], ["📝", "プリント"], ["🎹", "ピアノの れんしゅう"],
+    ["👕", "きがえ"], ["📖", "どくしょ"], ["✏️", "しゅくだい"], ["🔢", "九九の れんしゅう"], ["🔤", "えいごの れんしゅう"],
+    ["🧸", "おかたづけ"], ["🧹", "おてつだい"], ["🎒", "あしたの じゅんび"], ["🌙", "よる9じまでに ねる"]
+  ].map(([icon, title]) => Object.freeze({ icon, title, memo: "" })));
+  // まだ何も決めていない子には、見本の先頭の5つを登録ずみにしておく。使うかどうか（on）は、はじめはオフ。
+  const defaultQuests = () => TEMPLATES.slice(0, 5).map((item, index) => ({ id: "d" + (index + 1), ...item, repeat: { type: "daily" }, startDate: "", enabled: true }));
 
   const copy = (value) => JSON.parse(JSON.stringify(value));
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -30,11 +31,12 @@
   }
   const previousDate = (date) => addDays(date, -1);
 
-  // 記録がない子・前の版の保存は「クエストなし」と読む。知らない項目は残す。
+  // 記録がない子・前の版の保存は「オフで、見本の5つが登録ずみ」と読む。知らない項目は残す。
   function normalize(value) {
     const state = isObject(value) ? copy(value) : {};
+    state.on = state.on === true;
     state.approval = state.approval !== false;
-    state.quests = Array.isArray(state.quests) ? state.quests.filter((quest) => isObject(quest) && typeof quest.id === "string" && quest.id) : [];
+    state.quests = Array.isArray(state.quests) ? state.quests.filter((quest) => isObject(quest) && typeof quest.id === "string" && quest.id) : defaultQuests();
     state.days = isObject(state.days) ? state.days : {};
     return state;
   }
@@ -53,16 +55,16 @@
   const activeCount = (state) => state.quests.filter((quest) => !quest.deleted && quest.enabled !== false).length;
   const listQuests = (value) => normalize(value).quests.filter((quest) => !quest.deleted);
 
-  // その日のクエスト。今日は今の登録から、過ぎた日はその日の控え（due）から作る。
+  // その日のクエスト。オフの間は新しく出さない。今日は今の登録から、過ぎた日はその日の控え（due）から作る。
   // 記録があるものは、あとで停止・削除しても出す（がんばった分を消さないため）。
-  const CONTENT = ["icon", "title", "memo", "timer"];
+  const CONTENT = ["icon", "title", "memo"];
   const contentOn = (quest, date) => quest.history?.find((old) => date <= old.until) ?? quest; // 変える前の内容（until の日まで）
   function view(value, date, today) {
     const state = normalize(value), day = state.days[date] ?? {}, records = isObject(day.records) ? day.records : {};
     const due = date !== today && Array.isArray(day.due) ? new Set(day.due) : null;
-    return state.quests.filter((quest) => records[quest.id] || (due ? due.has(quest.id) : isDue(quest, date))).map((quest) => {
+    return state.quests.filter((quest) => records[quest.id] || (due ? due.has(quest.id) : state.on && isDue(quest, date))).map((quest) => {
       const record = records[quest.id] ?? null, content = contentOn(quest, date);
-      return { id: quest.id, icon: content.icon || ICONS[0], title: record?.title ?? content.title, memo: content.memo || "", timer: content.timer ?? null, status: record?.status ?? "open", record };
+      return { id: quest.id, icon: content.icon || ICONS[0], title: record?.title ?? content.title, memo: content.memo || "", status: record?.status ?? "open", record };
     });
   }
   const allDone = (value, date, today) => view(value, date, today).every((item) => item.status !== "open");
@@ -135,9 +137,7 @@
     }
     const startDate = input.startDate || today;
     if (!isDate(startDate)) return fail("開始日を選んでください。");
-    const timer = input.timer === null || input.timer === undefined || input.timer === "" ? null : Number(input.timer);
-    if (timer !== null && !(Number.isInteger(timer) && timer >= 1 && timer <= TIMER_MAX)) return fail(`タイマーは1〜${TIMER_MAX}分で入れてください。`);
-    return { quest: { icon: ICONS.includes(input.icon) ? input.icon : ICONS[0], title, memo, repeat, startDate, timer } };
+    return { quest: { icon: ICONS.includes(input.icon) ? input.icon : ICONS[0], title, memo, repeat, startDate } };
   }
   // 登録を変える前に昨日の一覧を、変えた後に今日の一覧を控える。
   function edit(value, today, change) {
@@ -184,11 +184,20 @@
     if (quest) quest.deleted = true;
     return null;
   });
-  const moveQuest = (value, id, step, today) => edit(value, today, (state) => {
-    const shown = state.quests.filter((item) => !item.deleted), from = shown.findIndex((item) => item.id === id), other = shown[from + step];
-    if (from < 0 || !other) return null;
-    const a = state.quests.indexOf(shown[from]), b = state.quests.indexOf(other);
-    [state.quests[a], state.quests[b]] = [state.quests[b], state.quests[a]];
+  // to は、消したものを除いた並びの中での、新しい位置。
+  const moveQuest = (value, id, to, today) => edit(value, today, (state) => {
+    const shown = state.quests.filter((item) => !item.deleted), from = shown.findIndex((item) => item.id === id);
+    if (from < 0 || !(to >= 0 && to < shown.length)) return null;
+    shown.splice(to, 0, ...shown.splice(from, 1));
+    state.quests = state.quests.map((item) => item.deleted ? item : shown.shift());
+    return null;
+  });
+  // おうちクエストを使うか。オフにしても、登録と記録は消さない。
+  const setOn = (value, on, today) => edit(value, today, (state) => {
+    const yesterday = previousDate(today);
+    // オフだった昨日の分を、あとから「まだ」と数えない。
+    if (on && !state.on && !state.days[yesterday]) state.days[yesterday] = { due: [] };
+    state.on = on === true;
     return null;
   });
   // 次の「できた！」から効く。済んだ記録は変えない。
@@ -257,5 +266,5 @@
     return next.lights >= rules.view(now, today).lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
   }
 
-  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, TIMER_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setApproval, claim, settle };
+  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, claim, settle };
 });

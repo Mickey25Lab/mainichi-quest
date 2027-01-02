@@ -6,7 +6,9 @@ const lab = require("../dist/scripts/fusion-lab.js");
 const { createProfileStorage } = require("../dist/scripts/profile-storage.js");
 
 const D = "2027-01-02", Y = "2027-01-01", N = "2027-01-03";
-const add = (state, input = {}, today = D) => {
+const EMPTY = { on:true, quests:[] }; // オンで、見本の5つを全部消した子
+const add = (saved, input = {}, today = D) => {
+  const state = saved ?? EMPTY;
   const result = quest.saveQuest(state, { title:"クエスト", ...input }, today, "q" + (quest.normalize(state).quests.length + 1));
   assert.equal(result.error, undefined);
   return result.state;
@@ -45,8 +47,8 @@ test("有効なクエストは20件まで。停止中は数えず、停止すれ
 });
 
 test("登録の内容がおかしいときは、保存せずに理由を返す", () => {
-  for (const input of [{ title:"  " }, { title:"あ".repeat(21) }, { title:"a", memo:"あ".repeat(61) }, { title:"a", repeat:{ type:"weekly", days:[] } }, { title:"a", repeat:{ type:"monthly", day:32 } }, { title:"a", startDate:"2027-13-40" }, { title:"a", timer:0 }]) {
-    const result = quest.saveQuest(null, input, D, "q1");
+  for (const input of [{ title:"  " }, { title:"あ".repeat(21) }, { title:"a", memo:"あ".repeat(61) }, { title:"a", repeat:{ type:"weekly", days:[] } }, { title:"a", repeat:{ type:"monthly", day:32 } }, { title:"a", startDate:"2027-13-40" }]) {
+    const result = quest.saveQuest(EMPTY, input, D, "q1");
     assert.ok(result.error, JSON.stringify(input));
     assert.equal(result.state.quests.length, 0);
   }
@@ -98,13 +100,13 @@ test("承認は翌日の終わりまで。昨日の一覧は、今日の編集�
 });
 
 test("過ぎた日の名前・マーク・メモは、あとの編集で変わらない。今日は新しい内容になる", () => {
-  let state = add(add(null, { title:"くもん", icon:"✏️", memo:"2まい", timer:10, startDate:Y }, Y), { startDate:Y }, Y);
+  let state = add(add(null, { title:"くもん", icon:"✏️", memo:"2まい", startDate:Y }, Y), { startDate:Y }, Y);
   state = quest.report(state, "q2", Y, 1).state;
   state = quest.saveQuest(state, { id:"q1", title:"ピアノ", icon:"🎹", startDate:Y }, D).state;
   state = quest.saveQuest(state, { id:"q1", title:"たいそう", icon:"💪", startDate:Y }, D).state;
-  const shown = (date, today) => { const { icon, title, memo, timer } = quest.view(state, date, today)[0]; return [icon, title, memo, timer]; };
-  assert.deepEqual(shown(Y, D), ["✏️", "くもん", "2まい", 10]);
-  assert.deepEqual(shown(D, D), ["💪", "たいそう", "", null]);
+  const shown = (date, today) => { const { icon, title, memo } = quest.view(state, date, today)[0]; return [icon, title, memo]; };
+  assert.deepEqual(shown(Y, D), ["✏️", "くもん", "2まい"]);
+  assert.deepEqual(shown(D, D), ["💪", "たいそう", ""]);
   state = quest.decide(state, { date:Y, ids:["q1"], action:"clear", today:D, now:2 }).state;
   assert.equal(state.days[Y].records.q1.title, "くもん");
   state = quest.report(state, "q2", D, 3).state;
@@ -124,9 +126,33 @@ test("報告したあとで停止・削除しても、その日の記録と報�
 test("並び替え", () => {
   let state = add(add(add(null)));
   state = quest.removeQuest(state, "q2", D).state;
-  state = quest.moveQuest(state, "q3", -1, D).state;
-  assert.deepEqual(quest.listQuests(state).map((item) => item.id), ["q3", "q1"]);
-  assert.deepEqual(quest.listQuests(quest.moveQuest(state, "q3", -1, D).state).map((item) => item.id), ["q3", "q1"]);
+  state = add(add(state));
+  const order = (value) => quest.listQuests(value).map((item) => item.id).join(), moved = (id, to) => order(quest.moveQuest(state, id, to, D).state);
+  assert.equal(order(state), "q1,q3,q4,q5");
+  assert.deepEqual([moved("q5", 0), moved("q1", 2), moved("q3", 3), moved("q3", 1)], ["q5,q1,q3,q4", "q3,q4,q1,q5", "q1,q4,q5,q3", "q1,q3,q4,q5"]);
+  assert.deepEqual([moved("q1", -1), moved("q5", 4), moved("q2", 0)], Array(3).fill("q1,q3,q4,q5")); // 端の外と、消したものは動かない
+});
+
+test("はじめの状態：見本の5つが登録ずみで、オフ。オンにした日から出て、昨日の分は「まだ」と数えない", () => {
+  assert.deepEqual(quest.listQuests(null).map((item) => item.title), ["あさ7じまでに おきる", "あさごはんを 15ふんで たべる", "はみがき", "プリント", "ピアノの れんしゅう"]);
+  assert.deepEqual([statuses(null, D), quest.normalize(null).on, quest.gift(null, D)], [[], false, null]);
+  assert.equal(quest.report(null, "d1", D, 1).changed, false);
+  let state = quest.setOn(null, true, D).state;
+  assert.deepEqual([statuses(state, D).length, statuses(state, Y, D)], [5, []]);
+  for (const { id } of quest.listQuests(state)) state = quest.report(state, id, D, 1).state;
+  assert.equal(quest.gift(state, N).amount, 30);
+  // 全部消した子に、見本がもどってこない
+  for (const { id } of quest.listQuests(state)) state = quest.removeQuest(state, id, N).state;
+  assert.equal(quest.listQuests(state).length, 0);
+});
+
+test("オフにすると新しく出ず、昨日までの記録とごほうび、登録は残る。またオンにできる", () => {
+  let state = quest.report(add(add(null, {}, Y), {}, Y), "q1", Y, 1).state;
+  state = quest.setOn(state, false, D).state;
+  assert.deepEqual([statuses(state, D), statuses(state, Y, D), quest.gift(state, D).amount], [[], ["reported", "open"], 5]);
+  assert.deepEqual(quest.claim(state, lights(1, Y), D, lab).light.to, 2); // クリスタルも止めない
+  state = quest.setOn(state, true, "2027-01-05").state;
+  assert.deepEqual([statuses(state, "2027-01-04", "2027-01-05"), statuses(state, "2027-01-05").length], [[], 2]);
 });
 
 const done = (count, total) => { let state = null; for (let i = 0; i < total; i += 1) state = add(state, {}, Y); for (let i = 1; i <= count; i += 1) state = quest.report(state, "q" + i, Y, i).state; return state; };
