@@ -1448,11 +1448,14 @@ waits, ready, kept,
         await page.locator("#collection-series-next").click();await settled();
       }
       // Slots never move between backgrounds. Only the flying beasts, the orca and the giraffe leave them, upward. The crocodile (22) is smaller.
+      // The kangaroo (21) is moved right and back, so that its feet and not its tail stand on the middle.
       const posed=name==="beast"?[7,16,18,19,20]:[],slots=[];
-      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id)&&!(name==="beast"&&id===22))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
+      for(const {ids,at} of pages)ids.forEach((id,i)=>{if(!posed.includes(id)&&!(name==="beast"&&[21,22].includes(id)))assert.equal(at[i],slots[i]??=at[i],"slots never move between backgrounds");});
       for(const {ids,at} of pages)ids.forEach((id,i)=>{
-        if(!posed.includes(id))return;
+        const kangaroo=name==="beast"&&id===21;
+        if(!posed.includes(id)&&!kangaroo)return;
         const [[x,y],[baseX,baseY]]=[at[i],slots[i]].map(value=>value.match(/[\d.]+/g).map(Number));
+        if(kangaroo){assert.ok(x>baseX+40&&x<baseX+90&&y<baseY&&y>baseY-40,"the kangaroo stands on the middle");return;}
         assert.equal(x,baseX);assert.ok(y<baseY-20,"vehicle "+id+" stands higher");
       });
       assert.equal(new Set(seen).size,20);
