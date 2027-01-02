@@ -1160,7 +1160,6 @@
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
-      if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (fusionLight) qaNext.fusionLab = fusionLight.state;
@@ -1168,7 +1167,9 @@
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
+      // The QA state comes first: it holds the progress and the marks (gift, bonus) in one save, and is what QA reads back.
       profileStore.setActiveQaState(qaNext);
+      if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       homeQuestGiftPending = null;
       if (fusionLight) fusionLightToShow = fusionLight;
       incubatorPending = null;

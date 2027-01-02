@@ -196,6 +196,12 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   assert.deepEqual([...new Set(preset.filter((item, index) => !resting[index]).map(kind))].sort(), ["2:29", "3:49", "4:99", "5:199", "beast0", "buddy299", "egg199", "heart4", "medal499"]);
   await ready(page); await page.waitForTimeout(400); await page.shot("qa");
   assert.equal(await page.locator(".home-quest-gift-car").count(), 3);
+  // QA用の控えだけ保存できないときも、エネルギーだけ増えて、ごほうびが残ることはない。
+  await page.evaluate(() => { const key = window.MQProfileStorage.createProfileStorage(localStorage).keys.qaState; window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = function (name, value) { if (name === key) throw new DOMException("full", "QuotaExceededError"); return window.realSet.call(this, name, value); }; });
+  await page.locator(".home-quest-gift-car").nth(1).click();
+  assert.match(await page.locator(".home-quest-gift-message").innerText(), /もういちど/);
+  await page.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+  assert.deepEqual((await saved(page)).progress, preset);
   await page.locator(".home-quest-gift-car").nth(1).click();
   await onModeSelectAfter(page); await page.shot("qa-after");
   const after = await saved(page);
