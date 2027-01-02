@@ -198,8 +198,8 @@ test("every file the scene loads or shows is shipped", async () => {
 });
 
 // The fusion itself: fusion-play.js with its pictures and sounds, without mounting it.
-function loadPlay(vehicles = require("../dist/scripts/vehicle-master.js").vehicles) {
-  const page = { MQVehicleMaster:{ vehicles } };
+function loadPlay() {
+  const page = { MQVehicleMaster:require("../dist/scripts/vehicle-master.js") };
   vm.createContext(page);
   for (const file of ["fusion-play-art.js", "fusion-play-sound.js", "fusion-play.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../dist/scripts", file), "utf8"), page);
   return page;
@@ -222,12 +222,11 @@ test("all six fusions have their pictures, voice, name and moves", () => {
 });
 
 test("the list has the vehicles of this round only: no resting ones, no new ones", () => {
-  const { vehicles } = require("../dist/scripts/vehicle-master.js");
-  const later = [...vehicles.slice(0, 20).map((v) => ({ ...v, resting:[11, 12, 14].includes(v.index) })), { index:20, number:"21", nameJa:"白バイ" }];
-  const rows = [...loadPlay(later).MQFusionPlay.rows()];
+  const rows = [...loadPlay().MQFusionPlay.rows()];
   assert.equal(rows.length, 17);
   assert.deepEqual(rows.slice(0, 7), ["10", "02", "06", "08", "16", "19", "20"]);
-  for (const number of ["12", "13", "15", "21"]) assert.equal(rows.includes(number), false, number);
+  assert.deepEqual(rows.slice(7, 10), ["01", "03", "04"], "the others follow in the order of the garage");
+  for (const number of ["12", "13", "15", "21", "22", "23"]) assert.equal(rows.includes(number), false, number);
 });
 
 test("the garage clock waits for the fusion, and the robot is saved once the child has seen it", async () => {

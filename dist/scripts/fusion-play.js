@@ -28,9 +28,11 @@
     return `width:${w.toFixed(1)}%;left:${(50 - (w * (a + b)) / 1600).toFixed(1)}%;top:${(91 - w * 0.958 * 0.7356).toFixed(1)}%`;
   };
 
-  // Vehicles that take a rest, and new ones, are not in this round's list. The ones to choose from come first.
+  // Vehicles that take a rest, and new ones, are not in this round's list.
+  // The ones to choose from come first, the others follow in the order of the garage.
   const rows = () => {
-    const listed = root.MQVehicleMaster.vehicles.filter((v) => !v.resting && v.index < 20).map((v) => v.number);
+    const { vehicles, displayOrder } = root.MQVehicleMaster;
+    const listed = displayOrder.filter((i) => i < 20).map((i) => vehicles[i].number);
     return [MAIN, ...SUBS, ...listed.filter((i) => i !== MAIN && !PAIRS[i])];
   };
   // The pictures, by the names fusion-play-art.js draws them with: those every fusion needs, and those of one pair.
