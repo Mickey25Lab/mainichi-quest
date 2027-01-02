@@ -4088,13 +4088,13 @@ html.mq-viewport-landscape-pinned body {
 .level-up-sparks i:nth-child(3n) { background:#ffe066; }
 .level-up-sparks i:nth-child(3n + 1) { background:#9af0ff; }
 /* The emblem stands close to the new avatar and holds one or two digits. */
-.level-up-number { left:calc(var(--u) * 885); top:calc(var(--u) * 190); width:calc(var(--u) * 330); height:calc(var(--u) * 270); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
+.level-up-number { left:calc(var(--u) * 890); top:calc(var(--u) * 191); width:calc(var(--u) * 380); height:calc(var(--u) * 279.5); text-align:center; font-family:"Mique Level Up Number",Arial,sans-serif; font-weight:800; isolation:isolate; }
 /* The glow and the flash are layers of their own: a filter on the emblem could leave the words washed out. */
 .level-up-number::before { content:""; position:absolute; z-index:-1; inset:-16%; background:radial-gradient(closest-side,rgba(127,233,255,.6) 35%,rgba(127,233,255,.18) 70%,transparent); }
 .level-up-number::after { content:""; position:absolute; inset:-16%; opacity:0; background:radial-gradient(closest-side,#fff 40%,transparent); }
 .level-up-number :is(span,strong) { position:absolute; left:0; width:100%; line-height:1; }
-.level-up-number span { top:calc(var(--u) * 61); color:#ffe94f; font-size:calc(var(--u) * 38); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
-.level-up-number strong { top:calc(var(--u) * 87); height:calc(var(--u) * 130); font-size:min(calc(var(--u) * 137),calc(var(--u) * 244) / var(--letters,1)); line-height:calc(var(--u) * 130); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
+.level-up-number span { top:calc(var(--u) * 64); color:#ffe94f; font-size:calc(var(--u) * 40); -webkit-text-stroke:calc(var(--u) * 7) #04163f; paint-order:stroke fill; }
+.level-up-number strong { top:calc(var(--u) * 94); height:calc(var(--u) * 133); font-size:min(calc(var(--u) * 140),calc(var(--u) * 249) / var(--letters,1)); line-height:calc(var(--u) * 133); font-weight:800; -webkit-text-stroke:calc(var(--u) * 10) #04163f; paint-order:stroke fill; }
 .level-up-new-title { left:calc(var(--u) * 250); top:calc(var(--u) * 710); width:calc(var(--u) * 900); text-align:center; white-space:nowrap; font-size:min(calc(var(--u) * 60),calc(var(--u) * 610) / var(--letters,1)); line-height:1.5; text-shadow:0 calc(var(--u) * 4) 0 #04317a; }
 .level-up-stage rt { font-size:.36em; }
 /* The capsule won with the level: well to the right of the emblem, so that its words stay clear of the new title. */
@@ -6611,18 +6611,28 @@ html.mq-viewport-landscape-pinned body {
 .collection-guide h2 b{color:#ffd84a}
 .guide-cards{display:flex;gap:1.8em;margin-top:1.6em}
 .guide-cards section{flex:1 1 0;min-width:0;height:36.2em;overflow:hidden;border-radius:2.2em;background:linear-gradient(#f4faff,#cfe3fa);color:#12294d}
-.guide-cards h3{font-size:2.6em;line-height:2.35;white-space:nowrap;color:#fff;background:linear-gradient(#2a86d2,#14539a)}
-.guide-cards .is-double h3{background:linear-gradient(#8a5be0,#5b2fb0)}
-.guide-cards .is-drag h3{background:linear-gradient(#35ab62,#157a3f)}
-.guide-cards p{font-size:2.7em;line-height:1.35;white-space:nowrap}
+/* MQ-215: children read only the text under the picture, so it says both the touch and the result. */
+.guide-cards section{box-sizing:border-box;padding-top:1.6em;border-top:1em solid #2a86d2}
+.guide-cards .is-double{border-color:#7a4bd0}
+.guide-cards .is-drag{border-color:#2a9a55}
+.guide-cards p{margin-top:.25em;font-size:2.85em;line-height:1.38;white-space:nowrap}
+.guide-cards p b{color:#1263b3}
+.guide-cards .is-double b{color:#5b2fb0}
+.guide-cards .is-drag b{color:#0f6b35}
 .guide-art{position:relative;width:30em;height:20.4em;margin:auto}
 .guide-art>*{position:absolute}
 .guide-art svg{overflow:visible;fill:none}
 .guide-art .guide-hand{width:9em;fill:#fff;stroke:#12294d;stroke-width:5;stroke-linejoin:round}
 .guide-ring{box-sizing:border-box;width:5.4em;height:5.4em;border:.6em solid #ff7a1a;border-radius:50%}
-.is-tap .guide-main{width:17em;left:6.2em;top:.8em}
-.is-tap .guide-ring{left:18em;top:7.5em}
-.is-tap .guide-hand{left:17.8em;top:9.2em}
+/* The explanation panel rises out of the touched vehicle, in the colours of the real one. */
+.is-tap .guide-panel{width:21.4em;left:4.3em;top:-.5em}
+.guide-panel rect{fill:#0f2f5c;stroke:#41bfff;stroke-width:5}
+.guide-panel .guide-beam{fill:#41bfff;opacity:.55}
+.guide-panel-rule{stroke:#41bfff;stroke-width:3}
+.guide-panel-text{stroke:#fff;stroke-width:7;stroke-linecap:round}
+.is-tap .guide-main{width:14em;left:7em;top:5em}
+.is-tap .guide-ring{width:4.8em;height:4.8em;left:16.4em;top:10.2em}
+.is-tap .guide-hand{width:7em;left:16.6em;top:11.4em}
 .is-double .guide-main{width:12.8em;left:.6em;top:4.2em}
 .is-double .guide-after{width:13.6em;left:16.4em;top:1.2em}
 .guide-chevron{width:4em;left:13.2em;top:6.6em;stroke:#1f8fe8;stroke-width:8}
@@ -6890,11 +6900,12 @@ html.mq-viewport-landscape-pinned body {
 .player-detail-card { position:absolute; left:142px; top:156.5px; width:1116px; height:737px; }
 .player-detail-card p,.player-detail-card h3 { margin:0; }
 .player-detail-frame { position:absolute; inset:0; width:100%; height:100%; }
-.player-detail-heading { position:absolute; left:124px; top:42px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
+.player-detail-heading { position:absolute; left:124px; top:47px; width:856px; height:75px; display:flex; align-items:flex-end; justify-content:center; }
 .player-detail-heading > div { display:flex; align-items:baseline; gap:86px; line-height:1.15; }
 #player-detail-level { color:#ffdf66; font-family:Arial,Helvetica,sans-serif; font-size:51px; }
 #player-detail-rank { font-size:44px; }
-#player-detail-rank rt { font-size:.36em; letter-spacing:.1em; }
+#player-detail-rank ruby { ruby-align:center; }
+#player-detail-rank rt { font-size:.5em; }
 .player-detail-card::before,.player-detail-card::after,.player-detail-next::before { content:""; position:absolute; z-index:1; background:#254e76; }
 .player-detail-card::before { left:65px; top:139px; width:986px; height:2px; }
 .player-detail-card::after { left:604px; top:184px; width:2px; height:462px; }
