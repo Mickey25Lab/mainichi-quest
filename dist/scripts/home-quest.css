@@ -5,8 +5,7 @@
 .home-quest-header { display:flex; align-items:center; gap:14px; padding:10px 14px 10px 20px; border:3px solid #ffe9a8; border-radius:24px; color:#fff; background:linear-gradient(180deg,#d9731a,#a94708); box-shadow:0 6px 14px rgba(0,8,32,.5); text-shadow:0 2px 0 rgba(84,30,0,.8); }
 .home-quest-header h2 { margin:0; font-size:31px; font-weight:900; line-height:1.15; white-space:nowrap; }
 .home-quest-count { flex:1; font-size:22px; font-weight:900; color:#fff2b0; white-space:nowrap; }
-.home-quest-parent-button { flex:0 0 auto; min-height:56px; padding:6px 14px; border:2px solid #ffe9a8; border-radius:16px; color:#7a3200; background:#fff6dc; box-shadow:none; font-size:18px; font-weight:900; line-height:1.15; }
-.home-quest-hint { margin:0; padding:9px 18px; border-radius:16px; color:#3b1d72; background:rgba(255,255,255,.93); font-size:21px; font-weight:900; text-align:center; }
+.home-quest-parent-button { flex:0 0 auto; width:min-content; min-height:56px; padding:5px 14px; border:2px solid #ffe9a8; border-radius:16px; color:#7a3200; background:#fff6dc; box-shadow:none; font-size:18px; font-weight:900; line-height:1.2; word-break:keep-all; }
 .home-quest-card { box-sizing:border-box; display:grid; grid-template-columns:54px minmax(0,1fr) 158px; column-gap:12px; align-items:center; min-height:92px; padding:10px 14px 10px 18px; border:3px solid #ffdf9a; border-radius:24px; color:#5a2a05; background:linear-gradient(180deg,#fffaf0,#ffeccb); box-shadow:0 6px 14px rgba(0,8,32,.45); }
 .home-quest-icon { font-size:40px; line-height:1; text-align:center; }
 .home-quest-text, .home-quest-ask h2 { min-width:0; overflow-wrap:anywhere; word-break:keep-all; } /* 名前は、分かち書きの切れ目で折り返す */
@@ -34,6 +33,7 @@
 .home-quest-ask .home-quest-ask-no { border-color:#b9c7d6; color:#3a5064; background:#fff; box-shadow:0 7px 0 #9fb0c0; }
 .home-quest-ask button:active { transform:translateY(5px); box-shadow:0 2px 0 #6b7a68; }
 .home-quest-back { min-height:60px; margin-bottom:8px; border:4px solid #d6e6f2; border-radius:24px; color:#fff; background:#4f6b84; box-shadow:none; font-size:22px; font-weight:900; }
+.mode-select-mission-complete span[hidden] { display:none; }
 #home-quest-continue:not([hidden]) { position:relative; z-index:1; flex-shrink:0; display:block; margin-top:4px; padding:12px 32px; border:4px solid #ffe9a8; border-radius:24px; color:#fff; background:#c85f10; box-shadow:0 6px 0 #7f3703; font:900 29px "Noto Sans JP",sans-serif; cursor:pointer; }
 
 /* 保護者の画面 */

@@ -1149,20 +1149,17 @@
     if (roundTransaction) return;
     takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
-    // MQ-71: while a home quest of today is still open, the light waits for it (see home-quest.js).
-    const claimed = questBonusClaimPendingDate ? window.MQHomeQuest.claim(profileStore.getHomeQuests(), savedFusionLab(), questBonusClaimPendingDate, window.MQFusionLab) : null;
-    const fusionLight = claimed?.light;
+    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
     // MQ-71: the morning gift is marked as given in the same save as its energy.
     const givenHomeQuests = homeQuestGiftPending ? window.MQHomeQuest.give(profileStore.getHomeQuests(), homeQuestGiftPending) : undefined;
     if (givenHomeQuests === null) throw new Error("Home quest gift was already taken");
-    const nextHomeQuests = givenHomeQuests ?? claimed?.state ?? undefined;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (fusionLight) qaNext.fusionLab = fusionLight.state;
-      if (nextHomeQuests) qaNext.homeQuests = { ...qa.homeQuests, [profileStore.getActiveProfileId()]:nextHomeQuests };
+      if (givenHomeQuests) qaNext.homeQuests = { ...qa.homeQuests, [profileStore.getActiveProfileId()]:givenHomeQuests };
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
@@ -1178,7 +1175,7 @@
       noteProgressSaved();
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: nextHomeQuests });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: givenHomeQuests });
     homeQuestGiftPending = null;
     if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
@@ -4122,6 +4119,8 @@
     const homeQuests = homeQuestScreen.render({ bannerShown:overview.allComplete });
     banner.hidden = !overview.allComplete || homeQuestScreen.listOpen();
     $("home-quest-continue").hidden = !homeQuests.total;
+    $("mission-complete-tomorrow").hidden = homeQuests.open > 0;
+    $("mission-complete-home-quest").hidden = !homeQuests.open;
     $("home-quest-continue").textContent = homeQuests.open ? `おうちクエスト　あと${homeQuests.open}こ` : "おうちクエストを みる";
     banner.classList.toggle("is-final", overview.allComplete && !overview.freePlayEnabled);
     const questButton = $("quest-bonus-continue");
@@ -4154,12 +4153,7 @@
   const homeQuestScreen = window.MQHomeQuestUi.create({
     store:profileStore, today:japanDateKey, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
     isShown:() => activeScreenId() === "mode-select-screen",
-    openPin:openParentPin, refresh:() => renderModeSelectMission(),
-    async showLight(light) {
-      if (activeScreenId() !== "mode-select-screen") return;
-      const scene = await playFusionLight(light);
-      try { await scene?.fadeOut(); } finally { scene?.remove(); }
-    }
+    openPin:openParentPin, refresh:() => renderModeSelectMission()
   });
   $("home-quest-continue").addEventListener("click", () => { homeQuestScreen.openList(); renderModeSelectMission(); });
 

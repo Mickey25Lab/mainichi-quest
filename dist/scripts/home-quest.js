@@ -240,31 +240,5 @@
     return [...indexes].sort((a, b) => rank(a) - rank(b) || a - b);
   }
 
-  // 虹のクリスタル。学習のボーナスを受け取った日に、おうちクエストも全部「報告ずみ・クリア・対象外」なら光る。
-  // まだのときは、その時のクリスタルを控え（lab）、全部そろった時に光らせる。rules は fusion-lab.js。
-  function claim(value, lab, date, rules) {
-    const state = normalize(value);
-    if (!state.quests.length || allDone(state, date, date)) return { state: null, light: rules.light(lab, date) };
-    if (!rules.light(lab, date)) return { state: null, light: null };
-    keepDue(state, date, date);
-    state.days[date].lab = rules.normalize(lab);
-    return { state, light: null };
-  }
-  // 翌日に昨日の分がそろったときは、今日の光も数え直す。親の確認が遅れても、連続が切れないようにするため。
-  function settle(value, lab, date, today, rules) {
-    const state = normalize(value), before = state.days[date]?.lab, now = rules.normalize(lab);
-    if (!before || !allDone(state, date, today)) return { state, lab: null, light: null };
-    delete state.days[date].lab;
-    const light = rules.light(before, date);
-    if (!light) return { state, lab: null, light: null };
-    let next = light.state;
-    if (date !== today) {
-      if (state.days[today]?.lab) state.days[today].lab = next;
-      else if (now.lastLightDate === today) next = rules.light(next, today)?.state ?? next;
-    }
-    // 連続が切れた古い数とは比べない（新しい1個目を捨ててしまうため）。
-    return next.lights >= rules.view(now, today).lights ? { state, lab: next, light: { from: light.from, to: light.to } } : { state, lab: null, light: null };
-  }
-
-  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, claim, settle };
+  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval };
 });
