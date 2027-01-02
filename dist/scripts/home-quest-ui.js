@@ -60,17 +60,19 @@
         done);
     }
     // 押しまちがいを防ぐため、「できた！」のあとで一度たずねる。
-    let asking = null; // { id, close }
+    let asking = null; // { id, owner, close }
+    const ownerNow = () => store.getActiveProfileId() + "|" + today(); // だれの、いつの確認か。はじめの5つのIDは、どの子も毎日同じなので要る
     function ask(item) {
       if (asking || busy) return;
-      const shownAt = Date.now();
+      if (drawn !== today()) { refresh(); return; }
+      const shownAt = Date.now(), owner = ownerNow();
       const answer = (run) => () => { if (Date.now() - shownAt > 350) { asking?.close(); run?.(); } }; // 2回続けて押しても、答えたことにしない
       const no = h("button", { className: "home-quest-ask-no", textContent: "まだだよ", on: { click: answer() } });
       const dialog = h("div", { className: "home-quest-ask", role: "dialog", "aria-modal": "true", "aria-label": item.title + "　できたかな？", on: { keydown(event) { if (event.key === "Escape") asking?.close(); } } },
         h("div", { className: "home-quest-ask-card" }, h("span", { className: "home-quest-ask-icon", textContent: item.icon, "aria-hidden": "true" }),
           h("h2", { textContent: item.title }), h("p", { textContent: "できたかな？" }),
-          h("div", {}, no, h("button", { className: "home-quest-ask-yes", textContent: "できたよ！", on: { click: answer(() => reportDone(item.id)) } }))));
-      asking = { id: item.id, close() { asking = null; dialog.remove(); list.inert = false; } };
+          h("div", {}, no, h("button", { className: "home-quest-ask-yes", textContent: "できたよ！", on: { click: answer(() => { if (owner === ownerNow()) reportDone(item.id); else refresh(); }) } }))));
+      asking = { id: item.id, owner, close() { asking = null; dialog.remove(); list.inert = false; } };
       list.inert = true;
       list.parentElement.append(dialog);
       no.focus({ preventScroll: true });
@@ -97,7 +99,7 @@
       const date = today(), saved = store.getHomeQuests();
       const items = rules.normalize(saved).on ? rules.view(saved, date, date) : [], open = items.filter((item) => item.status === "open").length;
       if (!items.length) opened = false;
-      if (asking && !items.some((item) => item.id === asking.id && item.status === "open")) asking.close();
+      if (asking && (asking.owner !== ownerNow() || !items.some((item) => item.id === asking.id && item.status === "open"))) asking.close();
       drawn = date;
       area.hidden = !items.length;
       const waiting = Boolean(saved?.days?.[date]?.lab);

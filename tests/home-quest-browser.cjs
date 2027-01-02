@@ -130,6 +130,19 @@ test("登録、できた！、おうちの人の確認", async (t) => {
   assert.deepEqual(page.errors, []);
 });
 
+test("「できたかな？」の途中で日付が変わったら、確認を閉じて、次の日の分にしない", async (t) => {
+  const page = await open(t);
+  await page.evaluate(() => { const store = window.MQProfileStorage.createProfileStorage(localStorage); store.updateHomeQuests(store.getActiveProfileId(), () => window.MQHomeQuest.setOn(null, true, new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10))); });
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await page.click("#start-button"); await onModeSelect(page);
+  await page.locator(".home-quest-done").first().click(); await page.locator(".home-quest-ask").waitFor();
+  await page.clock.setFixedTime(Date.now() + 864e5);
+  await page.locator(".home-quest-ask").waitFor({ state:"detached", timeout:5000 });
+  assert.equal(await page.locator(".home-quest-done").count(), 5);
+  assert.equal(Object.values((await saved(page)).quests.days).some((day) => day.records), false);
+  assert.deepEqual(page.errors, []);
+});
+
 test("朝のごほうび：保存に失敗したら選び直せて、1回だけ入る", async (t) => {
   const page = await open(t);
   await morning(page, { done:3, total:5, stage:3 });
