@@ -2681,9 +2681,13 @@ waits, ready, kept,
     assert.match(await say.innerText(),/つづけて/);
     assert.deepEqual(await lab(),{invited:true,lights:0,lastLightDate:null});
     // 5. 研究所にいる間に時間が来たら、そのまま終わりの案内が出る。
-    await page.locator("#time-up").waitFor({timeout:70000});await snap("time-up");
-    await page.locator("#mode-select-screen.active").waitFor({timeout:20000});
-    assert.equal(await scene.count(),0);
+    // 時間切れを待つ確認は1つの大きさだけ。ほかの大きさは画面の配置を見る。
+    const waits=page.viewportSize().width===1024;
+    if(waits){
+      await page.locator("#time-up").waitFor({timeout:70000});await snap("time-up");
+      await page.locator("#mode-select-screen.active").waitFor({timeout:20000});
+      assert.equal(await scene.count(),0);
+    }
 
     // 6. 5日目は、残りの3色がまとめて光って完成する。完成した日の言葉は3行に収まる。
     await seed({lights:4,day:-1});await top();
@@ -2695,6 +2699,7 @@ waits, ready, kept,
     await scene.locator("#go").waitFor({timeout:45000});await page.waitForTimeout(500);await snap("light-7");
     assert.equal((await lab()).lights,7);
     await press(scene.locator("#go"));await garage();
+    if(!await page.evaluate(async()=>(await fetch("./scripts/fusion-play.js",{method:"HEAD"})).ok)){await snap("fusion-not-available");return;} // 変更前の版
     // 7. 完成したクリスタルで合体する。その間、ガレージの時計は止まる。クリスタルを使うのは、必殺技を見終わった後。
     const play=page.locator("#fusion-play"),ok=play.locator("#ok"),go=play.locator("#go");
     const enter=async()=>{
@@ -2731,13 +2736,14 @@ waits, ready, kept,
     const visit=async()=>{await press(page.locator("#fusion-lab-button"));await scene.locator("#hint").waitFor();const b=await scene.locator("#c").boundingBox();
       for(let i=0;i<28;i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await labOk.waitFor({timeout:30000});await play.locator("#ti").waitFor();};
     await visit();await page.waitForTimeout(400);await snap("memorizer-lab");
-    await press(labOk);await garage();await visit(); // 小さく浮かんでいる間も、博士のOKで帰れる。
+    if(waits){await press(labOk);await garage();await visit();} // 小さく浮かんでいる間も、博士のOKで帰れる。
     await press(play.locator("#ti"));await play.locator("#bk").waitFor();await page.waitForTimeout(300);await snap("memorizer-open");
     await press(play.locator("#tn"));await page.waitForTimeout(400);assert.match(await play.locator("#tr section").nth(1).innerText(),/フォーミュラドーザー/);await snap("memorizer-loop");
     await press(play.locator("#tx"));await page.waitForTimeout(700);await snap("memorizer-call");
     await go.waitFor({timeout:30000});await press(go);await play.locator("#go2").waitFor({timeout:30000});
     assert.ok(await seconds()<Number(left));
     await press(go);await page.waitForTimeout(1400);await snap("memorizer-back");
+    if(!waits)return;
     // 合体の途中で0になっても、最後まで流れてから終わる。
     await page.waitForFunction(()=>Number(document.querySelector("#collection-seconds").textContent)<=5,null,{timeout:70000});
     await press(play.locator("#tx"));await page.waitForFunction(()=>document.querySelector("#collection-seconds").textContent==="0",null,{timeout:10000});
