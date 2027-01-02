@@ -2224,6 +2224,17 @@ waits, ready, kept,
     await snap("initial");
     await dialog.locator(".mq-request-start button").click();
     for(const i of [0,2,4])await dialog.locator(".mq-vote-card button").nth(i).click();
+    // MQ-210：名前は1行で、ふりがなとカードの中に収まり、漢字の間は広がらない。
+    const broken=await page.evaluate(()=>[...document.querySelectorAll(".mq-vote-card")].filter(card=>{
+      const box=card.getBoundingClientRect(),name=card.querySelector(".mq-card-name"),rt=card.querySelector("rt"),range=document.createRange();
+      range.selectNodeContents(name);
+      const lines=[...range.getClientRects(),...rt.getClientRects()],oneLine=range.getClientRects().length===1,size=parseFloat(getComputedStyle(name).fontSize);
+      // 両端の文字の四角は余白を含むため、2文字目の左端から最後の文字の左端までで、字の間を測る。
+      const left=i=>{range.setStart(name.firstChild,i);range.setEnd(name.firstChild,i+1);return range.getBoundingClientRect().left;},count=name.textContent.length;
+      return !oneLine||count>2&&left(count-1)-left(1)>(count-2)*size*1.05
+        ||lines.some(r=>r.left<box.left||r.right>box.right||r.bottom>box.bottom);
+    }).map(card=>card.querySelector(".mq-card-name").textContent));
+    if(broken.length)throw Error("vehicle names: "+broken.join(", "));
     await snap("selected");
     await dialog.locator(".mq-vote-skip").click();
     const confirm=page.locator(".mq-request-quit-confirm");
