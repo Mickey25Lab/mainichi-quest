@@ -53,9 +53,12 @@ test("the trial build adds its own files and changes none of the app's", async (
     assert.ok([...before.keys()].every((file) => existsSync(join(dist, file))));
     assert.deepEqual(added.filter((file) => !/^(princess(-play)?\.html$|princess\/|assets\/princess\/)/.test(file)), []);
 
-    // 試作のページは、ほかの何より先に入れ物を分ける。
+    // 入れ物を分けるコードは、通信の失敗で抜けないよう、どのファイルより先にページへ埋め込む。
     const page = readFileSync(join(dist, "princess-play.html"), "utf8"), menu = readFileSync(join(dist, "princess.html"), "utf8");
-    for (const html of [page, menu]) assert.match(html.match(/<script[^>]*src="([^"]+)"/)[1], /princess\/storage\.js/);
+    for (const html of [page, menu]) assert.ok(html.indexOf("root.PrincessTrial = local") > 0 && html.indexOf("root.PrincessTrial = local") < html.indexOf("<script src="));
+    assert.match(readFileSync(join(dist, "princess/app.js"), "utf8"), /^if \(!window\.PrincessTrial /);
+    assert.match(menu, /records\.clear\(\)/);
+    assert.doesNotMatch(menu, /localStorage\.clear/);
     assert.doesNotMatch(page, /rel="manifest"/);
     // ページと app.js が読む試作のファイルは、すべてある。
     const app = readFileSync(join(dist, "princess/app.js"), "utf8");

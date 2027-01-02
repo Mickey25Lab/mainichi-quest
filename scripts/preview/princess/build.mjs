@@ -54,7 +54,7 @@ export function buildPrincess(dist = "dist") {
   const made = {};
   const write = (name, text) => { writeFileSync(join(out, name), text); made[name] = createHash("sha256").update(text).digest("hex").slice(0, 12); };
 
-  write("storage.js", read(join(here, "storage.js")));
+  const guard = read(join(here, "storage.js"));
   write("flowers.js", read(join(here, "flowers.js")));
   write("acquisition-movie.js", read(join(here, "acquisition-movie.js")));
   write("character-info.js", `window.MQCharacterInfo = Object.freeze(${JSON.stringify(characterInfo)});\n`);
@@ -80,6 +80,8 @@ export function buildPrincess(dist = "dist") {
     ["&& (!excludeCurrent || vehicle.index !== state.currentVehicleIndex));", ");"],
     // チャームで育成は終わり。卵から先は、この試作にない。
     ["return isFused(progress) && progress.beastEnergy >= 1000;", "return Boolean(progress.masterMedal);"],
+    ["{ completeStage = true, source = \"normal\" } = {}) {", "{ completeStage = true, source = \"normal\" } = {}) {\n    if (progress.masterMedal) return { required:requiredEnergyForProgress(progress), appliedEnergy:progress.energy, reward:null };"],
+    ["return progress.discovered && progress.friendly;\n    });\n  }\n\n  // Incubator", "return progress.discovered && progress.friendly && !progress.masterMedal;\n    });\n  }\n\n  // Incubator"],
     ["energy.hidden = !progress.discovered || showHearts;", "energy.hidden = !progress.discovered || showHearts || (progress.masterMedal && !frozen);"],
     ["holder.hidden = !progress.discovered;\n    if (!progress.discovered) return;", "holder.hidden = !progress.discovered || progress.masterMedal;\n    if (holder.hidden) return;"],
     // 説明の絵も さくら にする。
@@ -101,11 +103,11 @@ export function buildPrincess(dist = "dist") {
   app = app.replace(tracks, `tracks: Object.freeze({ game:${track("game", .31, 43.2)}, heroic:${track("top", .06, 62.068958)}, collection:${track("collection", .16, 60)} }),`);
   const news = /const vehicleNewsPages = \(\(\) => \{[^]*?\n  \}\)\(\);/;
   if (!news.test(app)) throw Error("プリンセスワールドの試作：app.js のお知らせが見つかりません");
-  write("app.js", say(app.replace(news, "const vehicleNewsPages = [];")));
+  write("app.js", "if (!window.PrincessTrial || window.localStorage !== window.PrincessTrial) throw Error(\"記録の入れ物が分かれていません\");\n" + say(app.replace(news, "const vehicleNewsPages = [];")));
 
   let html = swap(art(read(join(dist, "index.html"))), "index.html", [
     ["<html ", "<html data-preview-skip-startup-show "],
-    ["<script src=\"./scripts/storage-keys.js", "<script src=\"./princess/storage.js\"></script>\n  <script src=\"./scripts/storage-keys.js"],
+    ["<script src=\"./scripts/storage-keys.js", "<script>" + guard + "</script>\n  <script src=\"./scripts/storage-keys.js"],
     ["\"./styles.css\"", "\"./princess/styles.css\""], ["\"./app.js\"", "\"./princess/app.js\""],
     ["./scripts/vehicle-master.js", "./princess/flowers.js"],
     ...["level-system", "energy-capsule", "player-avatar", "avatar-blink", "rarity-badge", "acquisition-movie"].map((name) => [`./scripts/${name}.js`, `./princess/${name}.js`]),
@@ -117,6 +119,6 @@ export function buildPrincess(dist = "dist") {
   html = say(html).replace(/"\.\/princess\/([\w-]+\.(?:js|css))"/g, (whole, name) => made[name] ? `"./princess/${name}?v=${made[name]}"` : whole);
   html = html.replace(/<title>[^<]*<\/title>/, "<title>プリンセスワールド（試作）</title>");
   writeFileSync(join(dist, "princess-play.html"), html);
-  writeFileSync(join(dist, "princess.html"), read(join(here, "menu.html")).replaceAll("./princess/storage.js", `./princess/storage.js?v=${made["storage.js"]}`));
+  writeFileSync(join(dist, "princess.html"), swap(read(join(here, "menu.html")), "menu.html", [["<script src=\"./princess/storage.js\"></script>", "<script>" + guard + "</script>"]]));
   return Object.keys(made).length + 2;
 }

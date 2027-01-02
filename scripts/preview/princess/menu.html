@@ -30,11 +30,13 @@
   // 正解1問で次の姿になる所から始める。必要なエネルギーは、ロボットワールドと同じ（30、50、100、200）。
   const plans = { start:null, friend:{ stage:2, friendship:4, energy:0 }, fairy:{ stage:2, energy:29 }, princess:{ stage:3, energy:49 }, tiara:{ stage:4, energy:99 }, charm:{ stage:5, energy:199 }, all:{ stage:5, energy:0, masterMedal:true }, level:{ stage:5, energy:0, masterMedal:true } };
   const from = new URLSearchParams(location.search).get("from");
-  if (localStorage.length) document.getElementById("continue").hidden = false;
+  if (!window.PrincessTrial || localStorage !== window.PrincessTrial) throw Error("記録の入れ物が分かれていません"); // 本物の記録を消さないための確認。
+  const records = window.PrincessTrial;
+  if (records.length) document.getElementById("continue").hidden = false;
   if (Object.hasOwn(plans, from)) {
     try {
-      localStorage.clear(); // 試作の入れ物だけが消える（storage.js）。
-      const store = MQProfileStorage.createProfileStorage(localStorage), id = store.createProfile("ひなた").profileId, plan = plans[from];
+      records.clear(); // 試作の入れ物だけが消える（storage.js）。
+      const store = MQProfileStorage.createProfileStorage(records), id = store.createProfile("ひなた").profileId, plan = plans[from];
       store.setActiveProfile(id);
       const progress = Array.from({ length:20 }, (_, index) => index || !plan ? { discovered:false, friendship:0, friendly:false, stage:1, energy:0, masterMedal:false }
         : { discovered:true, friendship:5, masterMedal:false, ...plan, friendly:plan.friendship === undefined });
