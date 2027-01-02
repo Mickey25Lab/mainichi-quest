@@ -39,9 +39,16 @@
 /* 保護者の画面 */
 #parent-home-quest-open { display:block; width:100%; margin:0 0 18px; min-height:56px; border:2px solid #b95a10; border-radius:14px; color:#fff; background:linear-gradient(#e0802a,#c4610f); font-size:19px; font-weight:900; }
 .home-quest-parent h3 { margin:0; font-size:19px; color:#173e5e; }
-.home-quest-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
-.profile-card .home-quest-tabs button { min-height:50px; border:2px solid #b4d5e9; color:#31536d; background:#edf7fd; }
-.profile-card .home-quest-tabs button.selected { border-color:#c4610f; color:#fff; background:#c4610f; }
+/* 中身の一覧が1画面に多く見えるよう、上の部分は低くする */
+.home-quest-parent .parent-settings-header { margin-bottom:10px; }
+.home-quest-parent .parent-profile-section { margin-bottom:10px; padding-top:6px; padding-bottom:6px; }
+.home-quest-parent .home-quest-power { margin-bottom:10px; padding-top:7px; padding-bottom:7px; }
+/* 見出しと中身が1枚につながるタブ。選んだ方だけが、下の枠とひと続きに見える */
+.home-quest-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.profile-card .home-quest-tabs button { min-height:48px; margin-top:6px; padding:6px 8px; border:3px solid #c3d3de; border-bottom:0; border-radius:16px 16px 0 0; color:#5b7488; background:#dfe9f0; box-shadow:none; font-size:17px; }
+.profile-card .home-quest-tabs button.selected { position:relative; z-index:1; min-height:57px; margin:0 0 -3px; border-color:#c4610f; color:#a34b06; background:#fff6ea; }
+.home-quest-panel { padding:16px; border:3px solid #c4610f; border-radius:0 0 16px 16px; background:#fff6ea; }
+.home-quest-panel > :last-child { margin-bottom:0; }
 .home-quest-box { margin-bottom:16px; border:1px solid #bfd5e4; border-radius:16px; background:#fff; overflow:hidden; }
 .home-quest-box h3 { padding:11px 16px; background:#e8f4fb; font-size:16px; color:#35566f; }
 .home-quest-parent .home-quest-empty { margin:0; padding:24px 16px; color:#4f6b80; text-align:center; font-weight:700; }
@@ -70,6 +77,8 @@
 .home-quest-list-head .home-quest-dots { width:11px; height:17px; background-size:5.5px 5.66px; background-image:radial-gradient(circle,currentColor 1.7px,transparent 2.2px); }
 .profile-card .home-quest-parent-body button:disabled { opacity:.4; cursor:default; }
 .home-quest-footer { position:sticky; bottom:-24px; margin:0 -28px -24px; padding:12px 28px 18px; border-top:1px solid #bfd5e4; background:#f6fbfe; }
+.home-quest-panel .home-quest-footer { margin:0 -16px -16px; padding:12px 16px 16px; border-radius:0 0 13px 13px; }
+.home-quest-panel > .home-quest-footer:last-child { margin-bottom:-16px; }
 .home-quest-footer p { margin:0 0 9px; font-size:15px; font-weight:800; }
 .home-quest-footer div { display:flex; gap:10px; }
 .profile-card .home-quest-footer button { flex:1; padding:8px; font-size:16px; }
@@ -79,6 +88,8 @@
 .home-quest-power { border:2px solid #b4c4d0; background:#f1f5f8; }
 .home-quest-power.is-on { border-color:#e0802a; background:#fff6ea; }
 .home-quest-add { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
+.profile-card .home-quest-sample { display:flex; align-items:center; justify-content:center; gap:10px; border:2px solid #e0a53a; color:#6b4300; background:linear-gradient(#fff6d6,#ffe3a0); box-shadow:0 4px 0 #d39a2e; }
+.home-quest-sample span { font-size:27px; line-height:1; }
 .home-quest-parent .home-quest-lead { margin:6px 0 14px; text-align:left; font-weight:700; color:#4f6b80; }
 .home-quest-templates { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .profile-card .home-quest-templates button { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 14px; border:2px solid #add9f5; color:#173e5e; background:#fff; font-size:17px; text-align:left; }

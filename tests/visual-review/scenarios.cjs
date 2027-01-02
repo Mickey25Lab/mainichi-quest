@@ -2727,7 +2727,7 @@ waits, ready, kept,
     await page.locator(".home-quest-parent-button").click();
     for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
     await page.locator("#home-quest-parent-overlay").waitFor();await snap("parent-check");
-    await page.getByRole("button",{name:"登録する",exact:true}).click();await snap("parent-list");
+    await page.getByRole("button",{name:"登録・編集する",exact:true}).click();await snap("parent-list");
     await page.getByRole("button",{name:"＋ 新しく作る",exact:true}).click();await snap("parent-form");
   }}
 ];

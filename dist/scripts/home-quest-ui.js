@@ -16,6 +16,7 @@
   }
   const dayLabel = (date) => `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日（${WEEK[new Date(date + "T00:00:00Z").getUTCDay()]}）`;
   const timeLabel = (at) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "numeric", minute: "2-digit" }).format(at);
+  const dayOf = (at) => new Date(at + 9 * 36e5).toISOString().slice(0, 10); // 日本時間の日付
   function repeatLabel({ repeat }) {
     if (repeat.type === "weekly") return repeat.days.join() === "1,2,3,4,5" ? "平日" : "毎週 " + repeat.days.map((day) => WEEK[day]).join("・");
     if (repeat.type === "monthly") return repeat.day === "last" ? "毎月 末日" : `毎月 ${repeat.day}日`;
@@ -156,19 +157,20 @@
       const players = h("div", { className: "parent-profile-section" }, h("span", { className: "parent-settings-label", textContent: "プレイヤー" }),
         h("div", { className: "parent-profile-tabs" }, store.listProfiles().map((profile) => tabButton(profile.displayName, profile.profileId === parent.profileId, () => go({ profileId: profile.profileId, picked: null })))));
       const tabs = h("div", { className: "home-quest-tabs" },
-        tabButton("確認する", parent.tab === "check", () => go({ tab: "check", picked: null })), tabButton("登録する", parent.tab === "quests", () => go({ tab: "quests" })));
+        tabButton("クリア状況をチェックする", parent.tab === "check", () => go({ tab: "check", picked: null })), tabButton("登録・編集する", parent.tab === "quests", () => go({ tab: "quests" })));
       const { on } = rules.normalize(saved);
       const power = h("div", { className: `home-quest-box home-quest-switch home-quest-power${on ? " is-on" : ""}` }, h("div", {}, h("b", { textContent: "おうちクエストを使う" }),
         h("small", { textContent: on ? "子どもの画面に、今日のクエストが出ています。" : "オンにすると、登録したクエストが子どもの画面に出ます。" })),
       h("button", { className: "admin-qa-toggle", role: "switch", "aria-label": "おうちクエストを使う", "aria-checked": String(on), on: { click: () => save((value) => rules.setOn(value, !on, today())) } }, h("span", { textContent: on ? "オン" : "オフ" })));
-      body.replaceChildren(head, players, power, tabs, ...(message ? [message] : []), ...(parent.tab === "check" ? check(saved) : quests(saved)));
+      body.replaceChildren(head, players, power, tabs,
+        h("div", { className: `home-quest-panel is-${parent.tab}` }, message, ...(parent.tab === "check" ? check(saved) : quests(saved))));
     }
 
     // 確認：今日と昨日。はじめは、報告がきているものを選んでおく。
-    const parentWords = { open: "まだ", reported: "報告あり", cleared: "クリア", excluded: "対象外" };
+    const parentWords = { open: "まだ", reported: "報告あり", cleared: "クリア（達成）", excluded: "対象外" };
     const actions = {
-      clear: { label: "クリアにする", from: ["open", "reported"], text: (n) => `${n}件をクリアにします。クリアは、あとから取り消せません。` },
-      exclude: { label: "対象外にする", from: ["open", "reported"], text: (n) => `${n}件を「きょうは おやすみ」にします。あとから取り消せます。` },
+      clear: { label: "クリア（達成）にする", from: ["open", "reported"], text: (n) => `${n}件をクリア（達成）にします。あとから取り消せません。` },
+      exclude: { label: "対象外にする", from: ["open", "reported"], text: (n, day) => `${n}件を${day}だけ対象外にします。ほかの日には、いつもどおり出ます。あとから取り消せます。` },
       sendBack: { label: "差し戻す", from: ["reported"], text: (n) => `${n}件の報告を取り消し、もう一度「できた！」を押せるようにします。` }
     };
     function check(saved) {
@@ -176,7 +178,7 @@
       const days = [[date, "今日"], [yesterday, "昨日"]].map(([day, label]) => ({ day, label, items: rules.view(saved, day, date) }));
       const all = days.flatMap(({ day, items }) => items.map((item) => ({ ...item, day, key: day + "|" + item.id })));
       parent.picked ??= new Set(all.filter((item) => item.status === "reported").map((item) => item.key));
-      if (!all.length) return [h("p", { className: "home-quest-empty", textContent: rules.normalize(saved).on ? "今日と昨日のクエストはありません。「登録する」から追加できます。" : "おうちクエストはオフです。上のボタンでオンにすると、ここで確認できます。" })];
+      if (!all.length) return [h("p", { className: "home-quest-empty", textContent: rules.normalize(saved).on ? "今日と昨日のクエストはありません。「登録・編集する」から追加できます。" : "おうちクエストはオフです。上のボタンでオンにすると、ここで確認できます。" })];
       const picked = all.filter((item) => parent.picked.has(item.key) && ["open", "reported"].includes(item.status));
       const act = (action, items) => save((state) => {
         let next = state;
@@ -188,23 +190,26 @@
       const row = (item) => {
         const choosable = ["open", "reported"].includes(item.status);
         const box = h("input", { type: "checkbox", checked: choosable && parent.picked.has(item.key), disabled: !choosable, on: { change() { if (box.checked) parent.picked.add(item.key); else parent.picked.delete(item.key); go({}); } } });
-        const note = item.record?.reportedAt ? `${timeLabel(item.record.reportedAt)} に報告` : item.status === "cleared" ? "おうちの人がクリアにしました" : "";
+        const { reportedAt, clearedAt, by } = item.record ?? {};
+        const notes = [reportedAt ? `${timeLabel(reportedAt)} に報告` : "", item.status === "cleared" && by === "parent" ? `${dayOf(clearedAt) === item.day ? "" : dayLabel(dayOf(clearedAt)) + " "}${timeLabel(clearedAt)} に、おうちの人がクリア（達成）にしました` : ""].filter(Boolean);
         return h("div", { className: `home-quest-check-row is-${item.status}` },
-          h("label", {}, box, h("span", { className: "home-quest-icon", textContent: item.icon, "aria-hidden": "true" }), h("span", { className: "home-quest-text" }, h("b", { textContent: item.title }), note ? h("small", { textContent: note }) : null)),
+          h("label", {}, box, h("span", { className: "home-quest-icon", textContent: item.icon, "aria-hidden": "true" }), h("span", { className: "home-quest-text" }, h("b", { textContent: item.title }), notes.map((note) => h("small", { textContent: note })))),
           item.status === "excluded" ? h("button", { className: "home-quest-small", textContent: "対象外を取り消す", on: { click: () => act("include", [item]) } }) : h("span", { className: "home-quest-chip", textContent: parentWords[item.status] }));
       };
       const sections = days.filter(({ items }) => items.length).map(({ day, label }) => h("div", { className: "home-quest-box" },
         h("h3", { textContent: `${label}　${dayLabel(day)}` }), all.filter((item) => item.day === day).map(row)));
       const footer = h("div", { className: "home-quest-footer" });
+      // 対象外は、その日だけ。昨日の分を選んでいるときに「今日は」と書かない。
+      const pickedDay = (items) => items.every((item) => item.day === date) ? "今日" : items.every((item) => item.day === yesterday) ? "昨日" : "その日";
       if (parent.confirm) {
         const { action, items } = parent.confirm;
-        footer.append(h("p", { textContent: actions[action].text(items.length) }), h("div", {},
+        footer.append(h("p", { textContent: actions[action].text(items.length, pickedDay(items)) }), h("div", {},
           h("button", { className: "parent-settings-cancel", textContent: "やめる", on: { click: () => go({}) } }),
           h("button", { className: "parent-settings-save", textContent: "確定する", on: { click: () => act(action, items) } })));
       } else {
-        footer.append(h("p", { textContent: picked.length ? `${picked.length}件を選んでいます` : "クエストを選んでください" }), h("div", {}, Object.entries(actions).map(([action, { label, from }]) => {
+        footer.append(h("p", { textContent: picked.length ? `${pickedDay(picked) === "その日" ? `今日${picked.filter((item) => item.day === date).length}件、昨日${picked.filter((item) => item.day === yesterday).length}件` : `${picked.length}件`}を選んでいます` : "クエストを選んでください" }), h("div", {}, Object.entries(actions).map(([action, { label, from }]) => {
           const items = picked.filter((item) => from.includes(item.status));
-          return h("button", { className: action === "clear" ? "parent-settings-save" : "parent-settings-cancel", textContent: label, disabled: !items.length, on: { click: () => go({ confirm: { action, items } }) } });
+          return h("button", { className: action === "clear" ? "parent-settings-save" : "parent-settings-cancel", textContent: action === "exclude" ? { 今日: "今日は", 昨日: "昨日は", その日: "その日は" }[pickedDay(items)] + label : label, disabled: !items.length, on: { click: () => go({ confirm: { action, items } }) } });
         })));
       }
       return [...sections, footer];
@@ -214,11 +219,11 @@
     function quests(saved) {
       const state = rules.normalize(saved), items = rules.listQuests(saved), count = rules.activeCount(state), full = count >= rules.LIMIT;
       const approval = h("div", { className: "home-quest-box home-quest-switch" }, h("div", {}, h("b", { textContent: "おうちの人の確認" }),
-        h("small", { textContent: state.approval ? "「できた！」のあと、おうちの人が確認するとクリアになります。" : "「できた！」を押すと、すぐにクリアになります。" })),
+        h("small", { textContent: state.approval ? "おうちの人が確認すると、クリア（達成）になります。" : "「できた！」を押すと、すぐにクリア（達成）になります。" })),
       h("button", { className: "admin-qa-toggle", role: "switch", "aria-label": "おうちの人の確認", "aria-checked": String(state.approval), on: { click: () => save((value) => rules.setApproval(value, !state.approval)) } }, h("span", { textContent: state.approval ? "あり" : "なし" })));
       const add = h("div", { className: "home-quest-add" },
         h("button", { className: "parent-settings-save", textContent: "＋ 新しく作る", disabled: full, on: { click: () => go({ form: blank() }, true) } }),
-        h("button", { className: "parent-settings-cancel", textContent: "見本から選ぶ", disabled: full, on: { click: () => go({ form: { templates: true } }, true) } }));
+        h("button", { className: "home-quest-sample", disabled: full, on: { click: () => go({ form: { templates: true } }, true) } }, h("span", { textContent: "👀", "aria-hidden": "true" }), "見本から選ぶ"));
       const rows = items.map((quest, index) => h("div", { className: `home-quest-row${quest.enabled === false ? " is-off" : ""}` },
         h("button", { className: "home-quest-handle", "data-move": quest.id, "aria-label": quest.title + "を並び替える（上下の矢印キーでも動かせます）", on: {
           pointerdown: (event) => drag(event, quest.id), contextmenu: (event) => event.preventDefault(),
@@ -234,7 +239,7 @@
           h("small", { textContent: [repeatLabel(quest), quest.startDate > today() ? `${dayLabel(quest.startDate)}から` : ""].filter(Boolean).join("　") })),
         h("button", { className: "home-quest-small", textContent: "編集", "aria-label": quest.title + "を編集", on: { click: () => go({ form: { ...JSON.parse(JSON.stringify(quest)), startDate: quest.startDate || today() } }, true) } }),
         h("button", { className: "home-quest-small is-toggle", textContent: quest.enabled === false ? "停止中" : "使用中", role: "switch", "aria-checked": String(quest.enabled !== false), "aria-label": quest.title + "を使う", on: { click: () => save((value) => rules.setEnabled(value, quest.id, quest.enabled === false, today())) } })));
-      return [approval, add, h("div", { className: "home-quest-box" }, h("h3", { className: "home-quest-list-head" }, h("span", { textContent: `登録したクエスト　${count}／${rules.LIMIT}` }), rows.length > 1 ? h("small", {}, "※ 並び替えは、左の", dots(), "を長押しして動かしてください") : null), rows.length ? rows : h("p", { className: "home-quest-empty", textContent: "まだありません。見本から選ぶと、かんたんに始められます。" }))];
+      return [add, h("div", { className: "home-quest-box" }, h("h3", { className: "home-quest-list-head" }, h("span", { textContent: `登録したクエスト　${count}／${rules.LIMIT}` }), rows.length > 1 ? h("small", {}, "※ 並び替えは、左の", dots(), "を長押しして動かしてください") : null), rows.length ? rows : h("p", { className: "home-quest-empty", textContent: "まだありません。見本から選ぶと、かんたんに始められます。" })), approval];
     }
     const dots = () => h("i", { className: "home-quest-dots", "aria-hidden": "true" });
     // 6点を持って上下に動かす。指やマウスを離した所へ入り、途中で中断したときは元に戻る。

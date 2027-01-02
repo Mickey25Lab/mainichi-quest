@@ -124,9 +124,17 @@ test("登録、できた！、おうちの人の確認", async (t) => {
   await done(page, cards.nth(0));
   assert.match(await cards.nth(0).innerText(), /やったよ！/);
   await page.click(".home-quest-parent-button"); await pin(page);
-  await parent(page, "クリアにする").click(); await page.shot("confirm"); await parent(page, "確定する").click(); await parent(page, "閉じる").click();
+  await parent(page, "クリア（達成）にする").click(); await page.shot("confirm"); await parent(page, "確定する").click(); await parent(page, "閉じる").click();
   assert.match(await cards.nth(0).innerText(), /クリア/);
   await page.shot("cleared");
+  // 報告がなくてもクリアにでき、いつ、おうちの人がしたかが残る。対象外は、選んだ日の名前で出す
+  await page.click(".home-quest-parent-button"); await pin(page);
+  const checks = page.locator("#home-quest-parent-overlay .home-quest-check-row");
+  assert.match(await checks.nth(0).innerText(), /\d+:\d\d に報告\s+\d+:\d\d に、おうちの人がクリア（達成）にしました/);
+  await checks.nth(1).locator("input").check(); assert.equal(await parent(page, "今日は対象外にする").isEnabled(), true);
+  await parent(page, "クリア（達成）にする").click(); await parent(page, "確定する").click(); await page.shot("parent-cleared");
+  assert.match(await checks.nth(1).locator("small").innerText(), /^\d+:\d\d に、おうちの人がクリア（達成）にしました$/);
+  await parent(page, "閉じる").click();
   assert.deepEqual(page.errors, []);
 });
 
@@ -256,9 +264,9 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   await done(page, cards.nth(0));
   await page.click(".home-quest-parent-button"); await pin(page);
   assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-check-row").count(), 10); await page.shot("qa-parent");
-  await parent(page, "クリアにする").click(); await parent(page, "確定する").click();
+  await parent(page, "クリア（達成）にする").click(); await parent(page, "確定する").click();
   assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-check-row.is-cleared").count(), 6);
-  await parent(page, "登録する").click(); await page.shot("qa-quests");
+  await parent(page, "登録・編集する").click(); await page.shot("qa-quests");
   await parent(page, "見本から選ぶ").click(); await parent(page, "おかたづけ").click(); await parent(page, "保存する").click();
   assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-row").count(), 6);
   await parent(page, "閉じる").click();
