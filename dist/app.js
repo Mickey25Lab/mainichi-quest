@@ -368,7 +368,7 @@
     inputMode: "quotient", quotientInput: "", remainderInput: "", fanfareSoundBuffers: [],
     fanfareSoundsLoading: null, lastFanfareSoundIndex: -1, startSound: null,
     collection: Array(vehicles.length).fill(0), rewardProgress: [], currentVehicleIndex: 0, currentStage: 1, preparedInitialVehicleIndex: null,
-    recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, collectionShowSessionMarkers: true,
+    recentVehicleHistory: [], sessionUnlocks: [0, 0, 0, 0, 0, 0], sessionResultGets: [], resultStartProgress: [], collectionNewVehicleIndexes: new Set(), collectionUsed: false, showingOtherWindowSave: false, collectionShowSessionMarkers: true,
     collectionDeadline: 0, collectionTimerId: null, collectionClosing: false, detailVehicleIndex: 0, detailMode: "beast", detailOrigin: null, preparedNextQuestionVisual: null, rewardCurtain: null, gaugeFlashUntil: 0,
     idleGuideTimer: null, retryAutoStartTimer: null, correctStreak: 0, vehicleChallengeQuestionCount: 0,
     energyDisplayOverride: null, collectionCategory: "summary", collectionCategoryPage: 0, collectionSwipeStartX: null, collectionNewCategoryKeys: new Set(),
@@ -1322,8 +1322,12 @@
       if (Array.isArray(saved)) state.recentVehicleHistory = saved.filter((id) => Number.isInteger(id) && id >= 0 && id < vehicles.length).slice(-3);
     } catch (_) {}
   }
+  // MQ-211: state.showingOtherWindowSave is true while this window only shows what another window has just saved.
+  // That window may be in the middle of several saves (reward, then today's count).
+  // Writing the whole record back between them would undo the later ones.
   function saveRecentVehicles() {
-    if (roundTransaction) return;
+    // The vehicle drawn meanwhile stays in memory and is saved with the next round.
+    if (roundTransaction || state.showingOtherWindowSave) return;
     try { profileStore.setRecentVehicles(state.recentVehicleHistory); } catch (_) {}
   }
   function getBestTime() {
@@ -1429,6 +1433,10 @@
     updateActiveProfileUi();
     refreshTopLevel();
     updateTopCollectionButton();
+  }
+  function followOtherWindowSave() {
+    state.showingOtherWindowSave = true;
+    try { followOtherWindows(); } finally { state.showingOtherWindowSave = false; }
   }
   function showScreen(id) {
     endQuestStart();
@@ -4061,7 +4069,7 @@
     try { mission = profileStore.getDailyMission(); } catch (_) { mission = null; }
     if (!mission || mission.date !== today || !mission.completedCounts || typeof mission.completedCounts !== "object") {
       mission = { date:today, completedCounts:{} };
-      try { profileStore.setDailyMission(mission); } catch (_) {}
+      if (!state.showingOtherWindowSave) try { profileStore.setDailyMission(mission); } catch (_) {}
     }
     return mission;
   }
@@ -10456,7 +10464,7 @@
   window.addEventListener("pageshow", scheduleCollectionStageSize);
   // MQ-186: another window saved, or this one comes back (a sleeping page gets no "storage" event).
   window.addEventListener("storage", (event) => {
-    if ([null, profileStore.keys.profiles, profileStore.keys.activeProfileId, profileStore.keys.qaState].includes(event.key)) followOtherWindows();
+    if ([null, profileStore.keys.profiles, profileStore.keys.activeProfileId, profileStore.keys.qaState].includes(event.key)) followOtherWindowSave();
   });
   window.addEventListener("pageshow", followOtherWindows);
   document.addEventListener("visibilitychange", followOtherWindows);
