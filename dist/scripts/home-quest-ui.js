@@ -219,7 +219,7 @@
     function quests(saved) {
       const state = rules.normalize(saved), items = rules.listQuests(saved), count = rules.activeCount(state), full = count >= rules.LIMIT;
       const approval = h("div", { className: "home-quest-box home-quest-switch" }, h("div", {}, h("b", { textContent: "おうちの人の確認" }),
-        h("small", { textContent: state.approval ? "おうちの人が確認すると、クリア（達成）になります。" : "「できた！」を押すと、すぐにクリア（達成）になります。" })),
+        h("small", { textContent: state.approval ? "おうちの人が確認すると、クリア（達成）になります。" : "子どもが「できた！」を押すと、すぐにクリア（達成）になります。" })),
       h("button", { className: "admin-qa-toggle", role: "switch", "aria-label": "おうちの人の確認", "aria-checked": String(state.approval), on: { click: () => save((value) => rules.setApproval(value, !state.approval)) } }, h("span", { textContent: state.approval ? "あり" : "なし" })));
       const add = h("div", { className: "home-quest-add" },
         h("button", { className: "parent-settings-save", textContent: "＋ 新しく作る", disabled: full, on: { click: () => go({ form: blank() }, true) } }),
@@ -300,7 +300,7 @@
       const fields = [
         h("h3", { textContent: draft.id ? "クエストを編集" : "新しいクエスト" }),
         pair(field("名前", input("title", { type: "text", maxLength: rules.TITLE_MAX, "aria-label": "名前", placeholder: "例：ピアノの れんしゅう" })),
-          field("メモ（なくてもよい）", input("memo", { type: "text", maxLength: rules.MEMO_MAX, "aria-label": "メモ", placeholder: "例：算数2枚、国語3枚" }))),
+          field("メモ（なくてもよい）", input("memo", { type: "text", maxLength: rules.MEMO_MAX, "aria-label": "メモ", "aria-describedby": "home-quest-memo-example" }), h("small", { id: "home-quest-memo-example", className: "home-quest-example", textContent: "例：算数2枚、国語3枚" }))),
         field("マーク", h("div", { className: "home-quest-icons" }, rules.ICONS.map((icon) => choice(icon, draft.icon === icon, () => { draft.icon = icon; })))),
         pair(field("くり返し",
           choice("毎日", repeat.type === "daily", () => { draft.repeat = { type: "daily" }; }),

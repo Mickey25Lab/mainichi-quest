@@ -97,6 +97,7 @@
 .home-quest-field { margin-top:10px; }
 .home-quest-field > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:4px; }
 .home-quest-field input, .home-quest-field select { min-height:44px; font-size:18px; }
+.home-quest-field .home-quest-example { flex:0 0 100%; margin:-4px 0 0 4px; color:#6b7680; }
 .home-quest-field input[type="date"] { width:220px; background:#fff; }
 .home-quest-field select { padding:6px 14px; border:2px solid #8eb8d5; border-radius:12px; color:#153954; background:#fff; font-weight:700; }
 .home-quest-pair { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }

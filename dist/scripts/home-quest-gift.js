@@ -401,7 +401,7 @@
         await wait(400);
         if (gift.all) { fanfare(); if (!calmMotion()) rain(stage); await wait(1400); }
         for (const [step, badge] of [...badges.children].entries()) { appear(badge, "pico", step); await wait(200); }
-        await wait(400);
+        await wait(1400); // マークがそろったのを見てから（Kimi、2027-01-02）
         for (const [step, amount] of [...amounts.children].entries()) { appear(amount, "kira", step); await wait(700); }
         await wait(600);
         if (pool.length > 1 && !calmMotion()) await roulette(buttons, pool.slice(), audio);
