@@ -6,7 +6,7 @@ const { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = r
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { PREFIX, scoped } = require("../scripts/preview/princess/storage.js");
+const { PREFIX, offline, scoped } = require("../scripts/preview/princess/storage.js");
 
 const root = join(__dirname, "..");
 const files = (dir, base = "") => readdirSync(join(dir, base), { withFileTypes:true }).flatMap((entry) => entry.isDirectory() ? files(dir, join(base, entry.name)) : [join(base, entry.name)]);
@@ -29,6 +29,13 @@ test("the trial sees and clears only its own records", () => {
   trial.clear();
   assert.equal(trial.length, 0);
   assert.deepEqual([...real.map], [["mainichi-quest-profiles", "child"], ["other", "1"]]);
+});
+
+test("the trial never talks to the cloud save", async () => {
+  const sent = [], fetch = offline((input) => { sent.push(input); return Promise.resolve("ok"); });
+  for (const url of ["/api/v1/me", "https://example.com/api/v1/records", new URL("https://example.com/api/v1/me"), { url:"https://example.com/api/v1/me" }]) await assert.rejects(fetch(url), TypeError);
+  assert.equal(await fetch("./assets/princess/audio/bgm_top.mp3"), "ok");
+  assert.deepEqual(sent, ["./assets/princess/audio/bgm_top.mp3"]);
 });
 
 test("the trial build adds its own files and changes none of the app's", async () => {

@@ -14,8 +14,13 @@
       clear: () => names().forEach((name) => real.removeItem(name))
     });
   }
-  if (typeof module === "object" && module.exports) { module.exports = { PREFIX, scoped }; return; }
+  // クラウド保存の通信は、家庭のログイン（Cookie）を使うので、入れ物を分けても子どもの記録に届きうる。試作からは一切送らない。
+  function offline(fetch) {
+    return (input, options) => /(^|\/\/[^/]+)\/api\//.test(String(input?.url ?? input)) ? Promise.reject(new TypeError("プリンセスワールドの試作は、クラウドと通信しません")) : fetch(input, options);
+  }
+  if (typeof module === "object" && module.exports) { module.exports = { PREFIX, offline, scoped }; return; }
   const local = scoped(root.localStorage);
   Object.defineProperty(root, "localStorage", { configurable:true, get:() => local });
   if (root.localStorage !== local) throw Error("記録の入れ物を分けられませんでした"); // 分けられない時は、先へ進まない。
+  root.fetch = offline(root.fetch.bind(root));
 })(typeof window === "undefined" ? globalThis : window);
