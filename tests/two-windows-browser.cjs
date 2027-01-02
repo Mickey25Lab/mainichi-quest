@@ -159,10 +159,17 @@ test("同じ子を2つの画面で遊んでも、どちらで得たものも残�
   assert.deepEqual(await won(here, sora), { energy:30, points:30, counts:{ counting1:1 } });
   await there.locator("#finish-button").click();
   await there.locator("#mode-select-screen.active").waitFor();
+  // MQ-211：知らせを受け取っただけの画面は、保存を書き換えない（続けて保存している途中に書き返すと、後の保存が消える）。
+  await there.evaluate((key) => {
+    window.profileWrites = 0;
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) { if (name === key) window.profileWrites += 1; return setItem.call(this, name, value); };
+  }, "warizan-robot:profiles-v1");
   await answer(here, 4, 10);
   assert.deepEqual(await won(here, sora), { energy:60, points:60, counts:{ counting1:1, counting2:1 } });
   // もう一方のモード選択は、開き直さずに新しい回数になる。
   await there.waitForFunction(() => document.querySelectorAll("#mode-select-counting-1.is-complete, #mode-select-counting-2.is-complete").length === 2);
+  assert.equal(await there.evaluate(() => window.profileWrites), 0);
   assert.deepEqual([here.loads, there.loads], [0, 0]);
   assert.equal(await record(here, umi), other);
   assert.deepEqual([here.errors, there.errors], [[], []]);

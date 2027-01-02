@@ -16,7 +16,7 @@ const garage = (changes = {}) => Object.fromEntries(Array.from({ length:23 }, (_
 const garageList = (changes) => Object.values(garage(changes));
 const eggVehicle = (energy) => ({ ...medalVehicle(energy), egg:true });
 const entries = ["beginDailyMissionAttempt", "openQuitConfirmation", "confirmQuitToModeSelect", "unsavedRound", "savedProgress", "openPhonicsRewardSelection", "applyPhonicsRewardGrowth",
-  "openTimeEnergyAllocation", "applyTimeEnergyCharge", "updateTimeEnergyClock", "useCapsuleOnVehicle", "windowStaysOpen", "followOtherWindows", "startupScreenActive", "gameInitialized", "modeSelectButtonsMarkup"];
+  "openTimeEnergyAllocation", "applyTimeEnergyCharge", "updateTimeEnergyClock", "useCapsuleOnVehicle", "windowStaysOpen", "followOtherWindows", "followOtherWindowSave", "startupScreenActive", "gameInitialized", "modeSelectButtonsMarkup"];
 const spies = ["finishCapsuleSelectionUi", "updateCapsuleHeader", "prepareLevelCelebration", "openPendingLevelCelebration", "updateActiveProfileUi", "refreshTopLevel", "updateTopCollectionButton"];
 
 let otherIds = 0;
@@ -459,6 +459,38 @@ test("coming back on a calm screen shows what the other window saved, without op
     flow.answer();
     await onScreen(flow, "result-screen");
     assert.deepEqual(energies(flow, 0, 5, 6), [3, 3, 3]);
+  });
+});
+
+test("a window told of another window's save shows it and writes nothing back (MQ-211)", async () => {
+  await openWindow(garage(), async (flow) => {
+    await toModeSelect(flow);
+    quests(flow, { normal:3 });
+    const count = () => flow.el("mode-select-normal").querySelector(".mode-select-remaining-number")?.textContent;
+    const key = "warizan-robot:profiles-v1";
+    // today … the day's record already exists; otherwise this is the first round of a new day.
+    for (const [vehicle, today, shown] of [[5, true, "2"], [6, false, "2"]]) {
+      if (!today) flow.store.setDailyMission({ date:"2020-01-01", completedCounts:{ normal:3 } });
+      const before = JSON.parse(flow.storage.get(key));
+      await otherWindow(flow, async (other) => { other.store.bindActiveProfile(); await playRound(other, vehicle); });
+      const finished = flow.storage.get(key);
+      // The other window has saved the reward, but not yet today's count.
+      const halfway = JSON.parse(finished);
+      halfway.profiles[0].progress.dailyMission = before.profiles[0].progress.dailyMission;
+      flow.storage.set(key, JSON.stringify(halfway));
+      flow.get("followOtherWindowSave")();
+      assert.equal(flow.storage.get(key), JSON.stringify(halfway), "nothing is written back");
+      assert.equal(flow.state.rewardProgress[vehicle].energy, 3, "the new record is shown");
+      flow.storage.set(key, finished);
+      flow.get("followOtherWindowSave")();
+      assert.equal(flow.storage.get(key), finished);
+      assert.equal(count(), shown);
+    }
+    // The vehicle drawn meanwhile is not forgotten: it is saved with the next round.
+    const drawn = flow.state.preparedInitialVehicleIndex;
+    await playRound(flow, drawn);
+    assert.ok(flow.store.getRecentVehicles().includes(drawn));
+    assert.equal(flow.state.showingOtherWindowSave, false);
   });
 });
 
