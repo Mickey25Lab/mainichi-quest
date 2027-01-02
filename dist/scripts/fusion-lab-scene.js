@@ -69,6 +69,52 @@
     return Promise.race([preload(), new Promise((resolve) => setTimeout(resolve, limitMs, false))]);
   }
 
+  // The fusion itself is only needed once the crystal is full, so nobody else downloads it.
+  let play = null;
+  function script(src) {
+    return new Promise((resolve, reject) => {
+      const tag = document.createElement("script");
+      tag.src = src;
+      tag.onload = resolve;
+      tag.onerror = () => {
+        tag.remove();
+        reject(new Error("fusion script " + src));
+      };
+      document.head.append(tag);
+    });
+  }
+  function preloadPlay() {
+    play ??= Promise.all([
+      (async () => {
+        await script("./scripts/fusion-play-art.js");
+        await script("./scripts/fusion-play-sound.js");
+        await script("./scripts/fusion-play.js");
+      })(),
+      fetch("./scripts/fusion-play.css").then((response) => {
+        if (!response.ok) throw new Error("fusion styles " + response.status);
+        return response.text();
+      }),
+      new FontFace("Mique Reggae Fusion", "url(./assets/fusion_lab/reggae-one-fusion.woff2)")
+        .load()
+        .then((face) => document.fonts.add(face))
+        .catch(() => {}),
+    ]).then(
+      ([, text]) => text,
+      (error) => {
+        console.error("The fusion could not be loaded", error);
+        play = null;
+        return null;
+      },
+    );
+    return play;
+  }
+  function readyPlay(limitMs) {
+    return Promise.race([preloadPlay().then((text) => {
+        if (text !== null) root.MQFusionPlay.prefetch();
+        return text !== null;
+      }), new Promise((resolve) => setTimeout(resolve, limitMs, false))]);
+  }
+
   // kind: "invite" | "visit" | "charge". The scene waits, dimmed, until begin().
   // begin() settles when the child leaves it; the caller then removes it.
   function mount(parent, options) {
@@ -86,15 +132,17 @@
     fit();
     const $ = (id) => view.getElementById(id),
       first = options.kind === "invite";
-    let start, stop, resolve;
+    let start, stop, resolve, fusion;
     const finished = new Promise((done) => {
       resolve = done;
     });
+    if (options.tablet) void preloadPlay();
     if (options.kind === "charge") $("bg").className = "clear";
-    if (options.kind === "visit") $("s").classList.add("visit");
     play();
     return {
       host,
+      // The called robot's movie is never cut off by the garage's clock.
+      moviePlaying: () => Boolean(fusion?.moviePlaying()),
       begin() {
         start();
         return finished;
@@ -103,6 +151,7 @@
         stop();
         watcher.disconnect();
         host.remove();
+        fusion?.release();
       },
       async fadeOut() {
         host.style.pointerEvents = "none";
@@ -472,10 +521,12 @@
         await wait(D * 1000 - 960);
         if (left) return;
         const F = $("fl").style;
+        if (options.fusion && lit === 7) F.background = "#8d78ff"; // the colour the next scene starts from
         F.transition = "opacity .22s";
         F.opacity = 1;
         await wait(260);
         if (left) return;
+        if (options.fusion && lit === 7) return toFusion();
         mode = "lab";
         t0 = performance.now();
         g.clearRect(0, 0, W, H);
@@ -490,6 +541,10 @@
         [523, 659, 784, 1047].forEach((f, i) => tone(f, 1.4, { at: i * 0.09, v: 0.13 }));
         tone(90, 0.9, { to: 40, w: "sine", v: 0.3 });
         show("lab", "dr");
+        if (options.kind === "visit") {
+          options.onMusic?.(true);
+          void toTablet();
+        }
         F.transition = "opacity .9s";
         F.opacity = 0;
         await wait(700);
@@ -499,6 +554,54 @@
           li = -1;
           talk();
         }
+      };
+      // With a finished crystal the warp leads straight to the fusion. It opens in this stage, still
+      // covered by the colour of the warp, and leaving it in any way leaves the lab.
+      const toFusion = async () => {
+        const text = await preloadPlay();
+        if (left) return;
+        if (text === null) return done();
+        mode = "";
+        g.clearRect(0, 0, W, H);
+        fusion = root.MQFusionPlay.mount($("s"), {
+          styles: styles + text,
+          letters,
+          audio: options.audio,
+          playerName: options.playerName,
+          onControls(shown) {
+            (shown ? show : hide)("bk", "ex");
+          },
+          onMusic: options.fusion.onMusic,
+          onFused: options.fusion.onFused,
+          records: options.fusion.records,
+        });
+        // The fusion has covered itself in the same colour: nothing changes on the screen here.
+        $("fl").style.cssText = "";
+        options.fusion.onStart();
+        await fusion.finished;
+        done();
+      };
+      // The robots made so far hover beside the machine. Without them, or if they cannot load, the lab is as before.
+      const toTablet = async () => {
+        if (!options.tablet) return;
+        const text = await preloadPlay();
+        if (left || text === null) return;
+        fusion = root.MQFusionPlay.mount($("s"), {
+          styles: styles + text,
+          letters,
+          audio: options.audio,
+          playerName: options.playerName,
+          onControls() {},
+          onMusic: options.onMusic,
+          records: options.tablet.records,
+          tablet: {
+            timeIsUp: options.tablet.timeIsUp,
+            onView(way) {
+              C("s", "tab", way !== "small");
+              C("s", "movie", way === "movie");
+            },
+          },
+        });
       };
       // Five days in a row: one colour a day, and the last day lights the three that are left.
       const DAYS = 5;
@@ -853,7 +956,6 @@
           2: AT(3) + "ひかりが ふえてきたのう！<br>どんどん いくのじゃ！",
           3: AT(2) + "はんぶんを こえたぞ！<br>きみなら できるのじゃ！",
           4: AT(1) + (options.doneToday ? "あしたは" : "きょうの クエストで") + "<br>のこりの ひかりが ぜんぶ ともるぞ！",
-          7: R("完成", "かんせい") + "じゃ！ よく がんばったのう！<br>マシーンの じゅんびが できるまで、<br>たいせつに もっておくのじゃ！",
         },
         TOMORROW = AT(DAYS) + "あしたの クエストから<br>はじめるのじゃ！",
         LOST = "とうめいに もどってしまったのう…。<br>だいじょうぶ！ また あつめるのじゃ！";
@@ -1118,9 +1220,10 @@
         clearTimeout(ht);
         clearTimeout(kt);
         clearTimeout(tid);
+        fusion?.remove();
       };
       start = () => ({ invite: toEnv, visit: toCard, charge })[options.kind]();
     }
   }
-  root.MQFusionLabScene = { preload, ready, mount };
+  root.MQFusionLabScene = { preload, ready, readyPlay, mount };
 })(globalThis);

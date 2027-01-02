@@ -192,7 +192,11 @@
         // then lift the song's quiet first 3 seconds. Later loops play at the normal level.
         opening: Object.freeze([[0.005, 0.5], [0.5, 1.4], [3, 1.4], [4, 1]])
       }),
-      collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 })
+      collection: Object.freeze({ filePath: "./assets/audio/collection_sci_fi_loop.mp3", normalVolume: 0.045 }),
+      fusionLab: Object.freeze({
+        filePath: "./assets/audio/fusion_lab_loop.mp3", normalVolume: 0.16,
+        loop: Object.freeze({ startSeconds: 0.5, durationSeconds: 32 })
+      })
     }),
     screenGroups: Object.freeze({
       "start-screen": "heroic",
@@ -998,7 +1002,8 @@
       "fusion-lab-0": "QA：合体研究所 光0 → ボーナスをもらう！",
       "fusion-lab-3": "QA：合体研究所 光3 → ボーナスをもらう！",
       "fusion-lab-4": "QA：合体研究所 光4 → ボーナスをもらう！（完成）",
-      "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日"
+      "fusion-lab-lost": "QA：合体研究所 休んで光が消えた日",
+      "fusion-lab-7": "QA：合体研究所 光7 → 合体できる"
     };
     for (const [key, label] of Object.entries(scenarios)) {
       const button = document.createElement("button");
@@ -7326,7 +7331,7 @@
     if (!await window.MQFusionLabScene.ready(6000)) return null;
     const profileId = profileStore.getActiveProfileId();
     return mountFusionScene({ kind:"invite", lights:0, onInvited() {
-      if (profileId === profileStore.getActiveProfileId()) saveFusionLab(window.MQFusionLab.invite());
+      if (profileId === profileStore.getActiveProfileId()) saveFusionLab(window.MQFusionLab.invite(savedFusionLab()));
     } });
   }
   // Later visits are part of the garage: its clock keeps running and stays on show,
@@ -7337,6 +7342,39 @@
     fusionLabVisit = null;
     $("collection-screen").classList.remove("is-fusion-lab");
     visit?.remove();
+    if (visit) setFusionLabMusic(null);
+  }
+  // While the lab has its own music (true) or its own silence (false), the garage's music waits.
+  let fusionLabMusic = null;
+  function setFusionLabMusic(playing) {
+    fusionLabMusic = playing;
+    syncBackgroundMusicForActiveScreen();
+  }
+  // The fusion itself takes as long as the child likes: the garage clock stops, and goes on with the same time left.
+  function fusionOptions() {
+    const runId = state.runId, profileId = profileStore.getActiveProfileId();
+    let remaining = null;
+    return {
+      onMusic:setFusionLabMusic,
+      onStart() {
+        remaining = Math.max(1000, state.collectionDeadline - Date.now());
+        stopCollectionTimer();
+        $("collection-screen").classList.add("is-fusion-play");
+      },
+      onFused(pair) {
+        if (runId !== state.runId || profileId !== profileStore.getActiveProfileId()) return;
+        const next = window.MQFusionLab.fuse(savedFusionLab(), pair, japanDateKey());
+        if (next) saveFusionLab(next);
+      },
+      records:() => window.MQFusionLab.fusions(savedFusionLab()),
+      onEnd() {
+        $("collection-screen").classList.remove("is-fusion-play");
+        if (remaining === null || runId !== state.runId || profileId !== profileStore.getActiveProfileId() || state.collectionClosing || state.collectionTimerId !== null) return;
+        state.collectionDeadline = Date.now() + remaining;
+        updateCollectionClock();
+        state.collectionTimerId = window.setInterval(updateCollectionClock, 200);
+      }
+    };
   }
   async function openFusionLab() {
     const open = () => !state.collectionClosing && state.collectionMode === "browse" && !capsuleSelecting
@@ -7345,16 +7383,21 @@
     const runId = state.runId;
     if (fusionLabOpening || fusionLabVisit || !saved.invited || !open()) return;
     fusionLabOpening = true;
+    const fusion = saved.lights === window.MQFusionLab.FULL ? fusionOptions() : null;
+    // The robots made so far can be called again on any other visit, while the garage clock goes on.
+    const tablet = !fusion && window.MQFusionLab.fusions(saved).length
+      ? { records:() => window.MQFusionLab.fusions(savedFusionLab()), timeIsUp:() => Date.now() >= state.collectionDeadline } : null;
     try {
-      if (!await window.MQFusionLabScene.ready(10000) || runId !== state.runId || !open()) return;
+      const ready = await Promise.all([window.MQFusionLabScene.ready(10000), !fusion || window.MQFusionLabScene.readyPlay(10000)]);
+      if (ready.includes(false) || runId !== state.runId || !open()) return;
       const today = japanDateKey(), shown = window.MQFusionLab.view(saved, today);
       cancelCollectionDrag({ restore:true });
       $("collection-screen").classList.add("is-fusion-lab");
-      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, onExit:exitCollection, onArrived() {
+      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, fusion, tablet, onMusic:setFusionLabMusic, onExit:exitCollection, onArrived() {
         if (shown.lost) saveFusionLab(window.MQFusionLab.acknowledgeLoss(saved, today));
       } }, $("collection-stage"));
       await runFusionScene(fusionLabVisit);
-    } finally { fusionLabOpening = false; closeFusionLabVisit(); }
+    } finally { fusionLabOpening = false; closeFusionLabVisit(); fusion?.onEnd(); }
   }
   // The light is already saved, so a picture that cannot load only skips the scene.
   async function playFusionLight({ from }) {
@@ -7888,7 +7931,7 @@
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
     const displaySeconds = seconds <= 10 ? seconds : Math.ceil(seconds / 10) * 10;
     $("collection-seconds").textContent = String(displaySeconds); $("detail-seconds").textContent = String(displaySeconds);
-    if (seconds === 0) collectionTimeUp();
+    if (seconds === 0 && !fusionLabVisit?.moviePlaying?.()) collectionTimeUp(); // A called robot is shown to the end.
   }
   function collectionTimeUp() {
     collectionPlayer.close();
@@ -9304,6 +9347,7 @@
     return screens.find((screenId) => $(screenId).classList.contains("active")) || null;
   }
   function activeBgmGroup() {
+    if (fusionLabMusic !== null) return fusionLabMusic ? "fusionLab" : null;
     const group = bgmConfig.screenGroups[activeScreenId()] || null;
     return garageEntryBgmBlocked && group === "collection" ? null : group;
   }

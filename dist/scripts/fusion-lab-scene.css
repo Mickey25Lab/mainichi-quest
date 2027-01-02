@@ -386,7 +386,8 @@ h1 {
 #say {
   left: 4%;
   right: 4%;
-  bottom: 4%;
+  /* The same place in every scene, clear of the garage clock. */
+  bottom: 8%;
   min-height: 17%;
   background: #fffef8;
   color: #1c2147;
@@ -774,7 +775,7 @@ h1 {
 }
 #ok {
   right: 5.6%;
-  bottom: 5.9%;
+  bottom: 9.9%;
   z-index: 4;
   padding: 0.06em 0.42em;
   border: 0.1em solid #fff;
@@ -794,17 +795,10 @@ h1 {
   position: absolute;
   inset: -0.45em;
 }
-.visit #ok {
-  bottom: 9.9%;
-}
 @keyframes okp {
   to {
     scale: 1.06;
   }
-}
-/* The garage clock stays visible under the words. */
-.visit #say {
-  bottom: 8%;
 }
 #sub {
   z-index: 2;
@@ -987,6 +981,11 @@ h1 {
   inset: 0;
   z-index: 4;
   background: none;
+}
+/* While the tablet of fusion-play.js is open, and while it plays. */
+#s.tab > :is(#dr, #say, #ok, #bk),
+#s.movie > #ex {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   #env,
