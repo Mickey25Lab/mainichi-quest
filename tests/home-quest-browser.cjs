@@ -178,6 +178,34 @@ test("朝のごほうび：保存に失敗したら選び直せて、1回だけ�
   assert.deepEqual(page.errors, []);
 });
 
+test("朝のごほうび：マーク、量、ルーレット、名前とゲージの順に出て、えらばなければ一番左で進む", async (t) => {
+  const page = await open(t);
+  await page.addInitScript(() => {
+    window.giftLog = []; // [出てきたもの]
+    const note = () => {
+      const stage = document.querySelector(".home-quest-gift-stage");
+      const now = stage ? [stage.querySelector(".home-quest-gift-paper") ? "paper" : "", ...["badges", "amounts"].map((name) => name + stage.querySelectorAll(`.home-quest-gift-${name} > :not(.is-waiting)`).length),
+        "spin" + stage.querySelectorAll(".is-spinning").length, "stop" + stage.querySelectorAll(".is-stopped").length, stage.querySelector(".is-open strong") ? "open" : "", stage.querySelector(".collection-time-panel:not([hidden])")?.textContent ?? ""].join(" ") : "";
+      if (now && window.giftLog.at(-1) !== now) window.giftLog.push(now);
+      requestAnimationFrame(note);
+    };
+    requestAnimationFrame(note);
+    addEventListener("DOMContentLoaded", () => { window.MQHomeQuestGift.CHOICE_SECONDS = 12; });
+  });
+  await morning(page, { done:3, total:3, stage:3 });
+  const first = page.locator(".home-quest-gift-car").first();
+  await page.locator(".home-quest-gift-car.is-chosen").waitFor({ timeout:40000 });
+  assert.equal(await first.evaluate((node) => node.classList.contains("is-chosen")), true);
+  const log = await page.evaluate(() => window.giftLog), shown = log.slice(0, log.findIndex((line) => line.includes("あと")));
+  assert.deepEqual(shown, [" badges0 amounts0 spin0 stop0  ", "paper badges0 amounts0 spin0 stop0  ", ...[1, 2, 3].map((n) => `paper badges${n} amounts0 spin0 stop0  `), ...[1, 2].map((n) => `paper badges3 amounts${n} spin0 stop0  `),
+    ...[0, 1, 2, 3].map((n) => `paper badges3 amounts2 spin${3 - n} stop${n}  `), "paper badges3 amounts2 spin0 stop3 open "]);
+  assert.deepEqual(log.filter((line) => line.includes("あと")).map((line) => line.match(/あと(\d+)秒/)[1]), ["20", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1"]);
+  const name = await first.locator("strong").innerText();
+  assert.deepEqual((await saved(page)).progress.slice(0, 3).map((item) => item.energy), await page.evaluate((name) => window.MQVehicleMaster.vehicles.slice(0, 3).map(({ nameJa }) => nameJa === name ? 30 : 0), name));
+  await onModeSelectAfter(page);
+  assert.deepEqual(page.errors, []);
+});
+
 test("朝のごほうび：別の画面で先に受け取り、差だけが残っていても、閉じて次へ進める", async (t) => {
   const page = await open(t);
   await morning(page, { done:1, total:2, stage:3 });

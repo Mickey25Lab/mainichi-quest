@@ -238,16 +238,78 @@
   const picture = (src) => { const image = new Image(); image.src = src; return image.decode().then(() => image); };
   function element(tag, className, ...children) { const node = document.createElement(tag); node.className = className; node.append(...children); return node; }
 
-  // 「ポコン」。タップの前で音を出せない端末では、音なしで進む。
-  function pop(audio, step) {
+  // えらぶ画面の効果音。[始まり, 高さ, 終わりの高さ, 長さ, 大きさ]。タップの前で音を出せない端末では、音なしで進む。
+  const tones = {
+    pico: (step) => [[0, 1047 * 2 ** (step / 12), 1047 * 2 ** (step / 12), .07, .16], [.06, 1568 * 2 ** (step / 12), 1568 * 2 ** (step / 12), .2, .18]], // ピコン
+    kira: (step) => [2093, 2637, 3136, 4186, 5274].flatMap((hz, i) => [[i * .055, hz * (step ? 1.122 : 1), hz * (step ? 1.122 : 1), .7 - i * .05, .075], [i * .055, hz * .5, hz * .5, .35, .04]]), // キラーン
+    tick: (step) => [[0, step % 2 ? 494 : 587, 330, .045, .1]], // ダララララ
+    stop: (step) => [[0, 196, 70, .16, .5], [.01, 784 + step * 131, 784 + step * 131, .28, .2]] // ピタッ
+  };
+  function play(audio, name, step = 0) {
     try {
       const context = audio();
       if (context.state !== "running") return;
-      const t = context.currentTime + .01, tone = context.createOscillator(), gain = context.createGain();
-      tone.frequency.setValueAtTime(330 + step * 70, t); tone.frequency.exponentialRampToValueAtTime(900 + step * 130, t + .09);
-      gain.gain.setValueAtTime(.0001, t); gain.gain.exponentialRampToValueAtTime(.3, t + .012); gain.gain.exponentialRampToValueAtTime(.0001, t + .2);
-      tone.connect(gain).connect(context.mqOutput || context.destination); tone.start(t); tone.stop(t + .22);
+      for (const [at, from, to, length, volume] of tones[name](step)) {
+        const t = context.currentTime + .01 + at, tone = context.createOscillator(), gain = context.createGain();
+        tone.type = name === "tick" ? "triangle" : "sine";
+        tone.frequency.setValueAtTime(from, t); if (to !== from) tone.frequency.exponentialRampToValueAtTime(to, t + length);
+        gain.gain.setValueAtTime(.0001, t); gain.gain.exponentialRampToValueAtTime(volume, t + .008); gain.gain.exponentialRampToValueAtTime(.0001, t + length);
+        tone.connect(gain).connect(context.mqOutput || context.destination); tone.start(t); tone.stop(t + length + .02);
+      }
     } catch (error) { console.warn("Home quest gift sound unavailable", error); }
+  }
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const calmMotion = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+  // 紙吹雪。字と車の後ろで、演出が始まるまで降りつづける。
+  function rain(stage) {
+    const canvas = element("canvas", "home-quest-gift-paper"), g = canvas.getContext("2d"), random = Math.random, start = performance.now();
+    canvas.width = W; canvas.height = H;
+    const bits = Array.from({ length: 110 }, (_, i) => ({ x: random() * W, late: random() * 2.6, v: 210 + random() * 190, s: 13 + random() * 15, w: 1.5 + random() * 3, c: PAPER[i % PAPER.length] }));
+    stage.prepend(canvas);
+    const frame = () => {
+      if (!canvas.isConnected) return;
+      const t = (performance.now() - start) / 1000;
+      g.clearRect(0, 0, W, H);
+      for (const bit of bits) {
+        if (t < bit.late) continue;
+        const y = (t - bit.late) * bit.v % (H + 80) - 40;
+        g.save(); g.fillStyle = bit.c; g.translate(bit.x + Math.sin(t * bit.w) * 28, y); g.rotate(t * bit.w); g.scale(1, Math.cos(t * bit.w * 1.7)); g.fillRect(-bit.s / 2, -bit.s / 2, bit.s, bit.s * .62); g.restore();
+      }
+      requestAnimationFrame(frame);
+    };
+    frame();
+    return canvas;
+  }
+  // ルーレット。1秒に15回、絵を入れかえる。強いちらつきにならないよう、前の絵から次の絵へ溶かしながら替える。
+  const SPIN = 15, REEL = { width: 282, height: 300 };
+  const thumbnail = (image) => {
+    const canvas = document.createElement("canvas"), scale = Math.min(REEL.width / image.width, REEL.height / image.height), width = image.width * scale, height = image.height * scale;
+    canvas.width = REEL.width * 1.5; canvas.height = REEL.height * 1.5;
+    const g = canvas.getContext("2d"); g.scale(1.5, 1.5); g.drawImage(image, (REEL.width - width) / 2, (REEL.height - height) / 2, width, height);
+    return canvas;
+  };
+  async function roulette(buttons, pool, audio) {
+    const reels = buttons.map((button) => { const canvas = element("canvas", "home-quest-gift-reel"); canvas.width = REEL.width * 1.5; canvas.height = REEL.height * 1.5; button.append(canvas); button.classList.replace("is-secret", "is-spinning"); return { button, canvas, g: canvas.getContext("2d") }; });
+    const start = performance.now(), gap = Math.max(1, Math.floor(pool.length / buttons.length));
+    let last = -1;
+    const frame = () => {
+      const turning = reels.filter(({ canvas }) => canvas.isConnected);
+      if (!turning.length) return;
+      const at = (performance.now() - start) / 1000 * SPIN, step = Math.floor(at);
+      if (step !== last) { last = step; play(audio, "tick", step); }
+      reels.forEach(({ canvas, g }, place) => {
+        if (!canvas.isConnected) return;
+        const show = (index, alpha) => { g.globalAlpha = alpha; g.drawImage(pool[(index + place * gap) % pool.length], 0, 0); };
+        g.clearRect(0, 0, canvas.width, canvas.height); g.globalCompositeOperation = "lighter"; show(step, 1 - at % 1); show(step + 1, at % 1); g.globalCompositeOperation = "source-over";
+      });
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    await wait(1500);
+    for (const [place, { button, canvas }] of reels.entries()) {
+      if (place) await wait(700);
+      canvas.remove(); button.classList.replace("is-spinning", "is-stopped"); play(audio, "stop", place);
+    }
   }
   // いつものゲージ（答える画面と同じ部品）。左に縦で出す。
   function gaugeOf({ hearts, energy, required, capsule }) {
@@ -259,9 +321,12 @@
 
   // 車をえらぶ画面から7秒の演出まで。絵がそろわないときは何も出さず null（次に開いたときにまた出る）。
   // 終わっても最後の絵を出したまま返す。次の画面が出てから leave() で消す（あいだに前の画面を見せないため）。
+  // reel: ルーレットに出す絵（見つけている車の、今の姿）。fanfare(): いつものファンファーレ。
   // vehicles: [{index, name, art, logo, town, hearts（なかよしの前だけ）, energy, required, capsule（ゲージの高さ）}]
   // choose(index): 記録を保存して true。保存できなければ false で、もう一度えらべる。別の画面で受け取りずみなら "gone" で終わる。
-  async function open(parent, { gift, yesterday, vehicles, audio, choose, limitMs = 8000 }) {
+  async function open(parent, { gift, yesterday, vehicles, reel = [], audio, fanfare = () => {}, choose, limitMs = 8000 }) {
+    const pool = [];
+    for (const art of reel) picture(art).then((image) => { pool.push(thumbnail(image)); }).catch(() => {}); // 間に合った分だけで回す
     const pictures = await Promise.race([
       Promise.all(vehicles.map(async ({ art, logo, town }) => ({ car: await picture(art), town: await picture(town), logo: await picture(logo).catch(() => null) }))).catch(() => null),
       new Promise((resolve) => setTimeout(resolve, limitMs, null))
@@ -274,10 +339,12 @@
     const message = element("p", "home-quest-gift-message", "だれが くるかな？"); message.setAttribute("role", "status");
     const cards = element("div", "home-quest-gift-cars");
     const shown = gift.items.slice(0, 10), badges = element("div", "home-quest-gift-badges", ...shown.map(({ icon }) => element("span", "", icon)), ...(gift.items.length > shown.length ? [element("b", "", `＋${gift.items.length - shown.length}`)] : []));
-    const share = gift.amount - gift.bonus, amounts = element("div", "home-quest-gift-amounts"), bonus = element("p", "home-quest-gift-amount is-bonus is-waiting", "コンプリートボーナス ", element("b", "", `＋${gift.bonus}`));
+    const share = gift.amount - gift.bonus, amounts = element("div", "home-quest-gift-amounts"), bonus = element("p", "home-quest-gift-amount is-bonus", "コンプリートボーナス ", element("b", "", `＋${gift.bonus}`));
     if (share) amounts.append(element("p", "home-quest-gift-amount", "エネルギー ", element("b", "", `＋${share}`)));
     if (gift.bonus) amounts.append(bonus);
-    stage.append(element("h2", "", `${yesterday ? "きのうの " : ""}おうちクエスト`), element("p", "home-quest-gift-count", element("b", "", String(gift.items.length)), gift.all && gift.items.length > 1 ? "こ ぜんぶ できた！" : "こ できた！"), badges, amounts, cards, message);
+    const clock = element("div", "collection-time collection-time-panel", "あと", element("strong", "", String(api.CHOICE_SECONDS)), "秒"); clock.setAttribute("role", "timer"); clock.hidden = true;
+    stage.append(element("h2", "", `${yesterday ? "きのうの " : ""}おうちクエスト`), element("p", "home-quest-gift-count", element("b", "", String(gift.items.length)), gift.all && gift.items.length > 1 ? "こ ぜんぶ できた！" : "こ できた！"), badges, amounts, cards, message, clock);
+    [...badges.children, ...amounts.children].forEach((node) => node.classList.add("is-waiting"));
     let cover = host;
     const view = {
       // 進化などの最後の絵を、次の画面が出るまで残す。<dialog> は画面の一番上にあるので、そのまま残す。
@@ -293,17 +360,32 @@
       }
     };
     return new Promise((resolve) => {
-      let busy = false;
+      let busy = false, left = api.CHOICE_SECONDS, timer = 0;
+      const ask = (text) => { message.textContent = text; message.classList.add("is-asking"); };
+      // 残り時間。コレクション画面と同じで、10秒までは10秒きざみ。画面を見ていない間は進めない。0になったら一番左にする。
+      const draw = () => { clock.querySelector("strong").textContent = String(shownSeconds(left)); };
+      const startClock = () => {
+        let before = performance.now();
+        left = api.CHOICE_SECONDS; clock.hidden = false; draw(); clearInterval(timer);
+        timer = setInterval(() => {
+          const now = performance.now();
+          if (!host.isConnected) { clearInterval(timer); return; }
+          if (!document.hidden) left = Math.max(0, left - Math.min(1, (now - before) / 1000));
+          before = now; draw();
+          if (!left) { clearInterval(timer); buttons[0].click(); }
+        }, 200);
+      };
       const buttons = vehicles.map((vehicle, place) => {
         const image = pictures[place].car.cloneNode(); image.alt = "";
         const button = element("button", "home-quest-gift-car is-secret", gaugeOf(vehicle), image, element("strong", "", vehicle.name), element("span", "home-quest-gift-secret", "？"));
         button.type = "button"; button.disabled = true;
         button.addEventListener("click", () => {
           if (busy) return;
-          busy = true;
+          busy = true; clearInterval(timer);
           const answer = choose(vehicle.index);
           if (answer === "gone") { resolve(view); return; }
-          if (!answer) { busy = false; message.textContent = "ほぞん できなかったよ。もういちど えらんでね"; message.classList.add("is-error"); return; }
+          if (!answer) { busy = false; message.textContent = "ほぞん できなかったよ。もういちど えらんでね"; message.classList.replace("is-asking", "is-error"); startClock(); return; }
+          clock.hidden = true; message.classList.remove("is-asking", "is-error"); message.textContent = `${vehicle.name}に きめた！`;
           button.classList.add("is-chosen"); host.classList.add("is-chosen");
           setTimeout(() => { movie(stage, { ...pictures[place], items: gift.items.slice(0, 20), amount: gift.amount, audio }).catch((error) => console.error("Home quest gift movie stopped", error)).then(() => resolve(view)); }, 420);
         });
@@ -312,18 +394,37 @@
       cards.append(...buttons);
       parent.append(host); watcher.observe(host); fit();
       host.focus({ preventScroll: true });
-      // ボーナス、車の順に、0.5秒おきに出す。全部出てから選べる。
-      const steps = [...(gift.bonus ? [() => bonus.classList.remove("is-waiting")] : []), ...buttons.map((button) => () => button.classList.remove("is-secret"))];
-      steps.forEach((step, index) => setTimeout(() => { step(); pop(audio, index); }, 700 + index * 500));
-      setTimeout(() => { buttons.forEach((button) => { button.disabled = false; }); message.textContent = "1だい えらんでね！"; }, 700 + (steps.length - 1) * 500 + 350);
+      // ファンファーレと紙吹雪 → マーク → 量 → 1秒おいてルーレット → 名前とゲージ → えらぶ、の順に進める。
+      const appear = (node, name, step) => { node.classList.remove("is-waiting"); play(audio, name, step); };
+      void (async () => {
+        try { void audio().resume?.(); } catch (_) { /* 音なしで進む */ }
+        await wait(400);
+        if (gift.all) { fanfare(); if (!calmMotion()) rain(stage); await wait(1400); }
+        for (const [step, badge] of [...badges.children].entries()) { appear(badge, "pico", step); await wait(200); }
+        await wait(400);
+        for (const [step, amount] of [...amounts.children].entries()) { appear(amount, "kira", step); await wait(700); }
+        await wait(600);
+        if (pool.length > 1 && !calmMotion()) await roulette(buttons, pool.slice(), audio);
+        else for (const [place, button] of buttons.entries()) { button.classList.replace("is-secret", "is-stopped"); play(audio, "stop", place); await wait(500); }
+        await wait(450);
+        buttons.forEach((button) => button.classList.add("is-open")); play(audio, "pico", 4);
+        await wait(400);
+        buttons.forEach((button) => { button.disabled = false; });
+        ask(buttons.length > 1 ? "1だい えらんでね！" : "タッチしてね！"); startClock();
+      })().catch((error) => { // 途中で止まっても、えらぶところまでは必ず進める
+        console.error("Home quest gift opening stopped", error);
+        stage.querySelectorAll(".is-waiting").forEach((node) => node.classList.remove("is-waiting")); stage.querySelectorAll(".home-quest-gift-reel").forEach((node) => node.remove());
+        buttons.forEach((button) => { button.classList.remove("is-secret", "is-spinning"); button.classList.add("is-open"); button.disabled = false; });
+        ask("1だい えらんでね！"); startClock();
+      });
     });
   }
   async function movie(stage, { audio, ...options }) {
     const canvas = element("canvas", "home-quest-gift-movie"), wide = Math.min(W, Math.round(stage.getBoundingClientRect().width * (window.devicePixelRatio || 1)));
     canvas.width = wide; canvas.height = Math.round(wide * H / W);
-    const draw = scene(canvas.getContext("2d"), { ...options, calm: matchMedia("(prefers-reduced-motion:reduce)").matches });
+    const draw = scene(canvas.getContext("2d"), { ...options, calm: calmMotion() });
     draw(0);
-    stage.append(canvas);
+    stage.append(canvas); stage.querySelector(".home-quest-gift-paper")?.remove();
     try { const context = audio(); await Promise.race([context.resume(), new Promise((done) => setTimeout(done, 300))]); if (context.state === "running") sound(context, context.mqOutput || context.destination, context.currentTime + .05, options.items.length); }
     catch (error) { console.warn("Home quest gift sound unavailable", error); }
     const start = performance.now() + 50;
@@ -333,5 +434,7 @@
     });
   }
 
-  window.MQHomeQuestGift = { LENGTH, scene, sound, open };
+  const shownSeconds = (left) => { const seconds = Math.ceil(left); return seconds <= 10 ? seconds : Math.ceil(seconds / 10) * 10; };
+  const api = { LENGTH, CHOICE_SECONDS: 30, scene, sound, open };
+  window.MQHomeQuestGift = api;
 })();

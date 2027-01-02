@@ -4235,15 +4235,18 @@
 
   // MQ-71: yesterday's home quests are given on the first START of the day, before mode select.
   let homeQuestGiftOpen = false;
+  // The three vehicles to choose from, and the pictures that spin before they stop.
   function homeQuestGiftVehicles(seed) {
     let met = activeVehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
     if (!met.length) met = [collectionDisplayOrder[0]]; // No vehicle yet: the first one (the police car) comes to meet the child.
     const growing = met.filter((index) => !isBeastEnergyFull(vehicleProgress(index)));
-    return window.MQHomeQuest.shuffled(growing.length ? growing : met, seed).slice(0, 3).map((index) => {
+    const pool = window.MQHomeQuest.shuffled(growing.length ? growing : met, seed);
+    const artOf = (index) => { const progress = vehicleProgress(index); return isFused(progress) ? beastPath(index) : resultArtworkPath(index, progress.stage, progress.masterMedal); };
+    return { reel:pool.map(artOf), vehicles:pool.slice(0, 3).map((index) => {
       const progress = vehicleProgress(index);
-      return { index, name:vehicles[index].nameJa, art:isFused(progress) ? beastPath(index) : resultArtworkPath(index, progress.stage, progress.masterMedal), logo:vehicleLogoTitlePath(index), town:playBackgroundPath(index),
+      return { index, name:vehicles[index].nameJa, art:artOf(index), logo:vehicleLogoTitlePath(index), town:playBackgroundPath(index),
         ...(progress.friendly ? { energy:activeEnergy(progress), required:requiredEnergyForProgress(progress), capsule:energyCapsuleHeight(requiredEnergyForProgress(progress)) } : { hearts:progress.friendship }) };
-    });
+    }) };
   }
   // Saves the energy and the "given" mark together. Returns null when nothing was saved.
   function takeHomeQuestGift(gift, vehicleIndex) {
@@ -4273,8 +4276,9 @@
     let taken = null;
     // The top screen's music goes on as it is.
     try {
-      const choices = homeQuestGiftVehicles(qaProgressModeEnabled() ? String(Date.now()) : today + "|" + profileId);
-      homeQuestGiftView = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, audio:audioContext, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
+      void preloadFanfareSounds();
+      const { vehicles:choices, reel } = homeQuestGiftVehicles(qaProgressModeEnabled() ? String(Date.now()) : today + "|" + profileId);
+      homeQuestGiftView = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, reel, audio:audioContext, fanfare:() => { if (audioContext().state === "running") playFanfareSound(); }, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
         choose:(index) => { if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
     } catch (error) { console.error("Home quest gift could not be shown", error); }
     finally { homeQuestGiftOpen = false; }

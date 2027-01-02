@@ -115,22 +115,34 @@
 .home-quest-gift:focus { outline:none; }
 .home-quest-gift-stage { position:absolute; left:50%; top:50%; width:1400px; height:1050px; display:flex; flex-direction:column; align-items:center; overflow:hidden; color:#fff; background:radial-gradient(circle at 50% 112%,#ff9a4a 0,#a8448a 26%,#34217c 52%,#0b0a38 82%); }
 .home-quest-gift-stage h2 { margin:44px 0 0; font-size:50px; font-weight:900; line-height:1.2; color:#ffe9a8; text-shadow:0 4px 0 rgba(20,4,60,.7); }
+.home-quest-gift-stage > * { position:relative; }
+.home-quest-gift-stage .home-quest-gift-paper { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .home-quest-gift-stage p { margin:0; font-weight:900; }
+.home-quest-gift-stage .is-waiting { visibility:hidden; animation:none!important; }
 .home-quest-gift-count { font-size:58px; line-height:1.25; text-shadow:0 5px 0 rgba(20,4,60,.7); }
 .home-quest-gift-count b { font-size:88px; color:#ffe23b; margin-right:6px; }
 .home-quest-gift-badges { display:flex; align-items:center; gap:14px; margin:14px 0 16px; }
 .home-quest-gift-badges span { display:grid; place-items:center; width:80px; height:80px; border:4px solid #fff; border-radius:50%; background:#fff8e2; box-shadow:0 0 26px #ffd86a; font-size:44px; line-height:1; }
 .home-quest-gift-badges b { font-size:36px; }
-.home-quest-gift-amount { padding:6px 44px; border-radius:999px; background:rgba(8,4,46,.72); font-size:40px; line-height:1.3; }
+.home-quest-gift-badges > * { animation:home-quest-gift-pop .3s; }
+.home-quest-gift-amount { position:relative; display:flex; align-items:center; gap:16px; height:88px; padding:0 44px; border-radius:999px; background:rgba(8,4,46,.72); font-size:40px; line-height:1; animation:home-quest-gift-pop .4s,home-quest-gift-shine .9s; }
 .home-quest-gift-amounts { display:flex; gap:20px; }
-.home-quest-gift-amount b { font-size:60px; color:#7fe9ff; }
-.home-quest-gift-amount.is-bonus { background:#0a6fd8; animation:home-quest-gift-pop .4s; }
-.home-quest-gift-amount.is-waiting { visibility:hidden; animation:none; }
-.home-quest-gift-cars { display:flex; justify-content:center; gap:34px; margin-top:30px; }
-.home-quest-gift-car { position:relative; box-sizing:border-box; width:410px; height:444px; padding:0; border:6px solid #fff; border-radius:40px; color:#12356b; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 30px rgba(8,4,40,.35); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; animation:home-quest-gift-pop .4s; -webkit-tap-highlight-color:transparent; }
+.home-quest-gift-amount b { font-size:60px; line-height:1; color:#7fe9ff; }
+@keyframes home-quest-gift-shine { 0% { box-shadow:0 0 0 0 #fff; filter:brightness(1.9); } 35% { box-shadow:0 0 60px 18px #bff4ff; } 100% { box-shadow:0 0 0 0 #bff4ff00; filter:none; } }
+.home-quest-gift-amount.is-bonus { background:#0a6fd8; }
+.home-quest-gift-cars { display:flex; justify-content:center; gap:34px; margin-top:26px; }
+.home-quest-gift-car { position:relative; box-sizing:border-box; width:410px; height:444px; padding:0; border:6px solid #fff; border-radius:40px; color:#12356b; background:linear-gradient(180deg,#fff,#dff0ff); box-shadow:0 12px 0 #12093f,0 0 30px rgba(8,4,40,.35); font-family:inherit; cursor:pointer; transition:transform .2s,opacity .3s; -webkit-tap-highlight-color:transparent; }
 .home-quest-gift-car:focus-visible { outline:6px solid #fff; outline-offset:4px; }
 .home-quest-gift-car:active { transform:scale(.97); }
-.home-quest-gift-car img { position:absolute; right:10px; top:34px; width:282px; height:300px; object-fit:contain; pointer-events:none; }
+.home-quest-gift-car img { position:absolute; right:10px; top:34px; width:282px; height:300px; object-fit:contain; pointer-events:none; transition:transform .3s; }
+.home-quest-gift-reel { position:absolute; right:58px; top:72px; width:282px; height:300px; pointer-events:none; }
+/* 止まるまでは絵だけを真ん中に。そろってから、絵が右へよけて、ゲージと名前が出る */
+.home-quest-gift-car:not(.is-open) img { transform:translate(-48px,38px); }
+.home-quest-gift-car:not(.is-open) :is(.home-quest-gift-gauge,strong), .home-quest-gift-car.is-spinning img { visibility:hidden; }
+.home-quest-gift-car.is-open :is(.home-quest-gift-gauge,strong) { animation:home-quest-gift-pop .35s; }
+.home-quest-gift-car.is-spinning { border-color:#ffe23b; }
+.home-quest-gift-car.is-stopped { animation:home-quest-gift-stop .35s; }
+@keyframes home-quest-gift-stop { 0% { transform:scale(1); box-shadow:0 12px 0 #12093f,0 0 0 0 #fff; } 30% { transform:scale(1.07); box-shadow:0 12px 0 #12093f,0 0 60px 20px #fff; } 100% { transform:scale(1); box-shadow:0 12px 0 #12093f,0 0 30px rgba(8,4,40,.35); } }
 .home-quest-gift-car strong { position:absolute; inset:auto 8px 18px; font-size:36px; font-weight:900; line-height:1.25; text-align:center; white-space:nowrap; }
 .home-quest-gift-gauge { position:absolute; left:16px; top:18px; width:84px; height:346px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .home-quest-gift-gauge .energy-capsule { display:block; width:54px; border-color:#fff; box-shadow:inset 4px 0 8px rgba(255,255,255,.42),inset -5px 0 8px rgba(12,91,165,.28),0 0 0 2px #9cc8e6; }
@@ -142,10 +154,14 @@
 .home-quest-gift-car.is-secret > * { visibility:hidden; }
 .home-quest-gift-car.is-secret .home-quest-gift-secret { visibility:visible; position:absolute; inset:0; display:grid; place-items:center; color:#a8f4ff; font-size:220px; font-weight:900; line-height:1; }
 @keyframes home-quest-gift-pop { 0% { transform:scale(.55); } 55% { transform:scale(1.1); } 100% { transform:scale(1); } }
-@media (prefers-reduced-motion:reduce) { .home-quest-gift-car, .home-quest-gift-amount.is-bonus { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .home-quest-gift-car, .home-quest-gift-car *, .home-quest-gift-amount, .home-quest-gift-badges > *, .home-quest-gift-message.is-asking { animation:none!important; } }
 .home-quest-gift.is-chosen .home-quest-gift-car { opacity:.25; }
 .home-quest-gift .home-quest-gift-car.is-chosen { opacity:1; transform:scale(1.08); }
 .home-quest-gift-message { margin-top:36px!important; font-size:42px; text-shadow:0 4px 0 rgba(20,4,60,.7); }
+.home-quest-gift-message.is-asking { margin-top:22px!important; font-size:72px; line-height:1.2; color:#ffe23b; text-shadow:0 5px 0 #6a1b00,0 0 26px #ff8a00; animation:home-quest-gift-blink 1.1s infinite; }
+@keyframes home-quest-gift-blink { 0%,55% { opacity:1; } 75%,85% { opacity:.15; } 100% { opacity:1; } }
+.home-quest-gift-stage > .collection-time-panel { position:absolute; display:flex; align-items:center; justify-content:center; right:28px; bottom:10px; width:180px; min-width:180px; height:52px; padding:4px 10px; border-radius:14px; font-size:25px; font-variant-numeric:tabular-nums; } /* コレクション画面の残り時間と同じ形 */
+.home-quest-gift-stage > .collection-time-panel[hidden] { display:none; }
 .home-quest-gift-message.is-error { color:#ffd0d0; }
 .home-quest-gift-movie { position:absolute; inset:0; width:100%; height:100%; animation:home-quest-gift-in .25s; }
 @keyframes home-quest-gift-in { from { opacity:0; } }

@@ -191,7 +191,7 @@
         const choosable = ["open", "reported"].includes(item.status);
         const box = h("input", { type: "checkbox", checked: choosable && parent.picked.has(item.key), disabled: !choosable, on: { change() { if (box.checked) parent.picked.add(item.key); else parent.picked.delete(item.key); go({}); } } });
         const { reportedAt, clearedAt, by } = item.record ?? {};
-        const notes = [reportedAt ? `${timeLabel(reportedAt)} に報告` : "", item.status === "cleared" && by === "parent" ? `${dayOf(clearedAt) === item.day ? "" : dayLabel(dayOf(clearedAt)) + " "}${timeLabel(clearedAt)} に、おうちの人がクリア（達成）にしました` : ""].filter(Boolean);
+        const notes = [Number.isFinite(reportedAt) ? `${timeLabel(reportedAt)} に報告` : "", item.status === "cleared" && by === "parent" ? `${!Number.isFinite(clearedAt) ? "" : `${dayOf(clearedAt) === item.day ? "" : dayLabel(dayOf(clearedAt)) + " "}${timeLabel(clearedAt)} に、`}おうちの人がクリア（達成）にしました` : ""].filter(Boolean);
         return h("div", { className: `home-quest-check-row is-${item.status}` },
           h("label", {}, box, h("span", { className: "home-quest-icon", textContent: item.icon, "aria-hidden": "true" }), h("span", { className: "home-quest-text" }, h("b", { textContent: item.title }), notes.map((note) => h("small", { textContent: note })))),
           item.status === "excluded" ? h("button", { className: "home-quest-small", textContent: "対象外を取り消す", on: { click: () => act("include", [item]) } }) : h("span", { className: "home-quest-chip", textContent: parentWords[item.status] }));
