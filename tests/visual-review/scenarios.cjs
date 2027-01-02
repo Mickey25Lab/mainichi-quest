@@ -2234,7 +2234,7 @@ waits, ready, kept,
       return !oneLine||count>2&&left(count-1)-left(1)>(count-2)*size*1.05
         ||lines.some(r=>r.left<box.left||r.right>box.right||r.bottom>box.bottom);
     }).map(card=>card.querySelector(".mq-card-name").textContent));
-    if(broken.length&&await page.evaluate(()=>getComputedStyle(document.querySelector(".mq-vote-card ruby")).rubyAlign==="center"))throw Error("vehicle names: "+broken.join(", "));
+    if(broken.length)throw Error("vehicle names: "+broken.join(", "));
     await snap("selected");
     await dialog.locator(".mq-vote-skip").click();
     const confirm=page.locator(".mq-request-quit-confirm");

@@ -6624,9 +6624,15 @@ html.mq-viewport-landscape-pinned body {
 .guide-art svg{overflow:visible;fill:none}
 .guide-art .guide-hand{width:9em;fill:#fff;stroke:#12294d;stroke-width:5;stroke-linejoin:round}
 .guide-ring{box-sizing:border-box;width:5.4em;height:5.4em;border:.6em solid #ff7a1a;border-radius:50%}
-.is-tap .guide-main{width:17em;left:6.2em;top:.8em}
-.is-tap .guide-ring{left:18em;top:7.5em}
-.is-tap .guide-hand{left:17.8em;top:9.2em}
+/* The explanation panel rises out of the touched vehicle, in the colours of the real one. */
+.is-tap .guide-panel{width:21.4em;left:4.3em;top:-.5em}
+.guide-panel rect{fill:#0f2f5c;stroke:#41bfff;stroke-width:5}
+.guide-panel .guide-beam{fill:#41bfff;opacity:.55}
+.guide-panel-rule{stroke:#41bfff;stroke-width:3}
+.guide-panel-text{stroke:#fff;stroke-width:7;stroke-linecap:round}
+.is-tap .guide-main{width:14em;left:7em;top:5em}
+.is-tap .guide-ring{width:4.8em;height:4.8em;left:16.4em;top:10.2em}
+.is-tap .guide-hand{width:7em;left:16.6em;top:11.4em}
 .is-double .guide-main{width:12.8em;left:.6em;top:4.2em}
 .is-double .guide-after{width:13.6em;left:16.4em;top:1.2em}
 .guide-chevron{width:4em;left:13.2em;top:6.6em;stroke:#1f8fe8;stroke-width:8}
