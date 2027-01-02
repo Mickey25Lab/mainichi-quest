@@ -15,18 +15,18 @@ function setup(medalIndexes = [], streak = 0, history = [], { stage = 1 } = {}) 
   const medalSet = new Set(medalIndexes), random = { next: Math.random };
   const math = Object.create(Math);
   math.random = () => random.next();
-  const app = runApp({ take:["rarityConfig", "vehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"], page:false, globals:() => ({
+  const app = runApp({ take:["rarityConfig", "vehicles", "isRestingVehicle", "activeVehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"], page:false, globals:() => ({
     Math: math, state,
     vehicleProgress: (index) => ({ masterMedal: medalSet.has(index), stage }),
     preloadVehicleVisuals() {}, currentStageForVehicle: () => stage, saveRecentVehicles() {}
   }) });
   assert.deepEqual(app.autoNames, [], "nothing of the draw is left out");
-  return { state, random, ...Object.fromEntries(["vehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"].map((name) => [name, app.get(name)])) };
+  return { state, random, ...Object.fromEntries(["vehicles", "activeVehicles", "vehicleDrawWeight", "candidatesForDraw", "chooseNextVehicle"].map((name) => [name, app.get(name)])) };
 }
 
-test("rarity weights and stable 20-vehicle population match approved design", () => {
+test("rarity weights and the 20 vehicles on show match approved design", () => {
   const ctx = setup();
-  assert.equal(ctx.vehicles.length, 20);
+  assert.equal(ctx.activeVehicles.length, 20);
   const expected = {
     normal: [100, 50, 10],
     special: [30, 100, 5],
@@ -34,7 +34,7 @@ test("rarity weights and stable 20-vehicle population match approved design", ()
     "super-rare": [1, 10, 2]
   };
   for (const [rarity, [underFive, fivePlus, count]] of Object.entries(expected)) {
-    const vehicles = Array.from(ctx.vehicles).filter(v => v.rarity === rarity);
+    const vehicles = Array.from(ctx.activeVehicles).filter(v => v.rarity === rarity);
     assert.equal(vehicles.length, count, rarity + " count");
     for (const vehicle of vehicles) {
       assert.equal(ctx.vehicleDrawWeight(vehicle, 0), underFive, rarity + " under five");
@@ -71,8 +71,10 @@ test("only the last 3 selected vehicles are excluded; never backfill excluded ve
 
 test("weighted draw can select super-rare in both bands, with a smaller share below 5", () => {
   const ctx = setup([], 5);
-  // Deterministic random at final ticket: last eligible is airplane.
-  ctx.random.next = () => 0.999999;
+  // The excavator owns the last 100/1110 of tickets at 5, and the airplane the 10 just before the
+  // bike, the taxi (50 each) and the excavator. Below 5 the airplane has one ticket of 1167.
+  const airplane = (streak) => streak >= 5 ? 1 - (200 + 5) / 1110 : 1 - (230 + .5) / 1167;
+  ctx.random.next = () => airplane(5);
   ctx.chooseNextVehicle();
   assert.equal(ctx.state.currentStage, 1);
   assert.equal(ctx.state.currentVehicleIndex, 19);
@@ -83,10 +85,12 @@ test("weighted draw can select super-rare in both bands, with a smaller share be
     ctx.chooseNextVehicle();
     return ctx.state.currentVehicleIndex;
   };
-  assert.equal(drawAt(4, 0.999999), 19);
-  // Airplane owns the last 10/1110 of tickets at 5, but only 1/1167 at 4.
-  assert.equal(drawAt(5, 0.9985), 19);
-  assert.equal(drawAt(4, 0.9985), 18);
+  assert.equal(drawAt(4, airplane(4)), 19);
+  assert.equal(drawAt(5, airplane(5)), 19);
+  // Nine tickets earlier it is still the airplane at 5 or more in a row, but not below 5.
+  assert.equal(drawAt(5, airplane(5) - 4 / 1110), 19);
+  assert.equal(drawAt(4, airplane(4) - 4 / 1167), 18);
+  assert.equal(drawAt(5, .999999), 22);
 });
 
 test("stage-five special-case no longer exists", () => {
@@ -100,4 +104,20 @@ test("stage-five special-case no longer exists", () => {
   assert.deepEqual(draws(5), draws(1));
   const weights = (stage) => { const ctx = setup([2, 17], 0, [], { stage }); return Array.from(ctx.vehicles, (vehicle) => ctx.vehicleDrawWeight(vehicle)); };
   assert.deepEqual(weights(5), weights(1));
+});
+
+test("MQ-62 a resting vehicle is never drawn, whatever the streak, the medals or the history", () => {
+  const resting = [11, 12, 14];
+  for (const streak of [0, 5]) for (const medals of [[], resting, Array.from({ length:23 }, (_, index) => index).filter((index) => !resting.includes(index))]) {
+    const drawn = new Set();
+    for (let step = 0; step < 2400; step += 1) {
+      const ctx = drawn.ctx ||= setup(medals, streak);
+      ctx.state.recentVehicleHistory = step % 2 ? resting.slice() : [];
+      ctx.random.next = () => (step + .5) / 2400;
+      ctx.chooseNextVehicle();
+      drawn.add(ctx.state.currentVehicleIndex);
+    }
+    assert.deepEqual([...drawn].filter((index) => resting.includes(index)), []);
+    assert.ok([20, 21, 22].every((index) => drawn.has(index)), "the new ones are drawn");
+  }
 });

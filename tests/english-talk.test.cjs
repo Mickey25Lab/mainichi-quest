@@ -445,7 +445,7 @@ test("the mode is off for existing children, never writes save data, and leads t
 test("the friends that cheer at the end are the child's own vehicles and buddies, and choosing them changes nothing", () => {
   const friendsOf = (progress) => {
     const child = Object.freeze({ rewardProgress:Object.freeze(progress.map(entry => Object.freeze(entry))) }); // a write to the child's record would throw
-    const app = runApp({ take:["englishTalkFriends", "vehicles", "rarityConfig", "vehicleArtworkPath", "vehicleProgress", "emptyVehicleProgress"], page:false, globals:() => ({ state:child, windowProperties:loadVehicleScripts() }) });
+    const app = runApp({ take:["englishTalkFriends", "vehicles", "collectionDisplayOrder", "isRestingVehicle", "activeVehicles", "rarityConfig", "vehicleArtworkPath", "vehicleProgress", "emptyVehicleProgress"], page:false, globals:() => ({ state:child, windowProperties:loadVehicleScripts() }) });
     assert.deepEqual(app.autoNames, []);
     return plain(app.get("englishTalkFriends")());
   };

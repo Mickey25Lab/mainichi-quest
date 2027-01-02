@@ -12,7 +12,7 @@ const { createPlayerDelete } = require("../dist/scripts/player-delete.js");
 // before. No window is told anything: a sleeping iPad tab gets no event either.
 // With real browser windows and events: tests/two-windows-browser.cjs.
 
-const garage = (changes = {}) => Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, changes[index] || friendVehicle(3)]));
+const garage = (changes = {}) => Object.fromEntries(Array.from({ length:23 }, (_, index) => [index, changes[index] || friendVehicle(3)]));
 const garageList = (changes) => Object.values(garage(changes));
 const eggVehicle = (energy) => ({ ...medalVehicle(energy), egg:true });
 const entries = ["beginDailyMissionAttempt", "openQuitConfirmation", "confirmQuitToModeSelect", "unsavedRound", "savedProgress", "openPhonicsRewardSelection", "applyPhonicsRewardGrowth",

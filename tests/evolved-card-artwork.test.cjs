@@ -10,7 +10,7 @@ const look = (card) => ({
   pictures:[...card.querySelectorAll(".vehicle-area img")].map((image) => [image.getAttribute("src"), image.className.trim()])
 });
 const forms = [metVehicle(4), friendVehicle(2), friendVehicle(3), friendVehicle(4), friendVehicle(5), medalVehicle(), beastVehicle()];
-const vehicle = 12;
+const vehicle = 21;
 
 for (const [step, before] of forms.slice(0, -1).entries()) {
   test(`MQ-188: form ${step + 1} to ${step + 2} is drawn like a fresh card, after a bonus and after a capsule`, async () => {

@@ -124,7 +124,7 @@ test("real ten-answer division round credits earned pink energy only at result s
   // Pre-unlock friendly stage for all vehicles to isolate time eligibility.
   await page.evaluate(()=>{
     const store=window.MQProfileStorage.createProfileStorage(localStorage);
-    store.setRewardProgress(Array.from({length:20},()=>({
+    store.setRewardProgress(Array.from({length:23},()=>({
       discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false
     })));
   });
@@ -322,7 +322,7 @@ test("a correct answer starts the shared robot flash on the egg after progress r
   await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
   await page.evaluate(() => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    store.setRewardProgress(Array.from({length:20}, () => ({
+    store.setRewardProgress(Array.from({length:23}, () => ({
       discovered:true, friendship:5, friendly:true, stage:5, energy:5, masterMedal:true, egg:true
     })));
   });
@@ -368,7 +368,7 @@ test("daily bonus without QA: automatic egg pickup after 5s continues to quest c
     const date = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
     const modes = [...document.querySelectorAll(".mode-select-choice[data-mode]")];
     store.setDailyMission({date, completedCounts:Object.fromEntries(modes.map(el=>[el.dataset.mode,10])),questRewardLevel:1});
-    store.setRewardProgress(Array.from({length:20},(_,i)=>({
+    store.setRewardProgress(Array.from({length:23},(_,i)=>({
       discovered:true, friendship:5, friendly:true, stage:5, energy:i===0?500:10, masterMedal:true
     })));
     store.creditTimeEnergy(8,"egg-automatic-test");
@@ -467,7 +467,7 @@ test("MQ-86 one tap starts the next quest without waiting and repeated taps star
   await page.locator("#profile-setup-form button[type=submit]").click();
   await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
   await page.evaluate(()=>window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
-    Array.from({length:20},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
+    Array.from({length:23},()=>({discovered:true,friendship:5,friendly:true,stage:2,energy:0,masterMedal:false}))));
   await page.reload();
   await page.evaluate(()=>{
     window.exits=0;
@@ -527,7 +527,7 @@ test("a new round never shows the previous round's elapsed time", {timeout:90000
   await page.locator("#profile-setup-overlay").waitFor({state:"hidden"});
   // Discovered vehicles play an entrance before the timer starts.
   await page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).setRewardProgress(
-    Array.from({length:20}, () => ({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
+    Array.from({length:23}, () => ({discovered:true,friendship:5,friendly:true,stage:3,energy:0,masterMedal:false}))));
   await page.reload();
   await page.locator("#startup-loader").waitFor({state:"hidden"});
   await page.locator("#start-button").click();

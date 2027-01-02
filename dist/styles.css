@@ -6680,6 +6680,20 @@ html.mq-viewport-landscape-pinned body {
 .capsule-news-chart .is-now :is(span,small){color:#b83c04}
 .capsule-news-panel.is-gift img{display:block;width:20em;height:20em;object-fit:contain;margin:2em auto 1.6em;filter:drop-shadow(0 0 2em #29c8ff)}
 .capsule-news-panel.is-gift p{font-size:4em}
+/* Tall enough for the three lines on the last page; every page keeps the same size. */
+.capsule-news:has(.vehicle-news){height:61em}
+.capsule-news-panel.vehicle-news{display:flex;flex-direction:column;justify-content:center;height:39em;padding:0}
+.vehicle-news>div{display:flex;justify-content:center;gap:1.5em}
+.vehicle-news figure{width:21.5em;margin:0}
+.vehicle-news.is-4 figure{width:19em}
+.vehicle-news.is-4 img{height:16.2em}
+.vehicle-news img{display:block;width:100%;height:18.1em;object-fit:cover;object-position:50% 100%}
+.vehicle-news:has(em) img{height:14.9em}
+.vehicle-news figcaption{margin-bottom:.2em;font-size:2.7em;font-weight:900;line-height:1.5;white-space:nowrap}
+.vehicle-news.is-4 figcaption{font-size:2.3em}
+.vehicle-news p{margin-top:.3em}
+/* The last lines are the vehicles speaking, not the notice. */
+.vehicle-news em{display:block;margin-top:.15em;color:#d23f00;font-style:normal;font-size:1.08em}
 /* Each part waits for its own time (--at), so the eye can follow one thing at a time. */
 @media(prefers-reduced-motion:no-preference){
   .capsule-news .is-in{animation:capsule-news-in .45s var(--at) cubic-bezier(.2,1.5,.4,1) backwards}

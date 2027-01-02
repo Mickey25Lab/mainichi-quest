@@ -73,9 +73,11 @@ const record = (page, id) => page.evaluate((profileId) => {
   const { updatedAt, collection, progress:{ recentVehicles, ...progress }, ...rest } = profile;
   return JSON.stringify({ ...rest, progress });
 }, id);
+// 上の fill の、1車種195ポイント。車種の数はマスタに合わせる。
+const startPoints = 195 * require("../dist/scripts/vehicle-master.js").vehicles.length;
 const won = async (page, id) => {
   const { progress, pointLedger } = JSON.parse(await record(page, id));
-  return { energy:progress.rewardProgressPhase1.reduce((sum, entry) => sum + entry.energy - 10, 0), points:pointLedger.total - 3900, counts:progress.dailyMission.completedCounts };
+  return { energy:progress.rewardProgressPhase1.reduce((sum, entry) => sum + entry.energy - 10, 0), points:pointLedger.total - startPoints, counts:progress.dailyMission.completedCounts };
 };
 const choose = async (page, mode) => {
   await page.bringToFront();
@@ -244,10 +246,10 @@ test("画面が1つなら、プレイ・ボーナス・コレクション・設�
   await page.locator("#collection-grid .collection-card[data-vehicle='0']").click();
   await page.locator("#phonics-grow-accept").click();
   await page.waitForFunction(() => window.MQProfileStorage.createProfileStorage(localStorage).getQuestBonusClaimDate() !== null, null, { timeout:30000 });
-  const { energy, points } = await page.evaluate(() => {
+  const { energy, points } = await page.evaluate((startPoints) => {
     const store = window.MQProfileStorage.createProfileStorage(localStorage);
-    return { energy:store.getRewardProgress().reduce((sum, entry) => sum + entry.energy - 10, 0), points:store.getPointLedger().total - 3900 };
-  });
+    return { energy:store.getRewardProgress().reduce((sum, entry) => sum + entry.energy - 10, 0), points:store.getPointLedger().total - startPoints };
+  }, startPoints);
   assert.ok(energy >= 70, `2回のプレイ（60）とボーナス（10以上）：${energy}`);
   assert.equal(points, energy);
   await page.locator("#collection-exit").waitFor({ timeout:60000 });

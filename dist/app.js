@@ -240,7 +240,7 @@
   function collectionCategoryBackgroundsInUse(category) {
     const path = collectionCategoryBackgroundPaths[category];
     if (!Array.isArray(path)) return [path];
-    const owned = vehicles.filter((_, index) => collectionSceneQualifies(index, category)).length;
+    const owned = collectionDisplayOrder.filter((index) => collectionSceneQualifies(index, category)).length;
     return path.slice(0, Math.ceil(owned / collectionCategoryPageSize(category)));
   }
   const vehicleCollectionRows = Object.freeze([
@@ -263,13 +263,18 @@
     Object.freeze({ localIds:[1,2,3], size:315, contactY:822, anchorY:.938, shadowWidth:190, centers:[288,700,1112] })
   ]);
   // Beasts that break the shared stance everywhere they are shown: the racing bike, helicopter
-  // and jet fly above the ground, and the giraffe is drawn larger so that it towers.
+  // and jet fly above the ground, the orca swims just above it, and the giraffe is drawn larger so that it towers.
+  // The crocodile is a little smaller in the list, so that its tail does not cover the beast behind.
   // rise is a fraction of the artwork size; zoom multiplies the shared size, feet in place.
   const beastPoses = Object.freeze({
     7:Object.freeze({ rise:0, listZoom:1.2, detailZoom:1.17 }),
     16:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
     18:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
-    19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 })
+    19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
+    20:Object.freeze({ rise:.06, listZoom:1, detailZoom:1 }),
+    // The kangaroo stands on two feet with a long tail behind: "shift" (right) and "back" (up, with its shadow) put the feet on the pedestal's middle.
+    21:Object.freeze({ rise:0, shift:.16, back:.065, listZoom:1, detailZoom:1 }),
+    22:Object.freeze({ rise:0, listZoom:.9, detailZoom:1 })
   });
   const beastCollectionSlots = Object.freeze([
     Object.freeze({ x:357, contactY:838, size:480, anchorY:.938, shadowWidth:400, shadowHeight:70, shadowOffsetY:-26, shadowVariant:"front" }),
@@ -312,6 +317,12 @@
   // Keep stable vehicle IDs for saved progress.  The garage uses this explicit
   // display order instead of reordering the persistent vehicles array.
   const collectionDisplayOrder = window.MQVehicleMaster.displayOrder;
+  // MQ-62: resting vehicles keep their place in `vehicles` and everything a child has raised,
+  // but are never drawn, listed or chosen. Use `vehicles` for saved data and lookups by ID,
+  // and activeVehicles (or collectionDisplayOrder) for anything a child sees.
+  const isRestingVehicle = (index) => Boolean(window.MQVehicleMaster.vehicles[index]?.resting);
+  const activeVehicles = vehicles.filter(({ index }) => !isRestingVehicle(index));
+  const randomActiveVehicleIndex = () => collectionDisplayOrder[Math.floor(Math.random() * collectionDisplayOrder.length)];
   const rewardBackplates = [null, "reward_stage01_vehicle.webp", "reward_stage02_robot.webp", "reward_stage03_super_robot.webp", "reward_stage04_special_equipment.webp"];
   const rewardArtwork = [null, "assets/collection/01_vehicle", "assets/collection/02_robot", "assets/collection/03_super_robot", "assets/collection/05_equipment"];
   const rewardArtworkSuffix = [null, "vehicle", "robot", "super_robot", "equipment"];
@@ -342,8 +353,11 @@
       beast: Object.freeze({ scale:1.77 * equippedSuperRobotEyeScale, x:"2.3%", y:"8%" })
     })
   });
-  // MQ-14: the mail van's cannon reaches past the right edge, so only it stands further left.
-  const equippedSuperRobotDetailX = (vehicleIndex) => vehicleIndex === 4 ? "-4%" : superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
+  // MQ-14: the mail van's cannon reaches past the right edge, so it stands further left.
+  // MQ-62: so do the taxi, whose hand reaches out, and the excavator with its wide jaws.
+  const equippedSuperRobotDetailX = (vehicleIndex) => ({ 4:"-4%", 21:"-4%", 22:"1%" })[vehicleIndex] || superRobotDisplaySettings.collectionDetail.superRobotEquipped.x;
+  // The excavator is as wide as the picture, so it is also a little smaller, clear of the small robot beside it.
+  const equippedSuperRobotDetailScale = (vehicleIndex) => superRobotDisplaySettings.collectionDetail.superRobotEquipped.scale * (vehicleIndex === 22 ? .92 : 1);
   const listedTwoDigitQuotientProblems = [
     [20, 2], [22, 2], [24, 2], [26, 2], [28, 2], [40, 2], [42, 2], [44, 2], [46, 2], [48, 2],
     [60, 2], [62, 2], [64, 2], [66, 2], [68, 2], [80, 2], [82, 2], [84, 2], [86, 2], [88, 2],
@@ -701,7 +715,8 @@
     const stage = $("collection-stage");
     const target = [...$("collection-grid").querySelectorAll(".collection-card")]
       .find(card => Number(card.dataset.vehicle) === vehicleIndex);
-    if (!target) return;
+    // A bonus locked to a vehicle that has since gone to rest has no card; it is still given.
+    if (!target) { if (isRestingVehicle(vehicleIndex)) commit(); return; }
     state.phonicsScanInProgress = true;
     lockRewardCards();
     $("phonics-grow-confirm").hidden = true;
@@ -932,6 +947,16 @@
       if (!menu.hidden) playLevelUpSample(Number(levelPicker.value));
     });
     menu.append(levelPicker, levelUp);
+    const vehicleNews = document.createElement("button");
+    vehicleNews.type = "button";
+    vehicleNews.textContent = "QA：あたらしい のりものの お知らせ";
+    vehicleNews.addEventListener("click", () => {
+      if (menu.hidden) return;
+      closeAdminPanel();
+      openModeSelect();
+      const wait = window.setInterval(() => { if (activeScreenId() === "mode-select-screen") { window.clearInterval(wait); void showVehicleNews({ sample:true }); } }, 200);
+    });
+    menu.append(vehicleNews);
     const exportVotes = document.createElement("button");
     exportVotes.type = "button";
     exportVotes.textContent = "運営用：この端末の投票データをJSON出力";
@@ -1752,7 +1777,7 @@
     clearPhonicsIntroTimer();
     $("phonics-intro-kicker").textContent = activePhonicsYoutubeLesson.title.replace(/（.*$/, "");
     renderPhonicsIntroLetters();
-    const phonicsBackgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const phonicsBackgroundPath = playBackgroundPath(randomActiveVehicleIndex());
     phonicsYoutube.backgroundPath = phonicsBackgroundPath;
     // Preload and decode the shared stage background before revealing the intro.
     const introBackground = $("phonics-intro-background");
@@ -1894,7 +1919,7 @@
     beginDailyMissionAttempt(modeId);
     beginStudyLog(modeId);
     const requestId = ++visualRequestId;
-    const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const backgroundPath = playBackgroundPath(randomActiveVehicleIndex());
     const artworkReady = window.MQPhonicsLesson.start({
       log:studyLog,
       canSkip:$("app-version").classList.contains("is-preview"),
@@ -1939,7 +1964,7 @@
     if (sample) quitStudyLog();
     else beginStudyLog(modeId);
     const requestId = ++visualRequestId;
-    const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const backgroundPath = playBackgroundPath(randomActiveVehicleIndex());
     const artworkReady = window.MQWordLesson.start({
       log:studyLog,
       part:wordLessonPartOf(modeId),
@@ -1979,7 +2004,7 @@
   // 最後の画面で応援する絵。獲得済みの乗り物とバディから選ぶ。読むだけで、記録は変えない。
   // 1台もないときは、起動画面と同じ3台から選ぶ。
   function englishTalkFriends() {
-    const owned = vehicles.map((_, index) => index).filter((index) => vehicleProgress(index).discovered);
+    const owned = activeVehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
     if (!owned.length) return [0, 1, 2].map(vehicleArtworkPath);
     return [...owned.map(vehicleArtworkPath), ...owned.filter((index) => vehicleProgress(index).hatched).map((index) => window.BuddyHatch.get(index).src)];
   }
@@ -1990,7 +2015,7 @@
     beginDailyMissionAttempt(modeId);
     beginStudyLog(modeId);
     const requestId = ++visualRequestId;
-    const backgroundPath = playBackgroundPath(Math.floor(Math.random() * vehicles.length));
+    const backgroundPath = playBackgroundPath(randomActiveVehicleIndex());
     const artworkReady = window.MQEnglishTalk.start({
       log:studyLog,
       friends:englishTalkFriends(),
@@ -2287,6 +2312,11 @@
     const stem = vehicles[vehicleIndex].stem;
     return `./assets/backgrounds/play/${stem}_background.webp`;
   }
+  // The picture to use where the screen mirrors it: lettering such as TAXI must stay readable.
+  function flippedArtworkPath(path, vehicleIndex) {
+    const { stem, flipStem } = window.MQVehicleMaster.vehicles[vehicleIndex];
+    return path && path.replace(`/${stem}_`, `/${flipStem}_`);
+  }
   function vehicleArtworkPath(vehicleIndex) {
     const stem = vehicles[vehicleIndex].stem;
     return `./assets/collection/01_vehicle/${stem}_vehicle.webp`;
@@ -2332,6 +2362,12 @@
     const stem = vehicles[vehicleIndex].stem;
     return `./assets/collection/06_medal/${stem}_master_medal.webp`;
   }
+  // The play screen mirrors the vehicle and the robot so that they face the question.
+  const isPlayArtFlipped = (stage) => stage <= 3;
+  function playArtworkPath(vehicleIndex, stage) {
+    const path = answerArtworkPath(vehicleIndex, stage);
+    return isPlayArtFlipped(stage) ? flippedArtworkPath(path, vehicleIndex) : path;
+  }
   function answerArtworkPath(vehicleIndex, stage) {
     if (stage === 5 && isFused(vehicleProgress(vehicleIndex))) return beastPath(vehicleIndex);
     if (stage < 2) return null;
@@ -2349,7 +2385,7 @@
   }
   function preloadVehicleVisuals(vehicleIndex, stage) {
     const bubblePath = stage >= 2 ? `./assets/ui/speech_bubble/${answerBubbleFiles[stage]}` : null;
-    const paths = [playBackgroundPath(vehicleIndex), answerArtworkPath(vehicleIndex, stage), bubblePath].filter(Boolean);
+    const paths = [playBackgroundPath(vehicleIndex), playArtworkPath(vehicleIndex, stage), bubblePath].filter(Boolean);
     paths.forEach((path) => preloadDecodedImage(path).catch(() => {}));
   }
   function preloadStage5RewardVisuals(vehicleIndex) {
@@ -2398,7 +2434,7 @@
     superArt.className = "detail-character is-equipped-super-robot";
     const shared = superRobotDisplaySettings.collectionDetail.superRobotEquipped;
     superArt.dataset.displaySeries = "superRobotEquipped";
-    superArt.style.setProperty("--detail-super-scale", String(shared.scale));
+    superArt.style.setProperty("--detail-super-scale", String(equippedSuperRobotDetailScale(vehicleIndex)));
     superArt.style.setProperty("--detail-super-x", equippedSuperRobotDetailX(vehicleIndex));
     superArt.style.setProperty("--detail-super-y", shared.y);
     return scene;
@@ -2407,14 +2443,14 @@
   // batch. A hit only saves a wait: preloadVehicleVisuals and preloadQuestionVisuals still
   // load whatever this has not reached. The limit keeps traffic flat as vehicles are added.
   async function readAheadQuestionBackgrounds() {
-    const paths = shuffle(vehicles.filter((vehicle) => vehicle.rarity === "normal"))
+    const paths = shuffle(activeVehicles.filter((vehicle) => vehicle.rarity === "normal"))
       .map((vehicle) => playBackgroundPath(vehicle.index))
       .filter((path) => !hasPreloadedImage(path))
       .slice(0, backgroundReadAheadLimit);
     for (const path of paths) await preloadImage(path, "low").catch(() => {});
   }
   function preloadRemainingVehicleArtwork() {
-    vehicles.forEach((vehicle) => {
+    activeVehicles.forEach((vehicle) => {
       const path = vehicleArtworkPath(vehicle.index);
       if (!hasPreloadedImage(path)) preloadDecodedImage(path, "low").catch(() => {});
     });
@@ -2422,12 +2458,14 @@
   function preloadCollectionVehicleArtwork() {
     const categoryBackgrounds = Object.keys(collectionCategoryBackgroundPaths).flatMap(collectionCategoryBackgroundsInUse);
     categoryBackgrounds.forEach((path) => preloadDecodedImage(path, "low").catch(() => null));
-    const artwork = vehicles.flatMap((vehicle) => {
+    const artwork = activeVehicles.flatMap((vehicle) => {
       const progress = vehicleProgress(vehicle.index);
       const formStage = progress.masterMedal ? 5 : Math.max(2, Math.min(5, progress.stage));
       const paths = [vehicleArtworkPath(vehicle.index)];
       if (progress.discovered && progress.stage >= 3) paths.push(robotArtworkPath(vehicle.index));
       if (progress.discovered) paths.push(answerArtworkPath(vehicle.index, formStage));
+      // The super-robot list mirrors two of its four places. For most vehicles this is the same picture.
+      if (progress.discovered && progress.stage >= 4) paths.push(flippedArtworkPath((progress.stage >= 5 ? equippedSuperRobotArtworkPath : superRobotArtworkPath)(vehicle.index), vehicle.index));
       if (progress.masterMedal) paths.push(
         resultArtworkPath(vehicle.index, formStage, true),
         masterMedalArtworkPath(vehicle.index),
@@ -2984,7 +3022,7 @@
     const vehicle = vehicles[question.vehicleIndex];
     const progress = vehicleProgress(question.vehicleIndex);
     const backgroundPath = playBackgroundPath(question.vehicleIndex);
-    const path = vehicle && progress.discovered ? answerArtworkPath(question.vehicleIndex, stage) : null;
+    const path = vehicle && progress.discovered ? playArtworkPath(question.vehicleIndex, stage) : null;
     const bubbleSpec = progressSpeechBubbleSpec(question.vehicleIndex);
     const bubblePath = path && !question.isReview && !question.hintUsed && !question.answerRevealed && bubbleSpec?.stage === stage
       ? bubbleSpec.path : null;
@@ -3241,7 +3279,7 @@
       const superRobotSeries = superRobotSeriesForStage(stage);
       const sharedDisplay = superRobotSeries ? superRobotDisplaySettings.answer[superRobotSeries] : null;
       const scale = sharedDisplay?.scale ?? answerArtCanvasScales[stage];
-      const flip = stage <= 3;
+      const flip = isPlayArtFlipped(stage);
       stagedCharacter.alt = `${vehicle.nameJa}の${["", "", "乗り物", "ロボット", "スーパーロボット", "装備付きスーパーロボット"][stage]}`;
       stagedCharacter.style.width = `${logicalCanvasSize * scale}px`;
       if (sharedDisplay) {
@@ -3395,14 +3433,14 @@
     const baseWeight = streak >= 5 ? config.fivePlusWeight : config.weight;
     return baseWeight * (vehicleProgress(vehicle.index).masterMedal ? 0.2 : 1);
   }
-  function candidatesForDraw(streak, recentHistory = state.recentVehicleHistory, pool = vehicles, excludeCurrent = false) {
+  function candidatesForDraw(streak, recentHistory = state.recentVehicleHistory, pool = activeVehicles, excludeCurrent = false) {
     const excluded = new Set([...recentHistory].slice(-3));
     return pool.filter((vehicle) => vehicleDrawWeight(vehicle, streak) > 0
       && !excluded.has(vehicle.index)
       && (!excludeCurrent || vehicle.index !== state.currentVehicleIndex));
   }
   function chooseNextVehicle({ excludeCurrent = false } = {}) {
-    const candidates = candidatesForDraw(state.correctStreak, state.recentVehicleHistory, vehicles, excludeCurrent);
+    const candidates = candidatesForDraw(state.correctStreak, state.recentVehicleHistory, activeVehicles, excludeCurrent);
     const totalWeight = candidates.reduce((sum, vehicle) => sum + vehicleDrawWeight(vehicle), 0);
     if (totalWeight <= 0) throw new Error("No eligible vehicle for draw");
     let ticket = Math.random() * totalWeight;
@@ -4163,7 +4201,7 @@
     if (!windowStaysOpen()) return;
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); showCapsulePowerUp({ screen: "mode-select-screen" }); });
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); void showModeSelectNews(); });
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -6053,9 +6091,12 @@
     }
   }
   // The pictures for AcquisitionMovie, in the order it numbers them.
-  function acquisitionMoviePaths(vehicleIndex) {
-    return [...[playBackgroundPath, vehicleArtworkPath, robotArtworkPath,
-      superRobotArtworkPath, equippedSuperRobotArtworkPath, equipmentArtworkPath,
+  // It mirrors the vehicle always, and the robot and the equipped robot only in the medal scene (k 5).
+  function acquisitionMoviePaths(vehicleIndex, k) {
+    const mirrored = (path) => (index) => flippedArtworkPath(path(index), index);
+    const inMedalScene = (path) => k === 5 ? mirrored(path) : path;
+    return [...[playBackgroundPath, mirrored(vehicleArtworkPath), inMedalScene(robotArtworkPath),
+      superRobotArtworkPath, inMedalScene(equippedSuperRobotArtworkPath), equipmentArtworkPath,
       masterMedalArtworkPath].map(path => path(vehicleIndex)),
       collectionCategoryBackgroundPaths["super-robot"], collectionCategoryBackgroundPaths.equipment,
       collectionCategoryBackgroundPaths.medal, vehicleLogoTitlePath(vehicleIndex),
@@ -6145,7 +6186,7 @@
     }
     if (useMovie) {
       const k = stage === 1 && kind === "discovery" ? 0 : stage;
-      const paths = acquisitionMoviePaths(vehicleIndex);
+      const paths = acquisitionMoviePaths(vehicleIndex, k);
       pauseGameTimer();
       setBackgroundMusicDucked(true);
       $("reward-backplate").hidden = true;
@@ -6406,7 +6447,7 @@
     return ({ 2: "ロボットに進化！", 3: "スーパーロボットに進化！", 4: "スペシャル装備GET!", 5: "マスターメダルGET!" })[item.stage] || "GET!";
   }
   function renderResultSummary() {
-    const progressItems = vehicles.map((vehicle) => {
+    const progressItems = activeVehicles.map((vehicle) => {
       const before = state.resultStartProgress[vehicle.index] || emptyVehicleProgress();
       const after = state.resultProgressBeforeIncubator?.[vehicle.index] || vehicleProgress(vehicle.index);
       const gotReward = state.sessionResultGets.some((item) => item.vehicleIndex === vehicle.index && item.incubatorSlot == null);
@@ -6622,7 +6663,7 @@
     }
   }
   function seedPatrolCarForPhonicsRewardIfNeeded() {
-    if (state.rewardProgress.some((progress) => progress?.discovered)) return;
+    if (activeVehicles.some(({ index }) => state.rewardProgress[index]?.discovered)) return;
     const progress = vehicleProgress(0);
     progress.discovered = true;
     progress.stage = 2;
@@ -6645,7 +6686,7 @@
 
   // Pick from all discovered vehicles, regardless of rarity.
   function randomPhonicsRewardVehicleIndex() {
-    const eligible = vehicles.filter((vehicle) => vehicleProgress(vehicle.index).discovered);
+    const eligible = activeVehicles.filter((vehicle) => vehicleProgress(vehicle.index).discovered);
     return (eligible[Math.floor(Math.random() * eligible.length)] || vehicles[0]).index;
   }
   function scanPause(ms) { return new Promise((resolve) => window.setTimeout(resolve, ms)); }
@@ -7175,7 +7216,10 @@
   let incubatorPending = null;
   function incubatorState() {
     const saved = qaProgressModeEnabled() ? profileStore.getActiveQaState().incubator : profileStore.getIncubator();
-    return window.MQIncubator.normalize(incubatorPending ?? saved);
+    const model = window.MQIncubator.normalize(incubatorPending ?? saved);
+    // A resting vehicle leaves its slot free for another one. Its egg or buddy keeps its energy.
+    model.targets = model.targets.map((target) => target !== null && isRestingVehicle(target) ? null : target);
+    return model;
   }
   function persistIncubatorState(value) {
     if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), incubator:value });
@@ -7485,7 +7529,7 @@
       panel.remove();
     };
     state.rewardProgress.forEach((entry,i)=>{
-      if(!window.MQIncubator.eligible(entry)||model.targets.some((t,j)=>j!==index&&t===i))return;
+      if(isRestingVehicle(i)||!window.MQIncubator.eligible(entry)||model.targets.some((t,j)=>j!==index&&t===i))return;
       const button=document.createElement("button");button.type="button";button.className="incubator-picker-card";
       button.setAttribute("aria-pressed",String(model.targets[index]===i));
       const art=document.createElement("img");art.src=entry.hatched?window.BuddyHatch.get(i).src:eggArtworkPath(i);art.alt="";
@@ -7775,7 +7819,7 @@
       later(() => { toast.hidden = true; card?.classList.remove("is-capsule-charged"); finish(); }, 2000);
       return;
     }
-    if (movie) window.AcquisitionMovie.preload({ k:reward.stage, paths:acquisitionMoviePaths(chosen), index:chosen, context:audioContext, decode:decodeAudio });
+    if (movie) window.AcquisitionMovie.preload({ k:reward.stage, paths:acquisitionMoviePaths(chosen, reward.stage), index:chosen, context:audioContext, decode:decodeAudio });
     playCapsuleChargeSound(false);
     later(() => {
       playCapsuleChargeSound(true);
@@ -8013,7 +8057,7 @@
     return false;
   }
   function collectionCategoryAvailable(category) {
-    return collectionSceneOrderKeys.includes(category) && vehicles.some((_, index) => collectionSceneQualifies(index, category));
+    return collectionSceneOrderKeys.includes(category) && collectionDisplayOrder.some((index) => collectionSceneQualifies(index, category));
   }
   function availableCollectionCategoryKeys() {
     return collectionSceneOrderKeys.filter(collectionCategoryAvailable);
@@ -8064,7 +8108,7 @@
     return { vehicle:[], robot:[], "super-robot":[], equipment:[], medal:[], buddy:[], beast:[] };
   }
   function automaticCollectionSceneOrder(kind) {
-    const qualified = vehicles.map((_, index) => index).filter((index) => collectionSceneQualifies(index, kind));
+    const qualified = activeVehicles.map(({ index }) => index).filter((index) => collectionSceneQualifies(index, kind));
     let saved;
     try { saved = profileStore.getCollectionSceneOrder(); } catch (_) { saved = emptyCollectionSceneOrder(); }
     const current = Array.isArray(saved?.[kind]) ? saved[kind].filter((index, position, values) => Number.isInteger(index) && index >= 0 && index < vehicles.length && values.indexOf(index) === position) : [];
@@ -8091,7 +8135,7 @@
         profileStore.setCollectionSceneOrder(next);
       } catch (_) {}
     }
-    const visible = current.filter((index) => collectionSceneQualifies(index, kind));
+    const visible = current.filter((index) => !isRestingVehicle(index) && collectionSceneQualifies(index, kind));
     if (kind !== "vehicle") {
       // Keep persisted acquisition order intact; sort the rendered scene by the
       // newest relevant event. Equipping a super robot makes it newest again.
@@ -8313,7 +8357,11 @@
         if (qaProgressModeEnabled()) {
           const existing = qaCollectionManualOrders.get(drag.profileId) || {};
           qaCollectionManualOrders.set(drag.profileId, { ...existing, [drag.kind]:{ order:drag.order, sequence } });
-        } else profileStore.setCollectionManualOrder(drag.kind, { order:drag.order, sequence });
+        } else {
+          // Resting vehicles are not on the screen; they keep a place at the end of the saved order.
+          const resting = (profileStore.getCollectionManualOrder()[drag.kind]?.order || []).filter((index) => isRestingVehicle(index));
+          profileStore.setCollectionManualOrder(drag.kind, { order:[...drag.order, ...resting], sequence });
+        }
       } catch (_) { cancelCollectionDrag({ restore:true }); return; }
     }
     cancelCollectionDrag({ restore:!valid });
@@ -8352,7 +8400,7 @@
     const shadow = kind === "medal" ? "" : '<span class="collection-scene-shadow"></span>';
     const artClasses = `collection-scene-art${grayscale ? " is-pre-friendship" : ""}${layout.flip ? " is-flipped" : ""}`;
     const shadowClass = layout.shadowVariant ? ` is-${layout.shadowVariant}` : "";
-    return `<button class="collection-scene-item collection-scene-item-${kind}${shadowClass}${isNew ? " is-new" : ""}" data-vehicle="${vehicleIndex}" aria-label="${vehicle.nameJa}" style="z-index:${rowDepth};--item-x:${layout.x}px;--item-y:${top}px;--item-size:${layout.size}px;--shadow-x:${layout.x}px;--shadow-y:${shadowY}px;--shadow-width:${shadowWidth}px;--shadow-height:${shadowHeight}px">${shadow}<img class="${artClasses}" src="${artworkPath}" alt="" decoding="async">${isNew ? '<span class="collection-scene-new-orb" aria-hidden="true">NEW</span>' : ""}</button>`;
+    return `<button class="collection-scene-item collection-scene-item-${kind}${shadowClass}${isNew ? " is-new" : ""}" data-vehicle="${vehicleIndex}" aria-label="${vehicle.nameJa}" style="z-index:${rowDepth};--item-x:${layout.x}px;--item-y:${top}px;--item-size:${layout.size}px;--shadow-x:${layout.shadowX ?? layout.x}px;--shadow-y:${shadowY}px;--shadow-width:${shadowWidth}px;--shadow-height:${shadowHeight}px">${shadow}<img class="${artClasses}" src="${layout.flip ? flippedArtworkPath(artworkPath, vehicleIndex) : artworkPath}" alt="" decoding="async">${isNew ? '<span class="collection-scene-new-orb" aria-hidden="true">NEW</span>' : ""}</button>`;
   }
   function renderVehicleCollectionScene() {
     return collectionSceneOrder("vehicle").slice(0, vehicleCollectionSlots.length).map((vehicleIndex, position) => {
@@ -8375,7 +8423,9 @@
     const pageItems = order.slice(state.collectionCategoryPage * pageSize, state.collectionCategoryPage * pageSize + pageSize);
     return pageItems.map((vehicleIndex, position) => {
       const slot = slots[position], pose = category === "beast" && beastPoses[vehicleIndex];
-      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
+      // MQ-62: the equipped excavator is the widest picture; in a left place its tyre would leave the screen.
+      if (category === "super-robot" && vehicleIndex === 22 && !slot.flip) return collectionItemMarkup(vehicleIndex, category, { ...slot, x:slot.x + 26 });
+      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, x:slot.x + slot.size * (pose.shift || 0), shadowX:slot.x, contactY:slot.contactY - slot.size * (pose.back || 0) * (slot.shadowVariant === "rear" ? .5 : 1), size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
     }).join("");
   }
   function renderMedalCollectionScene() {
@@ -8781,7 +8831,8 @@
   // The flying beasts sit one name-band height (30px) higher.
   const beastCardPortraits = Object.freeze({
     2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 7:[1.35,.71], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
-    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30]
+    12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30],
+    20:[.9,.85], 21:[1,.62], 22:[.96,.74]
   });
   function cardPortrait(index, progress) {
     const [size, cut, rise = 0] = (isFused(progress) && beastCardPortraits[index]) || [];
@@ -8820,7 +8871,7 @@
   }
   function renderCollectionGrid({ showSessionMarkers = true } = {}) {
     $("collection-grid").classList.add("is-art-loading");
-    $("medal-count").textContent = `${state.collection.filter((stage) => stage === 5).length} / 20`;
+    $("medal-count").textContent = `${collectionDisplayOrder.filter((index) => state.collection[index] === 5).length} / ${collectionDisplayOrder.length}`;
     $("collection-grid").innerHTML = collectionDisplayOrder.map((vehicleIndex) => {
       const vehicle = vehicles[vehicleIndex];
       const progress = vehicleProgress(vehicle.index);
@@ -8993,7 +9044,7 @@
       const sharedDisplay = superRobotDisplaySettings.collectionDetail[superRobotSeries];
       superArt.dataset.displaySeries = superRobotSeries;
       const pose = showsBeast && beastPoses[vehicleIndex];
-      superArt.style.setProperty("--detail-super-scale", String(sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
+      superArt.style.setProperty("--detail-super-scale", String(superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailScale(vehicleIndex) : sharedDisplay.scale * (pose ? pose.detailZoom : 1)));
       superArt.style.setProperty("--detail-super-x", superRobotSeries === "superRobotEquipped" ? equippedSuperRobotDetailX(vehicleIndex) : sharedDisplay.x);
       superArt.style.setProperty("--detail-super-y", pose ? `calc(${sharedDisplay.y} - ${pose.rise * 100}%)` : sharedDisplay.y);
     } else {
@@ -9038,7 +9089,8 @@
   }
   function moveVehicleDetail(direction) {
     closeCharacterInfo();
-    state.detailVehicleIndex = (state.detailVehicleIndex + direction + vehicles.length) % vehicles.length;
+    const count = collectionDisplayOrder.length, position = collectionDisplayOrder.indexOf(state.detailVehicleIndex);
+    state.detailVehicleIndex = collectionDisplayOrder[(position + direction + count) % count];
     renderVehicleDetail();
   }
 
@@ -9786,6 +9838,51 @@
       dialog.remove();
     }
   }
+  // MQ-62: told once to each player who was here before the vehicles changed.
+  const vehicleNewsPages = (() => {
+    const at = (ms) => `style="--at:${ms}ms"`, all = window.MQVehicleMaster.vehicles;
+    const page = (title, slugs, words, button) => {
+      const indexes = slugs.map((slug) => all.findIndex((vehicle) => vehicle.slug === slug));
+      const cars = indexes.map((vehicle, index) => `<figure class="is-in" ${at(500 + index * 700)}><figcaption>${all[vehicle].nameJa}</figcaption><img src="${vehicleArtworkPath(vehicle)}" alt=""></figure>`).join("");
+      const end = 500 + slugs.length * 700;
+      return { images:indexes.map(vehicleArtworkPath), button, buttonAt:end + 1400, sounds:[...slugs.map((_, index) => [500 + index * 700, "pop"]), [end + 200, "hint"]], html:`<h2 id="capsule-news-title">${title}</h2><div class="capsule-news-panel vehicle-news is-${slugs.length}"><div>${cars}</div><p class="is-in" ${at(end + 200)}>${words}</p></div>` };
+    };
+    return [
+      page("あたらしい <b>のりものが 3だい！</b>", ["police_motorcycle", "taxi", "excavator"], "クエストで であって<br>なかよしに なろう！", "つぎへ"),
+      page("いろが <b>かわったよ！</b>", ["tow_truck", "road_roller", "racing_bike", "snowmobile"], "ロボットや ビーストも<br>あたらしい いろに なったよ！", "つぎへ"),
+      page("3だいは <b>しばらく おやすみ</b>", ["sightseeing_bus", "watering_truck", "tank_lorry"], "そだてた きろくは なくならないよ。<em>いままで そだててくれて ありがとう！<br>また あえる日を まっててね！</em>", "わかった！")
+    ];
+  })();
+  function vehicleNewsAllowed(sample) {
+    if (activeScreenId() !== "mode-select-screen" || [...document.querySelectorAll('[role="dialog"]')].some((node) => !node.hidden) || document.querySelector("dialog[open]")) return false;
+    return sample || Boolean(profileStore.getActiveProfileId()) && !qaProgressModeEnabled()
+      && !profileStore.getVehicleNewsShownJst() && state.rewardProgress.some((progress) => progress?.discovered);
+  }
+  // sample … a replay for developers. It is never written to the child's record.
+  async function showVehicleNews({ sample = false } = {}) {
+    if (!vehicleNewsAllowed(sample)) return;
+    // Each page waits for its pictures, so that no name appears without its vehicle.
+    const ready = vehicleNewsPages.map((page) => Promise.all(page.images.map((path) => preloadDecodedImage(path).catch(() => {}))));
+    await ready[0];
+    if (!vehicleNewsAllowed(sample)) return;
+    const profileId = profileStore.getActiveProfileId(), dialog = document.createElement("dialog");
+    dialog.className = "collection-guide capsule-news";
+    dialog.setAttribute("aria-labelledby", "capsule-news-title");
+    document.body.append(dialog);
+    try {
+      for (const [index, page] of vehicleNewsPages.entries()) { await ready[index]; await showCapsuleNewsPage(dialog, page); }
+      // Closing the app halfway leaves it unread, so it comes again.
+      if (!sample && profileId === profileStore.getActiveProfileId()) profileStore.setVehicleNewsShownJst(japanDateKey());
+    } catch (error) { console.error("Vehicle notice failed", error); }
+    finally {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    }
+  }
+  async function showModeSelectNews() {
+    await showCapsulePowerUp({ screen: "mode-select-screen" });
+    await showVehicleNews();
+  }
   window.addEventListener("mique-startup-finished", openPendingLevelCelebration);
   function updateActiveProfileUi() {
     const profile = profileStore.getActiveProfile();
@@ -10141,7 +10238,7 @@
     vehicles.forEach((vehicle, index) => {
       const state = snapshot[index] || emptyVehicleProgress();
       const tr = document.createElement("tr");
-      const cells = [vehicle.nameJa,
+      const cells = [vehicle.nameJa + (isRestingVehicle(index) ? "（お休み中）" : ""),
         !state.discovered ? "未発見" : isFused(state) ? "ビーストモード・エネルギー" + activeEnergy(state) + "/1000" : state.hatched ? window.BuddyHatch.get(index).name + "・エネルギー" + activeEnergy(state) + "/300" : state.egg ? `たまご・エネルギー${state.energy}/200` : state.masterMedal ? `メダル・エネルギー${state.energy}/500`
           : !state.friendly ? `ハート${state.friendship}/5` : `段階${state.stage}・エネルギー${state.energy}/${requiredEnergyForProgress(state)}`,
         String(profileStore.calculateVehiclePointValue(state))];

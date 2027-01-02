@@ -134,7 +134,7 @@ test("知らない項目のない、これまでの保存は、まったく同�
     "acquisitionHistory", "pointLedger", "levelAcknowledged", "energyCapsuleCount", "energyCapsuleAwardedLevel",
     "enabledModes", "energyMultipliers", "dailyTargetCounts", "freePlayEnabled", "freePlayEnergyMode"]);
   assert.deepEqual(Object.keys(profile.progress), ["rewardProgressPhase1", "recentVehicles", "topCollectionLastUsedJst", "openingMovieLastPlayedJst",
-    "collectionGuideLastShownJst", "capsulePowerUpShownJst", "dailyMission", "questBonusClaimDate", "timeEnergy", "collectionSceneOrder", "collectionManualOrder",
+    "collectionGuideLastShownJst", "capsulePowerUpShownJst", "vehicleNewsShownJst", "dailyMission", "questBonusClaimDate", "timeEnergy", "collectionSceneOrder", "collectionManualOrder",
     "collectionCategorySeen", "legacyHistory", "legacyRanking", "incubator", "fusionLab"]);
 
   // 同じ内容を入れ直しても、保存は1文字も変わらない。

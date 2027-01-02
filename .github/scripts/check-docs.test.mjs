@@ -66,11 +66,11 @@ test("車種とレア度と抽選の重みが、アプリと同じ", () => {
   const { vehicles, displayOrder: order } = require(path.join(root, "dist/scripts/vehicle-master.js"));
   const doc = master("game/車種マスタ.md");
   assert.deepEqual(table(doc, "内部キー", "表示名", "車種数").map((row) => [row[0].replaceAll("`", ""), row[1], row[2], ...row.slice(3).map(Number)]),
-    Object.entries(rarity).map(([key, value]) => [key, value.label, value.stars, vehicles.filter((vehicle) => vehicle.rarity === key).length, value.weight, value.fivePlusWeight]));
+    Object.entries(rarity).map(([key, value]) => [key, value.label, value.stars, vehicles.filter((vehicle) => vehicle.rarity === key && !vehicle.resting).length, value.weight, value.fivePlusWeight]));
   assert.deepEqual(table(doc, "車種ID", "表示順", "日本語名").map((row) => row.slice(0, 7)),
     vehicles.map((vehicle, index) => {
       const { label, stars, weight, fivePlusWeight } = rarity[vehicle.rarity];
-      return [vehicle.number, String(order.indexOf(index) + 1), vehicle.nameEn, vehicle.nameJa, label, stars, `${weight}／${fivePlusWeight}`];
+      return [vehicle.number, vehicle.resting ? "お休み" : String(order.indexOf(index) + 1), vehicle.nameEn, vehicle.nameJa, label, stars, `${weight}／${fivePlusWeight}`];
     }));
   assert.deepEqual(table(master("game/報酬体系.md"), "レアリティ", "車種数").map((row) => row.slice(2).map(Number)),
     Object.values(rarity).map((value) => [value.weight, value.fivePlusWeight]));
