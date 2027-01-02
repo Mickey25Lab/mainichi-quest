@@ -1165,7 +1165,7 @@
       options.onControls(controls(i));
       options.onMusic(music(i));
       const late = setTimeout(() => {
-        if (n !== run) return;
+        if (n !== run || i === VISIT) return; // On a visit the lab is already usable: the tablet just comes when it is ready.
         $("ld").textContent = WORDS.loading;
         $("ld").className = "busy"; // Words alone, fading in: a short wait must not flash another screen.
         show("ld");
