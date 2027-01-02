@@ -2699,4 +2699,35 @@ waits, ready, kept,
     assert.equal(await say.evaluate(e=>Math.round(e.firstChild.offsetHeight/parseFloat(getComputedStyle(e).lineHeight))),3);
     await press(scene.locator("#ok"));await garage();
   }}
+  ,{id:"home-quest", video:true, async run({page,url,snap}) {
+    await start(page,url);
+    if(!await page.evaluate(()=>Boolean(window.MQHomeQuest))){await snap("not-available");return;} // 変更前の版
+    // きのう5つのうち3つできた子ども。今日は、報告・クリア・対象外が1つずつ。
+    await page.evaluate(()=>{
+      const store=window.MQProfileStorage.createProfileStorage(localStorage),rules=window.MQHomeQuest;
+      const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),before=rules.previousDate(today);
+      let state={on:true,quests:[]};
+      for(let i=0;i<5;i++)state=rules.saveQuest(state,{...rules.TEMPLATES[i],startDate:before},before,"q"+i).state;
+      for(let i=0;i<3;i++)state=rules.report(state,"q"+i,before,1).state;
+      for(let i=1;i<3;i++)state=rules.report(state,"q"+i,today,1).state;
+      state=rules.decide(state,{date:today,ids:["q2"],action:"clear",today,now:2}).state;
+      state=rules.decide(state,{date:today,ids:["q3"],action:"exclude",today,now:2}).state;
+      store.updateHomeQuests(store.getActiveProfileId(),()=>({state}));
+      store.setRewardProgress(Array.from({length:20},(_,i)=>({discovered:true,friendly:true,friendship:5,stage:2+i%4,energy:5,masterMedal:false})));
+    });
+    await page.reload();await page.locator("#startup-loader").waitFor({state:"hidden"});
+    await page.locator("#start-button").click();
+    await page.locator(".home-quest-gift-car:enabled").first().waitFor();await page.waitForTimeout(400);await snap("gift-choose");
+    await page.locator(".home-quest-gift-car").nth(1).click();
+    await page.locator(".home-quest-gift-movie").waitFor();await page.waitForTimeout(2800);await snap("gift-gather");
+    await page.waitForTimeout(3500);await snap("gift-finish");
+    await page.locator("#mode-select-screen.active").waitFor({timeout:40000});await page.waitForTimeout(800);
+    await page.locator(".home-quest-area").evaluate(e=>e.scrollIntoView());await snap("child-list");
+    await page.locator(".home-quest-done").first().click();await snap("child-ask");await page.waitForTimeout(400);await page.getByRole("button",{name:"まだだよ"}).click();
+    await page.locator(".home-quest-parent-button").click();
+    for(const digit of "3710")await page.locator(`[data-parent-pin-digit="${digit}"]`).click();
+    await page.locator("#home-quest-parent-overlay").waitFor();await snap("parent-check");
+    await page.getByRole("button",{name:"登録・編集する",exact:true}).click();await snap("parent-list");
+    await page.getByRole("button",{name:"＋ 新しく作る",exact:true}).click();await snap("parent-form");
+  }}
 ];

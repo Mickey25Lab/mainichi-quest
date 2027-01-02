@@ -14,6 +14,7 @@ const incubator = require("../dist/scripts/incubator.js");
 const levelSystem = require("../dist/scripts/level-system.js");
 const fusionLab = require("../dist/scripts/fusion-lab.js");
 const energyCapsule = require("../dist/scripts/energy-capsule.js");
+const homeQuest = require("../dist/scripts/home-quest.js");
 
 // Loading pictures and fonts always succeeds at once; sound and logs are left out.
 const instant = ["preloadImage", "preloadDecodedImage", "decodeImageElement", "preloadFanfareSounds", "preloadRewardVisuals", "ensureGameplayFontsReady", "loadModeSelectFonts"];
@@ -75,6 +76,7 @@ function loadRewardFlow({ saved = {}, storage = null, entries = [], spies = [], 
         localStorage:device.localStorage, performance,
         MQIncubator:incubator,
         MQFusionLab:fusionLab,
+        MQHomeQuest:homeQuest,
         MQEnergyCapsule:energyCapsule,
         MQProfileStorage:{ rewardProgressFromCollectionStages, createProfileStorage:(texts) => {
           made = createProfileStorage(texts, options);

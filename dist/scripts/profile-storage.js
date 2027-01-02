@@ -293,6 +293,8 @@
     profile.progress.timeEnergy = normalizeTimeEnergy(value.progress?.timeEnergy);
     profile.progress.incubator = value.progress?.incubator && typeof value.progress.incubator === "object" ? clone(value.progress.incubator) : null;
     profile.progress.fusionLab = value.progress?.fusionLab && typeof value.progress.fusionLab === "object" ? clone(value.progress.fusionLab) : null;
+    // MQ-71：使っていない子の保存は変えないよう、あるときだけ写す。中身は home-quest.js が読む。
+    if (value.progress?.homeQuests && typeof value.progress.homeQuests === "object") profile.progress.homeQuests = clone(value.progress.homeQuests);
     profile.progress.dailyMission = normalizeDailyMission(value.progress?.dailyMission);
     profile.progress.collectionSceneOrder = normalizeCollectionSceneOrder(value.progress?.collectionSceneOrder);
     profile.progress.collectionManualOrder = normalizeCollectionManualOrder(value.progress?.collectionManualOrder);
@@ -609,7 +611,7 @@
           recentEvents: [{ id: "migration-v1", type: "initial-migration", points: total }] };
       }).pointLedger;
     }
-    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null, incubator = undefined, fusionLab = undefined } = {}) {
+    function commitRewardProgressWithPoints(progress, { consumeEnergyCapsule = false, questBonusClaimDate = null, incubator = undefined, fusionLab = undefined, homeQuests = undefined } = {}) {
       if (!Array.isArray(progress)) throw new Error("reward progress array required");
       return mutateActiveProfile((profile) => {
         if (questBonusClaimDate) {
@@ -645,6 +647,7 @@
         profile.progress.rewardProgressPhase1 = keepSavedTail(profile.progress.rewardProgressPhase1, clone(progress));
         if (incubator !== undefined) profile.progress.incubator = clone(incubator);
         if (fusionLab !== undefined) profile.progress.fusionLab = clone(fusionLab);
+        if (homeQuests !== undefined) profile.progress.homeQuests = clone(homeQuests);
       }).pointLedger;
     }
 
@@ -760,6 +763,30 @@
     function setIncubator(value) { return mutateActiveProfile(profile => { profile.progress.incubator = clone(value); }); }
     function getFusionLab() { return clone(getActiveProfile()?.progress.fusionLab ?? null); }
     function setFusionLab(value) { return mutateActiveProfile(profile => { profile.progress.fusionLab = clone(value); }); }
+    // QAモードの間は、登録も記録もQA用の控え（子どもごと）だけを読み書きし、本当の記録に触れない。
+    function getHomeQuests(profileId = ensureActiveProfile()) {
+      const qa = getActiveQaState();
+      if (qa.qaEnabled) return qa.homeQuests?.[profileId] ?? null;
+      return clone(readRegistry().profiles.find((profile) => profile.profileId === profileId)?.progress.homeQuests ?? null);
+    }
+    // change(おうちクエスト, 合体研究所) が { state, fusionLab } を返す。クリアの印とクリスタルの光を
+    // 1回でまとめて保存する。途中で失敗したら何も変わらず、やり直しても二重にならない（MQ-71）。
+    function updateHomeQuests(profileId, change) {
+      const qa = getActiveQaState();
+      if (qa.qaEnabled) {
+        const mine = profileId === getActiveProfileId(); // QAのクリスタルは、今のプレイヤーの分だけ
+        const result = change(clone(qa.homeQuests?.[profileId] ?? null), mine ? clone(qa.fusionLab ?? null) : null);
+        setActiveQaState({ ...qa, homeQuests: { ...qa.homeQuests, [profileId]: clone(result.state) }, ...(mine && result.fusionLab ? { fusionLab: clone(result.fusionLab) } : {}) });
+        return result;
+      }
+      let result = null;
+      mutateProfile(profileId, (profile) => {
+        result = change(clone(profile.progress.homeQuests ?? null), clone(profile.progress.fusionLab ?? null));
+        profile.progress.homeQuests = clone(result.state);
+        if (result.fusionLab) profile.progress.fusionLab = clone(result.fusionLab);
+      });
+      return result;
+    }
     function getRewardProgress() { return clone(getActiveProfile()?.progress.rewardProgressPhase1 ?? null); }
     function setRewardProgress(value) { return mutateActiveProfile((profile) => { profile.progress.rewardProgressPhase1 = Array.isArray(value) ? keepSavedTail(profile.progress.rewardProgressPhase1, clone(value)) : null; }); }
     function getProgressSnapshot() {
@@ -935,7 +962,7 @@
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION, isNewerSave: () => isNewerSave(storage),
       listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
-      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab,
+      getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab, getHomeQuests, updateHomeQuests,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
       getPointLedger, initializePointLedger, commitRewardProgressWithPoints,
       getLevelAcknowledged, setLevelAcknowledged,

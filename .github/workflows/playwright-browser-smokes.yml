@@ -88,5 +88,6 @@ jobs:
           tests/family-account-browser.cjs
           tests/time-energy-browser-smoke.cjs
           tests/two-windows-browser.cjs
+          tests/home-quest-browser.cjs
           tests/startup-loading-browser.cjs
           tests/bgm-browser-smoke.cjs

@@ -882,6 +882,15 @@
     updateTimeEnergyClock();
     if (!timeEnergyScanRunning && timeEnergySelecting) timeEnergyTimer = window.setInterval(updateTimeEnergyClock,200);
   }
+  // MQ-71: QA starts with home quests on (the five default quests). daysAgo 1 also reports all of yesterday's, so START brings the morning gift.
+  function addQaHomeQuests(daysAgo) {
+    const rules = window.MQHomeQuest, today = japanDateKey(), start = daysAgo ? rules.previousDate(today) : today;
+    profileStore.updateHomeQuests(profileStore.getActiveProfileId(), () => {
+      let { state } = rules.setOn(null, true, start);
+      if (daysAgo) for (const { id } of rules.listQuests(state)) state = rules.report(state, id, start, Date.now() - 864e5).state;
+      return { state };
+    });
+  }
   function qaDailyBonusScenario() {
     const qa = profileStore.getActiveQaState();
     return qa.qaEnabled && qa.dailyBonusScenario?.date === japanDateKey()
@@ -980,7 +989,8 @@
     const scenarios = {
       "vehicle-request": "QA：のりものリクエスト・ランキング",
       "character-info": "QA：説明パネル（全車種）",
-      normal: "QA：通常QA",
+      normal: "QA：通常QA（おうちクエスト5こ登録ずみ）",
+      "home-quest-gift": "QA：おうちクエスト（5こ登録ずみ）→ 「はじめる」で、きのうの分の朝のごほうび",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
@@ -1024,8 +1034,8 @@
       delete qa.launchScenario;
       profileStore.setActiveQaState(qa);
       const launch = () => {
-        if (key === "normal") return;
         if (!qaProgressModeEnabled()) return;
+        if (key === "normal") { addQaHomeQuests(0); return; }
         const qa = profileStore.getActiveQaState();
         if (key === "garage-photo") {
           state.resultStartProgress = state.rewardProgress.map(item => ({...item}));
@@ -1036,6 +1046,7 @@
           return;
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
+        if (key === "home-quest-gift") { addQaHomeQuests(1); return; }
         if (key.startsWith("fusion-lab-")) {
           const today = japanDateKey(), charge = /[0-6]$/.test(key);
           profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
@@ -1133,22 +1144,32 @@
     updateQuestBonusTimer();
     questBonusTimerId = window.setInterval(updateQuestBonusTimer, 200);
   }
+  let homeQuestGiftPending = null; // MQ-71
   function saveRewardProgress() {
     if (roundTransaction) return;
     takeSavedProgress();
     // The crystal light is saved together with the day's quest claim.
-    const fusionLight = questBonusClaimPendingDate ? window.MQFusionLab.light(savedFusionLab(), questBonusClaimPendingDate) : null;
+    // MQ-71: while a home quest of today is still open, the light waits for it (see home-quest.js).
+    const claimed = questBonusClaimPendingDate ? window.MQHomeQuest.claim(profileStore.getHomeQuests(), savedFusionLab(), questBonusClaimPendingDate, window.MQFusionLab) : null;
+    const fusionLight = claimed?.light;
+    // MQ-71: the morning gift is marked as given in the same save as its energy.
+    const givenHomeQuests = homeQuestGiftPending ? window.MQHomeQuest.give(profileStore.getHomeQuests(), homeQuestGiftPending) : undefined;
+    if (givenHomeQuests === null) throw new Error("Home quest gift was already taken");
+    const nextHomeQuests = givenHomeQuests ?? claimed?.state ?? undefined;
     // QA presets must never become permanent player points.
     if (qaProgressModeEnabled()) {
       const qa = profileStore.getActiveQaState();
-      if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
       const qaNext = { ...qa, timeEnergyRewardProgress:state.rewardProgress };
       if (incubatorPending !== null) qaNext.incubator = incubatorPending;
       if (fusionLight) qaNext.fusionLab = fusionLight.state;
+      if (nextHomeQuests) qaNext.homeQuests = { ...qa.homeQuests, [profileStore.getActiveProfileId()]:nextHomeQuests };
       if (questBonusClaimPendingDate && qaDailyBonusScenario()) {
         Object.assign(qaNext, { dailyBonusScenario:{ ...qa.dailyBonusScenario, questClaimDate:questBonusClaimPendingDate } });
       }
+      // The QA state comes first: it holds the progress and the marks (gift, bonus) in one save, and is what QA reads back.
       profileStore.setActiveQaState(qaNext);
+      if (!qa.garagePhoto) profileStore.setRewardProgress(state.rewardProgress);
+      homeQuestGiftPending = null;
       if (fusionLight) fusionLightToShow = fusionLight;
       incubatorPending = null;
       questBonusClaimPendingDate = null;
@@ -1157,7 +1178,8 @@
       noteProgressSaved();
       return;
     }
-    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state });
+    profileStore.commitRewardProgressWithPoints(state.rewardProgress, { consumeEnergyCapsule: capsuleSpendPending, questBonusClaimDate: questBonusClaimPendingDate, incubator: incubatorPending ?? undefined, fusionLab: fusionLight?.state, homeQuests: nextHomeQuests });
+    homeQuestGiftPending = null;
     if (fusionLight) fusionLightToShow = fusionLight;
     incubatorPending = null;
     questBonusClaimPendingDate = null;
@@ -1273,24 +1295,26 @@
         return collectionDisplayOrder[0];
       }
       const preset = Array.from({ length: vehicles.length }, emptyVehicleProgress);
-      const qaVehicleIndexes = collectionDisplayOrder.slice(0, 20);
+      // Every vehicle is met, and every stage is one step before its next change. A new Beast starts from 0.
+      const friend = { discovered:true, friendship:5, friendly:true }, medal = { ...friend, stage:5, masterMedal:true };
       const progressStates = [
-        null,
-        { discovered: true, friendship: 4, friendly: false, stage: 2, energy: 0, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 2, energy: 23, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 3, energy: 39, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 4, energy: 79, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 5, energy: 179, masterMedal: false },
-        { discovered: true, friendship: 5, friendly: true, stage: 5, energy: 100, masterMedal: true }
+        { discovered:true, friendship:4, friendly:false, stage:2, energy:0, masterMedal:false },
+        { ...friend, stage:2, energy:29, masterMedal:false },
+        { ...friend, stage:3, energy:49, masterMedal:false },
+        { ...friend, stage:4, energy:99, masterMedal:false },
+        { ...friend, stage:5, energy:199, masterMedal:false },
+        { ...medal, energy:499 },
+        { ...medal, egg:true, energy:199 },
+        { ...medal, egg:true, energy:200, hatched:true, fusionEnergy:299 },
+        { ...medal, egg:true, energy:200, hatched:true, fusionEnergy:300, beastEnergy:0 }
       ];
-      qaVehicleIndexes.forEach((vehicleIndex, displayIndex) => {
-        const progress = progressStates[displayIndex % progressStates.length];
-        if (progress) preset[vehicleIndex] = progress;
-      });
+      collectionDisplayOrder.forEach((vehicleIndex, place) => { preset[vehicleIndex] = normalizeVehicleProgress(progressStates[place % progressStates.length]); });
       profileStore.setRewardProgress(preset);
       qaState.presetApplied = true;
+      // The preset already has eggs, so the incubators are open. These scenarios bring their own vehicles.
+      if (!["egg", "hatch", "fusion", "buddy"].includes(qaState.launchScenario)) qaState.incubator = window.MQIncubator.qaScenario("incubator-all").state;
       profileStore.setActiveQaState(qaState);
-      return qaVehicleIndexes[3];
+      return collectionDisplayOrder[1];
     } catch (_) { return null; }
   }
   function loadRecentVehicles() {
@@ -1412,6 +1436,7 @@
     closeCharacterInfo();
     if (id !== "result-screen") stopResultTimer();
     collectionPlayer.close();
+    if (id !== "mode-select-screen") leaveHomeQuestGift(); // Another screen took over: never leave it covered.
     if (id !== "collection-screen") closeFusionLabVisit();
     if (id !== "collection-screen" && id !== "reward-screen") setRewardScreenInputLock(false);
     if (id !== "collection-screen") cancelCollectionDrag({ restore:true });
@@ -4094,7 +4119,10 @@
         : `<span class="mode-select-remaining-prefix">あと</span><strong class="mode-select-remaining-number">${item.remaining}</strong><span class="mode-select-remaining-suffix">回</span>`;
     });
     const banner = $("mode-select-mission-complete");
-    banner.hidden = !overview.allComplete;
+    const homeQuests = homeQuestScreen.render({ bannerShown:overview.allComplete });
+    banner.hidden = !overview.allComplete || homeQuestScreen.listOpen();
+    $("home-quest-continue").hidden = !homeQuests.total;
+    $("home-quest-continue").textContent = homeQuests.open ? `おうちクエスト　あと${homeQuests.open}こ` : "おうちクエストを みる";
     banner.classList.toggle("is-final", overview.allComplete && !overview.freePlayEnabled);
     const questButton = $("quest-bonus-continue");
     const questClaimedToday = questBonusClaimedDate() === japanDateKey();
@@ -4121,6 +4149,19 @@
       questButton.setAttribute("aria-label", "きょうのボーナスはうけとりずみ");
     } else questButton.removeAttribute("aria-label");
   }
+
+  // MQ-71: home quests. Rules in home-quest.js, cards and parent screen in home-quest-ui.js.
+  const homeQuestScreen = window.MQHomeQuestUi.create({
+    store:profileStore, today:japanDateKey, playDone:() => { if (state.audio?.state === "running") playFanfareSound(); },
+    isShown:() => activeScreenId() === "mode-select-screen",
+    openPin:openParentPin, refresh:() => renderModeSelectMission(),
+    async showLight(light) {
+      if (activeScreenId() !== "mode-select-screen") return;
+      const scene = await playFusionLight(light);
+      try { await scene?.fadeOut(); } finally { scene?.remove(); }
+    }
+  });
+  $("home-quest-continue").addEventListener("click", () => { homeQuestScreen.openList(); renderModeSelectMission(); });
 
   function isModeAvailableForMission(mode) {
     const overview = missionOverview();
@@ -4192,11 +4233,73 @@
     return true;
   }
 
-  function openModeSelect() {
-    if (!windowStaysOpen()) return;
+  // MQ-71: yesterday's home quests are given on the first START of the day, before mode select.
+  let homeQuestGiftOpen = false;
+  // The three vehicles to choose from, and the pictures that spin before they stop.
+  function homeQuestGiftVehicles(seed) {
+    let met = activeVehicles.map(({ index }) => index).filter((index) => vehicleProgress(index).discovered);
+    if (!met.length) met = [collectionDisplayOrder[0]]; // No vehicle yet: the first one (the police car) comes to meet the child.
+    const growing = met.filter((index) => !isBeastEnergyFull(vehicleProgress(index)));
+    const pool = window.MQHomeQuest.shuffled(growing.length ? growing : met, seed);
+    const artOf = (index) => { const progress = vehicleProgress(index); return isFused(progress) ? beastPath(index) : resultArtworkPath(index, progress.stage, progress.masterMedal); };
+    return { reel:pool.map(artOf), vehicles:pool.slice(0, 3).map((index) => {
+      const progress = vehicleProgress(index);
+      return { index, name:vehicles[index].nameJa, art:artOf(index), logo:vehicleLogoTitlePath(index), town:playBackgroundPath(index),
+        ...(progress.friendly ? { energy:activeEnergy(progress), required:requiredEnergyForProgress(progress), capsule:energyCapsuleHeight(requiredEnergyForProgress(progress)) } : { hearts:progress.friendship }) };
+    }) };
+  }
+  // Saves the energy and the "given" mark together. Returns null when nothing was saved.
+  function takeHomeQuestGift(gift, vehicleIndex) {
+    takeSavedProgress();
+    beginRoundTransaction();
+    roundTransaction.deferEggCheckpoint = true;
+    homeQuestGiftPending = gift;
+    const progress = vehicleProgress(vehicleIndex);
+    let reward = null, incubatorRewards = [];
+    if (!progress.discovered) reward = commitAcquisition({ vehicleIndex, acquisitionType:"vehicle_discovered", stage:1, source:"home_quest" });
+    if (!progress.friendly) {
+      progress.friendship = Math.min(5, progress.friendship + gift.amount);
+      if (progress.friendship === 5) reward = commitAcquisition({ vehicleIndex, acquisitionType:"friendship_complete", stage:1, source:"home_quest" });
+      if (!reward) saveCollectionProgress();
+    } else reward = applyEnergyGain(progress, vehicleIndex, gift.amount, { source:"home_quest" }).reward;
+    try { incubatorRewards = commitRoundTransaction() || []; }
+    catch (error) {
+      console.error("Home quest gift could not be saved", error);
+      if (homeQuestGiftPending) { homeQuestGiftPending = null; discardRoundTransaction(); return null; }
+      incubatorRewards = closeRoundUnsaved(); // The gift itself is saved; the rest waits like a round.
+    }
+    return { reward, incubatorRewards };
+  }
+  async function openHomeQuestGift(gift) {
+    homeQuestGiftOpen = true;
+    const today = japanDateKey(), profileId = profileStore.getActiveProfileId(), runId = state.runId;
+    let taken = null;
+    // The top screen's music goes on as it is.
+    try {
+      void preloadFanfareSounds();
+      const { vehicles:choices, reel } = homeQuestGiftVehicles(qaProgressModeEnabled() ? String(Date.now()) : today + "|" + profileId);
+      homeQuestGiftView = await window.MQHomeQuestGift.open($("app"), { gift, vehicles:choices, reel, audio:audioContext, fanfare:() => { if (audioContext().state === "running") playFanfareSound(); }, yesterday:gift.days.every(({ date }) => date === window.MQHomeQuest.previousDate(today)),
+        choose:(index) => { if (profileId !== profileStore.getActiveProfileId() || runId !== state.runId) return false; taken = takeHomeQuestGift(gift, index); return taken ? true : window.MQHomeQuest.give(profileStore.getHomeQuests(), gift) ? false : "gone"; } });
+    } catch (error) { console.error("Home quest gift could not be shown", error); }
+    finally { homeQuestGiftOpen = false; }
+    if (runId !== state.runId) { leaveHomeQuestGift(); return; }
+    const next = () => {
+      if (taken?.incubatorRewards.length) leaveHomeQuestGift(); // The incubator room brings its own pictures.
+      playIncubatorAchievements(taken?.incubatorRewards, () => openModeSelect({ gift:false }));
+    };
+    if (taken?.reward) showReward(taken.reward, false, next); else next();
+  }
+  // The last picture of the gift (or of the evolution after it) covers the screen until the next screen is shown.
+  let homeQuestGiftView = null;
+  function leaveHomeQuestGift() { homeQuestGiftView?.leave(); homeQuestGiftView = null; }
+  function openModeSelect({ gift:askGift = true } = {}) {
+    if (!windowStaysOpen() || homeQuestGiftOpen) { leaveHomeQuestGift(); return; }
+    const gift = askGift && !unsavedRound ? window.MQHomeQuest.gift(profileStore.getHomeQuests(), japanDateKey()) : null;
+    if (gift) { void openHomeQuestGift(gift); return; }
     recordVisualDiagnostic("top-start-tap", visualVehicleSnapshot());
+    homeQuestScreen.closeList();
     renderModeSelectMission();
-    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); void showModeSelectNews(); });
+    showFixedScreenWhenReady("mode-select-screen", [], () => { resumeVehicleRequest(); void showModeSelectNews(); }).finally(leaveHomeQuestGift);
     // Preload the YouTube player while the user is choosing a mode. This makes
     // the subsequent phonics-mode tap the only interaction needed before play.
     preparePhonicsYoutubePlayback();
@@ -6080,6 +6183,7 @@
         finishAfter(0, nextVisualsReady);
         return;
       }
+      if (homeQuestGiftView && run === state.runId) { homeQuestGiftView.keep(dialog); onDone(); return; }
       dialog.close();
       dialog.remove();
       if (run === state.runId && onDone) onDone();
@@ -6106,6 +6210,7 @@
       ? loadNextVehicleOverlay() : Promise.resolve(null);
     // Every acquisition over the play screen leaves its last picture in place.
     const keepLastPicture = (canvas) => {
+      if (homeQuestGiftView && runId === state.runId) { homeQuestGiftView.keep(canvas); return true; }
       if (onDone || runId !== state.runId) return false;
       canvas.removeAttribute("id");
       canvas.style.position = "absolute";
@@ -6188,7 +6293,8 @@
       $("reward-image").hidden = true;
       $("reward-complete-composition").hidden = true;
       rewardMeta.hidden = true;
-      if (onDone) showRewardOverCollection();
+      if (homeQuestGiftView) { /* The gift already covers the screen, and the top screen's music goes on. */ }
+      else if (onDone) showRewardOverCollection();
       else showRewardOverPlay();
       const outgoing = onDone && document.querySelector("#collection-screen.active .mq-charge");
       return window.AcquisitionMovie.play({k, paths, onShown, name:vehicle.nameJa, rarity:vehicleRarityBadge(vehicleIndex), index:vehicleIndex,
@@ -10078,7 +10184,9 @@
     renderModeSelectMission();
   }
 
-  function openParentPin() {
+  let afterParentPin = null; // what the right PIN opens
+  function openParentPin(next = openParentSettings) {
+    afterParentPin = next;
     $("parent-pin-input").value = "";
     setProfileError($("parent-pin-error"), "");
     $("parent-pin-overlay").hidden = false;
@@ -10097,7 +10205,7 @@
     }
     setProfileError($("parent-pin-error"), "");
     $("parent-pin-overlay").hidden = true;
-    openParentSettings();
+    afterParentPin();
   }
 
   function appendParentPinDigit(digit) {
@@ -10415,7 +10523,12 @@
   $("collection-item-select-start").addEventListener("click", beginCapsuleVehicleChoice);
   $("collection-item-cancel").addEventListener("click", cancelCapsuleSelection);
   $("admin-settings-button").addEventListener("click", openAdminPin);
-  $("parent-settings-button").addEventListener("click", openParentPin);
+  $("parent-settings-button").addEventListener("click", () => openParentPin());
+  $("parent-home-quest-open").addEventListener("click", () => {
+    const profileId = parentSettingsProfileId;
+    closeParentSettings();
+    homeQuestScreen.openParent({ profileId, tab:"quests" });
+  });
   $("top-reload-button").addEventListener("click", reloadApplication);
   $("parent-pin-form").addEventListener("submit", (event) => event.preventDefault());
   document.querySelectorAll("[data-parent-pin-digit]").forEach((button) => button.addEventListener("click", () => appendParentPinDigit(button.dataset.parentPinDigit)));
@@ -10466,13 +10579,12 @@
   // Dismiss every nested dialog so the app returns to the underlying top screen.
   const dismissibleOverlays = [
     "profile-manager-overlay", "admin-pin-overlay", "parent-pin-overlay",
-    "admin-panel-overlay", "parent-settings-overlay",
+    "admin-panel-overlay", // Not the parent settings: a stray tap must not drop unsaved edits.
     "admin-points-overlay"
   ];
   dismissibleOverlays.forEach((id) => {
     $(id).addEventListener("click", (event) => {
       if (event.target !== event.currentTarget) return;
-      if (!$("parent-settings-overlay").hidden) closeParentSettings();
       if (!$("parent-pin-overlay").hidden) closeParentPin();
       if (!$("admin-points-overlay").hidden) closePointsDiagnostics();
       if (!$("admin-panel-overlay").hidden) closeAdminPanel();
