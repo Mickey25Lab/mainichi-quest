@@ -243,11 +243,15 @@
   // v0.4.81 は、おうちクエストが残っている日の光を days[].lab に控えて待たせた。今は待たないので、読むときに足す。
   // 保存は変えない。次の光といっしょに保存され、その後は日付が古くなるため、二重に足さない。
   function withHeldLight(value, lab, today, rules) {
-    const days = normalize(value).days;
-    return Object.keys(days).filter((date) => days[date]?.lab && date <= today).sort().reduce((now, date) => {
-      const next = rules.light(now, date)?.state;
-      return next && (next.lights === rules.FULL || date >= previousDate(today)) ? next : now; // もう消えている光は足さない
-    }, lab);
+    const { days } = normalize(value), now = rules.normalize(lab), lit = [];
+    const held = Object.keys(days).filter((date) => days[date]?.lab && date <= today).sort();
+    if (!held.length || !now.invited || now.lights === rules.FULL) return lab;
+    // 保存ずみの光は「最後の日まで lights 日連続」。待たせた日と合わせて、古い日から数え直す。
+    for (let date = now.lastLightDate; lit.length < now.lights; date = previousDate(date)) lit.push(date);
+    const next = [...new Set([...held, ...lit])].sort()
+      .reduce((state, date) => rules.light(state, date)?.state ?? state, now.lights ? rules.normalize(days[held[0]].lab) : now);
+    const alive = next.lights === rules.FULL || next.lastLightDate >= previousDate(today); // もう消えている光は足さない
+    return alive && next.lights > now.lights ? next : lab;
   }
 
   return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, withHeldLight };

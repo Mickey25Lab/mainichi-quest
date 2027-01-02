@@ -347,3 +347,18 @@ test("学習だけ終わり、おうちクエストが残っている日：学�
   assert.ok(await edge(".home-quest-parent-button") < await edge(".home-quest-header"));
   assert.deepEqual([await lights(), await page.locator("#fusion-lab-scene").count(), page.errors], [3, 0, []]);
 });
+
+test("QA：学習だけ終わった日の画面を、ボタン1つで出せる。本当の記録は変わらない", async (t) => {
+  const page = await open(t), before = await saved(page);
+  const admin = async () => { await page.click("#admin-settings-button"); for (const digit of "3710") await page.click(`[data-admin-pin-digit="${digit}"]`); };
+  await admin(); await page.click("#admin-qa-toggle");
+  await Promise.all([page.waitForEvent("load"), page.click('[data-qa-scenario="home-quest-left"]')]);
+  await page.locator("#mode-select-mission-complete").waitFor();
+  assert.ok(await page.locator("#quest-bonus-continue").isVisible());
+  assert.equal(await page.locator("#home-quest-continue").textContent(), "おうちクエスト　あと5こ"); await page.shot("qa-left");
+  await page.click("#quest-bonus-continue"); await page.locator("#collection-grid .collection-card[data-vehicle='0']").click(); await page.locator("#phonics-grow-accept").click();
+  await page.locator("#fusion-lab-scene").waitFor({ timeout:40000 });
+  await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
+  await admin(); await Promise.all([page.waitForEvent("load"), page.click("#admin-qa-toggle")]);
+  assert.deepEqual([await saved(page), page.errors], [before, []]);
+});

@@ -991,6 +991,7 @@
       "character-info": "QA：説明パネル（全車種）",
       normal: "QA：通常QA（おうちクエスト5こ登録ずみ）",
       "home-quest-gift": "QA：おうちクエスト（5こ登録ずみ）→ 「はじめる」で、きのうの分の朝のごほうび",
+      "home-quest-left": "QA：学習だけ ぜんぶクリア（おうちクエストは のこり5こ）→ ボーナス → クリスタル",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
       daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
@@ -1047,11 +1048,12 @@
         }
         if (key === "vehicle-request") { openVehicleRequest(true); return; }
         if (key === "home-quest-gift") { addQaHomeQuests(1); return; }
-        if (key.startsWith("fusion-lab-")) {
-          const today = japanDateKey(), charge = /[0-6]$/.test(key);
-          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
+        if (key.startsWith("fusion-lab-") || key === "home-quest-left") {
+          const homeLeft = key === "home-quest-left", today = japanDateKey(), charge = homeLeft || /[0-6]$/.test(key);
+          profileStore.setActiveQaState({ ...qa, fusionLab:window.MQFusionLab.qaScenario(homeLeft ? "fusion-lab-3" : key, today), fusionLabLevel:window.MQFusionLab.REQUIRED_LEVEL,
             timeEnergy:{ balance:0, allocation:null, completed:[] }, ...(charge ? { dailyBonusScenario:{ date:today, questClaimDate:null } } : {}) });
           if (!charge) { void openCollection({ showSessionMarkers:false, durationMs:300000 }); return; }
+          if (homeLeft) addQaHomeQuests(0);
           dailyBonusFlow = false;
           endToModeSelect();
           return;
