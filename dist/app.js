@@ -268,8 +268,8 @@
     18:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
     19:Object.freeze({ rise:.13, listZoom:1, detailZoom:1 }),
     20:Object.freeze({ rise:.06, listZoom:1, detailZoom:1 }),
-    // The kangaroo's long tail pulls its picture's middle off its feet; "shift" puts the feet on the pedestal's middle.
-    21:Object.freeze({ rise:0, shift:.16, listZoom:1, detailZoom:1 }),
+    // The kangaroo stands on two feet with a long tail behind: "shift" (right) and "back" (up, with its shadow) put the feet on the pedestal's middle.
+    21:Object.freeze({ rise:0, shift:.16, back:.065, listZoom:1, detailZoom:1 }),
     22:Object.freeze({ rise:0, listZoom:.9, detailZoom:1 })
   });
   const beastCollectionSlots = Object.freeze([
@@ -8387,7 +8387,7 @@
       const slot = slots[position], pose = category === "beast" && beastPoses[vehicleIndex];
       // MQ-62: the equipped excavator is the widest picture; in a left place its tyre would leave the screen.
       if (category === "super-robot" && vehicleIndex === 22 && !slot.flip) return collectionItemMarkup(vehicleIndex, category, { ...slot, x:slot.x + 26 });
-      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, x:slot.x + slot.size * (pose.shift || 0), shadowX:slot.x, size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
+      return collectionItemMarkup(vehicleIndex, category, pose ? { ...slot, x:slot.x + slot.size * (pose.shift || 0), shadowX:slot.x, contactY:slot.contactY - slot.size * (pose.back || 0) * (slot.shadowVariant === "rear" ? .5 : 1), size:slot.size * pose.listZoom, rise:slot.size * pose.rise } : slot);
     }).join("");
   }
   function renderMedalCollectionScene() {
@@ -8794,7 +8794,7 @@
   const beastCardPortraits = Object.freeze({
     2:[.97,.6], 5:[.94,.69], 6:[.97,.68], 7:[1.35,.71], 8:[.84,.8], 9:[.88,.8], 10:[.94,.62], 11:[.92,.72],
     12:[.96,.62], 13:[.95,.6], 14:[.8,.8], 15:[.92,.72], 16:[.82,.86,30], 18:[.92,.75,30], 19:[1,.64,30],
-    20:[.94,.95], 21:[1,.62], 22:[.96,.74]
+    20:[.9,.85], 21:[1,.62], 22:[.96,.74]
   });
   function cardPortrait(index, progress) {
     const [size, cut, rise = 0] = (isFused(progress) && beastCardPortraits[index]) || [];
