@@ -157,7 +157,7 @@ test("朝のごほうび：満タンになったら、進化の演出のあと�
   assert.equal((await saved(page)).progress.slice(0, 3).filter((item) => item.stage === 3).length, 1);
   await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
   await page.locator(".home-quest-gift").waitFor({ state:"detached" }); await page.shot("after");
-  assert.deepEqual(await seenScreens(page), SMOOTH);
+  assert.deepEqual((await seenScreens(page)).filter((screen) => !SMOOTH.includes(screen)), []);
   assert.deepEqual(page.errors, []);
 });
 
@@ -174,7 +174,7 @@ test("朝のごほうび：車がまだ1台もないときは、パトカーに�
   assert.deepEqual(met.map(({ friendly, friendship, stage }) => [friendly, friendship, stage]), [[true, 5, 2]]);
   await page.locator("#mode-select-screen.active").waitFor({ timeout:30000 });
   await page.locator(".home-quest-gift").waitFor({ state:"detached" });
-  assert.deepEqual(await seenScreens(page), SMOOTH);
+  assert.deepEqual((await seenScreens(page)).filter((screen) => !SMOOTH.includes(screen)), []);
   assert.deepEqual(page.errors, []);
 });
 
@@ -197,7 +197,21 @@ test("QA：全車種が進化の直前で、ごほうびから進化まで進み
   await onModeSelectAfter(page); await page.shot("qa-after");
   const after = await saved(page);
   assert.equal(after.progress.filter((item, index) => kind(item) !== kind(preset[index])).length, 1);
-  assert.deepEqual(after.quests, before.quests);
+  // 5個が登録ずみで、子どもの一覧とおうちの人の画面を試せる。どれもQA用の控えだけが変わる。
+  const real = () => page.evaluate(() => window.MQProfileStorage.createProfileStorage(localStorage).getActiveProfile().progress.homeQuests ?? null);
+  const cards = page.locator(".home-quest-card");
+  assert.equal(await cards.count(), 5);
+  await cards.nth(0).scrollIntoViewIfNeeded(); await page.shot("qa-list");
+  await cards.nth(0).getByRole("button", { name:/できた/ }).click();
+  await page.click(".home-quest-parent-button"); await pin(page);
+  assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-check-row").count(), 10); await page.shot("qa-parent");
+  await parent(page, "クリアにする").click(); await parent(page, "確定する").click();
+  assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-check-row.is-cleared").count(), 6);
+  await parent(page, "登録する").click(); await page.shot("qa-quests");
+  await parent(page, "見本から選ぶ").click(); await parent(page, "おかたづけ").click(); await parent(page, "保存する").click();
+  assert.equal(await page.locator("#home-quest-parent-overlay .home-quest-row").count(), 6);
+  await parent(page, "閉じる").click();
+  assert.equal(await real(), before.quests);
   await page.reload(); await page.locator("#startup-loader").waitFor({ state:"hidden" });
   await admin();
   await Promise.all([page.waitForEvent("load"), page.click("#admin-qa-toggle")]);

@@ -23,7 +23,7 @@
     return "毎日";
   }
 
-  function create({ store, today, audioContext, playDone, isQa, isShown, openPin, refresh, showLight }) {
+  function create({ store, today, audioContext, playDone, isShown, openPin, refresh, showLight }) {
     const fusionRules = window.MQFusionLab;
     const list = document.getElementById("mode-select-list");
     const area = h("section", { className: "home-quest-area", hidden: true, "aria-label": "おうちクエスト" });
@@ -133,7 +133,7 @@
       } finally { busy = false; }
     }
     function render({ bannerShown }) {
-      const date = today(), saved = isQa() ? null : store.getHomeQuests();
+      const date = today(), saved = store.getHomeQuests();
       const items = rules.view(saved, date, date), open = items.filter((item) => item.status === "open").length;
       if (!items.length) opened = false;
       drawn = date;

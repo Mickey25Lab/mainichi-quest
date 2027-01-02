@@ -239,3 +239,17 @@ test("保存：使っていない子の保存には、項目を足さない", ()
   store.createProfile("テスト");
   assert.equal("homeQuests" in store.getActiveProfile().progress, false);
 });
+
+test("保存：QAモードの間は控えだけを読み書きし、本当の記録とほかの子の記録は変わらない", () => {
+  const { store } = newStore(), id = store.createProfile("テスト").profileId, other = store.createProfile("べつの子").profileId;
+  store.setActiveProfile(id);
+  for (const profileId of [id, other]) store.updateHomeQuests(profileId, (saved) => ({ state:add(saved) }));
+  const real = JSON.stringify(store.listProfiles());
+  store.setActiveQaState({ qaEnabled:true });
+  assert.equal(store.getHomeQuests(), null);
+  for (const profileId of [id, other]) store.updateHomeQuests(profileId, (saved, lab) => { assert.equal(lab, null); return { state:add(add(saved)), fusionLab:{ lights:1 } }; });
+  assert.deepEqual([id, other].map((profileId) => quest.listQuests(store.getHomeQuests(profileId)).length), [2, 2]);
+  assert.equal(JSON.stringify(store.listProfiles()), real);
+  store.setActiveQaState({});
+  assert.equal(quest.listQuests(store.getHomeQuests()).length, 1);
+});
