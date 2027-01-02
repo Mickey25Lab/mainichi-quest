@@ -173,7 +173,6 @@
 #mq-vehicle-request .mq-vote-slot{justify-content:flex-start;gap:6px}
 #mq-vehicle-request .mq-vote-slot .mq-request-image{height:100%;width:25%;max-width:65px}
 #mq-vehicle-request .mq-vote-slots .mq-slot-name{flex:1;white-space:normal;overflow:visible;font-size:clamp(12px,1.45vw,17px)}
-#mq-vehicle-request .mq-vote-slots .mq-slot-name ruby{white-space:normal;overflow-wrap:anywhere}
 #mq-vehicle-request .mq-vote-slot .mq-slot-remove{width:24px;height:24px;min-height:0}
 #mq-vehicle-request .mq-vote-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:center}
 #mq-vehicle-request .mq-vote-actions .mq-vote-count{grid-column:1 / -1;grid-row:1;justify-self:center}
@@ -195,7 +194,7 @@
 /* MQ-210: readable names and readings. The size follows the card, so 10 letters stay on one line;
    a reading wider than its kanji no longer spreads the kanji apart. Name and reading are centred
    separately, because Safari before 18.2 has no ruby-align. */
-#mq-vehicle-request :is(.mq-vote-card,.mq-slot-name,.mq-rank-name) ruby{display:inline-flex;flex-direction:column-reverse;align-items:center;font-size:min(clamp(13px,1.76vw,20px),9cqw);line-height:1}
+#mq-vehicle-request :is(.mq-vote-card,.mq-slot-name,.mq-rank-name) ruby{display:inline-flex;flex-direction:column-reverse;align-items:center;white-space:nowrap;font-size:min(clamp(13px,1.76vw,20px),9cqw);line-height:1}
 #mq-vehicle-request :is(.mq-vote-card,.mq-slot-name,.mq-rank-name) ruby.mq-long-name{font-size:min(clamp(13px,1.76vw,20px),6.9cqw)}
 #mq-vehicle-request .mq-rank-name ruby.mq-long-name{font-size:min(clamp(13px,1.76vw,20px),7.4cqw)}
 #mq-vehicle-request :is(.mq-vote-card,.mq-slot-name,.mq-rank-name) rt{display:block;margin-bottom:.1em;line-height:1;text-align:center;font-size:.72em;font-weight:500}
