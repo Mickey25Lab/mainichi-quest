@@ -9803,14 +9803,15 @@
   const vehicleNewsPages = (() => {
     const at = (ms) => `style="--at:${ms}ms"`, all = window.MQVehicleMaster.vehicles;
     const page = (title, slugs, words, button) => {
-      const cars = slugs.map(([slug, name], index) => `<figure class="is-in" ${at(500 + index * 700)}><img src="${vehicleArtworkPath(all.findIndex((vehicle) => vehicle.slug === slug))}" alt=""><figcaption>${name}</figcaption></figure>`).join("");
+      const indexes = slugs.map((slug) => all.findIndex((vehicle) => vehicle.slug === slug));
+      const cars = indexes.map((vehicle, index) => `<figure class="is-in" ${at(500 + index * 700)}><figcaption>${all[vehicle].nameJa}</figcaption><img src="${vehicleArtworkPath(vehicle)}" alt=""></figure>`).join("");
       const end = 500 + slugs.length * 700;
-      return { images:slugs.map(([slug]) => vehicleArtworkPath(all.findIndex((vehicle) => vehicle.slug === slug))), button, buttonAt:end + 1400, sounds:[...slugs.map((_, index) => [500 + index * 700, "pop"]), [end + 200, "hint"]], html:`<h2 id="capsule-news-title">${title}</h2><div class="capsule-news-panel vehicle-news is-${slugs.length}"><div>${cars}</div><p class="is-in" ${at(end + 200)}>${words}</p></div>` };
+      return { images:indexes.map(vehicleArtworkPath), button, buttonAt:end + 1400, sounds:[...slugs.map((_, index) => [500 + index * 700, "pop"]), [end + 200, "hint"]], html:`<h2 id="capsule-news-title">${title}</h2><div class="capsule-news-panel vehicle-news is-${slugs.length}"><div>${cars}</div><p class="is-in" ${at(end + 200)}>${words}</p></div>` };
     };
     return [
-      page("あたらしい <b>のりものが 3だい！</b>", [["police_motorcycle", "しろバイ"], ["taxi", "タクシー"], ["excavator", "ショベルカー"]], "クエストで であって<br>なかよしに なろう！", "つぎへ"),
-      page("いろが <b>かわったよ！</b>", [["tow_truck", "レッカーしゃ"], ["road_roller", "ロードローラー"], ["racing_bike", "レーシングバイク"], ["snowmobile", "スノーモービル"]], "ロボットや ビーストも<br>あたらしい いろに なったよ！", "つぎへ"),
-      page("3だいは <b>しばらく おやすみ</b>", [["sightseeing_bus", "かんこうバス"], ["watering_truck", "さんすいしゃ"], ["tank_lorry", "タンクローリー"]], "そだてた きろくは なくならないよ。<br>いままで そだててくれて ありがとう！<br>また あえる日を まっててね！", "わかった！")
+      page("あたらしい <b>のりものが 3だい！</b>", ["police_motorcycle", "taxi", "excavator"], "クエストで であって<br>なかよしに なろう！", "つぎへ"),
+      page("いろが <b>かわったよ！</b>", ["tow_truck", "road_roller", "racing_bike", "snowmobile"], "ロボットや ビーストも<br>あたらしい いろに なったよ！", "つぎへ"),
+      page("3だいは <b>しばらく おやすみ</b>", ["sightseeing_bus", "watering_truck", "tank_lorry"], "そだてた きろくは なくならないよ。<em>いままで そだててくれて ありがとう！<br>また あえる日を まっててね！</em>", "わかった！")
     ];
   })();
   function vehicleNewsAllowed(sample) {
