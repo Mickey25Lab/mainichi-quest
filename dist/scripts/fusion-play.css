@@ -747,8 +747,11 @@
 #tb.out{animation:tzo 1.45s cubic-bezier(.6,0,.7,.4) both;pointer-events:none}
 @keyframes tzo{35%{transform:none;opacity:1}100%{transform:translate(38%,0) scale(2);opacity:0}}
 #tb.out .nv,#tb.out #tx,#tb.out .in{opacity:0;transition:opacity .2s;animation:none}
-#tb.out section:nth-child(2) .bt img{animation:tdi .75s ease-in both}
-@keyframes tdi{from{clip-path:inset(0 0 0 0)}25%{filter:brightness(2.2) drop-shadow(0 0 1em var(--r))}to{clip-path:inset(0 0 100% 0);filter:brightness(3) drop-shadow(0 0 1.4em var(--r))}}
+/* The edge that runs up the robot is soft, and a ring of light hides it. */
+#tb.out section:nth-child(2) .bt img{-webkit-mask:linear-gradient(#000 48%,#0000 56%) 0 0/100% 220%;mask:linear-gradient(#000 48%,#0000 56%) 0 0/100% 220%;animation:tdi .75s ease-in both}
+@keyframes tdi{25%{filter:brightness(2.2) drop-shadow(0 0 1em var(--r))}to{-webkit-mask-position:0 100%;mask-position:0 100%;filter:brightness(3) drop-shadow(0 0 1.4em var(--r))}}
+#tb.out section:nth-child(2) .bt::after{content:"";position:absolute;left:0;right:0;height:15%;margin-top:-7.5%;border-radius:50%;background:radial-gradient(closest-side,#fff,color-mix(in srgb,var(--r) 75%,#fff) 45%,#fff0);mix-blend-mode:screen;animation:tde .75s ease-in both}
+@keyframes tde{from{top:114%;opacity:0}20%{opacity:1}85%{opacity:1}to{top:-6%;opacity:0}}
 
 #tb .nv{position:absolute;inset:1.05em 1em;pointer-events:none}
 #tb .nv>:not([hidden]){animation:bf .2s}
