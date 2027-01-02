@@ -240,5 +240,15 @@
     return [...indexes].sort((a, b) => rank(a) - rank(b) || a - b);
   }
 
-  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval };
+  // v0.4.81 は、おうちクエストが残っている日の光を days[].lab に控えて待たせた。今は待たないので、読むときに足す。
+  // 保存は変えない。次の光といっしょに保存され、その後は日付が古くなるため、二重に足さない。
+  function withHeldLight(value, lab, today, rules) {
+    const days = normalize(value).days;
+    return Object.keys(days).filter((date) => days[date]?.lab && date <= today).sort().reduce((now, date) => {
+      const next = rules.light(now, date)?.state;
+      return next && (next.lights === rules.FULL || date >= previousDate(today)) ? next : now; // もう消えている光は足さない
+    }, lab);
+  }
+
+  return { LIMIT, SHARE_REWARD, COMPLETE_BONUS, QUEST_REWARD, gift, give, shuffled, TITLE_MAX, MEMO_MAX, ICONS, TEMPLATES, previousDate, normalize, listQuests, activeCount, repeatsOn, view, allDone, report, decide, saveQuest, setEnabled, removeQuest, moveQuest, setOn, setApproval, withHeldLight };
 });

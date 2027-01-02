@@ -7396,7 +7396,8 @@
   let fusionLightToShow = null;
   let fusionLabOpening = false;
   function savedFusionLab() {
-    return qaProgressModeEnabled() ? profileStore.getActiveQaState().fusionLab : profileStore.getFusionLab();
+    if (qaProgressModeEnabled()) return profileStore.getActiveQaState().fusionLab;
+    return window.MQHomeQuest.withHeldLight(profileStore.getHomeQuests(), profileStore.getFusionLab(), japanDateKey(), window.MQFusionLab);
   }
   function saveFusionLab(value) {
     if (qaProgressModeEnabled()) profileStore.setActiveQaState({ ...profileStore.getActiveQaState(), fusionLab:value });

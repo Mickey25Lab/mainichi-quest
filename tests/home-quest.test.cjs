@@ -234,3 +234,18 @@ test("保存：QAモードの間は控えだけを読み書きし、本当の記
   store.setActiveQaState({});
   assert.equal(quest.listQuests(store.getHomeQuests()).length, 1);
 });
+
+test("v0.4.81 が待たせたクリスタルの光は、読むときに1回だけ足す", () => {
+  const rules = require("../dist/scripts/fusion-lab.js"), lab = { invited:true, lights:2, lastLightDate:"2027-01-01" };
+  const held = { on:true, quests:[], days:{ "2027-01-02":{ lab } } }, read = (now, today, value = held) => quest.withHeldLight(value, now, today, rules);
+  const lit = { invited:true, lights:3, lastLightDate:"2027-01-02" };
+  assert.deepEqual(read(lab, "2027-01-02"), lit);
+  assert.deepEqual(read(lab, "2027-01-03"), lit);
+  assert.equal(rules.light(read(lab, "2027-01-03"), "2027-01-03").state.lights, 4); // 連続が切れない
+  assert.deepEqual(read(lit, "2027-01-02"), lit); // 二重に足さない
+  assert.deepEqual(read(lab, "2027-01-04"), lab); // もう消えている
+  assert.deepEqual(read(rules.invite(), "2027-01-09"), rules.invite()); // 「消えた」と伝えた後に、古い光を戻さない
+  const four = { ...lab, lights:4 };
+  assert.equal(read(four, "2027-01-09").lights, 7); // 完成したクリスタルは消えない
+  assert.deepEqual([read(null, "2027-01-02"), read(lab, "2027-01-02", null)], [null, lab]);
+});
