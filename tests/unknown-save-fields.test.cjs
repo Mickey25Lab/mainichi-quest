@@ -338,7 +338,7 @@ test("第2段：深い階層の知らない項目も、読み込みで見えて�
   assert.equal(JSON.stringify(after.acquisitionHistory), JSON.stringify(before.acquisitionHistory));
 });
 
-test("第2段：同じ日のミッションを書き直しても、知らない項目は残る", () => {
+test("第2段：同じ日のクエストを書き直しても、知らない項目は残る", () => {
   const { storage, store } = deepStore();
 
   // 画面と同じ流れ：読んで、数を増やして、書き戻す。
@@ -361,7 +361,7 @@ test("第2段：同じ日のミッションを書き直しても、知らない�
   assert.equal(after.futureMissionFlag, false);
 });
 
-test("第2段：日付が変わったミッションには、前の日の知らない項目を持ち越さない", () => {
+test("第2段：日付が変わったクエストには、前の日の知らない項目を持ち越さない", () => {
   const { storage, store } = deepStore();
 
   store.setDailyMission({ date: "2026-12-31", completedCounts: {} });
@@ -375,7 +375,7 @@ test("第2段：日付が変わったミッションには、前の日の知ら�
   assert.deepEqual(activeSaved(other.storage).progress.dailyMission, { date: null, completedCounts: {} });
 });
 
-test("第2段：ミッションの知っている項目は、正しくない値を知らない項目として残さない", () => {
+test("第2段：クエストの知っている項目は、正しくない値を知らない項目として残さない", () => {
   const registry = deepFutureRegistry();
   registry.profiles[0].progress.dailyMission = { date: 20261230, completedCounts: "x", questRewardLevel: 0, futureMissionField: 1 };
   const { storage, store } = deepStore(registry);

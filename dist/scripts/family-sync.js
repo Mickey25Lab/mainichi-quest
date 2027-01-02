@@ -135,7 +135,7 @@
       delete copy.progress.vehicleNewsShownJst;
       return { core: digest(JSON.stringify(copy)), mission };
     }
-    // 日付が変わって「今日のミッション」が空に戻っただけなら、変わっていない。
+    // 日付が変わって「今日のクエスト」が空に戻っただけなら、変わっていない。
     const isDirty = (current, saved) => current.core !== saved.core || (current.mission !== null && current.mission !== saved.mission);
     const sameMarks = (a, b) => a.core === b.core && a.mission === b.mission;
 

@@ -256,7 +256,7 @@ test("WS2 PR7 QA scenario starts from developer panel with eight isolated time e
     runtime.get("setupTimeEnergyQaControls")();
     const sample = qaSample("daily")(runtime);
     assert.ok(sample, "the developer panel offers the daily-bonus sample");
-    assert.match(sample.textContent, /QA：ミッションぜんぶクリア → ボーナスをもらう！/);
+    assert.match(sample.textContent, /QA：クエストぜんぶクリア → ボーナスをもらう！/);
     // A tap stores which sample to start (keeping the backup of the real progress) and reloads.
     sample.click();
     assert.deepEqual(runtime.store.qaState, { qaEnabled:true, launchScenario:"daily", backupInitialized:true, progressBackup:{ kept:"backup" }, rewardProgressBackup:[{ kept:"rewards" }] });

@@ -994,7 +994,7 @@
       "home-quest-left": "QA：学習だけ ぜんぶクリア（おうちクエストは のこり5こ）→ ボーナス → クリスタル",
       "garage-photo": "QA：ガレージキャプチャ",
       time: "QA：タイムボーナス +8 → 30秒割り当て",
-      daily: "QA：ミッションぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
+      daily: "QA：クエストぜんぶクリア → ボーナスをもらう！（タイム＋8・クエスト）",
       egg: "QA：たまご（500・499・育成中）→ タイム＋8",
       hatch: "QA：バディ孵化（全車195）→ タイム＋8",
       fusion: "QA：ビースト合体（295/300）→ タイム＋8",
@@ -1380,7 +1380,7 @@
     return true;
   }
   // MQ-154：保存に失敗したことを知らせてよい、落ち着いた場面か。問題の途中、起動の絵の途中、QA・記録を差し替えている間、
-  // ほかのダイアログやミッション達成の流れの途中では出さない。
+  // ほかのダイアログやクエスト達成の流れの途中では出さない。
   const saveFailureCalmScreens = ["start-screen", "mode-select-screen"];
   function saveFailureNoticeAllowed() {
     return calmScreenShown() && Boolean(profileStore.getActiveProfileId()) && !Object.keys(profileStore.getActiveQaState()).length;
@@ -1971,7 +1971,7 @@
       });
   }
   // えいごのことば：まねする練習とテストを word-lesson.js が続けて進める。
-  // sample（進み具合の見本）は確認用（QA）。記録もミッションの達成も残さない。
+  // sample（進み具合の見本）は確認用（QA）。記録もクエストの達成も残さない。
   // jumped はPreviewの×の横のボタンで先の段階に移ったとき。学習の記録は残さず、その後は本物と同じ流れで育成まで進む。
   function startWordLessonMode(modeId, sample = null, jumped = false) {
     const qa = Boolean(sample) && !jumped;

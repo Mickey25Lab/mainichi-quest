@@ -93,7 +93,7 @@
           h("span", { className: "home-quest-count", textContent: open ? `あと${open}こ` : "ぜんぶ できた！" }),
           h("button", { className: "home-quest-parent-button", textContent: "おうちの人の かくにん", on: { click: () => openPin(() => openParent({ tab: "check" })) } })),
         ...items.map(card),
-        bannerShown && opened ? h("button", { className: "home-quest-back", textContent: "ミッションの がめんに もどる", on: { click() { opened = false; refresh(); } } }) : "");
+        bannerShown && opened ? h("button", { className: "home-quest-back", textContent: "クエストの がめんに もどる", on: { click() { opened = false; refresh(); } } }) : "");
       return { total, open };
     }
 

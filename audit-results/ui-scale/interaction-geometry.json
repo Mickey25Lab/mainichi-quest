@@ -119,46 +119,6 @@
         "height": 35.65715026855469
       },
       "source": "real navigation"
-    },
-    {
-      "viewport": [
-        1280,
-        720
-      ],
-      "screen": "top",
-      "stage": {
-        "x": 160,
-        "y": 0,
-        "width": 960,
-        "height": 720
-      },
-      "control": {
-        "x": 774.5178833007812,
-        "y": 559.0821533203125,
-        "width": 279.49285888671875,
-        "height": 93.06427001953125
-      },
-      "source": "real navigation"
-    },
-    {
-      "viewport": [
-        1280,
-        720
-      ],
-      "screen": "collection",
-      "stage": {
-        "x": 160,
-        "y": 0,
-        "width": 960,
-        "height": 720
-      },
-      "control": {
-        "x": 1056.228515625,
-        "y": 19.200000762939453,
-        "width": 44.571533203125,
-        "height": 44.57143020629883
-      },
-      "source": "real navigation"
     }
   ]
 }
