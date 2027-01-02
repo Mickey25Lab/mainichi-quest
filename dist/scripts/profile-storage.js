@@ -323,6 +323,57 @@
     return keepUnknownFields(value, profile);
   }
 
+  // MQ-220：育成の記録は、ワールドごとに分ける。ロボットワールドの記録は、前からの場所（プロフィールの直下と progress）のまま。
+  // ほかのワールドの記録は worlds[名前] に、同じ形で入れる。下の2つの一覧にある項目だけがワールドごとで、
+  // ほかはすべて共通（学習、今日のクエスト、おうちクエスト、虹のクリスタルの光など）。
+  // 育成の項目を増やすときは、ここに足す。足さない項目は共通になる（tests/world-records.test.cjs が、決め忘れを知らせる）。
+  const ROBOT_WORLD = "robot";
+  const WORLDS = Object.freeze([ROBOT_WORLD, "princess"]);
+  const WORLD_FIELDS = Object.freeze(["collection", "acquisitionHistory", "pointLedger", "levelAcknowledged", "energyCapsuleCount", "energyCapsuleAwardedLevel"]);
+  const WORLD_PROGRESS_FIELDS = Object.freeze(["rewardProgressPhase1", "recentVehicles", "timeEnergy", "incubator", "collectionSceneOrder", "collectionManualOrder", "collectionCategorySeen"]);
+  const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  function putField(target, name, value) { if (value === undefined) delete target[name]; else target[name] = value; }
+  // 合体研究所は、クリスタルの光が共通で、合体の記録（fusions）だけがワールドごと。
+  function withFusions(fusionLab, fusions) {
+    if (fusions === undefined && fusionLab?.fusions === undefined) return fusionLab;
+    const next = { ...fusionLab };
+    putField(next, "fusions", fusions);
+    return next;
+  }
+  // そのワールドで遊ぶときに見えるプロフィール。形はどのワールドも同じなので、使う側は今までどおり読み書きする。
+  function profileInWorld(profile, world) {
+    if (world === ROBOT_WORLD || !profile) return profile;
+    const own = isObject(profile.worlds?.[world]) ? profile.worlds[world] : {};
+    const fresh = emptyProfile(profile.displayName, profile.profileId, profile.createdAt);
+    const view = { ...profile, progress: { ...profile.progress } };
+    for (const name of WORLD_FIELDS) view[name] = own[name] ?? fresh[name];
+    for (const name of WORLD_PROGRESS_FIELDS) view.progress[name] = own.progress?.[name] ?? fresh.progress[name];
+    view.progress.fusionLab = withFusions(profile.progress.fusionLab, own.progress?.fusionLab?.fusions);
+    return normalizeProfile(view);
+  }
+  // そのワールドで変えた内容を、もとのプロフィールに戻す。ほかのワールドの記録には触れない。
+  function profileFromWorld(stored, view, world) {
+    if (world === ROBOT_WORLD) return view;
+    const take = (from, before) => {
+      const own = { ...before, progress: { ...before?.progress } };
+      for (const name of WORLD_FIELDS) putField(own, name, from[name]);
+      for (const name of WORLD_PROGRESS_FIELDS) putField(own.progress, name, from.progress[name]);
+      const fusions = from.progress.fusionLab?.fusions;
+      if (fusions !== undefined) own.progress.fusionLab = { ...before?.progress?.fusionLab, fusions };
+      return own;
+    };
+    const next = { ...view, progress: { ...view.progress } };
+    for (const name of WORLD_FIELDS) putField(next, name, stored[name]);
+    for (const name of WORLD_PROGRESS_FIELDS) putField(next.progress, name, stored.progress[name]);
+    next.progress.fusionLab = withFusions(view.progress.fusionLab, stored.progress.fusionLab?.fusions);
+    // まだ何もしていないワールドの入れ物は作らない（今までの子の保存を変えないため）。
+    const before = stored.worlds?.[world], own = take(view, before);
+    if (before !== undefined || JSON.stringify(own) !== JSON.stringify(take(profileInWorld({ ...stored, worlds: undefined }, world)))) {
+      next.worlds = { ...stored.worlds, [world]: own };
+    }
+    return next;
+  }
+
   // MQ-168：保存が、この版より新しい版のアプリで書かれたものかどうか。
   // 新しい版が保存の形を変えたあと、端末に残っていた古い版が読み違えたまま保存し直して、記録を壊すのを防ぐ。
   // 新しければ、この版は保存に書き込まない。番号のない保存・今の番号の保存・壊れた保存は、これまでどおり扱う。
@@ -416,10 +467,19 @@
       return first.profileId;
     }
 
+    // MQ-220：この部品が読み書きするワールド。決めるまでは、今までどおりロボットワールド。保存はしない。
+    // listProfiles と putProfile は、どのワールドでも保存されている形のまま扱う（クラウド保存が全部を運ぶため）。
+    let world = ROBOT_WORLD;
+    function getWorld() { return world; }
+    function setWorld(name) {
+      if (!WORLDS.includes(name)) throw new Error("unknown world");
+      world = name;
+    }
+
     function getActiveProfile() {
       const id = ensureActiveProfile();
       if (!id) return null;
-      return clone(readRegistry().profiles.find((profile) => profile.profileId === id) || null);
+      return clone(profileInWorld(readRegistry().profiles.find((profile) => profile.profileId === id) || null, world));
     }
 
     function setActiveProfile(profileId) {
@@ -434,12 +494,12 @@
       const id = String(profileId || "");
       const index = registry.profiles.findIndex((profile) => profile.profileId === id);
       if (index < 0) throw new Error("profile not found");
-      const profile = registry.profiles[index];
+      const stored = registry.profiles[index], profile = profileInWorld(stored, world);
       mutator(profile);
       profile.updatedAt = isoNow(now);
-      registry.profiles[index] = normalizeProfile(profile);
+      registry.profiles[index] = normalizeProfile(profileFromWorld(stored, normalizeProfile(profile), world));
       writeRegistry(registry);
-      return clone(registry.profiles[index]);
+      return clone(profileInWorld(registry.profiles[index], world));
     }
 
     function setDisplayName(profileId, displayName) {
@@ -957,7 +1017,7 @@
 
     const api = withSaveOperationNames({
       keys, legacyKeys, schemaVersion: SCHEMA_VERSION, migrationVersion: MIGRATION_VERSION, isNewerSave: () => isNewerSave(storage),
-      listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
+      listProfiles, getActiveProfileId, ensureActiveProfile, bindActiveProfile, isBoundProfileSelected, getWorld, setWorld, getActiveProfile, setActiveProfile, setDisplayName, putProfile,
       hasLegacyChildData, legacySnapshot, createProfile, migrateLegacyProfile, getMigrationState,
       getCollectionStages, setCollectionStages, getRewardProgress, setRewardProgress, getIncubator, setIncubator, getFusionLab, setFusionLab, getHomeQuests, updateHomeQuests,
       getTimeEnergy, creditTimeEnergy, beginTimeEnergyAllocation, lockTimeEnergyVehicle, commitTimeEnergyAllocation,
@@ -982,5 +1042,5 @@
     return api;
   }
 
-  return { createProfileStorage, isNewerSave, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
+  return { createProfileStorage, isNewerSave, rewardProgressFromCollectionStages, keys, legacyKeys, SCHEMA_VERSION, MIGRATION_VERSION, WORLDS, WORLD_FIELDS, WORLD_PROGRESS_FIELDS, getSaveFailureDiagnostics, recordSaveFailure, saveFailureStorageKey: SAVE_FAILURE_STORAGE_KEY };
 });

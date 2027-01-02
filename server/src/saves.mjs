@@ -15,13 +15,17 @@ function readProfile(value) {
   if (typeof value.profileId !== "string" || !value.profileId || value.profileId.length > 100) fail(400, "invalid_profile");
   // 端末側の表示名には本名が入っている可能性があるため、サーバーには残さない。
   const { displayName, ...profile } = value;
-  const total = value.pointLedger?.total;
+  // MQ-220：ロボットワールドの記録は直下、ほかのワールドは worlds の中。どちらが減っても気づけるように合計する。
+  const records = [value, ...(isObject(value.worlds) ? Object.values(value.worlds).filter(isObject) : [])];
+  const sum = (count) => records.reduce((total, record) => total + count(record), 0);
+  const total = ({ pointLedger }) => (Number.isSafeInteger(pointLedger?.total) && pointLedger.total > 0 ? pointLedger.total : 0);
   return {
     profileId: value.profileId,
     data: JSON.stringify(profile),
-    points: Number.isSafeInteger(total) && total > 0 ? total : 0,
-    acquisitions: length(value.acquisitionHistory),
-    progressItems: length(value.progress.rewardProgressPhase1) + length(value.collection.stages)
+    points: sum(total),
+    princess: isObject(value.worlds?.princess) ? total(value.worlds.princess) : 0,
+    acquisitions: sum((record) => length(record.acquisitionHistory)),
+    progressItems: sum((record) => length(record.progress?.rewardProgressPhase1) + length(record.collection?.stages))
   };
 }
 
@@ -34,8 +38,9 @@ const heldSummary = (row) => ({
 
 export function createSaves(db, { now, hash, newId, audit, requireUser }) {
   const SUMMARY = "version, saved_at, content_hash, points, acquisitions, progress_items";
+  // princess：合計だけでは、片方が増えた分に、もう片方が減った分が隠れるため、ワールドごとにも比べる。
   const latest = (accountId, userId) =>
-    db.prepare(`SELECT ${SUMMARY} FROM saves WHERE user_id = ? AND account_id = ? ORDER BY version DESC LIMIT 1`)
+    db.prepare(`SELECT ${SUMMARY}, COALESCE(json_extract(data, '$.worlds.princess.pointLedger.total'), 0) AS princess FROM saves WHERE user_id = ? AND account_id = ? ORDER BY version DESC LIMIT 1`)
       .bind(userId, accountId).first();
 
   // 受け付けないデータも預かってから、理由を返す。同じ内容の再送では増えない。
@@ -79,7 +84,8 @@ export function createSaves(db, { now, hash, newId, audit, requireUser }) {
       if (current?.content_hash === contentHash) return summary(current);
       if ((current?.version ?? 0) !== baseVersion) await hold(accountId, userId, "save_conflict", next, contentHash, current);
       const decreased = current && (next.points < current.points || next.acquisitions < current.acquisitions
-        || next.progressItems < current.progress_items);
+        || next.progressItems < current.progress_items
+        || next.princess < current.princess || next.points - next.princess < current.points - current.princess);
       if (decreased && !acceptDecrease) await hold(accountId, userId, "save_decreased", next, contentHash, current);
 
       const at = now();

@@ -511,3 +511,88 @@ test("別の子の記録になっているものは引き継げず、差し替�
   a.store.setActiveQaState({ qaEnabled: true });
   await assert.rejects(a.sync.adopt(user.id, profileId, () => assert.fail("対応させない")), { code: "paused" });
 });
+
+// MQ-220：ワールドが2つの子。食い違ったら、ワールドごとにポイントの多い方を残す。
+const inWorld = (d, world, n) => {
+  const store = createProfileStorage(d.storage);
+  store.setWorld(world);
+  store.setActiveProfile(Object.values(d.links)[0]);
+  store.initializePointLedger(store.getRewardProgress() ?? progress(0));
+  store.commitRewardProgressWithPoints(progress(n));
+};
+const worldPoints = (profile) => [profile.pointLedger?.total ?? 0, profile.worlds?.princess?.pointLedger?.total ?? 0];
+const onDevice = (d) => d.store.listProfiles()[0];
+const P = (n) => n * 25; // progress(n) の n 台ぶんのポイント
+
+test("2つのワールドの記録は、両方ともクラウドに控えられ、新しい端末に引き継がれる", async () => {
+  const { first, device, cloud } = await setup();
+  const a = await first();
+  await a.join();
+  inWorld(a, "robot", 4);
+  inWorld(a, "princess", 2);
+  assert.equal(await a.go(), "saved");
+  assert.deepEqual(worldPoints((await cloud()).profile), [P(4), P(2)]);
+  assert.equal((await cloud()).points, P(6), "サーバーの目安は合計");
+  const b = await device();
+  await b.join();
+  assert.deepEqual(onDevice(b).worlds, onDevice(a).worlds);
+  assert.deepEqual(worldPoints(onDevice(b)), [P(4), P(2)]);
+  inWorld(b, "princess", 3);
+  assert.equal(await b.go(), "saved");
+  assert.deepEqual(worldPoints((await cloud()).profile), [P(4), P(3)]);
+});
+
+test("端末からプリンセスの記録だけが消えても、クラウドを上書きせず、トップ画面で戻す", async () => {
+  const { first, cloud, user } = await setup();
+  const a = await first();
+  await a.join();
+  inWorld(a, "robot", 4);
+  inWorld(a, "princess", 2);
+  await a.go();
+  const before = await cloud();
+  const { worlds, ...lost } = onDevice(a);
+  a.store.putProfile(lost);
+  assert.equal(await a.go(), "stopped");
+  assert.deepEqual(await cloud(), before);
+  assert.equal(await a.sync.takeCloud(user.id), true);
+  assert.deepEqual(onDevice(a).worlds, worlds);
+  assert.deepEqual(worldPoints(onDevice(a)), [P(4), P(2)]);
+});
+
+for (const [name, mine, theirs, expected] of [
+  ["ロボットは端末、プリンセスはクラウドが多い", [6, 0], [5, 3], [6, 3]],
+  ["ロボットはクラウド、プリンセスは端末が多い", [2, 5], [6, 1], [6, 5]],
+  ["合計は端末が多くても、クラウドのワールドは消えない", [9, 1], [1, 2], [9, 2]],
+  ["どちらのワールドも端末が多い", [6, 3], [5, 2], [6, 3]],
+  ["ロボットは同じ、プリンセスは端末が多い", [4, 3], [4, 1], [4, 3]],
+  ["どちらのワールドもクラウドが多い", [1, 1], [4, 2], [4, 2]]
+]) test(`食い違い：${name} → ワールドごとに多い方が、端末にもクラウドにも残る`, async () => {
+  const { first, cloud, user, account, saves } = await setup();
+  const a = await first();
+  await a.join();
+  await a.go();
+  // クラウドだけが先に進んだ形を作る。
+  const base = onDevice(a), { version } = await cloud();
+  const play = (counts) => ["robot", "princess"].forEach((world, i) => { if (counts[i]) inWorld(a, world, counts[i]); });
+  play(theirs);
+  const { displayName, ...ahead } = onDevice(a);
+  await saves.putSave(account.id, a.session, user.id, { baseVersion: version, profile: { ...ahead, deviceRecords: { dolch: {}, vehicleRequests: [] } } });
+  a.store.putProfile({ ...base, worlds: undefined, pointLedger: null });
+  play(mine);
+  const deviceBefore = worldPoints(onDevice(a)), allMine = mine.every((n, i) => n >= theirs[i]);
+  assert.equal(await a.go(), allMine ? "saved" : "stopped");
+  if (!allMine) {
+    assert.deepEqual(worldPoints((await cloud()).profile), theirs.map(P), "入れ替えるまで、クラウドは変えない");
+    assert.equal(await a.sync.takeCloud(user.id), true);
+    assert.deepEqual(worldPoints(a.backup().profile), deviceBefore, "入れ替える前の端末の記録は、控えに残る");
+  }
+  assert.deepEqual(worldPoints(onDevice(a)), expected.map(P));
+  const mixed = expected.some((n, i) => n !== theirs[i]);
+  assert.equal(await a.go(), mixed && !allMine ? "saved" : "current");
+  assert.deepEqual(worldPoints((await cloud()).profile), expected.map(P));
+  assert.equal(await a.sync.takeCloud(user.id), false);
+  assert.equal(await a.go(), "current", "落ち着く");
+  assert.equal(onDevice(a).displayName, "そら");
+  const kept = await Promise.all((await saves.listSaves(account.id, user.id)).saves.map(({ version }) => saves.getVersion(account.id, user.id, version)));
+  assert.ok(kept.some((save) => String(worldPoints(save.profile)) === String(theirs.map(P))), "クラウドの前の版も、履歴に残る");
+});

@@ -1,6 +1,7 @@
 /* 子どもの記録をクラウドに控え、新しい端末に引き継ぐ。画面は family-account.js が担当する。
    子ども1人につき、使える端末は1台。端末の保存を主とする。
-   端末とクラウドが食い違ったら、だれにも聞かずに「ポイントが多い方」の記録にする（MQ-167）。負けた方も消さずに控える。 */
+   端末とクラウドが食い違ったら、だれにも聞かずに「ポイントが多い方」の記録にする（MQ-167）。負けた方も消さずに控える。
+   2つのワールドで遊んでいる子は、ワールドごとに多い方を残す（MQ-220）。 */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -26,7 +27,7 @@
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
   }
 
-  // MQ-167：どちらの記録を残すかを決める数字。サーバー（saves.mjs の readProfile）と同じ数え方にする。
+  // MQ-167：どちらの記録を残すかを決める数字。サーバー（saves.mjs の readProfile）と、1ワールド分の数え方を同じにする。
   // ポイントは累計で、増える一方。同じなら獲得の件数、それも同じなら育成状況の件数で比べる。
   const count = (value) => (Array.isArray(value) ? value.length : 0);
   function amounts(profile) {
@@ -37,11 +38,35 @@
       count(profile?.progress?.rewardProgressPhase1) + count(profile?.collection?.stages)
     ];
   }
-  // 端末のほうが多いときだけ true。全部同じなら、クラウドを残す。
-  function deviceHasMore(device, cloud) {
-    const mine = amounts(device), theirs = amounts(cloud);
+  // 端末のほうが多ければ正、クラウドのほうが多ければ負、全部同じなら0。
+  function compare(mine, theirs) {
     const index = mine.findIndex((value, i) => value !== theirs[i]);
-    return index >= 0 && mine[index] > theirs[index];
+    return index < 0 ? 0 : mine[index] - theirs[index];
+  }
+  // MQ-220：ロボットワールドの記録はプロフィールの直下、ほかのワールドは worlds[名前] にある。
+  const worldsOf = (profile) => (isObject(profile?.worlds) ? profile.worlds : {});
+  // ワールドごとに、端末を残すなら true。同じ数のワールドは、全部のワールドの合計が多い方。合計も同じなら、クラウドを残す。
+  // ワールドが1つの子では、MQ-167 と同じ答えになる。
+  function keepDevice(device, cloud) {
+    const names = [...new Set([...Object.keys(worldsOf(device)), ...Object.keys(worldsOf(cloud))])];
+    const results = [[null, compare(amounts(device), amounts(cloud))], ...names.map((name) => [name, compare(amounts(worldsOf(device)[name]), amounts(worldsOf(cloud)[name]))])];
+    const sum = (profile) => [profile, ...names.map((name) => worldsOf(profile)[name])].map(amounts).reduce((a, b) => a.map((value, i) => value + b[i]));
+    const total = compare(sum(device), sum(cloud));
+    return new Map(results.map(([name, result]) => [name, (result || total) > 0]));
+  }
+  // 端末の記録をそのまま残してよいとき（どのワールドも端末のほうが多い）だけ true。
+  const deviceHasMore = (device, cloud) => [...keepDevice(device, cloud).values()].every(Boolean);
+  // ワールドごとに、多い方を集めた記録。共通の記録（学習など）は、ロボットワールドと同じ側のものにする。
+  function mergeWorlds(device, cloud) {
+    const keep = keepDevice(device, cloud);
+    const worlds = {};
+    for (const [name, mine] of keep) {
+      if (name === null) continue;
+      const record = worldsOf(mine ? device : cloud)[name] ?? worldsOf(mine ? cloud : device)[name];
+      if (record !== undefined) worlds[name] = record;
+    }
+    const base = keep.get(null) ? device : cloud;
+    return Object.keys(worlds).length ? { ...base, worlds } : base;
   }
 
   // MQ-154：保存に失敗したら記録し、同じ失敗をそのまま呼び出し元に伝える。記録の部品がなくても動く。
@@ -133,6 +158,11 @@
       delete copy.progress.collectionGuideLastShownJst;
       delete copy.progress.capsulePowerUpShownJst;
       delete copy.progress.vehicleNewsShownJst;
+      for (const own of Object.values(worldsOf(copy))) {
+        delete own?.levelAcknowledged;
+        delete own?.energyCapsuleAwardedLevel;
+        delete own?.progress?.recentVehicles;
+      }
       return { core: digest(JSON.stringify(copy)), mission };
     }
     // 日付が変わって「今日のクエスト」が空に戻っただけなら、変わっていない。
@@ -183,7 +213,7 @@
           setUserState(userId, { ...latest, ...cloud, version: save.version, savedAt: save.savedAt, sent: [] });
           return send(userId);
         }
-        // クラウドのほうが多い。遊んでいる途中では入れ替えない。トップ画面で takeCloud が入れ替えるまで待つ。
+        // クラウドのほうが多い（ワールドが2つなら、どちらか1つでも）。遊んでいる途中では入れ替えない。トップ画面で takeCloud が入れ替えるまで待つ。
         if (!deviceHasMore(profile, save.profile)) {
           if (latest.stopped !== code) setUserState(userId, { ...latest, stopped: code });
           return "stopped";
@@ -224,6 +254,7 @@
     }
 
     // 止まっていて、クラウドのほうが多い子の記録を、クラウドの記録に入れ替える。入れ替えたら true。
+    // 端末のほうが多いワールドがあれば、そのワールドは端末の記録を残し、次の保存でクラウドに送る（MQ-220）。
     // 画面が古い記録を持ったままにならないよう、呼ぶ側はトップ画面でだけ呼び、true なら読み込み直す。
     async function takeCloudRecord(userId) {
       if (!userState(userId).stopped || userState(userId).moved || userState(userId).closed) return false;
@@ -235,8 +266,11 @@
       if (!save || deviceHasMore(before, save.profile)) return false;
       // 端末の記録は、入れ替える前に控える。控えられなければ、入れ替えない。
       setItem(storage, "takeCloudBackup", storageKey.familyBackup(userId), JSON.stringify({ savedAt: now(), profile: before }));
-      restore(save.profile, storage, store, displayName);
-      accept(userId, save, marks(snapshot(userId)));
+      const merged = mergeWorlds(before, save.profile);
+      restore(merged, storage, store, displayName);
+      // 端末から残した分があれば、印はクラウドの記録のものにしておく。「変わった」とみなされ、次の保存で送られる。
+      const mixed = [...keepDevice(before, save.profile).values()].some(Boolean);
+      accept(userId, save, mixed ? marksOfSave(userId, save) : marks(snapshot(userId)));
       return true;
     }
 

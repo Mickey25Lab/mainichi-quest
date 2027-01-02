@@ -117,6 +117,22 @@ test("空や減ったデータは自動で受け付けず、保護者が認め�
   assert.equal((await a.put(user, 2, old.profile)).body.save.points, 100);
 });
 
+test("ワールドが2つの子は、片方だけが減っても上書きしない（MQ-220）", async () => {
+  const { family } = await setup();
+  const a = await family("A");
+  const user = await a.addUser("あ");
+  const profile = sampleProfile();
+  const both = (robot, princess, acquisitions = 0) => ({ ...grow(profile, robot), worlds: { princess: grow({}, princess, acquisitions) } });
+  await a.put(user, 0, grow(profile, 100));
+  assert.equal((await a.put(user, 1, both(100, 50, 2))).body.save.points, 150);
+  // 合計が同じか増えていても、減ったワールドがあれば止める。
+  for (const smaller of [both(100, 40, 2), both(300, 40, 2), both(90, 300, 2), grow(profile, 300), both(100, 50, 1), { ...grow(profile, 300), worlds: null }, { ...grow(profile, 300), worlds: { princess: [] } }]) {
+    assert.equal((await a.put(user, 2, smaller)).body.error, "save_decreased");
+  }
+  assert.equal((await a.put(user, 2, both(100, 60, 2))).body.save.points, 160);
+  assert.equal((await a.put(user, 3, both(110, 60, 2))).body.save.version, 4);
+});
+
 test("別の子どものプロフィールは保存できない", async () => {
   const { family } = await setup();
   const a = await family("A");
