@@ -62,6 +62,7 @@
 .et-asker{position:absolute;left:52px;top:26px;width:296px}
 .et-side{left:392px;right:48px;top:36px;height:262px}
 .et-side .et-en{font-size:96px}
+.et-side .et-en.is-long{font-size:84px;white-space:nowrap}
 .et-row{position:absolute;left:40px;right:40px;top:338px;height:436px;display:flex;justify-content:center;gap:26px}
 .et-answer{flex:1 1 0;min-width:0;max-width:720px;height:100%;padding:14px 8px 16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;border:4px solid #a9c9e3;border-radius:32px;background:#f1f8ff;font-weight:700;transition:transform .3s,opacity .3s,background .2s,border-color .2s}
 .et-answer .et-en{font-size:56px;white-space:nowrap}

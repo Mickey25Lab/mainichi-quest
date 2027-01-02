@@ -41,13 +41,14 @@ const frozenButtonTags = [
   '<button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-basic" type="button" data-mode="dolch-basic">',
   '<button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part2" type="button" data-mode="dolch-part2">',
   '<button class="mode-select-choice mode-select-phonics" id="mode-select-dolch-part3" type="button" data-mode="dolch-part3">',
-  '<button class="mode-select-choice mode-select-phonics" id="mode-select-english-talk-part1" type="button" data-mode="english-talk-part1">'
+  '<button class="mode-select-choice mode-select-phonics" id="mode-select-english-talk-part1" type="button" data-mode="english-talk-part1">',
+  '<button class="mode-select-choice mode-select-phonics" id="mode-select-english-talk-part1-2" type="button" data-mode="english-talk-part1-2">'
 ];
 const frozenInner = '<span class="mode-select-name"></span><span class="mode-select-remaining"></span>';
 
 test("the table makes one button per mode, with unique ids", () => {
   const { definitions, buttons } = loadModeSelect();
-  assert.equal(definitions.length, 26);
+  assert.equal(definitions.length, 27);
   assert.equal(buttons.length, definitions.length);
   assert.deepEqual(buttons.map((button) => button.mode), definitions.map((mode) => mode.id));
   assert.equal(new Set(buttons.map((button) => button.id)).size, buttons.length, "button ids must be unique");
@@ -105,7 +106,7 @@ test("every mode starts through a launcher named in the table", () => {
     numbercards:"game", counting1:"game", counting2:"game", addition1:"game", addition2:"game", subtraction1:"game", subtraction2:"game", subtraction:"game",
     multiplication:"game", multiplication2x2:"game", "multiplication2x2-unguided":"game", "multiplication2x2-zero":"game", multiplication3x2:"game", normal:"game", longdivision:"game",
     "phonics-part-1":"phonics-video:part-1", "phonics-part-2":"phonics-video:part-2", "phonics-part-3":"phonics-video:part-3", "phonics-part-4":"phonics-video:part-4", "phonics-part-5":"phonics-video:part-5", "phonics-review":"phonics-video:review",
-    "phonics-words":"phonics-words", "dolch-basic":"word-lesson", "dolch-part2":"word-lesson", "dolch-part3":"word-lesson", "english-talk-part1":"english-talk"
+    "phonics-words":"phonics-words", "dolch-basic":"word-lesson", "dolch-part2":"word-lesson", "dolch-part3":"word-lesson", "english-talk-part1":"english-talk", "english-talk-part1-2":"english-talk"
   });
 });
 
@@ -179,7 +180,7 @@ test("every row of the table says what its kind of mode needs, and nothing else"
   const app = runApp({ take:namesReachedFrom(["parentModeDefinitions", "phonicsYoutubeLessons"]) });
   const modes = app.get("parentModeDefinitions");
   const always = ["id", "label", "detail", "button", "look", "start", "onFor"];
-  const byStart = { "game":["play", "questions"], "phonics-video":["phonicsLesson"], "phonics-words":[], "word-lesson":["wordLessonPart"], "english-talk":[] };
+  const byStart = { "game":["play", "questions"], "phonics-video":["phonicsLesson"], "phonics-words":[], "word-lesson":["wordLessonPart"], "english-talk":["talkLesson"] };
   const byPlay = { counting:["countTo"], column2x2:["guides"] };
   const optional = { column:["horizontal"], column2x2:["zeroInOneRow"] };
   const lessons = Object.keys(app.get("phonicsYoutubeLessons"));

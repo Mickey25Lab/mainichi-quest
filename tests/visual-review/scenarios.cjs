@@ -1113,19 +1113,19 @@ waits, ready, kept,
         }
         return wait(fn,[300,500,800,1000,2000,3500].includes(ms)||(ms>=700&&ms<800)?5:ms,...rest);
       };});
-    const open=async rewards=>{
-      await page.evaluate(rewards=>{
+    const open=async(rewards,mode="english-talk-part1")=>{
+      await page.evaluate(([rewards,mode])=>{
         const store=window.MQProfileStorage.createProfileStorage(localStorage),id=store.getActiveProfileId(),old=store.getProfileLearningSettings(id);
-        store.setProfileLearningSettings(id,{...old,dailyTargetCounts:{...old.dailyTargetCounts,"english-talk-part1":2}});
+        store.setProfileLearningSettings(id,{...old,dailyTargetCounts:{...old.dailyTargetCounts,[mode]:2}});
         if(rewards)store.setRewardProgress(rewards);
-      },rewards);
+      },[rewards,mode]);
       await page.reload();
       await page.evaluate(()=>{
         window.MQEnglishVoice={prepare(){},keepOpen(){},stop(){},speak(text,on){on.onstart?.();
           if(window.reviewStop===on.clip){window.reviewStopped=on.clip;window.reviewNext=on.onend;}else setTimeout(()=>on.onend?.(),5);}};
       });
       await page.locator("#start-button").click();
-      const button=page.locator("#mode-select-english-talk-part1");
+      const button=page.locator("#mode-select-"+mode);
       await button.scrollIntoViewIfNeeded();
       if(!rewards)await snap("mode-select");
       await button.click();
@@ -1139,8 +1139,8 @@ waits, ready, kept,
     };
     // 子どもの番は、男の子の口が動いている（MQ-194）。
     const speaking=async()=>{await page.locator(".et-boy.is-talking").first().waitFor({timeout:5000});};
-    const begin=async()=>{await page.evaluate(()=>{window.reviewStop="english/hello";});await page.locator("#english-talk-start").click();
-      await page.waitForFunction(()=>window.reviewStopped==="english/hello");};
+    const begin=async(first="english/hello")=>{await page.evaluate(first=>{window.reviewStop=first;},first);await page.locator("#english-talk-start").click();
+      await page.waitForFunction(first=>window.reviewStopped===first,first);};
     const choose=async(card,name)=>{
       await until("talk/n-choose");await page.evaluate(()=>{window.reviewStop="";window.reviewNext();window.reviewNext=null;});
       await page.locator(".et-row.is-asking").waitFor();
@@ -1174,6 +1174,28 @@ waits, ready, kept,
     await choose(0);
     await finish();
     await snap("done-helicopter");
+    // MQ-225: あいさつの続き。変更前の版にはない。
+    if(!await page.locator("#mode-select-english-talk-part1-2").count())return;
+    await page.locator("#english-talk-action").click();
+    await page.locator("#phonics-reward-intro-continue").waitFor({timeout:30000});
+    await open(null,"english-talk-part1-2");
+    await snap("part1-2-home");
+    await begin("english/thank-you");
+    await until("まねしてみよう！","part1-2-imitate");
+    await choose(1,"part1-2-choose");
+    await until("talk/bye-boy","part1-2-other-answer");
+    await until("まねしてみよう！");
+    await until("english/see-you-tomorrow","part1-2-tomorrow");
+    await until("english/see-you-tomorrow-boy","part1-2-tomorrow-answer");
+    await until("english/have-a-nice-day","part1-2-nice-day");
+    await until("talk/n-talk");
+    await until("talk/n-more");
+    await until("talk/bye-boy","part1-2-talk-other");
+    await until("english/see-you-tomorrow");
+    await until("english/see-you-tomorrow-boy","part1-2-talk-tomorrow");
+    await until("english/you-too-boy","part1-2-talk-nice-day");
+    await finish();
+    await snap("part1-2-done");
   }},
 
   // MQ-117: the exit sits at the same bottom-right spot on every learning screen, except えいごのことば (MQ-77: × at top right).

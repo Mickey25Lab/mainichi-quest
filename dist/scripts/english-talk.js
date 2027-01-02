@@ -9,15 +9,27 @@
 
   /* ---- 教材 ---- */
   const answer = (id, en, ja, mood, icon) => ({ id, en, ja, mood, icon });
-  const lesson = [
-    { id:"hello", en:"Hello!", ja:"こんにちは！", icon:"wave", answers:[answer("hello", "Hello!", "こんにちは！", "happy", "wave")] },
-    { id:"good-morning", en:"Good morning!", ja:"おはよう！", icon:"sun", answers:[answer("good-morning", "Good morning!", "おはよう！", "happy", "sun")] },
-    { id:"how-are-you", en:"How are you?", ja:"げんき？", icon:"smile", answers:[
-      answer("im-great", "I'm great!", "すごく げんき！", "happy", "star"),
-      answer("im-good", "I'm good.", "げんきだよ。", "smile", "thumb"),
-      answer("not-so-good", "Not so good.", "あんまり げんきじゃないよ。", "sad", "rain")] },
-    { id:"nice-to-meet-you", en:"Nice to meet you.", ja:"はじめまして。", icon:"shake", answers:[answer("nice-to-meet-you-too", "Nice to meet you, too.", "こちらこそ、はじめまして。", "smile", "shake")] }
-  ];
+  // 1回分ずつに分けた教材。app.js のモードの表の talkLesson が、この名前を指す。
+  const lessons = {
+    "1-1":[
+      { id:"hello", en:"Hello!", ja:"こんにちは！", icon:"wave", answers:[answer("hello", "Hello!", "こんにちは！", "happy", "wave")] },
+      { id:"good-morning", en:"Good morning!", ja:"おはよう！", icon:"sun", answers:[answer("good-morning", "Good morning!", "おはよう！", "happy", "sun")] },
+      { id:"how-are-you", en:"How are you?", ja:"げんき？", icon:"smile", answers:[
+        answer("im-great", "I'm great!", "すごく げんき！", "happy", "star"),
+        answer("im-good", "I'm good.", "げんきだよ。", "smile", "thumb"),
+        answer("not-so-good", "Not so good.", "あんまり げんきじゃないよ。", "sad", "rain")] },
+      { id:"nice-to-meet-you", en:"Nice to meet you.", ja:"はじめまして。", icon:"shake", answers:[answer("nice-to-meet-you-too", "Nice to meet you, too.", "こちらこそ、はじめまして。", "smile", "shake")] }
+    ],
+    "1-2":[
+      { id:"thank-you", en:"Thank you.", ja:"ありがとう。", icon:"gift", answers:[answer("youre-welcome", "You're welcome.", "どういたしまして。", "smile", "gift")] },
+      { id:"goodbye", en:"Goodbye!", ja:"さようなら！", icon:"house", answers:[
+        answer("bye", "Bye!", "バイバイ！", "happy", "wave"),
+        answer("see-you", "See you!", "またね！", "smile", "house")] },
+      { id:"see-you-tomorrow", en:"See you tomorrow!", ja:"また あしたね！", icon:"moon", answers:[answer("see-you-tomorrow", "See you tomorrow!", "また あしたね！", "smile", "sun")] },
+      { id:"have-a-nice-day", en:"Have a nice day!", ja:"よい いちにちを！", icon:"rainbow", answers:[answer("you-too", "You too!", "あなたもね！", "happy", "rainbow")] }
+    ]
+  };
+  let lesson = lessons["1-1"]; // 今のレッスン。start() で選ぶ
   const guides = {
     "n-choose":"自分の気持ちに合った答えを選ぼう！", "n-all":"ほかの答え方も、言ってみよう！",
     "n-talk":"最後は、先生と英語でお話ししよう！", "n-more":"ほかにも、こんな言い方があるよ。",
@@ -245,17 +257,19 @@
   /* ---- 画面 ---- */
   const icon = name => `<img src="./assets/ui/english-talk/${name}.svg" alt="">`;
   const portrait = a => `<div class="et-art">${face("boy", a.mood)}<b>${icon(a.icon)}</b></div>`;
+  // 長い英語は字を小さくし、吹き出しの中に1行で収める。
+  const long = text => "et-en" + (text.length > 15 ? " is-long" : "");
   const body = (name, html) => { get("english-talk-body").innerHTML = `<div class="et-card et-is-${name}">${html}</div>`; };
   function render() {
     const { screen, index } = run, q = lesson[index];
     run.duel = "";
     if (screen === "home") {
-      body("home", `<h1>えいごで おはなし</h1><div class="et-duo">${face("teacher", "happy")}${face("boy", "happy")}</div><button id="english-talk-start" type="button"><span>あいさつ</span>${lesson.map(item => icon(item.icon)).join("")}</button>${run.canJump ? `<button id="english-talk-jump" type="button">おはなしから始める</button>` : ""}`);
+      body("home", `<h1>えいごで おはなし</h1><div class="et-duo">${face("teacher", "happy")}${face("boy", "happy")}</div><button id="english-talk-start" type="button"><span>${run.title}</span>${lesson.map(item => icon(item.icon)).join("")}</button>${run.canJump ? `<button id="english-talk-jump" type="button">おはなしから始める</button>` : ""}`);
       get("english-talk-start").addEventListener("click", startLesson);
       // 確認用。Previewだけに出す。練習をしていないので、学習の記録は残さない。
       if (run.canJump) get("english-talk-jump").addEventListener("click", () => { run.log = null; enter("talk"); });
     } else if (screen === "choose") {
-      body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="et-en">${q.en}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${a.en}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
+      body("choose", `<div class="et-asker">${face("teacher", "smile")}</div><div class="et-bubble et-side" data-on="q"><div class="${long(q.en)}">${q.en}</div><div class="et-ja">${q.ja}</div></div><div class="et-row" id="english-talk-row">${q.answers.map((a, i) => `<button class="et-answer" type="button" data-on="${i}">${portrait(a)}<span class="et-en">${a.en}</span><span class="et-ja">${a.ja}</span></button>`).join("")}</div>`);
       // カードは、答えを選ぶときだけ反応する。ほかのときは押しても何も起きない。先生の案内の途中で押したら、案内を切って進む。
       all(".et-answer").forEach((button, i) => button.addEventListener("click", () => { if (canPick()) pick(i); }));
     } else if (screen === "talk") body("talk", `<div id="english-talk-duel"></div>`);
@@ -274,7 +288,6 @@
     if (run.duel === key) return;
     const q = lesson[i], picked = run.picks[i] || 0, a = q.answers[picked], blank = stage === "blank", quiet = blank || stage === "teacher";
     run.duel = key;
-    const long = text => "et-en" + (text.length > 16 ? " is-long" : "");
     const cards = q.answers.length > 1 && (stage === "said" || stage === "all") ? order(q, picked).slice(0, stage === "all" ? undefined : 1) : [];
     const card = (n, place) => { const x = q.answers[n]; return `<div class="et-option ${stage === "all" && !place ? "is-still" : ""}" data-card="${n}">${portrait(x)}<span><span class="et-en">${x.en}</span><span class="et-ja">${x.ja}</span></span></div>`; };
     get("english-talk-duel").innerHTML = (blank ? "" : `<div class="et-bubble et-down et-left ${stage === "teacher" ? "is-new" : ""}" data-on="q"><div class="${long(q.en)}">${q.en}</div><div class="et-ja">${q.ja}</div></div>`)
@@ -379,12 +392,13 @@
       window.MQPhonicsWords.prepareReadingFonts(words.map(word => ({ word })))
     ]);
   }
-  // friends：最後に応援する絵の候補。show(id) は画面の切り替え。背景と絵がそろうまで、begin() を待つ。
-  function start({ friends, show:showScreen, onComplete, onQuit, onQuitRequest, log = null, canJump = false }) {
+  // lessonId：教材の名前、title：はじめの画面のボタンに出す名前。friends：最後に応援する絵の候補。show(id) は画面の切り替え。背景と絵がそろうまで、begin() を待つ。
+  function start({ lessonId, title, friends, show:showScreen, onComplete, onQuit, onQuitRequest, log = null, canJump = false }) {
     silence();
+    lesson = lessons[lessonId];
     lastPraise = other(praises, lastPraise);
     lastFriend = other(friends, lastFriend);
-    run = { show:showScreen, onComplete, onQuit, onQuitRequest, log, canJump, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
+    run = { show:showScreen, onComplete, onQuit, onQuitRequest, log, canJump, title, praise:lastPraise, friend:{ src:lastFriend, foot:.93 },
       screen:"", state:"", steps:[], at:0, index:0, picks:[], gauge:0, duel:"", closedEarly:0, voice:voiceMs, wakeAt:Date.now() + wakeMs };
     const clips = [...lesson.flatMap((_, i) => [...build("choose", i), ...build("answer", i)]), ...build("talk"), ...build("done", 0, [], lastPraise)];
     window.MQEnglishVoice.keepOpen(true);
