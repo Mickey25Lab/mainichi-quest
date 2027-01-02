@@ -413,6 +413,18 @@
   font-weight: 900;
   background: #0b0730c0;
 }
+#ld.busy {
+  background: none;
+  text-shadow:
+    0 0 0.3em #0b0730,
+    0 0 0.6em #0b0730;
+  animation: busy 0.6s both;
+}
+@keyframes busy {
+  from {
+    opacity: 0;
+  }
+}
 #ld button {
   border-radius: 1em;
   padding: 0.3em 1.2em;

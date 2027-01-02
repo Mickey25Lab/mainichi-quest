@@ -223,9 +223,7 @@
         throw error;
       }));
     const need = (id) =>
-      (pairs[id] ??= Promise.all([
-        ...Object.entries(pairPictures(id)).map(([key, file]) => load(key, file)),
-      ]).catch((error) => {
+      (pairs[id] ??= Promise.all([...Object.entries(pairPictures(id)).map(([key, file]) => load(key, file))]).catch((error) => {
         delete pairs[id];
         throw error;
       }));
@@ -839,8 +837,9 @@
       const late = setTimeout(() => {
         if (n !== run) return;
         $("ld").textContent = WORDS.loading;
+        $("ld").className = "busy"; // Words alone, fading in: a short wait must not flash another screen.
         show("ld");
-      }, 400);
+      }, 1000);
       try {
         await base();
         if (i > CHOOSE_SUB) await need(sub);
@@ -858,6 +857,7 @@
         console.error("Fusion scene stopped", error);
         options.onControls(true);
         $("ld").innerHTML = `${WORDS.failed}<button>${WORDS.again}</button>`;
+        $("ld").className = "";
         show("ld");
         $("ld").lastChild.onclick = () => go(i);
       }
