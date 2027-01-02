@@ -520,7 +520,19 @@ waits, ready, kept,
       await page.waitForTimeout(1200);
       const sparkling=await page.locator("#detail-progress-ui .is-gauge-full").count();
       console.log("MQ-135",name,sparkling);
-      if(!process.env.REVIEW_BASE)assert.equal(sparkling,0);
+      if(!process.env.REVIEW_BASE){
+        assert.equal(sparkling,0);
+        // MQ-224: the tallest gauge (and four digits) stays between the arrow and the medal.
+        const fits=await page.evaluate(()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect(),capsule=document.querySelector("#detail-progress-ui .energy-capsule");
+          capsule?.style.setProperty("--capsule-height","374px");
+          const last=document.querySelector("#detail-progress-ui .energy-value span:last-child");if(last)last.textContent="1000";
+          const gauge=box("#detail-progress-ui > *"),arrow=box("#detail-prev span"),medal=document.getElementById("detail-master-medal-display");
+          const hidden=medal.hidden;medal.hidden=false;const edge=medal.getBoundingClientRect().left;medal.hidden=hidden;
+          return {arrow:arrow.right<=gauge.left,medal:gauge.right<=edge,digits:!last||last.getBoundingClientRect().width<=gauge.width};
+        });
+        assert.deepEqual(fits,{arrow:true,medal:true,digits:true});
+      }
       await snap(name);
       await page.evaluate(()=>localStorage.clear());
     }
