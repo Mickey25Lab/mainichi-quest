@@ -9,7 +9,7 @@ const { loadRewardFlow, newVehicle, metVehicle, friendVehicle, medalVehicle, pla
 // runs (tests/reward-flow-helper.cjs) and the test reads what is really stored.
 
 // Every vehicle but the one in play is a friend with an empty gauge, so an answer on another vehicle wins nothing new.
-const garage = (first) => Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, index === 0 ? first : friendVehicle(3)]));
+const garage = (first) => Object.fromEntries(Array.from({ length:23 }, (_, index) => [index, index === 0 ? first : friendVehicle(3)]));
 const saves = (flow) => flow.names().filter((name) => name !== "movie" && name !== "setDailyMission" && name !== "setBestTime");
 const count = (flow, name) => flow.names().filter((entry) => entry === name).length;
 const wins = (flow) => flow.onDisk().history.map((entry) => [entry.vehicleId, entry.acquisitionType, entry.source]);

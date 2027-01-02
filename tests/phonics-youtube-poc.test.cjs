@@ -292,7 +292,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
   assert.match(css, /\.collection-screen\.is-phonics-reward-select \.collection-categories[\s\S]*display:none/);
   assert.match(app, /function completePhonicsYoutubeAndLeave\(\)[\s\S]*openPhonicsRewardSelection\(\)/);
-  assert.match(app, /const phonicsBackgroundPath = playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)[\s\S]*phonics-intro-background[\s\S]*phonics-youtube-background/);
+  assert.match(app, /const phonicsBackgroundPath = playBackgroundPath\(randomActiveVehicleIndex\(\)\)[\s\S]*phonics-intro-background[\s\S]*phonics-youtube-background/);
   assert.match(app, /function openPhonicsRewardSelection\([^)]*\)[\s\S]*collectionNewVehicleIndexes = new Set\(\)[\s\S]*resultStartProgress = state\.rewardProgress\.map/);
   assert.match(app, /function seedPatrolCarForPhonicsRewardIfNeeded\(\)[\s\S]*vehicleProgress\(0\)[\s\S]*discovered = true/);
   assert.match(app, /function applyPhonicsRewardGrowth\(vehicleIndex, onFinished[^{]*\{[\s\S]*friendship \+ amounts\.friendship[\s\S]*applyEnergyGain\(progress, vehicleIndex, amounts\.energy\)/);
@@ -304,7 +304,7 @@ test("all five phonics parts use the shared playback-only timing model", () => {
   assert.match(app, /function runPhonicsCrossScan\([^)]*\)[\s\S]*randomPhonicsRewardVehicleIndex\(\)[\s\S]*scanPause\(290\)[\s\S]*is-revealed/);
   assert.match(app, /function openNormalCollectionAfterPhonicsReward\(durationMs = normalCollectionDurationMs[,)]/);
   assert.match(app, /const normalCollectionDurationMs = 60000;/);
-  assert.match(app, /playBackgroundPath\(Math\.floor\(Math\.random\(\) \* vehicles\.length\)\)/);
+  assert.match(app, /playBackgroundPath\(randomActiveVehicleIndex\(\)\)/);
   // MQ-155: the child's quest list counts the same target the parent screen
   // shows, including the old shared "phonics" setting for a part that has no
   // setting of its own yet.

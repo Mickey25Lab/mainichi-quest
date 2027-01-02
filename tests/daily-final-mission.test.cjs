@@ -198,7 +198,7 @@ test("quest reward quantity and timer fallback remain separate from phonics", as
     await bonus.pass(30000);
     bonus.charges[0].end();
     await bonus.pass(100);
-    assert.deepEqual(bonus.onDisk().progress.map((entry) => entry.discovered), Array.from({ length:20 }, (_, index) => index === 0));
+    assert.deepEqual(bonus.onDisk().progress.map((entry) => entry.discovered), Array.from({ length:23 }, (_, index) => index === 0));
     assert.equal(bonus.onDisk().progress[0].friendly, true);
     assert.equal(bonus.store.getQuestBonusClaimDate(), today);
   });

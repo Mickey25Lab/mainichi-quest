@@ -316,7 +316,7 @@ test("a mode added to the table is played like the others of its kind", async ()
 // A whole day with one mode, from the tap on its button to the bonus: a right answer, a wrong one, a hint, the review, the result.
 // Everything between the page and the saved texts is the app's own code (tests/reward-flow-helper.cjs).
 const playDay = (mode, { onSaved, ...old } = {}) => loadRewardFlow({
-  saved:Object.fromEntries(Array.from({ length:20 }, (_, index) => [index, friendVehicle(4, 3)])), // Far from the next picture, so that no movie comes in between.
+  saved:Object.fromEntries(Array.from({ length:23 }, (_, index) => [index, friendVehicle(4, 3)])), // Far from the next picture, so that no movie comes in between.
   entries:["modeSelectButtonsMarkup", "modeLaunchers", "windowStaysOpen", "renderModeSelectMission", "useAssist", "chooseNumberCard", "inputCountingAnswer", "openParentSettings", "changeParentTarget"],
   spies:["primeBackgroundMusicFromGesture", "playStartSound", "audioContext", "resumeAudioContext", "playNumberCardCorrectSound",
     "showPhonicsIntro", "startPhonicsWordMode", "startWordLessonMode", "startEnglishTalkMode", "renderParentFreePlaySettings"],

@@ -35,7 +35,8 @@ test("point diagnostics UI remains PIN-gated and read-only", async () => {
     events.length = 0;
     el("admin-points-open").click();
     assert.deepEqual([visible(panel), visible(points)], [false, true]);
-    assert.equal(rows().length, 20);
+    assert.equal(rows().length, 23, "the resting vehicles are listed for the parent too");
+    assert.deepEqual(rows().flatMap(([name]) => name.endsWith("（お休み中）") ? [name.slice(0, -6)] : []), ["タンクローリー", "散水車", "観光バス"]);
     assert.deepEqual(rows().slice(0, 4).map(([, state]) => state), ["段階3・エネルギー10/50", "ハート2/5", "メダル・エネルギー7/500", "未発見"]);
     assert.deepEqual(rows().map((row) => Number(row[2])), store.getRewardProgress().map((progress) => store.calculateVehiclePointValue(progress)));
     el("admin-points-close").click();

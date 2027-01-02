@@ -98,7 +98,7 @@ function loadGarage({ events = [], before = () => {}, closed = false, entries = 
       order:() => cards().map((item) => Number(item.dataset.vehicle)),
       shown:() => cards().map((item) => {
         const art = item.querySelector(".collection-scene-art");
-        return { vehicle:Number(item.dataset.vehicle), src:art.getAttribute("src"), x:px(item, "--item-x"), top:px(item, "--item-y"), size:px(item, "--item-size"), shadowY:px(item, "--shadow-y"),
+        return { vehicle:Number(item.dataset.vehicle), src:art.getAttribute("src"), x:px(item, "--item-x"), top:px(item, "--item-y"), size:px(item, "--item-size"), shadowX:px(item, "--shadow-x"), shadowY:px(item, "--shadow-y"),
           shadow:item.querySelector(".collection-scene-shadow") !== null, flipped:art.classList.contains("is-flipped"), gray:art.classList.contains("is-pre-friendship") };
       }),
       background:() => /([^/]+)"\)$/.exec(scene.style.backgroundImage)[1],
