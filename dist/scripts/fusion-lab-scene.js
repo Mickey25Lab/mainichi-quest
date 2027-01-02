@@ -136,10 +136,13 @@
     const finished = new Promise((done) => {
       resolve = done;
     });
+    if (options.tablet) void preloadPlay();
     if (options.kind === "charge") $("bg").className = "clear";
     play();
     return {
       host,
+      // The called robot's movie is never cut off by the garage's clock.
+      moviePlaying: () => Boolean(fusion?.moviePlaying()),
       begin() {
         start();
         return finished;
@@ -538,6 +541,10 @@
         [523, 659, 784, 1047].forEach((f, i) => tone(f, 1.4, { at: i * 0.09, v: 0.13 }));
         tone(90, 0.9, { to: 40, w: "sine", v: 0.3 });
         show("lab", "dr");
+        if (options.kind === "visit") {
+          options.onMusic?.(true);
+          void toTablet();
+        }
         F.transition = "opacity .9s";
         F.opacity = 0;
         await wait(700);
@@ -566,12 +573,35 @@
           },
           onMusic: options.fusion.onMusic,
           onFused: options.fusion.onFused,
+          records: options.fusion.records,
         });
         // The fusion has covered itself in the same colour: nothing changes on the screen here.
         $("fl").style.cssText = "";
         options.fusion.onStart();
         await fusion.finished;
         done();
+      };
+      // The robots made so far hover beside the machine. Without them, or if they cannot load, the lab is as before.
+      const toTablet = async () => {
+        if (!options.tablet) return;
+        const text = await preloadPlay();
+        if (left || text === null) return;
+        fusion = root.MQFusionPlay.mount($("s"), {
+          styles: styles + text,
+          letters,
+          audio: options.audio,
+          playerName: options.playerName,
+          onControls() {},
+          onMusic: options.onMusic,
+          records: options.tablet.records,
+          tablet: {
+            timeIsUp: options.tablet.timeIsUp,
+            onView(way) {
+              C("s", "tab", way !== "small");
+              C("s", "movie", way === "movie");
+            },
+          },
+        });
       };
       // Five days in a row: one colour a day, and the last day lights the three that are left.
       const DAYS = 5;

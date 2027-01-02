@@ -20,6 +20,7 @@
 <a href="?news=6">お友達の お知らせを見る（6人。矢印で続き）</a>
 <a href="?news=9">お友達の お知らせを見る（9人。3ページ）</a>
 <a href="?fusion=1">合体できる子（クリスタル完成）で 開く</a>
+<a href="?fusion=made">合体を したことが ある子（合体メモライザー）で 開く</a>
 <a href="?room=1">インキュベータールームが 開いている子で 開く</a>
 <p id="error" role="alert"></p>
 <script src="./scripts/level-system.js"></script>
@@ -28,15 +29,17 @@
 <script src="./scripts/profile-storage.js"></script>
 <script>
   // scripts/generate-preview-meta.mjs が、Preview の時だけ dist へ写す。本番には置かれない。
-  const asked = new URLSearchParams(location.search), room = asked.has("room"), fusion = asked.has("fusion"), news = asked.get("news"); // fusion … クリスタルが完成した子（MQ-80）。room … 装置が3台とも開いている子（MQ-200）。news … お友達のお知らせ（MQ-132）
+  const asked = new URLSearchParams(location.search), room = asked.has("room"), fusion = asked.get("fusion"), news = asked.get("news"); // fusion … クリスタルが完成した子。made は、前に6組とも合体した子（MQ-80）。room … 装置が3台とも開いている子（MQ-200）。news … お友達のお知らせ（MQ-132）
   const level = room ? 6 : news || fusion ? 15 : Number(asked.get("level"));
   if ([5, 6, 15].includes(level) && location.hostname !== "mainichi-quest-63c.pages.dev") {
     try {
-      const store = MQProfileStorage.createProfileStorage(localStorage), name = fusion ? "みほんがったい" : room ? "みほんルーム" : "みほん" + level;
+      const store = MQProfileStorage.createProfileStorage(localStorage), name = fusion === "made" ? "みほんメモ" : fusion ? "みほんがったい" : room ? "みほんルーム" : "みほん" + level;
       const id = (store.listProfiles().find((profile) => profile.displayName === name) || store.createProfile(name)).profileId;
       store.setActiveProfile(id);
       store.setActiveQaState({});
-      store.setFusionLab(fusion ? MQFusionLab.qaScenario("fusion-lab-7", new Intl.DateTimeFormat("sv-SE", { timeZone:"Asia/Tokyo" }).format(new Date())) : MQFusionLab.invite());
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone:"Asia/Tokyo" }).format(new Date());
+      store.setFusionLab(fusion === "made" ? { ...MQFusionLab.qaScenario("fusion-lab-3", today), fusions:["16", "02", "06", "08", "19", "20"].map((sub, index) => ({ main:"10", sub, date:"2027-01-0" + (index + 1) })) }
+        : fusion ? MQFusionLab.qaScenario("fusion-lab-7", today) : MQFusionLab.invite());
       // 進化の近い車、遠い車、まだ仲よしでない車を混ぜる。
       const kinds = [[3, 41], [2, 12], [4, 60], [5, 120], [2, 0]];
       const progress = Array.from({ length:20 }, (_, index) => {

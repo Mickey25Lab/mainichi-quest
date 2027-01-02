@@ -982,6 +982,11 @@ h1 {
   z-index: 4;
   background: none;
 }
+/* While the tablet of fusion-play.js is open, and while it plays. */
+#s.tab > :is(#dr, #say, #ok, #bk),
+#s.movie > #ex {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
   #env,
   #dr *,

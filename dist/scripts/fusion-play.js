@@ -83,17 +83,22 @@
     replay: "もう" + R("一度", "いちど"),
     born: (robot, name) => `すごい ${R("必殺技", "ひっさつわざ")}じゃ！<br>${name ? name + "だけの " : ""}<b>${robot}</b>の<br>たんじょうじゃ！`,
     clear: `クリスタルは とうめいに もどったぞ。<br>また <b>${DAYS} つづけて</b> クエストを たっせいすると、<br>${TSUGI}の ${GT}が できるのじゃ！`,
+    gift: `これは <b>${GT}メモライザー</b>という タブレットじゃ！<br>${GT}した ロボットが ${R("記録", "きろく")}されるぞ。`,
+    gift2: `ボタンを おせば、いつでも<br>もう${R("一度", "いちど")} <b>${GT}</b>させて よびだせるのじゃ！`,
+    look: R("見", "み") + "る",
+    call: "よびだす！",
+    home: R("戻", "もど") + "る",
     bye: (name) => `きょうは <b>だいせいこう</b>じゃ！<br>${name ? name + "、" : ""}ほんとうに よく やったのう！`,
   };
 
   const STARS = `<b class="st" style="left:12%;top:22%"></b><b class="st" style="left:74%;top:60%;animation-delay:.8s"></b><b class="st" style="left:70%;top:8%;animation-delay:1.2s"></b><b class="st" style="left:0;top:66%;animation-delay:.4s"></b>`;
   // The stand of light under the new robot.
   const STAND = `<div id="bot" hidden><i class="ra"></i><i class="ha"></i><svg class="pe" viewBox="0 0 1000 1000" aria-hidden="true"><defs><linearGradient id="pA" x2="0" y2="1"><stop offset="0" stop-color="var(--r)" stop-opacity="0"/><stop offset="1" stop-color="var(--r)" stop-opacity=".4"/></linearGradient><linearGradient id="pB" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset="1" stop-color="var(--r)" stop-opacity="0"/></linearGradient><radialGradient id="pC"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="var(--r)"/><stop offset="1" stop-color="#120a3a"/></radialGradient><linearGradient id="pD"><stop offset="0" stop-color="#4a2a00"/><stop offset=".25" stop-color="#ffc23a"/><stop offset=".5" stop-color="#fff6d0"/><stop offset=".75" stop-color="#ffc23a"/><stop offset="1" stop-color="#4a2a00"/></linearGradient></defs><path class="pk" d="M150 970 L850 970 L640 1240 L360 1240Z" fill="url(#pB)"/><path class="pw" d="M-55 874 L-55 330 L1055 330 L1055 874 A555 136 0 0 1 -55 874Z" fill="url(#pA)"/><path d="M-55 874 v40 a555 136 0 0 0 1110 0 v-40Z" fill="url(#pD)"/><path d="M-55 896 a555 136 0 0 0 1110 0" fill="none" stroke="var(--r)" stroke-width="9"/><ellipse cx="500" cy="874" rx="555" ry="136" fill="#120a3a"/><ellipse cx="500" cy="874" rx="535" ry="128" fill="url(#pC)" opacity=".85"/><polygon points="945,874 722,980 278,980 55,874 277,768 722,768" fill="none" stroke="#fff3c4" stroke-width="7"/><polygon points="810,874 655,947 345,947 190,874 345,801 655,801" fill="none" stroke="#fff" stroke-width="5" opacity=".7"/><ellipse cx="500" cy="874" rx="555" ry="136" fill="none" stroke="#ffe08a" stroke-width="9"/><ellipse class="pr" cx="500" cy="874" rx="555" ry="136" pathLength="100" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="9 24.33"/><ellipse cx="500" cy="890" rx="450" ry="88" fill="#05021a" opacity=".5"/></svg><img alt=""><i class="gl"></i><div class="sp"><b style="left:2%;animation-delay:-0s;animation-duration:2.2s"></b><b style="left:13%;animation-delay:-1.3s;animation-duration:2.6s"></b><b style="left:26%;animation-delay:-0.6s;animation-duration:1.9s"></b><b style="left:41%;animation-delay:-1.7s;animation-duration:2.4s"></b><b style="left:58%;animation-delay:-0.3s;animation-duration:2.1s"></b><b style="left:72%;animation-delay:-1.1s;animation-duration:2.7s"></b><b style="left:86%;animation-delay:-0.8s;animation-duration:2s"></b><b style="left:97%;animation-delay:-1.9s;animation-duration:2.5s"></b></div></div>`;
-  const MARKUP = `<div id="s"><canvas id="v" width="1200" height="900" hidden></canvas>
+  const MARKUP = `<div id="s"><canvas id="v" width="1200" height="900" hidden></canvas><canvas id="tv" width="1200" height="900"></canvas>
 <div id="lab" hidden><div id="core"></div><div id="rm"></div><div id="door"><i id="dl"></i><i id="dR"></i></div><div id="rays"></div><div class="rb" id="rl"><img alt=""></div><div class="rb" id="rr"><img alt=""></div><canvas id="lv" width="1200" height="900"></canvas><div id="halo"></div><div id="gem"><div id="gf"><img class="on" src="${FILES}crystal_7.webp" alt=""><img src="${FILES}crystal_0.webp" alt=""><i></i></div>@STARS</div>@STAND</div>
 <div id="top" hidden></div>
 <div id="pk" hidden><p id="pt"></p><div id="sl0"></div><div id="md"><p id="nx" aria-live="polite"></p><button class="ar" id="up" aria-label="うえへ"><span>▲</span></button><div id="gr"></div><button class="ar" id="dn" aria-label="したへ"><span>▼</span></button></div><div id="sl1"></div></div>
-<div id="tg" hidden></div><div id="ld" hidden></div><div id="nm" hidden></div><div id="dr" hidden><div><img src="${FILES}professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button><button id="ok" hidden></button>
+<div id="tb" hidden><div class="fr"><i class="c1"></i><i class="c2"></i><div class="sc"><div class="hx"></div><div id="tr"></div><div class="ln"></div></div></div><div class="nv"><button class="ta" id="tl" hidden aria-label="前のロボット"><span aria-hidden="true"></span></button><button class="ta" id="tn" hidden aria-label="次のロボット"><span aria-hidden="true"></span></button><div id="dt" hidden aria-label="ロボットの一覧"></div></div><button id="tx"></button><button id="ti" aria-label="合体メモライザーを ひらく"></button></div><button id="bk" hidden aria-label="もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h8a5.5 5.5 0 0 0 0-11H4.5M9 3.5 4.5 8 9 12.5"/></svg></button><div id="tg" hidden></div><div id="ld" hidden></div><div id="nm" hidden></div><div id="dr" hidden><div><img src="${FILES}professor.webp" alt="ロボット博士"></div></div><button id="say" hidden></button><button id="ok" hidden></button>
 <button id="go" hidden></button><button id="go2" hidden></button><div id="fl"></div></div>`;
 
   // Two beams of light carry the robots along the pipes into the machine.
@@ -129,14 +134,18 @@
 
   class Stop extends Error {}
 
-  // options: styles, letters(text, ms), audio(), playerName, onControls(shown), onMusic(playing), onFused({ main, sub })
+  // options: styles, letters(text, ms), audio(), playerName, onControls(shown), onMusic(playing), onFused({ main, sub }), records(),
+  // and on a visit without a finished crystal: tablet { onView("small" | "open" | "movie"), timeIsUp() }
   function mount(parent, options) {
     const host = document.createElement("div"),
       view = host.attachShadow({ mode: "open" });
     host.id = "fusion-play";
     view.innerHTML = `<style>${options.styles}</style>${MARKUP.replace("@STARS", STARS).replace("@STAND", STAND)}`;
     parent.append(host);
-    view.getElementById("fl").style.cssText = `background:${WARP};opacity:1`;
+    if (options.tablet) {
+      view.getElementById("s").className = "over";
+      host.style.pointerEvents = "none"; // The lab below stays usable.
+    } else view.getElementById("fl").style.cssText = `background:${WARP};opacity:1`;
     const $ = (id) => view.getElementById(id);
     const NAME = Object.fromEntries(root.MQVehicleMaster.vehicles.map((v) => [v.number, v.nameJa]));
     const ROW = rows();
@@ -200,7 +209,7 @@
       voices = {};
     const base = () =>
       (basics ??= Promise.all([
-        ...Object.entries(basicPictures(ROW)).map(([key, file]) => load(key, file)),
+        ...Object.entries(basicPictures(visiting ? [] : ROW)).map(([key, file]) => load(key, file)),
         options.letters(
           [
             ...Object.values(WORDS)
@@ -289,7 +298,7 @@
       kept = false;
       view.querySelectorAll(".fly").forEach((e) => e.remove());
       cancelAnimationFrame(raf);
-      hide("lab", "dr", "say", "ok", "pk", "v", "nm", "go", "go2", "top", "tg", "ld", "bot");
+      hide("lab", "dr", "say", "ok", "pk", "v", "nm", "go", "go2", "top", "tg", "ld", "bot", "tb", "bk", "tl", "tn", "dt");
       ["nm", "go", "go2", "bot", "lab"].forEach((i) => ($(i).className = ""));
       ["rl", "rr", "bot", "fl"].forEach((i) => ($(i).style.cssText = ""));
       C("dr", "sm", false);
@@ -358,7 +367,7 @@
     const tech = () => art.TECH.find((q) => q.id === sub);
     const lab = () => {
       reset();
-      show("lab");
+      if (!visiting) show("lab");
     };
     const professor = () => {
       C("dr", "sm", true);
@@ -599,11 +608,226 @@
       await wait(step ? 1.5 : 0.75, n);
     };
 
+    // ---- The tablet with the robots made so far ----
+    // It is given right after the first fusion. On later visits (options.tablet) it hovers over the lab of
+    // fusion-lab-scene.js, which stays below it, and the garage's clock goes on.
+    const visiting = Boolean(options.tablet);
+    let idle = false;
+    // A movie that has started is always shown to its end: the garage waits for it when the time is up.
+    const moviePlaying = () => visiting && !ended && !idle && (cur === CALL || cur === FUSE || cur === ENTRANCE || cur === MOVE);
+    const movieEnd = async (n) => {
+      if (visiting && options.tablet.timeIsUp()) {
+        await wait(1.2, n);
+        idle = true;
+        await wait(1, n); // The garage closes the lab now.
+      }
+      idle = true;
+    };
+    let page = 0,
+      replay = false;
+    let records = [];
+    // Only robots this version can draw; the save keeps the others.
+    const openAlbum = async () => {
+      records = options.records().filter(({ main, sub: id }) => main === MAIN && PAIRS[id]);
+      await Promise.all([
+        ...records.map(({ sub: id }) => load("s" + id, "robots/robot_" + id)),
+        options.letters(records.map((_, i) => leaf(i)).join("") + records.map(({ date }) => dayName(Number(date.slice(8)))).join("") + "年月日ねんがつ0123456789", 3000),
+      ]);
+    };
+    const DAYNAME = ["", "ついたち", "ふつか", "みっか", "よっか", "いつか", "むいか", "なのか", "ようか", "ここのか", "とおか"];
+    const KANA = ["", "いち", "に", "さん", "し", "ご", "ろく", "しち", "はち", "く", "じゅう", "じゅういち", "じゅうに"];
+    const dayName = (d) => DAYNAME[d] || (d === 20 ? "はつか" : (d > 19 ? KANA[Math.floor(d / 10)] : "") + "じゅう" + (d % 10 === 4 ? "よっか" : (d % 10 ? KANA[d % 10] : "") + "にち"));
+    // A long reading must not push the numbers apart.
+    const Y = (words, kana, end) => `<u class="${end ? "e" : ""}" data-k="${kana}">${words}</u>`;
+    const leaf = (i) => {
+      const { main, sub: id, date } = records[i],
+        [y, m, d] = date.split("-").map(Number),
+        one = (k, label, v) => `<span class="${k}"><img src="${FILES}robots/equipped_${v}.webp" alt="" decoding="sync"><small>${label}</small><b style="--n:${Math.max(6, NAME[v].length)}">${NAME[v]}</b></span>`;
+      return `<section style="--r:${RIM[id]}"><div class="bt"><i class="rg"></i><i class="bm"></i><img src="${FILES}robots/robot_${id}.webp" alt="" decoding="sync" draggable="false"></div><div class="in"><h2 style="--l:${Math.max(8, PAIRS[id].born.length)}">${PAIRS[id].born}</h2><div class="pq">${one("m", "メイン", main)}<em>×</em>${one("s", "サブ", id)}</div><p><small>${GT}した${R("日", "ひ")}</small>${Y(y + "年", "ねん", 1)}${Y(m + "月", KANA[m] + "がつ")}${Y(d + "日", dayName(d))}</p></div></section>`;
+    };
+    // The last robot is followed by the first one again.
+    const many = () => records.length > 1,
+      round = (i) => (i + records.length) % records.length;
+    const turnTo = (i) => {
+      page = i;
+      sub = records[i].sub;
+      $("tr").innerHTML = [i - 1, i, i + 1].map((k) => (many() ? leaf(round(k)) : k === i ? leaf(i) : "<section></section>")).join("");
+      $("tr").style.transform = "";
+      $("dt").innerHTML = many() ? records.map((_, k) => `<button data-k="${k}" aria-label="${k + 1}体目"${k === i ? ' class="selected"' : ""}></button>`).join("") : "";
+      art.clearTints();
+    };
+    // Where the small tablet hovers. It is the same tablet: opening it only brings it closer.
+    const MINI = "translate(-32%,-22%) scale(.29)";
+    const tablet = (mini) => {
+      turnTo(page);
+      const t = $("tb");
+      t.className = mini ? "mini" : "";
+      t.style.transform = mini ? MINI : "";
+      t.style.opacity = "";
+      $("tx").innerHTML = WORDS.call;
+      show("tb");
+    };
+    const grow = async (n, open) => {
+      const t = $("tb"),
+        { wind, tone } = sound();
+      wind(0.45, open ? 300 : 1600, open ? 1600 : 300, 0.3, 0.3);
+      tone(open ? 220 : 440, 0.5, { to: open ? 440 : 220, w: "sine", v: 0.14 });
+      if (open) t.className = "";
+      const a = t.animate([{ transform: open ? MINI : "none" }, { transform: open ? "none" : MINI }], { duration: 480, easing: "cubic-bezier(.3,0,.15,1)", fill: "forwards" });
+      await wait(0.49, n);
+      t.style.transform = open ? "" : MINI;
+      if (!open) t.className = "mini";
+      a.cancel();
+    };
+    // Swipes, the arrows and the two buttons. Settles with "call" or "close".
+    const browse = (n) =>
+      new Promise((resolve, reject) => {
+        const track = $("tr"),
+          area = $("tb").querySelector(".sc"),
+          wide = () => area.clientWidth;
+        let from = null,
+          dx = 0,
+          moving = false;
+        const at = (x) => (track.style.transform = `translateX(calc(-100% / 3 + ${x}px))`);
+        const slide = async (way, to = round(page + way)) => {
+          if (moving || !many()) return;
+          if (to !== round(page + way)) track.children[way + 1].outerHTML = leaf(to);
+          moving = true;
+          const { wind, tone } = sound();
+          wind(0.22, 900, 5200, 0.4, 0.06);
+          tone(1175, 0.16, { at: 0.13, to: 1568, w: "sine", v: 0.07 });
+          track.classList.add("go");
+          const a = track.animate([{ transform: `translateX(calc(-100% / 3 + ${dx}px))` }, { transform: `translateX(calc(-100% / 3 - ${way * wide()}px))` }], { duration: 230, easing: "cubic-bezier(.3,0,.2,1)", fill: "forwards" });
+          await sleep(0.23);
+          if (n !== run) return;
+          dx = 0;
+          turnTo(to);
+          // The pictures of the new page are already here: only the place of the track changes.
+          a.cancel();
+          track.classList.remove("go");
+          moving = false;
+        };
+        const end = (settle, value) => {
+          clearInterval(watch);
+          area.onpointerdown = area.onpointermove = area.onpointerup = area.onpointercancel = null;
+          ["tx", "bk", "tl", "tn", "dt"].forEach((i) => ($(i).onclick = null));
+          settle(value);
+        };
+        area.onpointerdown = (e) => {
+          if (moving) return;
+          from = e.clientX;
+          area.setPointerCapture(e.pointerId);
+        };
+        area.onpointermove = (e) => {
+          if (from === null) return;
+          dx = e.clientX - from;
+          at(many() ? dx : dx * 0.2);
+        };
+        area.onpointerup = area.onpointercancel = () => {
+          if (from === null) return;
+          from = null;
+          const way = -Math.sign(dx);
+          if (Math.abs(dx) > wide() * 0.08 && many()) return void slide(way);
+          dx = 0;
+          at(0);
+        };
+        $("tl").onclick = () => slide(-1);
+        $("tn").onclick = () => slide(1);
+        $("dt").onclick = (e) => {
+          const to = Number(e.target.dataset.k ?? page);
+          if (to !== page) void slide(Math.sign(to - page), to);
+        };
+        $("tx").onclick = () => moving || end(resolve, "call");
+        $("bk").onclick = () => moving || end(resolve, "close");
+        const watch = setInterval(() => n !== run && end(reject, new Stop()), 80);
+      });
+    // The robot turns back into two lights that circle out of the tablet, and the view flies into it.
+    const callOut = async (n) => {
+      const { press, tone, wind, low } = sound(),
+        q = tech(),
+        box = $("s").getBoundingClientRect(),
+        pic = $("tr").children[1].querySelector(".bt").getBoundingClientRect(),
+        k = 1200 / box.width,
+        X = (pic.left + pic.width / 2 - box.left) * k,
+        Y = (pic.top + pic.height / 2 - box.top) * k,
+        R0 = (pic.width / 2) * k;
+      $("tb").className = "out";
+      press(1.6, 0.5, 0.45, () => {
+        tone(60, 1.3, { to: 150, w: "sawtooth", v: 0.12, up: 0.9 });
+        wind(1.4, 160, 1500, 0.45, 1.1, "lowpass");
+        low([73.4, 110], 1.3, 0.07, 0, 0.6, 700);
+      });
+      canvas(n, (c) => art.fuse(c, q, 0));
+      // Behind the tablet, in front of the lab: the lab must not show between the two.
+      $("v").style.zIndex = 5;
+      $("v").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450 });
+      const fly = $("tv").getContext("2d"),
+        t0 = clock(),
+        cols = ["#ffc23a", RIM[sub]];
+      await new Promise((resolve, reject) => {
+        const f = () => {
+          if (n !== run) return reject(new Stop());
+          const t = (clock() - t0) / 1000;
+          fly.clearRect(0, 0, 1200, 900);
+          fly.globalCompositeOperation = "lighter";
+          for (let s = 0; s < 2; s++)
+            for (let j = 26; j >= 0; j--) {
+              const u = t - 0.25 - j * 0.011;
+              if (u < 0) continue;
+              const a = u * (5 + u * 3) + s * Math.PI,
+                r = R0 * (0.25 + 1.0 * u) * 1.05,
+                x = X + (600 - X) * cl(u / 1.25) + Math.cos(a) * r,
+                y = Y + (470 - Y) * cl(u / 1.25) + Math.sin(a) * r * 0.36 + R0 * 0.55 * (1 - cl(u / 1) * 1.2),
+                w = (j ? 11 * (1 - j / 27) : 34) * (1 + u * 0.5),
+                g = fly.createRadialGradient(x, y, 0, x, y, w * 1.7);
+              g.addColorStop(0, j ? cols[s] : "#fff");
+              g.addColorStop(0.35, cols[s]);
+              g.addColorStop(1, cols[s] + "00");
+              fly.globalAlpha = (j ? 0.5 : 1) * (1 - cl((t - 1.25) / 0.25));
+              fly.fillStyle = g;
+              fly.fillRect(x - w * 1.7, y - w * 1.7, w * 3.4, w * 3.4);
+            }
+          if (t > 1.5) return resolve();
+          requestAnimationFrame(f);
+        };
+        f();
+      });
+      fly.clearRect(0, 0, 1200, 900);
+    };
+    // The last picture of the special move shrinks back into the tablet.
+    const swallow = () => {
+      const v = $("v"),
+        x = document.createElement("canvas"),
+        box = $("s").getBoundingClientRect(),
+        pic = $("tr").children[1].querySelector(".bt").getBoundingClientRect();
+      x.width = v.width;
+      x.height = v.height;
+      x.getContext("2d").drawImage(v, 0, 0);
+      x.className = "melt";
+      $("s").append(x);
+      x.animate(
+        [
+          { transform: "none", opacity: 1, borderRadius: "0" },
+          { transform: `translate(${pic.left + pic.width / 2 - box.left - box.width / 2}px,${pic.top + pic.height / 2 - box.top - box.height / 2}px) scale(${pic.width / box.width})`, opacity: 1, borderRadius: "3em", offset: 0.68 },
+          { transform: `translate(${pic.left + pic.width / 2 - box.left - box.width / 2}px,${pic.top + pic.height / 2 - box.top - box.height / 2}px) scale(${pic.width / box.width})`, opacity: 0, borderRadius: "3em" },
+        ],
+        { duration: 900, easing: "ease-in-out", fill: "forwards" },
+      ).onfinish = () => x.remove();
+    };
+
     // ---- The scenes, in order. A scene that returns a number goes to that scene next ----
     const CHOOSE_SUB = 3,
+      FUSE = 5,
+      ENTRANCE = 6,
       MOVE = 7,
       BORN = 8,
-      LAST = 9;
+      GIFT = 10,
+      TABLET = 11,
+      BYE = 12,
+      VISIT = 13,
+      CALL = 14,
+      LAST = 12;
+
     const SCENES = [
       async (n) => {
         lab();
@@ -643,11 +867,12 @@
       // The fusion: light, pipes, machine, then the new robot is put together from its feet to its face.
       async (n) => {
         const q = tech();
+        const { tone, wind, press, low, clang, slam, HEFT, descend } = sound();
+        if (!replay) {
         lab();
         place();
         gem(7);
         C("lab", "gm", true);
-        const { tone, wind, press, low, clang, slam, HEFT, descend } = sound();
         await wait(0.15, n);
         C("lab", "in", true);
         tone(300, 0.6, { to: 900, w: "sine", v: 0.12 });
@@ -676,7 +901,12 @@
         await flash(n, "#ffd28a");
         hide("lab");
         fadeIn("#ffd28a", 0.35);
+        }
         canvas(n, (c, t) => art.fuse(c, q, t));
+        if (replay) {
+          hide("lab", "tb", "dr", "say", "ok", "bot");
+          $("v").style.zIndex = "";
+        }
         const parts = art.plan(q.id),
           F = FU(q.id);
         descend();
@@ -749,6 +979,7 @@
           ],
         ]);
         await wait(LAND + 2.6, n);
+        await movieEnd(n);
         $("go").className = "rt sm";
         button("go", WORDS.move);
         await tap(n, [$("go")]);
@@ -760,6 +991,7 @@
         for (let first = true; ; first = false) {
           if (!first) seen = Math.max(seen, LAND + 4);
           reset();
+          idle = false;
           if (first) {
             $("nm").className = "up bye";
             show("nm");
@@ -769,10 +1001,11 @@
           sound().move(q, recorded);
           canvas(n, (c, t) => art.draw(c, q, t, start), T.end + 1);
           await wait(T.end, n);
+          await movieEnd(n);
           $("go").className = $("go2").className = "tr";
-          button("go", WORDS.next);
+          button("go", replay ? WORDS.home : WORDS.next);
           button("go2", WORDS.replay);
-          if ((await tap(n, [$("go"), $("go2")])) === 0) return;
+          if ((await tap(n, [$("go"), $("go2")])) === 0) return replay ? TABLET : undefined;
         }
       },
       // Back in the lab: first the new robot alone on its stand, then the professor.
@@ -821,18 +1054,113 @@
         gem(0);
         await wait(0.5, n);
         await line(n, WORDS.clear, WORDS.next);
+      },
+      // The tablet: the new robot flies into it as a picture of light. The professor explains it only the first time.
+      async (n) => {
+        replay = false;
+        hide("say", "ok");
+        if (!records.length) return BYE;
+        page = records.length - 1;
+        const { wind, tone, kira, press } = sound();
+        tablet(true);
+        $("tb").classList.add("blank");
+        $("tb").animate([{ transform: MINI + " translateY(-60%)", opacity: 0 }, { transform: MINI, opacity: 1 }], { duration: 500, easing: "cubic-bezier(.2,.9,.3,1)" });
+        tone(330, 0.5, { to: 660, w: "sine", v: 0.14 });
+        await wait(0.6, n);
+        const bot = $("bot").querySelector("img"),
+          A = bot.getBoundingClientRect(),
+          o = $("s").getBoundingClientRect(),
+          B = $("tr").children[1].querySelector(".bt").getBoundingClientRect(),
+          copy = bot.cloneNode();
+        copy.className = "gh";
+        copy.style.cssText = `left:${A.left - o.left}px;top:${A.top - o.top}px;width:${A.width}px;height:${A.height}px;--r:${RIM[sub]}`;
+        $("s").append(copy);
+        wind(0.7, 300, 2600, 0.35, 0.5);
+        const to = `translate(${B.left + B.width / 2 - A.left - A.width / 2}px,${B.top + B.height / 2 - A.top - A.height / 2}px) scale(${B.width / A.width})`;
+        copy.animate([{ transform: "none", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: to, opacity: 1 }], { duration: 800, easing: "ease-in-out", fill: "forwards" });
+        await wait(0.8, n);
+        $("tb").classList.remove("blank");
+        kira();
+        await wait(0.1, n);
+        copy.remove();
+        await wait(0.3, n);
+        if (records.length > 1) return BYE;
+        await line(n, WORDS.gift, WORDS.next);
+        await line(n, WORDS.gift2, WORDS.look);
+      },
+      // The tablet itself.
+      async (n) => {
+        if (visiting) options.tablet.onView("open");
+        if (from === GIFT || from === VISIT) {
+          page = records.length - 1;
+          hide("say", "ok", "dr");
+          await grow(n, true);
+        } else {
+          const back = replay && !$("v").hidden;
+          turnTo(page);
+          lab();
+          gem(0);
+          tablet(false);
+          if (back) {
+            swallow();
+            await wait(0.9, n);
+          }
+        }
+        replay = false;
+        show("bk");
+        if (many()) show("tl", "tn", "dt");
+        const what = await browse(n);
+        hide("bk", "tl", "tn", "dt");
+        if (what === "call") return CALL;
+        sound().pop();
+        await grow(n, false);
+        return visiting ? VISIT : BYE;
+      },
+      async (n) => {
+        const { low, kira } = sound();
+        professor();
+        if (records.length) sub = records[records.length - 1].sub;
+        robot();
+        show("bot");
+        $("bot").style.cssText += ";animation:none";
+        $("bot").className = "sd";
         kira();
         low([98, 146.8, 196, 293.7], 2.6, 0.045, 0.5, 0.02, 1300);
         C("bot", "yes", true);
         await line(n, WORDS.bye(PLAYER), "OK");
       },
+      async (n) => {
+        options.tablet.onView("small");
+        if (from !== TABLET) {
+          page = records.length - 1;
+          reset();
+          tablet(true);
+          $("tb").animate([{ opacity: 0 }, { opacity: 1 }], 300);
+        }
+        C("tb", "ping", true);
+        await tap(n, [$("ti")]);
+        C("tb", "ping", false);
+        return TABLET;
+      },
+      async (n) => {
+        idle = true;
+        void voice(sub);
+        await need(sub);
+        alive(n);
+        idle = false;
+        replay = true;
+        if (visiting) options.tablet.onView("movie");
+        await callOut(n);
+        return FUSE;
+      },
     ];
     const controls = (i) => i <= 4, // The way out is open until the fusion starts.
-      music = (i) => i <= 4 || i >= BORN; // The fusion, the entrance and the special move have their own sounds.
+      music = (i) => i <= 4 || (i >= BORN && i !== CALL); // The fusion, the entrance and the special move have their own sounds.
 
     const go = async (i) => {
       from = cur;
       cur = i;
+      idle = false;
       const n = ++run;
       options.onControls(controls(i));
       options.onMusic(music(i));
@@ -844,29 +1172,33 @@
       }, 1000);
       try {
         await base();
-        if (i > CHOOSE_SUB) await need(sub);
+        if (i > CHOOSE_SUB && i <= MOVE) await need(sub);
+        if (i === GIFT || i === VISIT) await openAlbum();
         clearTimeout(late);
         alive(n);
         hide("ld");
         const next = await SCENES[i](n);
         alive(n);
         if (next !== undefined) return go(next);
-        if (i < LAST) return go(i + 1);
+        if (i !== LAST) return go(i + 1);
         finish();
       } catch (error) {
         clearTimeout(late);
         if (error instanceof Stop || n !== run) return;
         console.error("Fusion scene stopped", error);
+        idle = true;
+        if (i === VISIT) return; // The lab is complete without the tablet.
         options.onControls(true);
         $("ld").innerHTML = `${WORDS.failed}<button>${WORDS.again}</button>`;
         $("ld").className = "";
         show("ld");
-        $("ld").lastChild.onclick = () => go(i);
+        $("ld").lastChild.onclick = () => go(i === CALL ? TABLET : i);
       }
     };
-    void go(0);
+    void go(visiting ? VISIT : 0);
     return {
       finished,
+      moviePlaying,
       remove() {
         if (ended) return;
         ended = true;

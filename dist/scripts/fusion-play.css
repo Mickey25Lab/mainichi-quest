@@ -698,3 +698,67 @@
 #dr {
   z-index: 6 !important;
 }
+
+/* The tablet with the robots made so far (合体メモライザー). On a visit it hovers over the lab of fusion-lab-scene.js. */
+#s.over{background:none;pointer-events:none}
+#s.over>:is(#tb,#v,#go,#go2,#ld,#bk){pointer-events:auto}
+#tv{inset:0;width:100%;height:100%;z-index:9;pointer-events:none}
+#s>#tb{inset:9.8% 5% 7.2%;z-index:6;transform-origin:50% 50%}
+#tb .fr{position:absolute;inset:0;padding:1.05em 1em;border-radius:2.1em;background:linear-gradient(155deg,#f4f9ff 0,#a9b9dd 9%,#4a5a94 24%,#1b2350 50%,#2a356f 76%,#93a7d8 94%,#eef4ff);box-shadow:0 0 0 .1em #0a1030,0 .9em 2.2em #000c,0 0 2.6em #2ad4ff66,inset 0 0 0 .14em #dff3ff88,inset 0 0 .9em #0008}
+#tb .fr::before{content:"";position:absolute;inset:.42em;border-radius:1.7em;border:.1em solid #39e6ff;box-shadow:0 0 .7em #22d3ffcc,inset 0 0 .6em #22d3ff99;animation:tbg 1.8s ease-in-out infinite alternate}
+@keyframes tbg{from{opacity:.55}}
+/* The lights at the two grips. */
+#tb .fr .c1,#tb .fr .c2{position:absolute;top:36%;height:28%;width:.34em;border-radius:1em;background:linear-gradient(#b65cff,#39e6ff);box-shadow:0 0 .7em #39e6ff}
+#tb .fr .c1{left:.33em}#tb .fr .c2{right:.33em}
+#tb .sc{position:absolute;inset:1.05em 1em;border-radius:1.25em;overflow:hidden;background:radial-gradient(90% 80% at 32% 52%,#17468f 0,#0b2158 46%,#060d30);touch-action:none;cursor:grab;box-shadow:inset 0 0 1.6em #000a,inset 0 0 0 .08em #7fe9ff55}
+#tb .hx{position:absolute;inset:0;opacity:.3;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97'%3E%3Cpath d='M28 1 55 16.5v32L28 64 1 48.500v-32zM28 64v32' fill='none' stroke='%2338c8ff' stroke-width='1'/%3E%3C/svg%3E") center/3.2em auto;-webkit-mask:radial-gradient(circle at 30% 50%,#0006,#000);mask:radial-gradient(circle at 30% 50%,#0006,#000)}
+#tb .ln{position:absolute;left:0;right:0;top:0;height:30%;background:linear-gradient(#39e6ff00,#39e6ff22 92%,#9df5ff66);animation:tln 4.5s linear infinite;pointer-events:none}
+@keyframes tln{from{transform:translateY(-110%)}to{transform:translateY(350%)}}
+#tr{position:absolute;inset:0 auto 0 0;width:300%;display:flex;transform:translateX(calc(-100%/3))}
+#tr section{width:calc(100%/3);height:100%;position:relative;flex:none}
+#tr.go .bt img,#tr.go h2{filter:blur(.09em)}
+#tr .bt{position:absolute;left:5%;top:7.5%;height:72%;aspect-ratio:1}
+#tr .bt img{position:absolute;inset:0;width:100%;height:100%;-webkit-user-drag:none;filter:drop-shadow(0 0 .5em color-mix(in srgb,var(--r) 70%,#fff0))}
+#tr .rg{position:absolute;left:-2%;right:-2%;bottom:-2%;height:25%;border-radius:50%;border:.14em solid #9df5ff;background:radial-gradient(closest-side,color-mix(in srgb,var(--r) 65%,#fff0),#0000);box-shadow:0 0 1em var(--r),inset 0 0 1em var(--r)}
+#tr .bm{position:absolute;left:2%;right:2%;bottom:9%;top:6%;background:linear-gradient(#fff0,color-mix(in srgb,var(--r) 38%,#fff0));clip-path:polygon(0 0,100% 0,88% 100%,12% 100%)}
+#tr .in{position:absolute;right:6%;top:7%;width:39.5%;height:65%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center}
+#tr h2{margin:0;font:400 calc(12.9em/var(--l))/1.25 "Mique Reggae Fusion",sans-serif;white-space:nowrap;color:#ffe45c;text-shadow:0 .06em 0 #7a3b00,0 0 .5em #000}
+#tr .pq{display:flex;align-items:center;justify-content:center;gap:.35em;width:100%}
+#tr .pq span{flex:1 1 0;min-width:0;display:grid;justify-items:center;padding:.3em .2em .4em;border-radius:.7em;background:#0a1a50cc;border:.08em solid #b65cff;box-shadow:inset 0 0 .8em #b65cff66}
+#tr .pq .s{border-color:#ff62bd;box-shadow:inset 0 0 .8em #ff62bd66}
+#tr .pq img{height:5.6em;aspect-ratio:1;object-fit:contain}
+#tr .pq small{font-size:.72em;color:#d9b6ff}#tr .pq .s small{color:#ffb3df}
+#tr .pq b{margin:0 -1em;font-size:calc(4.2em/var(--n));line-height:1.3;white-space:nowrap}
+#tr .pq em{font:400 1.7em "Mique Reggae Fusion",sans-serif;color:#9df5ff}
+#tr p{margin:0;white-space:nowrap;font-size:1.03em;line-height:1.9;font-variant-numeric:tabular-nums}
+#tr p small{font-size:.76em;color:#9df5ff;margin-right:.6em}
+#tr u{text-decoration:none;position:relative;display:inline-block;margin-right:.5em}#tr u::before{content:attr(data-k);position:absolute;left:50%;top:-.8em;translate:-50% 0;font-size:.4em;line-height:1.5;font-weight:700}#tr u.e::before{left:auto;right:.3em;translate:0 0}
+#tr rt{font-size:.5em;font-weight:700}
+#tb button{position:absolute;border:0;background:none;color:#fff;font-weight:900;z-index:2}
+#tb #tx{right:8.6%;bottom:10.5%;width:33.5%;border-radius:1em;padding:.24em 0 .34em;font:400 1.75em/1.35 "Mique Reggae Fusion",sans-serif;background:linear-gradient(#ffb52e,#ff5a1f 55%,#d8203c);box-shadow:0 .2em 0 #7d0f26,inset 0 .08em 0 #fff8,0 0 1.1em #ff9a2e99;animation:okp 1.1s infinite alternate ease-in-out}
+#tb #ti{display:none}
+#tb.mini #ti{display:block;inset:-8%;z-index:5;border-radius:3em}
+#tb.mini.ping .fr{animation:tpi 1s ease-in-out infinite alternate}
+@keyframes tpi{to{box-shadow:0 0 0 .1em #0a1030,0 .9em 2.2em #000c,0 0 6em 1.6em #39e6ff,inset 0 0 0 .14em #dff3ff88,inset 0 0 .9em #0008}}
+#tb.mini .fr{animation:none}
+#tb.blank #tr,#tb.blank #tx{opacity:0}
+#s>.gh{position:absolute;z-index:12;max-width:none;filter:brightness(1.7) drop-shadow(0 0 .7em var(--r))}
+/* Calling a robot: it turns into light from the feet up, and the view flies into the tablet. */
+#tb.out{animation:tzo 1.45s cubic-bezier(.6,0,.7,.4) both;pointer-events:none}
+@keyframes tzo{35%{transform:none;opacity:1}100%{transform:translate(38%,0) scale(2);opacity:0}}
+#tb.out .nv,#tb.out #tx,#tb.out .in{opacity:0;transition:opacity .2s;animation:none}
+#tb.out section:nth-child(2) .bt img{animation:tdi .75s ease-in both}
+@keyframes tdi{from{clip-path:inset(0 0 0 0)}25%{filter:brightness(2.2) drop-shadow(0 0 1em var(--r))}to{clip-path:inset(0 0 100% 0);filter:brightness(3) drop-shadow(0 0 1.4em var(--r))}}
+
+#tb .nv{position:absolute;inset:1.05em 1em;pointer-events:none}
+#tb .nv>:not([hidden]){animation:bf .2s}
+/* The arrows and dots of the robot list (collection-nav-chevron, collection-page-indicator in styles.css): 1px of its 1400px screen is --x. */
+#s{--x:calc(var(--u)/14)}
+#tb .ta{z-index:3;pointer-events:auto;top:50%;translate:0 -50%;width:calc(90*var(--x));height:calc(300*var(--x));padding:0;border:0;background:none}
+#tb #tl{left:0}#tb #tn{right:0}
+.ta span{position:absolute;top:50%;width:calc(28*var(--x));height:calc(28*var(--x));box-sizing:border-box;border-top:calc(7*var(--x)) solid #ffc83d;border-right:calc(7*var(--x)) solid #ffc83d;filter:drop-shadow(0 calc(2*var(--x)) calc(2*var(--x)) #000000f2) drop-shadow(0 0 calc(5*var(--x)) #fffffff2) drop-shadow(0 0 calc(11*var(--x)) #ffa01cf2)}
+.ta span::before{content:"";position:absolute;inset:calc(-4*var(--x));z-index:-1;border-top:calc(11*var(--x)) solid #fffffff5;border-right:calc(11*var(--x)) solid #fffffff5}
+#tl span{left:calc(28*var(--x));transform:translate(-28%,-50%) rotate(-135deg)}#tn span{left:calc(100% - 28*var(--x));transform:translate(-72%,-50%) rotate(45deg)}
+#tb #dt{position:absolute;z-index:3;pointer-events:auto;left:29.1%;top:88.5%;display:flex;gap:calc(14*var(--x));translate:-50% 0}
+#tb #dt button{position:relative;width:calc(20*var(--x));height:calc(20*var(--x));padding:0;border:calc(2*var(--x)) solid #e1fffae6;border-radius:50%;background:#041b1eb8;box-shadow:0 0 calc(8*var(--x)) #43ffd673;box-sizing:border-box}
+#tb #dt button.selected{background:#70ffd2;box-shadow:0 0 calc(5*var(--x)) #fff,0 0 calc(16*var(--x)) #35ffc2}

@@ -7342,6 +7342,7 @@
     fusionLabVisit = null;
     $("collection-screen").classList.remove("is-fusion-lab");
     visit?.remove();
+    if (visit) setFusionLabMusic(null);
   }
   // While the lab has its own music (true) or its own silence (false), the garage's music waits.
   let fusionLabMusic = null;
@@ -7365,6 +7366,7 @@
         const next = window.MQFusionLab.fuse(savedFusionLab(), pair, japanDateKey());
         if (next) saveFusionLab(next);
       },
+      records:() => window.MQFusionLab.fusions(savedFusionLab()),
       onEnd() {
         $("collection-screen").classList.remove("is-fusion-play");
         if (remaining === null || runId !== state.runId || profileId !== profileStore.getActiveProfileId() || state.collectionClosing || state.collectionTimerId !== null) return;
@@ -7382,13 +7384,16 @@
     if (fusionLabOpening || fusionLabVisit || !saved.invited || !open()) return;
     fusionLabOpening = true;
     const fusion = saved.lights === window.MQFusionLab.FULL ? fusionOptions() : null;
+    // The robots made so far can be called again on any other visit, while the garage clock goes on.
+    const tablet = !fusion && window.MQFusionLab.fusions(saved).length
+      ? { records:() => window.MQFusionLab.fusions(savedFusionLab()), timeIsUp:() => Date.now() >= state.collectionDeadline } : null;
     try {
       const ready = await Promise.all([window.MQFusionLabScene.ready(10000), !fusion || window.MQFusionLabScene.readyPlay(10000)]);
       if (ready.includes(false) || runId !== state.runId || !open()) return;
       const today = japanDateKey(), shown = window.MQFusionLab.view(saved, today);
       cancelCollectionDrag({ restore:true });
       $("collection-screen").classList.add("is-fusion-lab");
-      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, fusion, onExit:exitCollection, onArrived() {
+      fusionLabVisit = mountFusionScene({ kind:"visit", lights:shown.lights, lost:shown.lost, fusion, tablet, onMusic:setFusionLabMusic, onExit:exitCollection, onArrived() {
         if (shown.lost) saveFusionLab(window.MQFusionLab.acknowledgeLoss(saved, today));
       } }, $("collection-stage"));
       await runFusionScene(fusionLabVisit);
@@ -7926,7 +7931,7 @@
     const seconds = Math.max(0, Math.ceil((state.collectionDeadline - Date.now()) / 1000));
     const displaySeconds = seconds <= 10 ? seconds : Math.ceil(seconds / 10) * 10;
     $("collection-seconds").textContent = String(displaySeconds); $("detail-seconds").textContent = String(displaySeconds);
-    if (seconds === 0) collectionTimeUp();
+    if (seconds === 0 && !fusionLabVisit?.moviePlaying?.()) collectionTimeUp(); // A called robot is shown to the end.
   }
   function collectionTimeUp() {
     collectionPlayer.close();

@@ -261,3 +261,41 @@ test("the garage clock waits for the fusion, and the robot is saved once the chi
     assert.ok(Math.abs(state.collectionDeadline - clock.now - left) < 1000, "with the time it had");
   });
 });
+
+test("a called robot is shown to the end, and the garage closes right after it", async () => {
+  await loadGarage({ entries:["openFusionLab", "closeFusionLabVisit", "fusionOptions", "activeBgmGroup"], before(garage) {
+    garage.store.setFusionLab({ invited:true, lights:2, lastLightDate:"2026-12-31", fusions:[{ main:"10", sub:"06", date:"2026-12-31" }] });
+  } }, async (garage) => {
+    const { window, state, clock } = garage;
+    let options, leave, playing = true;
+    window.MQFusionLabScene = { ready:async () => true, readyPlay:async () => { throw new Error("the fusion is not needed to open the lab"); },
+      mount:(parent, given) => { options = given; return { moviePlaying:() => playing, begin:() => new Promise((resolve) => (leave = resolve)), fadeOut:async () => {}, remove() {} }; } };
+    const visit = garage.get("openFusionLab")();
+    await garage.settle();
+    assert.equal(options.fusion, null);
+    assert.deepEqual(options.tablet.records().map(({ sub }) => sub), ["06"]);
+    assert.notEqual(state.collectionTimerId, null, "the clock goes on during the visit");
+    options.onMusic(true);
+    assert.equal(garage.get("activeBgmGroup")(), "fusionLab");
+    assert.equal(options.tablet.timeIsUp(), false);
+    await garage.pass(state.collectionDeadline - clock.now + 5000);
+    assert.equal(options.tablet.timeIsUp(), true);
+    assert.equal(state.collectionClosing, false, "the movie is not cut off");
+    playing = false;
+    await garage.pass(400);
+    assert.equal(state.collectionClosing, true);
+    leave();
+    await visit;
+  });
+});
+
+test("a child without a finished fusion has no tablet", async () => {
+  await loadGarage({ entries:["openFusionLab"], before(garage) {
+    garage.store.setFusionLab({ invited:true, lights:2, lastLightDate:"2026-12-31" });
+  } }, async (garage) => {
+    let options;
+    garage.window.MQFusionLabScene = { ready:async () => true, mount:(parent, given) => { options = given; return { begin:async () => {}, fadeOut:async () => {}, remove() {} }; } };
+    await garage.get("openFusionLab")();
+    assert.equal(options.tablet, null);
+  });
+});

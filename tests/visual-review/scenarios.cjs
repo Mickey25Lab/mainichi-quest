@@ -2706,7 +2706,7 @@ waits, ready, kept,
     const choose=async id=>{const card=play.locator('.cd[data-i="'+id+'"]');await card.evaluate(e=>e.scrollIntoView({block:"center"}));await page.waitForTimeout(300);await press(card);};
     await enter();await snap("fusion-crystal");
     assert.equal(await page.locator("#collection-stage > .collection-time-panel:not(.collection-capsule-time)").isVisible(),false);
-    await press(scene.locator("#bk"));await garage(); // 途中でやめても、クリスタルは残る。
+    await press(scene.locator("#bk").first());await garage(); // 途中でやめても、クリスタルは残る。
     assert.equal((await lab()).lights,7);
     await enter();const left=await page.locator("#collection-seconds").textContent();
     await press(ok);await page.waitForTimeout(900);await ok.waitFor();await snap("fusion-rule");await press(ok);
@@ -2718,7 +2718,30 @@ waits, ready, kept,
     await ok.waitFor();await page.waitForTimeout(300);await snap("fusion-born");
     const made=await lab();assert.equal(made.lights,0);assert.deepEqual(made.fusions.map(({main,sub})=>[main,sub]),[["10","20"]]);
     await press(ok);await page.waitForTimeout(3200);await ok.waitFor();await snap("fusion-clear");
-    await press(ok);await page.waitForTimeout(900);await ok.waitFor();await snap("fusion-bye");await press(ok);await garage();
+    // 最初の合体の直後だけ、博士が合体メモライザーを説明する。戻ると、博士の終わりの言葉へ進む。
+    await press(ok);await page.waitForTimeout(1500);await ok.waitFor();await snap("memorizer-gift");
+    await press(ok);await page.waitForTimeout(900);await ok.waitFor();await press(ok);await play.locator("#bk").waitFor();await page.waitForTimeout(300);await snap("memorizer-first");
+    await press(play.locator("#bk"));await page.waitForTimeout(900);await ok.waitFor();await snap("fusion-bye");await press(ok);await garage();
     assert.equal(await page.locator("#collection-seconds").textContent(),left,"the garage clock waited");
+
+    // 8. 次からは、研究所に浮かぶ合体メモライザーから、もう一度よびだせる。その間もガレージの時計は進む。
+    const labOk=scene.locator("#ok").first(),seconds=async()=>Number(await page.locator("#collection-seconds").textContent());
+    await page.evaluate(()=>{const store=window.MQProfileStorage.createProfileStorage(localStorage);
+      store.setFusionLab({...store.getFusionLab(),fusions:["16","02","06","08","19","20"].map((sub,i)=>({main:"10",sub,date:"2027-01-0"+(i+1)}))});});
+    const visit=async()=>{await press(page.locator("#fusion-lab-button"));await scene.locator("#hint").waitFor();const b=await scene.locator("#c").boundingBox();
+      for(let i=0;i<28;i++)await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await labOk.waitFor({timeout:30000});await play.locator("#ti").waitFor();};
+    await visit();await page.waitForTimeout(400);await snap("memorizer-lab");
+    await press(labOk);await garage();await visit(); // 小さく浮かんでいる間も、博士のOKで帰れる。
+    await press(play.locator("#ti"));await play.locator("#bk").waitFor();await page.waitForTimeout(300);await snap("memorizer-open");
+    await press(play.locator("#tn"));await page.waitForTimeout(400);assert.match(await play.locator("#tr section").nth(1).innerText(),/フォーミュラドーザー/);await snap("memorizer-loop");
+    await press(play.locator("#tx"));await page.waitForTimeout(700);await snap("memorizer-call");
+    await go.waitFor({timeout:30000});await press(go);await play.locator("#go2").waitFor({timeout:30000});
+    assert.ok(await seconds()<Number(left));
+    await press(go);await page.waitForTimeout(1400);await snap("memorizer-back");
+    // 合体の途中で0になっても、最後まで流れてから終わる。
+    await page.waitForFunction(()=>Number(document.querySelector("#collection-seconds").textContent)<=5,null,{timeout:70000});
+    await press(play.locator("#tx"));await page.waitForFunction(()=>document.querySelector("#collection-seconds").textContent==="0",null,{timeout:10000});
+    await page.waitForTimeout(1500);assert.equal(await page.locator("#time-up").isVisible(),false);
+    await page.locator("#time-up").waitFor({timeout:30000});await page.locator("#mode-select-screen.active").waitFor({timeout:20000});assert.equal(await scene.count(),0);
   }}
 ];
