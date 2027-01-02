@@ -133,6 +133,19 @@ test("ワールドが2つの子は、片方だけが減っても上書きしな�
   assert.equal((await a.put(user, 3, both(110, 60, 2))).body.save.version, 4);
 });
 
+test("ポイントが数値でない保存の後でも、片方のワールドだけが減ったら止める（MQ-220）", async () => {
+  const { family } = await setup();
+  const both = (profile, robot, total) => ({ ...grow(profile, robot), worlds: { princess: { pointLedger: { total } } } });
+  for (const [index, broken] of ["bad", "100", true, null, -5, 1.5, 2 ** 60, 1e20, 1e30, { total: 1 }, [7]].entries()) {
+    const a = await family(`F${index}`);
+    const user = await a.addUser("あ");
+    const profile = sampleProfile(`profile-${index}`);
+    assert.equal((await a.put(user, 0, both(profile, 100, broken))).body.save.points, 100);
+    assert.equal((await a.put(user, 1, both(profile, 99, 100))).body.error, "save_decreased", JSON.stringify(broken));
+    assert.equal((await a.put(user, 1, both(profile, 100, 5))).body.save.points, 105, JSON.stringify(broken));
+  }
+});
+
 test("別の子どものプロフィールは保存できない", async () => {
   const { family } = await setup();
   const a = await family("A");

@@ -39,8 +39,11 @@ const heldSummary = (row) => ({
 export function createSaves(db, { now, hash, newId, audit, requireUser }) {
   const SUMMARY = "version, saved_at, content_hash, points, acquisitions, progress_items";
   // princess：合計だけでは、片方が増えた分に、もう片方が減った分が隠れるため、ワールドごとにも比べる。
+  // 保存済みの記録も readProfile の points と同じ数え方にする（数値でない、大きすぎるなど、おかしいポイントは0）。
+  const PRINCESS = "$.worlds.princess.pointLedger.total";
   const latest = (accountId, userId) =>
-    db.prepare(`SELECT ${SUMMARY}, COALESCE(json_extract(data, '$.worlds.princess.pointLedger.total'), 0) AS princess FROM saves WHERE user_id = ? AND account_id = ? ORDER BY version DESC LIMIT 1`)
+    db.prepare(`SELECT ${SUMMARY}, CASE WHEN json_type(data, '${PRINCESS}') = 'integer' AND json_extract(data, '${PRINCESS}') BETWEEN 0 AND ${Number.MAX_SAFE_INTEGER}
+      THEN json_extract(data, '${PRINCESS}') ELSE 0 END AS princess FROM saves WHERE user_id = ? AND account_id = ? ORDER BY version DESC LIMIT 1`)
       .bind(userId, accountId).first();
 
   // 受け付けないデータも預かってから、理由を返す。同じ内容の再送では増えない。
