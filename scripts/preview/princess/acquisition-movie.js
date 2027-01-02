@@ -84,12 +84,11 @@ c.drawImage(A[10],22.5,21,348,88.63)
 window.RarityBadge?.draw(c,rarity,22,112,76)
 }
 
-const offsets=[0,6,12,20,29,39];
 const layers=[[0,1],[0,1],[0,1,2],[0,2,3,7],[3,4,5,8],[1,2,4,6,9,11]];
-// The flower sounds are not ready. The first two scenes of the robot soundtrack are car sounds, so a fanfare stands in.
+// One file per scene, already level with the robot soundtrack above 400 Hz (what an iPad speaker plays). get_3 is trimmed so that its sparkle meets the fairy.
 const soundtracks={};
 function sound(ctx,decode,k) {
-  const path=k<2?"./assets/audio/correct-grand-fanfare.wav":"./assets/audio/mq4.mp3";
+  const path=`./assets/princess/audio/get_${k+1}.mp3`;
   return soundtracks[path]??=fetch(path)
     .then(r=>{if(!r.ok)throw Error("Acquisition audio");return r.arrayBuffer()})
     .then(data=>decode(ctx,data)).catch(e=>{delete soundtracks[path];console.warn(e);return null});
@@ -162,10 +161,8 @@ async function play({k,paths,name,rarity,index,context,decode,current,retainFram
       const t=elapsed();
       if(finished||!buffer||t>=durations[k]||ctx.state!=="running")return;
       source=ctx.createBufferSource();source.buffer=buffer;
-      // The fanfare file is 10 dB louder (-13.9 LUFS) than the movie soundtrack (-24), so bring it down to the same level.
-      const gain=ctx.createGain();gain.gain.value=k<2?.3:1;
-      source.connect(gain).connect(ctx.mqOutput||ctx.destination);
-      source.start(0,(k<2?0:offsets[k])+t,durations[k]-t);
+      source.connect(ctx.mqOutput||ctx.destination);
+      source.start(0,t,durations[k]-t);
     }).catch(e=>console.warn("MQ-4 sound",e));
     await new Promise((resolve,reject)=>{
       function tick(){

@@ -20,9 +20,9 @@ function swap(text, file, pairs) {
 }
 const say = (text) => words.reduce((result, [from, to]) => result.replaceAll(from, to), text);
 
-// 絵の置き場所。プリンセス用の絵があるものだけを向け直し、ないもの（モード選択の部品など）は今の絵を使う。
+// 絵と音の置き場所。プリンセス用に同じ名前のファイルがあるものだけを向け直し、ないもの（モード選択の部品など）は今のものを使う。
 function art(text) {
-  return text.replaceAll(/assets\/[\w./-]+\.(?:webp|png|mp4)/g, (path) => existsSync(join(here, path)) ? path.replace("assets/", "assets/princess/") : path);
+  return text.replaceAll(/assets\/[\w./-]+\.(?:webp|png|mp4|mp3|wav)/g, (path) => existsSync(join(here, path)) ? path.replace("assets/", "assets/princess/") : path);
 }
 
 // 青と水色の枠や地の色を、むらさきからピンクに移す。コレクションの部分だけに使う。
@@ -62,6 +62,7 @@ export function buildPrincess(dist = "dist") {
   write("level-system.js", read(join(dist, "scripts/level-system.js")).replace(/const titles=Object\.freeze\(\[[^\]]*\]\)/, () => `const titles=Object.freeze(${JSON.stringify(titles)})`));
   write("rarity-badge.js", swap(read(join(dist, "scripts/rarity-badge.js")), "rarity-badge.js", [["rgba(4,22,61,.87)", "rgba(110,24,86,.88)"], ["#7fdcff", "#ffc4e4"]]));
   write("energy-capsule.js", say(art(read(join(dist, "scripts/energy-capsule.js")))));
+  write("garage-entry-sound.js", art(read(join(dist, "scripts/garage-entry-sound.js"))));
   // アバターはまだ1種類だけ。どのレベルでも同じ絵を出し、後ろ姿と まばたき は出さない。
   write("player-avatar.js", swap(read(join(dist, "scripts/player-avatar.js")), "player-avatar.js", [
     ["return `./assets/avatar/${side}/${person}/${person}-Lv${String(level).padStart(2, \"0\")}-${side}.webp`;", "return side === \"front\" ? \"./assets/princess/ui/avatar.webp\" : null;"]
@@ -92,6 +93,8 @@ export function buildPrincess(dist = "dist") {
     ["async function showVehicleNews({ sample = false } = {}) {", "async function showVehicleNews({ sample = false } = {}) {\n    return;"],
     ["window.MQVehicleRequest.markPending(localStorage, vehicleRequestHandoff);", ""],
     ["openVehicleRequest(request.qa)", "void 0"],
+    // レベルアップの曲は元のファイルが小さいので、400Hzより上の大きさがロボットワールドとそろうように上げる。
+    ["source.buffer = buffer; gain.gain.value = 0.32;", "source.buffer = buffer; gain.gain.value = 1.57;"],
     // とびらは、色を変えずにそのまま出す。
     ["const garageEntryFilter = \"hue-rotate(22deg) saturate(1.7) contrast(1.1)\";", "const garageEntryFilter = \"none\";"],
     ["background:rgba(0,19,48,.84)", "background:rgba(58,10,52,.84)"]
@@ -110,7 +113,7 @@ export function buildPrincess(dist = "dist") {
     ["<script src=\"./scripts/storage-keys.js", "<script>" + guard + "</script>\n  <script src=\"./scripts/storage-keys.js"],
     ["\"./styles.css\"", "\"./princess/styles.css\""], ["\"./app.js\"", "\"./princess/app.js\""],
     ["./scripts/vehicle-master.js", "./princess/flowers.js"],
-    ...["level-system", "energy-capsule", "player-avatar", "avatar-blink", "rarity-badge", "acquisition-movie"].map((name) => [`./scripts/${name}.js`, `./princess/${name}.js`]),
+    ...["level-system", "energy-capsule", "player-avatar", "avatar-blink", "rarity-badge", "garage-entry-sound", "acquisition-movie"].map((name) => [`./scripts/${name}.js`, `./princess/${name}.js`]),
     ...["01_patrol_car", "02_fire_engine", "03_ambulance"].map((name) => [`./assets/collection/01_vehicle/${name}_vehicle.webp`, "./assets/princess/collection/01_vehicle/01_cherry_blossom_vehicle.webp"]),
     ["</body>", "<a id=\"princess-menu\" href=\"./princess.html\">試作メニュー</a>\n<script>if (!localStorage.length) location.replace(\"./princess.html\");</script>\n</body>"]
   ]);
