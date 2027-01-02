@@ -137,7 +137,6 @@
       resolve = done;
     });
     if (options.kind === "charge") $("bg").className = "clear";
-    if (options.kind === "visit") $("s").classList.add("visit");
     play();
     return {
       host,
