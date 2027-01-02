@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>プリンセスワールド（試作）</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:20px;box-sizing:border-box;background:linear-gradient(#ffe3f1,#e9dcff);color:#5b2250;font-family:system-ui,sans-serif;text-align:center}
+  h1{margin:0;font-size:28px} p{margin:0;line-height:1.6}
+  a{box-sizing:border-box;width:min(560px,90vw);padding:15px 22px;border-radius:16px;background:#d93f8a;color:#fff;font-size:20px;font-weight:bold;text-decoration:none}
+  a.sub{background:#8b5bd0} #continue[hidden]{display:none}
+</style>
+<h1>プリンセスワールド（試作）</h1>
+<p>さくら1人だけの試作です。記録は、ロボットワールドと別の入れ物に入ります。<br>下の「◯◯の直前」は、試作の記録を作り直して始めます。</p>
+<a id="continue" class="sub" href="./princess-play.html" hidden>つづきから 遊ぶ</a>
+<a href="?from=start">はじめから 遊ぶ（まだ だれにも 会っていない）</a>
+<a href="?from=friend">つぼみと なかよしになる 直前</a>
+<a href="?from=fairy">ようせいになる 直前</a>
+<a href="?from=princess">プリンセスになる 直前</a>
+<a href="?from=tiara">ティアラと もちものを もらう 直前</a>
+<a href="?from=charm">ミラクルチャームを もらう 直前</a>
+<a class="sub" href="?from=level">レベルアップの 画面を 見る</a>
+<a class="sub" href="?from=all">ぜんぶ そろった コレクションを 見る</a>
+<p id="error" role="alert"></p>
+<script src="./princess/storage.js"></script>
+<script src="./scripts/level-system.js"></script>
+<script src="./scripts/storage-keys.js"></script>
+<script src="./scripts/profile-storage.js"></script>
+<script>
+  // 正解1問で次の姿になる所から始める。必要なエネルギーは、ロボットワールドと同じ（30、50、100、200）。
+  const plans = { start:null, friend:{ stage:2, friendship:4, energy:0 }, fairy:{ stage:2, energy:29 }, princess:{ stage:3, energy:49 }, tiara:{ stage:4, energy:99 }, charm:{ stage:5, energy:199 }, all:{ stage:5, energy:0, masterMedal:true }, level:{ stage:5, energy:0, masterMedal:true } };
+  const from = new URLSearchParams(location.search).get("from");
+  if (localStorage.length) document.getElementById("continue").hidden = false;
+  if (Object.hasOwn(plans, from)) {
+    try {
+      localStorage.clear(); // 試作の入れ物だけが消える（storage.js）。
+      const store = MQProfileStorage.createProfileStorage(localStorage), id = store.createProfile("ひなた").profileId, plan = plans[from];
+      store.setActiveProfile(id);
+      const progress = Array.from({ length:20 }, (_, index) => index || !plan ? { discovered:false, friendship:0, friendly:false, stage:1, energy:0, masterMedal:false }
+        : { discovered:true, friendship:5, masterMedal:false, ...plan, friendly:plan.friendship === undefined });
+      store.setRewardProgress(progress);
+      if (from === "level") store.setLevelAcknowledged(2); // さくらがそろうとレベル3。前に見たのはレベル2、とする。
+      location.replace("./princess-play.html");
+    } catch (error) { document.getElementById("error").textContent = "準備できませんでした：" + error.message; }
+  }
+</script>
+</html>

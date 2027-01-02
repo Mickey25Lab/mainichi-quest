@@ -3,3 +3,9 @@ review/
 
 asset-source/phonics/videos/*.mp4
 scripts/phonics-segments/__pycache__/
+
+# Preview の時だけ作る、プリンセスワールドの試作（scripts/preview/princess/）
+dist/princess/
+dist/princess.html
+dist/princess-play.html
+dist/assets/princess/

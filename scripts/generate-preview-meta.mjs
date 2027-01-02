@@ -36,5 +36,7 @@ const metadata = {
 await writeFile("dist/preview-meta.json", JSON.stringify(metadata));
 // 見本の子で開くページ。Kimi が Preview で、お知らせなどの一度きりの画面を何度でも見るため。本番には置かない。
 if (metadata.environment === "preview") await copyFile("scripts/preview/sample.html", "dist/sample.html");
+// プリンセスワールドの試作（MQ-201）。Preview の時だけ、別のページとして作る。
+if (metadata.environment === "preview") console.log("Princess trial files:", (await import("./preview/princess/build.mjs")).buildPrincess("dist"));
 console.log("Generated dist/preview-meta.json", metadata);
 // Cloudflare build configuration verified for B-line preview identity.
